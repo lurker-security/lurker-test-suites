@@ -3,6 +3,7 @@
 import contextlib
 import io
 import os
+import signal
 import sys
 import tempfile
 import unittest
@@ -85,6 +86,9 @@ class FakeCli:
         leaf = Path(options[-1])
         assert leaf.is_dir() and not any(leaf.iterdir())
         self.active = self.fault != "absent"
+        if self.fault == "cancel":
+            # Invoke the runner's handler in-process. No OS signals are sent.
+            signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
         if self.saved is not None:
             payload = b"changed" if self.fault == "stale" else self.saved
             (leaf / "sample.bin").write_bytes(payload)
@@ -96,13 +100,13 @@ class Lifecycle(unittest.TestCase):
         out = io.StringIO()
         with tempfile.TemporaryDirectory() as scratch:
             args = SimpleNamespace(scratch=scratch, lurker=None)
-            old_mask = os.umask(0o077)
+            old_mask = os.umask(0o027)
+            handler = signal.getsignal(signal.SIGTERM)
             try:
                 with (
                     patch.object(
                         smoke.os, "uname", return_value=SimpleNamespace(sysname=system)
                     ),
-                    patch.object(smoke.signal, "signal"),
                     patch.object(smoke, "program", side_effect=str),
                     patch.object(smoke, "private_command", fake),
                     patch.object(
@@ -113,7 +117,8 @@ class Lifecycle(unittest.TestCase):
                     code = smoke.run(args, **profile)
                 retained = [p.name for p in Path(scratch).iterdir()]
             finally:
-                os.umask(old_mask)
+                self.assertEqual(os.umask(old_mask), 0o027)
+                self.assertEqual(signal.getsignal(signal.SIGTERM), handler)
         return fake, code, out.getvalue().splitlines(), retained
 
     def test_native_default_each_os(self):
@@ -194,6 +199,17 @@ class Lifecycle(unittest.TestCase):
         )
         self.assertEqual(fake.calls.count("close"), 1)
         self.assertTrue(fake.active)
+
+    def test_stop_during_open_releases_mount_before_exit(self):
+        fake, code, lines, retained = self.scenario(fault="cancel")
+        self.assertEqual(code, 1)
+        self.assertEqual(
+            lines,
+            ["PASS create", "PASS open", "FAIL write interrupted", "PASS cleanup"],
+        )
+        self.assertEqual(fake.calls, ["create", "open", "close"])
+        self.assertFalse(fake.active)
+        self.assertFalse(retained)
 
     def test_missing_mount_blocks_payload(self):
         fake, code, lines, retained = self.scenario(fault="absent")

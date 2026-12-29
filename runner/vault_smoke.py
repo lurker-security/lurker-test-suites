@@ -424,13 +424,14 @@ def run(args, *, method=None, filesystem=None, size_mib=512, mode=None):
         nonlocal interrupted
         interrupted = True
 
-    for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
-        signal.signal(sig, cancel)
-    os.umask(0o077)
+    previous = {}
+    old_mask = os.umask(0o077)
     vault = None
     stage = "preflight"
     success = False
     try:
+        for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
+            previous[sig] = signal.signal(sig, cancel)
         vault = Vault(
             os.uname().sysname,
             args,
@@ -465,6 +466,9 @@ def run(args, *, method=None, filesystem=None, size_mib=512, mode=None):
                 marker("FAIL", "cleanup", reason(exc))
                 marker("RETAINED", vault.root.name)
                 success = False
+        os.umask(old_mask)
+        for sig, handler in previous.items():
+            signal.signal(sig, handler if handler is not None else signal.SIG_DFL)
     return 0 if success and not interrupted else 1
 
 
