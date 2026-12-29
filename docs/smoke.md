@@ -1,0 +1,88 @@
+# Vault lifecycle smoke
+
+The [Vault Lifecycle matrix](../suite/lifecycle.py) maps one reusable
+`vault-smoke` case to eleven Host variants. Select the **Vault lifecycle
+smoke** campaign for one short round trip on each available Host. Narrow
+the run to one Host to diagnose a failure. Each assignment asks the
+installed Lurker CLI to create one **new 512 MiB regular file**.
+
+| Host family | First open | Expected default FS | Credential |
+| --- | --- | --- | --- |
+| Linux | LUKS2 | Btrfs | Binary keyfile |
+| FreeBSD | GELI | UFS2 | Passphrase |
+| NetBSD | CGD | FFSv2 | Passphrase |
+| OpenBSD | softraid CRYPTO | FFSv2 | Passphrase |
+| DragonFly BSD | LUKS1 | UFS1 | Passphrase |
+| macOS | Apple disk image | APFS | Passphrase |
+
+The [runner](../runner/vault_smoke.py) omits method, cipher and filesystem
+on creation. It specifies the expected method on first open, then uses
+automatic detection on reopen except for CGD, which needs its original
+parameters. The FS column records the expected platform default. This
+small test measures the round trip. Full native filesystem identification,
+key management, device testing and experimental profiles have separate scopes.
+
+## Operator binding
+
+Bind the fixed AirStrike command `vault-smoke` on each approved Host to
+a reviewed copy of the runner. Use a normal login account, its installed
+Python 3 and an isolated scratch directory. A typical installed invocation
+is `python3 -I -S runner/vault_smoke.py`. A worker can instead supply the
+same file on standard input to `python3 -I -S -`. Neither invocation needs a
+network connection from the case. Verify the package and Host assignment
+before dispatch. The case never installs packages or changes Host settings.
+
+- `--lurker` overrides the installed CLI path. Use an absolute path to a
+  protected administrator-owned executable named `lurker`. The default
+  paths follow the upstream installed package layout.
+- `--scratch` selects an existing, canonical parent directory. It needs
+  at least 640 MiB free for the default case. Defaults are `/var/tmp` and,
+  on macOS, `/private/tmp`. Keep paths short on OpenBSD and DragonFly BSD.
+  The runner makes a private `as-vault-*` directory. It accepts no source,
+  mountpoint, drive, passphrase or arbitrary command arguments.
+- The four BSDs use the installed passwordless `sudo -n` for Lurker only.
+  Linux lets Lurker use its existing privilege broker. The payload runs as
+  the login user. The runner rejects unexpected credential prompts.
+- Linux uses a fresh 32-byte private keyfile to avoid interactive
+  cryptsetup prompts. Other platforms receive a disposable passphrase
+  over a private terminal. The runner withholds terminal output.
+- Allow 900 seconds for the command. A stop requests cleanup at the next
+  operation boundary. A supervisor should allow up to 300 seconds for an
+  in-flight open and ordinary close before escalating an interruption.
+
+## Evidence and recovery
+
+The runner emits `PASS <stage>` only after each observation succeeds.
+The case checks each complete line and checks the final exit code.
+
+| Stage | Observation |
+| --- | --- |
+| `create` | The CLI published a fresh, private file. CGD also published its parameter file |
+| `open` | The test user's directory became a mount owned by that user |
+| `write` | A fresh 8 KiB sample was written and synchronized on that mount |
+| `read` | The first read matched the sample byte for byte |
+| `close` | Ordinary close succeeded and the mountpoint is empty and unmounted |
+| `reopen` | The same source opened again with the original credential |
+| `persistence` | The second session returned the same bytes and length |
+| `release` | Ordinary close released the second mount |
+| `cleanup` | The runner removed its known files and the private directory |
+
+A failure emits `FAIL <stage> <reason>` and returns a nonzero exit code.
+A payload mismatch can still be followed by a successful cleanup. If the
+runner cannot verify safe release, it reports `RETAINED <directory-name>`.
+Keep that Host out of subsequent runs until the operator verifies the
+original process, session, source and mount state. Treat a killed worker
+or lost connection without cleanup evidence the same way. Cleanup avoids
+forced detach and recursive deletion.
+
+## Reference and local checks
+
+This procedure adapts S03 from Lurker's
+`tools/lurker-test-suites/src/lurker_lab/suites/storage/storage_commands.py`
+and `storage_cli_frontend.py`. It reduces the workload to a write/read
+session and a second verification session. The upstream suite contains
+the extended append, namespace, native device-chain and package checks.
+
+Run `python -B -m unittest discover -s tests/smoke` to check the runner
+with synthetic mounts, files and terminal prompts. Those tests need no
+installed Lurker, storage privileges or remote Hosts.
