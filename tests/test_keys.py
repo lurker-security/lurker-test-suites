@@ -3,6 +3,7 @@
 import base64
 import contextlib
 import io
+import json
 import signal
 import subprocess
 import unittest
@@ -194,7 +195,21 @@ class KeySlots(unittest.TestCase):
                 if verb == "luksFormat":
                     slots["0"] = argument("--key-file")
                 elif verb == "luksDump":
-                    out = b'{"segments":{"0":{"offset":"16777216"}}}'
+                    profile = {
+                        "offset": "16777216",
+                        "encryption": "aes-xts-plain64",
+                        "sector_size": 4096,
+                    }
+                    if commands and bad == "layout":
+                        profile["offset"] = "8388608"
+                    if commands and bad == "extra-slot":
+                        slots["2"] = root / "unexpected.key"
+                    out = json.dumps(
+                        {
+                            "segments": {"0": profile},
+                            "keyslots": {key: {} for key in slots},
+                        }
+                    ).encode()
                 elif verb == "open":
                     self.assertIn("--test-passphrase", args)
                     if "--key-slot" in args:
@@ -272,6 +287,8 @@ class KeySlots(unittest.TestCase):
             ("last", "corrupt", "refusal-mutated-image"),
             ("replace", "stale", "unexpected-exit"),
             ("add", "corrupt", "payload-changed"),
+            ("add", "layout", "payload-layout-changed"),
+            ("remove", "extra-slot", "unexpected-keyslots"),
             ("test", "replace-file", "image-identity"),
         ):
             with self.subTest(mode=mode, bad=bad):

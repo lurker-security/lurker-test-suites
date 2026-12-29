@@ -199,6 +199,12 @@ def keyslots(root, cli, action):
                 digest.update(data)
         return digest.digest()
 
+    def layout(expected):
+        metadata = json.loads(observe(native, "luksDump", "--dump-json-metadata").stdout)
+        require(set(metadata["keyslots"]) == expected, "unexpected-keyslots")
+        segment = metadata["segments"]["0"]
+        return int(segment["offset"]), segment["encryption"], segment["sector_size"]
+
     # Native setup is separate from the Lurker operation being evaluated.
     observe(
         native,
@@ -213,8 +219,8 @@ def keyslots(root, cli, action):
         "--key-file",
         original,
     )
-    metadata = json.loads(observe(native, "luksDump", "--dump-json-metadata").stdout)
-    offset = int(metadata["segments"]["0"]["offset"])
+    initial = layout({"0"})
+    offset = initial[0]
     require(512 <= offset < size - 4096, "payload-bounds")
     payload = snapshot(offset)
     authenticate(original, "0")
@@ -268,6 +274,14 @@ def keyslots(root, cli, action):
         observe(native, "open", "--test-passphrase", "--key-file", original, expected=2)
     else:
         raise Failure("invalid-operation")
+    final_slots = {
+        "test": {"0"},
+        "last": {"0"},
+        "add": {"0", "1"},
+        "remove": {"1"},
+        "replace": {"1"},
+    }
+    require(layout(final_slots[action]) == initial, "payload-layout-changed")
     require(payload == snapshot(offset), "payload-changed")
 
 
