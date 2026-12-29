@@ -1,13 +1,18 @@
 """One disposable installed-CLI vault lifecycle. Standalone for SSH stdin transport."""
 
+import argparse
+import contextlib
 import errno
 import os
 import pty
 import re
+import secrets
 import select
+import shutil
 import signal
 import stat
 import sys
+import tempfile
 import termios
 import time
 from pathlib import Path
@@ -150,3 +155,264 @@ def private_command(argv, env, prompts, password, timeout):
             until = time.monotonic() + 3
             while time.monotonic() < until and not os.waitpid(pid, os.WNOHANG)[0]:
                 time.sleep(0.05)
+
+
+def scratch_root(value):
+    root = Path(value)
+    require(
+        root.anchor == "/"
+        and len(root.parts) > 1
+        and root.parts[1] not in {"dev", "proc", "sys"}
+        and ".." not in root.parts,
+        "invalid-scratch",
+    )
+    for directory in [*reversed(root.parents), root]:
+        info = directory.lstat()
+        require(
+            stat.S_ISDIR(info.st_mode)
+            and info.st_uid in (os.getuid(), 0)
+            and (not (info.st_mode & 0o002) or info.st_mode & stat.S_ISVTX),
+            "untrusted-scratch",
+        )
+    require(shutil.disk_usage(root).free >= 640 * 1024**2, "scratch-space")
+    return root
+
+
+def identity(info):
+    return info.st_dev, info.st_ino
+
+
+def private_file(path):
+    info = path.lstat()
+    require(
+        stat.S_ISREG(info.st_mode)
+        and info.st_nlink == 1
+        and info.st_uid == os.getuid()
+        and not (info.st_mode & 0o077)
+        and info.st_size > 0,
+        "unsafe-file",
+    )
+    return identity(info)
+
+
+def mounted(path):
+    require(stat.S_ISDIR(path.lstat().st_mode), "invalid-mountpoint")
+    return os.path.ismount(path)
+
+
+class Vault:
+    def __init__(self, system, args):
+        require(os.getuid() == os.geteuid() != 0, "login-user-required")
+        require(system in PROFILES, "unknown-platform")
+        self.method, default_cli, self.sudo = PROFILES[system]
+        self.cli = args.lurker or default_cli
+        require(Path(self.cli).name == "lurker", "unexpected-program")
+        self.command()  # Check executable paths before allocating any files.
+        scratch = scratch_root(
+            args.scratch or ("/private/tmp" if system == "Darwin" else "/var/tmp")
+        )
+        self.root = Path(tempfile.mkdtemp(prefix="as-vault-", dir=str(scratch)))
+        self.original = identity(self.root.lstat())
+        self.image = self.root / "vault.img"
+        self.leaf = self.root / "mnt"
+        self.keyfile = self.root / "unlock.key" if system == "Linux" else None
+        self.password = (
+            None if self.keyfile else secrets.token_urlsafe(32).encode("ascii")
+        )
+        self.files = {}
+        self.state = "new"
+        self.live = None
+        self.env = {
+            "HOME": str(self.root),
+            "TMPDIR": str(self.root),
+            "LC_ALL": "C",
+            "TERM": "dumb",
+            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/usr/local/sbin:/usr/pkg/bin:/usr/pkg/sbin",
+        }
+        for key in ("USER", "LOGNAME"):
+            if key in os.environ:
+                self.env[key] = os.environ[key]
+
+    def command(self):
+        prefix = [program(self.sudo), "-n", "--"] if self.sudo else []
+        return [*prefix, program(self.cli)]
+
+    def check_files(self):
+        require(identity(self.root.lstat()) == self.original, "replaced-root")
+        for path, original in self.files.items():
+            require(private_file(path) == original, "replaced-file")
+
+    def invoke(self, action, *args):
+        self.check_files()
+        command = [*self.command(), action]
+        prompts = []
+        if action != "close":
+            if self.keyfile:
+                command += ["--key-file", str(self.keyfile)]
+            else:
+                prompts = [b"Passphrase:"]
+                if action == "create":
+                    prompts.append(b"Confirm passphrase:")
+        limit = {"create": 240, "open": 180, "close": 90}[action]
+        private_command(
+            [*command, *map(str, args)], self.env, prompts, self.password, limit
+        )
+        self.check_files()
+
+    def create(self):
+        self.leaf.mkdir(mode=0o700)
+        require(
+            len(os.fsencode(self.leaf)) < 80
+            or self.method not in {"softraid", "luks1"},
+            "mount-path-too-long",
+        )
+        if self.keyfile:
+            with self.keyfile.open("xb") as stream:
+                stream.write(secrets.token_bytes(32))
+            self.files[self.keyfile] = private_file(self.keyfile)
+        require(not os.path.lexists(self.image), "source-exists")
+        self.invoke("create", self.image, "--size=512MiB")
+        self.files[self.image] = private_file(self.image)
+        if self.method != "apple":
+            require(self.image.lstat().st_size == 512 * 1024**2, "incorrect-size")
+        if self.method == "cgd":
+            params = self.image.with_suffix(".img.cgdparams")
+            self.files[params] = private_file(params)
+        self.state = "closed"
+
+    def check_leaf(self):
+        if not os.path.lexists(self.leaf):
+            self.leaf.mkdir(mode=0o700)
+        require(
+            not mounted(self.leaf) and not any(self.leaf.iterdir()), "unreleased-mount"
+        )
+        require(self.leaf.lstat().st_uid == os.getuid(), "untrusted-mountpoint")
+
+    def open(self, *, first):
+        self.check_leaf()
+        options = ["--method", self.method] if first or self.method == "cgd" else []
+        self.state = "opening"
+        self.invoke("open", *options, self.image, self.leaf)
+        require(mounted(self.leaf), "no-mount")
+        self.live = identity(self.leaf.lstat())
+        self.state = "open"
+        require(self.leaf.lstat().st_uid == os.getuid(), "unexpected-mount-owner")
+
+    def close(self):
+        self.check_files()
+        require(
+            mounted(self.leaf) and identity(self.leaf.lstat()) == self.live,
+            "mount-changed",
+        )
+        self.state = "closing"
+        self.invoke("close", self.leaf)
+        self.check_leaf()
+        self.state = "closed"
+
+    def payload(self, expected, *, write=False):
+        self.check_files()
+        require(mounted(self.leaf), "no-mount")
+        directory = os.open(self.leaf, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            require(identity(os.fstat(directory)) == self.live, "mount-changed")
+            access = os.O_WRONLY | os.O_CREAT | os.O_EXCL if write else os.O_RDONLY
+            fd = os.open(
+                "sample.bin",
+                access | os.O_NOFOLLOW | os.O_NONBLOCK,
+                0o600,
+                dir_fd=directory,
+            )
+            with os.fdopen(fd, "wb" if write else "rb") as stream:
+                require(stat.S_ISREG(os.fstat(fd).st_mode), "invalid-payload")
+                if write:
+                    stream.write(expected)
+                    stream.flush()
+                    os.fsync(fd)
+                else:
+                    require(
+                        stream.read(len(expected) + 1) == expected, "bytes-mismatch"
+                    )
+        finally:
+            os.close(directory)
+
+    def cleanup(self):
+        # A failed normal close or an ambiguous open needs a separate investigation.
+        # Never force-detach, recursively remove a mount or touch another session.
+        if self.state == "open":
+            self.close()
+        self.check_files()
+        require(self.state in {"new", "closed"}, "release-unconfirmed")
+        if os.path.lexists(self.leaf):
+            self.check_leaf()
+            self.leaf.rmdir()
+        require(set(self.root.iterdir()) == set(self.files), "unexpected-fixture-files")
+        for path in self.files:
+            path.unlink()
+        self.root.rmdir()
+
+
+def marker(*parts):
+    # Complete cleanup even if a disconnected SSH client has closed stdout.
+    with contextlib.suppress(BrokenPipeError):
+        print(*parts, flush=True)
+
+
+def reason(exc):
+    if isinstance(exc, Failure):
+        return str(exc)
+    if isinstance(exc, OSError):
+        return errno.errorcode.get(exc.errno, "os-error")
+    return "runner-error"
+
+
+def run(args):
+    interrupted = False
+
+    def cancel(_signum, _frame):
+        nonlocal interrupted
+        interrupted = True
+
+    for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, cancel)
+    os.umask(0o077)
+    vault = None
+    stage = "preflight"
+    success = False
+    try:
+        vault = Vault(os.uname().sysname, args)
+        sample = secrets.token_bytes(8192)
+        for stage, operation in (
+            ("create", vault.create),
+            ("open", lambda: vault.open(first=True)),
+            ("write", lambda: vault.payload(sample, write=True)),
+            ("read", lambda: vault.payload(sample)),
+            ("close", vault.close),
+            ("reopen", lambda: vault.open(first=False)),
+            ("persistence", lambda: vault.payload(sample)),
+            ("release", vault.close),
+        ):
+            require(not interrupted, "interrupted")
+            operation()
+            marker("PASS", stage)
+        success = True
+    except Exception as exc:  # noqa: BLE001 - never publish private terminal diagnostics.
+        marker("FAIL", stage, reason(exc))
+    finally:
+        if vault is not None:
+            try:
+                vault.cleanup()
+                marker("PASS", "cleanup")
+            except Exception as exc:  # noqa: BLE001 - never publish private terminal diagnostics.
+                marker("FAIL", "cleanup", reason(exc))
+                marker("RETAINED", vault.root.name)
+                success = False
+    return 0 if success and not interrupted else 1
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--lurker", help="Absolute path to the installed CLI")
+    parser.add_argument(
+        "--scratch", help="Existing absolute directory for private work"
+    )
+    sys.exit(run(parser.parse_args()))
