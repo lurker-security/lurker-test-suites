@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import plistlib
 import sys
 import tempfile
 import unittest
@@ -144,6 +145,82 @@ class CliProbes(unittest.TestCase):
                 call.return_value = (0, json.dumps([row | changes]), "")
                 with self.assertRaises(runner.Failure):
                     runner.cli_age(None)
+
+
+class DesktopPackage(unittest.TestCase):
+    @staticmethod
+    def programs(path):
+        path.mkdir(parents=True)
+        for name in ("lurker-desktop", "lurker-helper"):
+            binary = path / name
+            binary.write_text("launcher placeholder")
+            binary.chmod(0o700)
+
+    def test_mac_bundle_requires_matching_launcher_and_icon_header(self):
+        with (
+            tempfile.TemporaryDirectory() as name,
+            patch.object(runner.platform, "system", return_value="Darwin"),
+        ):
+            root = Path(name)
+            contents = root / "Contents"
+            self.programs(contents / "MacOS")
+            info = {
+                "CFBundleIdentifier": "org.lurker.desktop",
+                "CFBundlePackageType": "APPL",
+                "CFBundleExecutable": "lurker-desktop",
+                "CFBundleIconFile": "Lurker.icns",
+            }
+            (contents / "Info.plist").write_bytes(plistlib.dumps(info))
+            icon = contents / "Resources/Lurker.icns"
+            icon.parent.mkdir()
+            icon.write_bytes(b"icns\0\0\0\x09X")
+            self.assertEqual(
+                observe(runner.desktop_package, root),
+                ["PASS desktop-launcher", "PASS desktop-icons"],
+            )
+            icon.write_bytes(b"icns\0\0\0\x09")
+            with self.assertRaisesRegex(runner.Failure, "app-icon"):
+                observe(runner.desktop_package, root)
+
+    def test_unix_launchers_use_platform_layout_and_expected_dimensions(self):
+        for system in ("FreeBSD", "Linux"):
+            with (
+                self.subTest(system=system),
+                tempfile.TemporaryDirectory() as name,
+                patch.object(runner.platform, "system", return_value=system),
+            ):
+                root = Path(name)
+                if system == "Linux":
+                    (root / "bin").mkdir()
+                    (root / "bin/lurker-desktop").symlink_to(
+                        "../lib/lurker/bin/lurker-desktop"
+                    )
+                    self.programs(root / "lib/lurker/bin")
+                else:
+                    self.programs(root / "bin")
+                entry = root / "share/applications/io.lurker.desktop.desktop"
+                entry.parent.mkdir(parents=True)
+                entry.write_text(
+                    "[Desktop Entry]\nType=Application\nName=Lurker\nTerminal=false\nExec=lurker-desktop\nIcon=io.lurker.desktop\nStartupWMClass=io.lurker.desktop\n"
+                )
+                icons = root / "share/icons/hicolor"
+                (icons / "scalable/apps").mkdir(parents=True)
+                (icons / "scalable/apps/io.lurker.desktop.svg").write_text("<svg/>")
+                for size in (16, 22, 24, 32, 48, 64, 96, 128, 256, 512, 1024):
+                    scale = "512x512@2" if size == 1024 else f"{size}x{size}"
+                    png = icons / scale / "apps/io.lurker.desktop.png"
+                    png.parent.mkdir(parents=True)
+                    png.write_bytes(
+                        b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+                        + size.to_bytes(4, "big") * 2
+                    )
+                self.assertEqual(
+                    observe(runner.desktop_package, root),
+                    ["PASS desktop-launcher", "PASS desktop-icons"],
+                )
+                png.write_bytes(b"wrong header")
+                with self.assertRaisesRegex(runner.Failure, "icon-1024"):
+                    observe(runner.desktop_package, root)
 
 
 class DesktopComponents(unittest.TestCase):

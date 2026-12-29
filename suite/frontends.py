@@ -124,6 +124,30 @@ def register(s: Suite) -> None:
     desktop = _case(
         s,
         "Desktop",
+        "desktop-package",
+        "Inspect desktop integration",
+        "Check the installed launcher, desktop binary, helper and icon resources.",
+        "Installed desktop package or a staged copy of its native file tree.",
+        [
+            (
+                "desktop-launcher",
+                "Launcher",
+                "The application entry points to the native desktop with an executable helper.",
+                "allow",
+            ),
+            (
+                "desktop-icons",
+                "Icons",
+                "Find the declared icon resources and check their file headers.",
+                "allow",
+            ),
+        ],
+        tags=["desktop", "package"],
+        timeout_ms=30_000,
+    )
+    desktop += _case(
+        s,
+        "Desktop",
         "desktop-components",
         "Exercise native desktop controls",
         "Drive six named Slint tests in the desktop test binary with a software renderer.",
@@ -173,7 +197,7 @@ def register(s: Suite) -> None:
         s,
         "desktop-interface",
         "Native desktop",
-        "Exercise Lurker's own Slint component tests on each native platform.",
+        "Inspect each native desktop package and exercise Lurker's Slint component tests.",
         "Desktop",
         desktop,
     )

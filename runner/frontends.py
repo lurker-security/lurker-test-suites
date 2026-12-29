@@ -1,11 +1,14 @@
 """Operator-bound probes of an installed CLI or a prepared native desktop."""
 
 import argparse
+import configparser
 import json
 import math
 import os
 import platform
+import plistlib
 import re
+import stat
 import subprocess
 import tempfile
 from pathlib import Path
@@ -208,10 +211,92 @@ def desktop_components(binary):
     check(not failed, "component-errors")
 
 
+def asset(path, limit=1 << 20):
+    meta = path.lstat()
+    check(stat.S_ISREG(meta.st_mode) and not meta.st_mode & 0o111, "asset-type")
+    check(0 < meta.st_size <= limit, "asset-size")
+    return path.read_bytes()
+
+
+def desktop_package(root):
+    """Inspect the installed launcher. Do not launch a graphical session over SSH."""
+    check(root.is_absolute() and root.is_dir(), "installation-required")
+    system = platform.system()
+    if system == "Darwin":
+        contents = root / "Contents"
+        info = plistlib.loads(asset(contents / "Info.plist"))
+        expected = {
+            "CFBundleIdentifier": "org.lurker.desktop",
+            "CFBundlePackageType": "APPL",
+            "CFBundleExecutable": "lurker-desktop",
+            "CFBundleIconFile": "Lurker.icns",
+        }
+        check(
+            isinstance(info, dict) and expected.items() <= info.items(), "app-identity"
+        )
+        programs = contents / "MacOS"
+    else:
+        entry = root / "share/applications/io.lurker.desktop.desktop"
+        config = configparser.ConfigParser(interpolation=None)
+        config.optionxform = str
+        config.read_string(asset(entry).decode("utf-8"))
+        expected = {
+            "Type": "Application",
+            "Name": "Lurker",
+            "Terminal": "false",
+            "Exec": "lurker-desktop",
+            "Icon": "io.lurker.desktop",
+            "StartupWMClass": "io.lurker.desktop",
+        }
+        check(
+            config.has_section("Desktop Entry")
+            and expected.items() <= config["Desktop Entry"].items(),
+            "desktop-entry",
+        )
+        programs = root / "bin"
+        if system == "Linux":
+            check(
+                os.readlink(programs / "lurker-desktop")
+                == "../lib/lurker/bin/lurker-desktop",
+                "public-launcher",
+            )
+            programs = root / "lib/lurker/bin"
+    for name in ("lurker-desktop", "lurker-helper"):
+        path = programs / name
+        check(not path.is_symlink(), "native-program-required")
+        executable(path)
+    print("PASS desktop-launcher")
+
+    if system == "Darwin":
+        icon = asset(contents / "Resources/Lurker.icns", 16 << 20)
+        check(
+            len(icon) > 8
+            and icon[:4] == b"icns"
+            and int.from_bytes(icon[4:8], "big") == len(icon),
+            "app-icon",
+        )
+    else:
+        icons = root / "share/icons/hicolor"
+        check(
+            b"<svg" in asset(icons / "scalable/apps/io.lurker.desktop.svg"),
+            "scalable-icon",
+        )
+        for size in (16, 22, 24, 32, 48, 64, 96, 128, 256, 512, 1024):
+            scale = "512x512@2" if size == 1024 else f"{size}x{size}"
+            png = asset(icons / scale / "apps/io.lurker.desktop.png", 16 << 20)
+            check(
+                png.startswith(b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+                and png[16:24] == size.to_bytes(4, "big") * 2,
+                f"icon-{size}",
+            )
+    print("PASS desktop-icons")
+
+
 PROBES = {
     "cli-contract": cli_contract,
     "cli-age": cli_age,
     "desktop-components": desktop_components,
+    "desktop-package": desktop_package,
 }
 
 
@@ -226,7 +311,13 @@ def main():
     except Failure as error:
         print(f"FAIL {options.probe} {error}")
         return 1
-    except (ValueError, OSError, subprocess.TimeoutExpired) as error:
+    except (
+        ValueError,
+        OSError,
+        configparser.Error,
+        plistlib.InvalidFileException,
+        subprocess.TimeoutExpired,
+    ) as error:
         print(f"FAIL {options.probe} {type(error).__name__}")
         return 1
     return 0
