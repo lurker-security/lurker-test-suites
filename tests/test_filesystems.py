@@ -3,6 +3,7 @@
 import errno
 import hashlib
 import os
+import signal
 import tempfile
 import unittest
 from collections import Counter
@@ -289,3 +290,64 @@ class FilesystemTests(unittest.TestCase):
                 filesystems.stage_reader(
                     vault, profile, filesystems.digest(source), vault_smoke
                 )
+
+    def test_reader_closes_on_stop_and_rejects_an_altered_copy(self):
+        profile = filesystems.Profile("FreeBSD", "veracrypt", "apfs", "reader")
+        original = signal.getsignal(signal.SIGTERM)
+        with tempfile.TemporaryDirectory() as work:
+            parent = Path(work)
+            seed = parent / f"{profile.key}.seed"
+            seed.mkdir(mode=0o700)
+            source = seed / "vault.img"
+            secret = seed / "passphrase"
+            source.write_bytes(b"sample")
+            secret.write_bytes(b"temporary")
+            for file in (source, secret):
+                file.chmod(0o600)
+            args = SimpleNamespace(
+                scratch=work, reader_sha256=filesystems.digest(source), lurker=None
+            )
+            for mode in ("stop", "modified", "preserved"):
+                calls = []
+
+                def invoke(vault, operation, *args, mode=mode, calls=calls):
+                    calls.append(operation)
+                    self.assertNotEqual(vault.image, source)
+                    if operation == "open":
+                        self.assertEqual(
+                            args, ("--method", "veracrypt", vault.image, vault.leaf)
+                        )
+                        if mode == "stop":
+                            handler = signal.getsignal(signal.SIGTERM)
+                            self.assertTrue(callable(handler))
+                            handler(signal.SIGTERM, None)
+                    elif mode == "modified":
+                        vault.image.write_bytes(b"changed")
+
+                with (
+                    self.subTest(mode=mode),
+                    patch.object(vault_smoke, "program", side_effect=lambda path: path),
+                    patch.object(vault_smoke, "scratch_root", return_value=parent),
+                    patch.object(vault_smoke.Vault, "invoke", invoke),
+                    patch.object(
+                        vault_smoke,
+                        "mounted",
+                        side_effect=lambda _, calls=calls: calls == ["open"],
+                    ),
+                    patch.object(filesystems, "verify_reader") as verify,
+                    patch.object(vault_smoke, "marker") as marker,
+                ):
+                    self.assertEqual(
+                        filesystems.check_reader(args, profile, vault_smoke),
+                        0 if mode == "preserved" else 1,
+                    )
+                    if mode == "stop":
+                        verify.assert_not_called()
+                        marker.assert_any_call("FAIL", "verify", "interrupted")
+                    if mode == "modified":
+                        marker.assert_any_call("FAIL", "preserved", "reader-modified")
+                    self.assertEqual(calls, ["open", "close"])
+                    marker.assert_called_with("PASS", "cleanup")
+                    self.assertEqual(signal.getsignal(signal.SIGTERM), original)
+                    self.assertEqual(list(parent.iterdir()), [seed])
+                    self.assertEqual(source.read_bytes(), b"sample")

@@ -6,6 +6,7 @@ import hashlib
 import os
 import re
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -251,11 +252,20 @@ def verify_reader(vault, smoke):
 
 
 def check_reader(args, p, smoke):
+    interrupted = False
+
+    def cancel(_signal, _frame):
+        nonlocal interrupted
+        interrupted = True
+
+    previous = {}
     vault = None
     stage = "fixture"
     success = False
     old_mask = os.umask(0o077)
     try:
+        for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
+            previous[sig] = signal.signal(sig, cancel)
         smoke.require(
             args.scratch and re.fullmatch(r"[0-9a-f]{64}", args.reader_sha256 or ""),
             "missing-reader-pin",
@@ -274,6 +284,7 @@ def check_reader(args, p, smoke):
         # Imported filesystems can have a root-owned directory. Pin the mount
         # identity and check read-only semantics instead of requiring a writer.
         stage = "open"
+        smoke.require(not interrupted, "interrupted")
         vault.check_leaf()
         vault.state = "opening"
         vault.invoke("open", "--method", p.method, vault.image, vault.leaf)
@@ -282,6 +293,7 @@ def check_reader(args, p, smoke):
         vault.state = "open"
         smoke.marker("PASS", stage)
         stage = "verify"
+        smoke.require(not interrupted, "interrupted")
         verify_reader(vault, smoke)
         stage = "close"
         vault.close()
@@ -290,19 +302,21 @@ def check_reader(args, p, smoke):
         smoke.require(digest(vault.image) == args.reader_sha256, "reader-modified")
         smoke.marker("PASS", stage)
         success = True
-    except (smoke.Failure, OSError) as exc:
+    except Exception as exc:  # noqa: BLE001 - don't publish terminal or fixture details
         smoke.marker("FAIL", stage, smoke.reason(exc))
     finally:
-        os.umask(old_mask)
         if vault is not None:
             try:
                 vault.cleanup()
                 smoke.marker("PASS", "cleanup")
-            except (smoke.Failure, OSError) as exc:
+            except Exception as exc:  # noqa: BLE001 - keep diagnostics private
                 smoke.marker("FAIL", "cleanup", smoke.reason(exc))
                 smoke.marker("RETAINED", vault.root.name)
                 success = False
-    return 0 if success else 1
+        os.umask(old_mask)
+        for sig, handler in previous.items():
+            signal.signal(sig, handler if handler is not None else signal.SIG_DFL)
+    return 0 if success and not interrupted else 1
 
 
 def execute(args, profile, smoke):
