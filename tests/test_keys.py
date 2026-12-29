@@ -89,3 +89,113 @@ class Generation(unittest.TestCase):
             self.assertEqual(keys.main(["generate"]), 1)
             lookup.assert_not_called()
         self.assertEqual(out.getvalue(), "FAIL generate login-user-required\n")
+
+
+class KeySlots(unittest.TestCase):
+    def exercise(self, mode, bad=""):
+        slots = {}
+        commands = []
+        roots = []
+
+        def fake_cli(argv, **options):
+            root = options["cwd"]
+            roots.append(root)
+            binary, verb, *args, image = argv
+            self.assertEqual(image, root / "vault.img")
+            self.assertTrue(image.is_file())
+            self.assertFalse(image.is_symlink())
+            self.assertEqual(image.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(options["stdin"], subprocess.DEVNULL)
+            self.assertTrue(options["capture_output"])
+            code, out, error = 0, b"", b"PRIVATE"
+
+            def argument(name):
+                return args[args.index(name) + 1]
+
+            if binary == "cryptsetup":
+                if verb == "luksFormat":
+                    slots["0"] = argument("--key-file")
+                elif verb == "luksDump":
+                    out = b'{"segments":{"0":{"offset":"16777216"}}}'
+                elif verb == "open":
+                    self.assertIn("--test-passphrase", args)
+                    if "--key-slot" in args:
+                        authorized = slots.get(argument("--key-slot")) == argument("--key-file")
+                    else:
+                        authorized = argument("--key-file") in slots.values()
+                    code = 0 if authorized else 2
+                elif verb == "luksAddKey":
+                    self.assertEqual(slots[argument("--key-slot")], argument("--key-file"))
+                    slots[argument("--new-key-slot")] = argument("--new-keyfile")
+                else:
+                    self.fail("unrecognized native operation")
+            else:
+                self.assertEqual(binary, "lurker")
+                self.assertEqual(argument("--method"), "luks2")
+                commands.append(verb)
+                if verb == "removeKey":
+                    if len(slots) == 1:
+                        code = 1
+                        if bad != "unrelated":
+                            error = b"lurker: Refusing to remove the last usable LUKS keyslot."
+                    else:
+                        self.assertEqual(slots["1"], argument("--key-file"))
+                        slots.pop(argument("--key-slot"))
+                elif verb == "testKey":
+                    self.assertEqual(slots[argument("--key-slot")], argument("--key-file"))
+                    out = b"Credential verified. No mapping created.\n"
+                elif verb in ("changeKey", "addKey"):
+                    self.assertEqual(slots["0"], argument("--key-file"))
+                    if verb == "changeKey":
+                        if bad != "stale":
+                            slots.pop(argument("--key-slot"))
+                    else:
+                        self.assertEqual(argument("--new-key-slot"), "1")
+                    slots["1"] = argument("--new-key-file")
+                else:
+                    self.fail("unrecognized product operation")
+                if bad == "replace-file":
+                    image.rename(root / "unexpected-file")
+                    image.touch(mode=0o600)
+                elif bad == "corrupt":
+                    with image.open("r+b") as stream:
+                        stream.seek(-1024, 2)
+                        stream.write(b"unexpected")
+            return subprocess.CompletedProcess(argv, code, out, error)
+
+        with (
+            patch.object(keys, "login_user", return_value=True),
+            patch.object(keys.sys, "platform", "linux"),
+            patch.object(keys, "installed", side_effect=lambda name: name),
+            patch.object(subprocess, "run", side_effect=fake_cli),
+            contextlib.redirect_stdout(io.StringIO()) as out,
+            contextlib.redirect_stderr(out),
+        ):
+            status = keys.main([mode])
+        self.assertTrue(roots)
+        self.assertFalse(roots[0].exists())
+        self.assertNotIn("PRIVATE", out.getvalue())
+        return status, commands, out.getvalue()
+
+    def test_independent_fixtures(self):
+        for mode, verb in (
+            ("add", "addKey"),
+            ("test", "testKey"),
+            ("replace", "changeKey"),
+            ("remove", "removeKey"),
+            ("last", "removeKey"),
+        ):
+            with self.subTest(mode=mode):
+                self.assertEqual(self.exercise(mode), (0, [verb], f"PASS {mode}\n"))
+
+    def test_semantic_failures(self):
+        for mode, bad, reason in (
+            ("last", "unrelated", "last-slot-diagnostic"),
+            ("last", "corrupt", "refusal-mutated-image"),
+            ("replace", "stale", "unexpected-exit"),
+            ("add", "corrupt", "payload-changed"),
+            ("test", "replace-file", "image-identity"),
+        ):
+            with self.subTest(mode=mode, bad=bad):
+                status, _, result = self.exercise(mode, bad)
+                self.assertEqual((status, result), (1, f"FAIL {mode} {reason}\n"))

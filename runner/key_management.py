@@ -1,6 +1,8 @@
 """Run one private, login-user key-management check. Only fixed outcomes leave the process."""
 
 import base64
+import hashlib
+import json
 import os
 import re
 import stat
@@ -137,8 +139,146 @@ def generate(root, cli):
     )
 
 
+def private_file(path):
+    return os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb")
+
+
+def keyslots(root, cli, action):
+    """L01-style header check on a fresh, unmounted regular file. No device inputs."""
+    require(sys.platform == "linux", "linux-required")
+    native = installed("cryptsetup")
+    original = root / "original.key"
+    other = root / "additional.key"
+    for credential in (original, other):
+        with private_file(credential) as stream:
+            stream.write(os.urandom(32))
+    image = root / "vault.img"
+    size = 40 * 1024**2
+    with private_file(image) as stream:
+        stream.truncate(size)
+        stream.seek(size - 4096)
+        stream.write(b"AirStrike disposable payload")
+        identity = os.fstat(stream.fileno())
+
+    def verify_file():
+        current = image.lstat()
+        require(
+            stat.S_ISREG(current.st_mode)
+            and os.path.samestat(identity, current)
+            and current.st_uid == os.getuid()
+            and current.st_nlink == 1
+            and stat.S_IMODE(current.st_mode) == 0o600
+            and current.st_size == size,
+            "image-identity",
+        )
+
+    def observe(binary, verb, *args, expected=0):
+        verify_file()
+        result = run(root, binary, verb, *args, image)
+        verify_file()
+        require(result.returncode == expected, "unexpected-exit")
+        return result
+
+    def product(verb, *args, expected=0):
+        return observe(
+            cli, verb, "--color=never", "--method", "luks2", *args, expected=expected
+        )
+
+    def authenticate(credential, slot):
+        observe(
+            native, "open", "--test-passphrase", "--key-slot", slot, "--key-file", credential
+        )
+
+    def snapshot(offset):
+        verify_file()
+        digest = hashlib.sha256()
+        with image.open("rb") as stream:
+            stream.seek(offset)
+            while data := stream.read(1024 * 1024):
+                digest.update(data)
+        return digest.digest()
+
+    # Native setup is separate from the Lurker operation being evaluated.
+    observe(
+        native,
+        "luksFormat",
+        "--batch-mode",
+        "--type",
+        "luks2",
+        "--cipher",
+        "aes-xts-plain64",
+        "--key-size",
+        "512",
+        "--key-file",
+        original,
+    )
+    metadata = json.loads(observe(native, "luksDump", "--dump-json-metadata").stdout)
+    offset = int(metadata["segments"]["0"]["offset"])
+    require(512 <= offset < size - 4096, "payload-bounds")
+    payload = snapshot(offset)
+    authenticate(original, "0")
+    if action == "remove":
+        observe(
+            native,
+            "luksAddKey",
+            "--key-slot",
+            "0",
+            "--new-key-slot",
+            "1",
+            "--key-file",
+            original,
+            "--new-keyfile",
+            other,
+        )
+        authenticate(other, "1")
+
+    if action == "test":
+        before = snapshot(0)
+        result = product("testKey", "--key-slot", "0", "--key-file", original)
+        require(
+            b"Credential verified. No mapping created." in result.stdout.splitlines(),
+            "test-key-diagnostic",
+        )
+        require(before == snapshot(0), "test-mutated-image")
+    elif action == "add":
+        product(
+            "addKey", "--new-key-slot", "1", "--key-file", original, "--new-key-file", other
+        )
+        authenticate(original, "0")
+        authenticate(other, "1")
+    elif action == "last":
+        before = snapshot(0)
+        result = product("removeKey", "--key-slot", "0", "--key-file", original, expected=1)
+        require(
+            b"Refusing to remove the last usable LUKS keyslot." in result.stderr,
+            "last-slot-diagnostic",
+        )
+        require(before == snapshot(0), "refusal-mutated-image")
+        authenticate(original, "0")
+    elif action in ("replace", "remove"):
+        if action == "replace":
+            product(
+                "changeKey", "--key-slot", "0", "--key-file", original, "--new-key-file", other
+            )
+        else:
+            product("removeKey", "--key-slot", "0", "--key-file", other)
+        authenticate(other, "1")
+        # The only old credential belongs to this disposable fixture.
+        observe(native, "open", "--test-passphrase", "--key-file", original, expected=2)
+    else:
+        raise Failure("invalid-operation")
+    require(payload == snapshot(offset), "payload-changed")
+
+
 def main(argv):
-    if argv != ["generate"]:
+    if len(argv) != 1 or argv[0] not in (
+        "generate",
+        "add",
+        "test",
+        "replace",
+        "remove",
+        "last",
+    ):
         print("FAIL invalid-operation")
         return 2
     action = argv[0]
@@ -146,11 +286,14 @@ def main(argv):
         require(login_user(), "login-user-required")
         cli = installed("lurker")
         with tempfile.TemporaryDirectory(prefix="lurker-keys-", dir="/tmp") as work:
-            generate(Path(work), cli)
+            if action == "generate":
+                generate(Path(work), cli)
+            else:
+                keyslots(Path(work), cli, action)
     except Failure as error:
         print("FAIL", action, error)
         return 1
-    except (OSError, subprocess.SubprocessError, ValueError):
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
         print("FAIL", action, "private-operation-error")
         return 1
     print("PASS", action)
