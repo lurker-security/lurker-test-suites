@@ -50,3 +50,46 @@ class CatalogTest(unittest.TestCase):
 
         with patch.object(devices, "register", unsafe), self.assertRaises(ValueError):
             build()
+
+    def test_each_executable_check_reaches_a_required_cell(self):
+        definition = build()
+        hosts = {host["key"] for host in definition["hosts"]}
+        checks = {check["key"]: check for check in definition["behaviors"]}
+        variants = {}
+        for matrix in definition["matrices"]:
+            for row in matrix["variants"]:
+                for key, intent in row["cells"].items():
+                    if intent == "required":
+                        variants.setdefault(key, []).append(row["config"])
+
+        def matches(filters, config):
+            return all(config.get(key) in values for key, values in filters.items())
+
+        for case in definition["cases"]:
+            self.assertTrue(set(case["hosts"]).issubset(hosts))
+            if "physical" in case["tags"]:
+                # Device plans deliberately have no eligible cells or operator bindings.
+                self.assertTrue(case["disabled"])
+                continue
+            for step in case["steps"]:
+                self.assertEqual(step["task"]["kind"], "command")
+                for key in step["behaviors"]:
+                    check = checks[key]
+                    action = check["action"]
+                    self.assertEqual(step["action"], action)
+                    rows = variants.get(f"behavior:{key}", []) + variants.get(
+                        f"action:{action}", []
+                    )
+                    self.assertTrue(
+                        any(
+                            matches(case["when"], config)
+                            and matches(check["when"], config)
+                            and (
+                                "host" not in config
+                                or not case["hosts"]
+                                or config["host"] in case["hosts"]
+                            )
+                            for config in rows
+                        ),
+                        f"{case['key']} cannot reach a ticked cell for {key}",
+                    )
