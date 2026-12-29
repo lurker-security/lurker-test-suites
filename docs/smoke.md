@@ -50,6 +50,18 @@ before dispatch. The case never installs packages or changes Host settings.
   operation boundary. A supervisor should allow up to 300 seconds for an
   in-flight open and ordinary close before escalating an interruption.
 
+### DragonFly BSD prerequisite
+
+The current boot needs the stock `dm`, `dm_target_crypt` and
+`dm_target_linear` modules. Lurker's setup checks the mapper control
+interface and the `crypt` and `linear` targets. Recheck after a reboot.
+The runner reports `device-mapper-unavailable` if the CLI cannot
+initialize the device mapper. Have the Host administrator verify the
+prerequisites before retrying. The runner makes no kernel changes.
+
+The upstream references are `DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md` and
+`tools/lurker-test-suites/src/lurker_lab/common/dragonfly_mapper.py`.
+
 ## Evidence and recovery
 
 The runner emits `PASS <stage>` only after each observation succeeds.

@@ -65,6 +65,7 @@ def cli_error(tail, status):
     # Native diagnostics can contain private paths, command lines or a prompt.
     text = tail.lower()
     for needle, reason in (
+        (b"cannot initialize device-mapper", "device-mapper-unavailable"),
         (b"a password is required", "authorization-required"),
         (b"not allowed to execute", "authorization-denied"),
         (b"permission denied", "permission-denied"),

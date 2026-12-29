@@ -60,6 +60,23 @@ with open('/dev/tty','r+b',buffering=0) as tty:
         with self.assertRaisesRegex(Failure, "cli-timeout"):
             self.run_child("import time; time.sleep(10)", (), timeout=0.15)
 
+    def test_native_mapper_error_survives_generic_missing_file_diagnostic(self):
+        with (
+            contextlib.redirect_stdout(io.StringIO()) as out,
+            contextlib.redirect_stderr(io.StringIO()) as err,
+            self.assertRaisesRegex(Failure, "^device-mapper-unavailable$"),
+        ):
+            self.run_child(
+                """
+import sys
+print('private fixture: No such file or directory', file=sys.stderr)
+print('Cannot initialize device-mapper. Is dm_mod kernel module loaded?', file=sys.stderr)
+raise SystemExit(1)
+""",
+                (),
+            )
+        self.assertEqual((out.getvalue(), err.getvalue()), ("", ""))
+
     def test_user_executable_refused(self):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / "lurker"
