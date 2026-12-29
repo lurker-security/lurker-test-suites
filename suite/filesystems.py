@@ -1,6 +1,13 @@
 """Regular-file filesystem profiles drawn from the installed CLI suite."""
 
-from runner.filesystems import EXPERIMENTAL, REFUSALS, WRITABLE, Profile, profiles
+from runner.filesystems import (
+    EXPERIMENTAL,
+    READERS,
+    REFUSALS,
+    WRITABLE,
+    Profile,
+    profiles,
+)
 
 from .lifecycle import STAGES, hosts_for
 from .model import Suite, exit_code, marker, step
@@ -33,6 +40,29 @@ _REFUSAL_STAGES = (
     ),
     ("absent", "No image", "Leave the requested destination absent."),
     ("cleanup", "Cleanup", "Verify the scratch directory stayed empty and release it."),
+    _STAGES[-1],
+)
+_READER_STAGES = (
+    (
+        "fixture",
+        "Verify image",
+        "Verify the private VeraCrypt copy against the pinned image digest.",
+    ),
+    ("open", "Open", "Use the ordinary open operation on the disposable copy."),
+    ("readonly", "Read only", "Observe the native read-only mount flag."),
+    (
+        "read",
+        "Read",
+        "Verify the lengths and independent hashes of both known payloads.",
+    ),
+    (
+        "refusal",
+        "Refuse write",
+        "Refuse a new file with the expected access error and preserve its absence.",
+    ),
+    ("close", "Close", "Close the imported vault and release the mount."),
+    ("preserved", "Image intact", "Verify the whole encrypted image after close."),
+    ("cleanup", "Cleanup", "Remove the disposable copy."),
     _STAGES[-1],
 )
 
@@ -127,4 +157,13 @@ def register(s: Suite) -> None:
         REFUSALS,
         _REFUSAL_STAGES,
         "lurker/crates/lurker-core/src/api.rs",
+    )
+    _register_matrix(
+        s,
+        "fs-readers",
+        "Read-only filesystem imports",
+        "V03 · Verify read-only access to a sealed VeraCrypt fixture. APFS and XFS require development builds.",
+        READERS,
+        _READER_STAGES,
+        "tools/lurker-test-suites/src/lurker_lab/suites/bsd/bsd_reader_recipe.py",
     )

@@ -1,7 +1,12 @@
 """Run one fixed Lurker filesystem profile on a private regular file."""
 
 import argparse
+import errno
+import hashlib
 import os
+import re
+import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -48,6 +53,22 @@ REFUSALS = (
     ("Darwin", "apple veracrypt", "refuse", "ext4"),
     ("Darwin", "veracrypt", "refuse", "ufs2"),
 )
+
+READERS = (
+    ("OpenBSD", "veracrypt", "reader", "ext4 apfs xfs"),
+    ("FreeBSD", "veracrypt", "reader", "apfs"),
+)
+# Independent values from the Lurker reader-seeds.json payload lock.
+PAYLOADS = {
+    "page.txt": (
+        1674,
+        "3dd28fcbabe78fd1a6e5e0a2d5a71761328ad9680cd07eaddfce4167b07db861",
+    ),
+    "bitcoin.pdf": (
+        184292,
+        "b1674191a88ec5cdd733e4240a81803105dc412d6c6708d53ab94fc248f4f553",
+    ),
+}
 
 
 class Profile(NamedTuple):
@@ -143,12 +164,158 @@ def check_refusal(args, p, smoke):
     return 0 if success else 1
 
 
+def open_fixture(path, smoke):
+    original = smoke.private_file(path)
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    if smoke.identity(os.fstat(fd)) != original:
+        os.close(fd)
+        raise smoke.Failure("fixture-changed")
+    return os.fdopen(fd, "rb")
+
+
+def stage_reader(vault, p, expected, smoke):
+    """Use a private, independently pinned V03 image. Never open the seed itself."""
+    folder = vault.root.parent / f"{p.key}.seed"
+    info = folder.lstat()
+    smoke.require(
+        stat.S_ISDIR(info.st_mode)
+        and info.st_uid == os.getuid()
+        and not (info.st_mode & 0o077),
+        "unsafe-seed-directory",
+    )
+    source = folder / "vault.img"
+    secret = folder / "passphrase"
+    with open_fixture(secret, smoke) as stream:
+        password = stream.read(65)
+    smoke.require(re.fullmatch(rb"[!-~]{1,64}", password), "invalid-fixture-credential")
+    vault.password = password
+    with open_fixture(source, smoke) as src:
+        smoke.require(os.fstat(src.fileno()).st_size <= 512 * 1024**2, "oversize-seed")
+        with vault.image.open("xb") as dest:
+            shutil.copyfileobj(src, dest)
+    vault.files[vault.image] = smoke.private_file(vault.image)
+    smoke.require(digest(vault.image) == expected, "wrong-reader-image")
+    vault.state = "closed"
+
+
+def digest(path):
+    result = hashlib.sha256()
+    with path.open("rb") as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            result.update(block)
+    return result.hexdigest()
+
+
+def verify_reader(vault, smoke):
+    fd = os.open(vault.leaf, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        smoke.require(smoke.identity(os.fstat(fd)) == vault.live, "mount-changed")
+        smoke.require(os.fstatvfs(fd).f_flag & os.ST_RDONLY, "writable-mount")
+        smoke.marker("PASS", "readonly")
+        for name, (length, checksum) in PAYLOADS.items():
+            item = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
+            with os.fdopen(item, "rb") as stream:
+                smoke.require(
+                    stat.S_ISREG(os.fstat(item).st_mode), "unsafe-reader-payload"
+                )
+                data = stream.read(length + 1)
+            smoke.require(
+                len(data) == length and hashlib.sha256(data).hexdigest() == checksum,
+                "reader-bytes",
+            )
+        smoke.marker("PASS", "read")
+        try:
+            probe = os.open(
+                ".airstrike-check",
+                os.O_CREAT | os.O_EXCL | os.O_WRONLY,
+                0o600,
+                dir_fd=fd,
+            )
+        except OSError as err:
+            smoke.require(
+                err.errno in (errno.EROFS, errno.EACCES, errno.EPERM),
+                "unexpected-write-error",
+            )
+        else:
+            os.close(probe)
+            raise smoke.Failure("accepted-write")
+        try:
+            os.stat(".airstrike-check", dir_fd=fd, follow_symlinks=False)
+        except FileNotFoundError:
+            pass
+        else:
+            raise smoke.Failure("published-write")
+        smoke.marker("PASS", "refusal")
+    finally:
+        os.close(fd)
+
+
+def check_reader(args, p, smoke):
+    vault = None
+    stage = "fixture"
+    success = False
+    old_mask = os.umask(0o077)
+    try:
+        smoke.require(
+            args.scratch and re.fullmatch(r"[0-9a-f]{64}", args.reader_sha256 or ""),
+            "missing-reader-pin",
+        )
+        smoke.require(
+            hasattr(os, "fstatvfs") and hasattr(os, "ST_RDONLY"),
+            "missing-readonly-probe",
+        )
+        vault = smoke.Vault(p.system, args, method=p.method, filesystem=p.filesystem)
+        smoke.require(
+            p.system != "OpenBSD" or len(os.fsencode(vault.leaf)) < 80,
+            "mount-path-too-long",
+        )
+        stage_reader(vault, p, args.reader_sha256, smoke)
+        smoke.marker("PASS", stage)
+        # Imported filesystems can have a root-owned directory. Pin the mount
+        # identity and check read-only semantics instead of requiring a writer.
+        stage = "open"
+        vault.check_leaf()
+        vault.state = "opening"
+        vault.invoke("open", "--method", p.method, vault.image, vault.leaf)
+        smoke.require(smoke.mounted(vault.leaf), "no-mount")
+        vault.live = smoke.identity(vault.leaf.lstat())
+        vault.state = "open"
+        smoke.marker("PASS", stage)
+        stage = "verify"
+        verify_reader(vault, smoke)
+        stage = "close"
+        vault.close()
+        smoke.marker("PASS", stage)
+        stage = "preserved"
+        smoke.require(digest(vault.image) == args.reader_sha256, "reader-modified")
+        smoke.marker("PASS", stage)
+        success = True
+    except (smoke.Failure, OSError) as exc:
+        smoke.marker("FAIL", stage, smoke.reason(exc))
+    finally:
+        os.umask(old_mask)
+        if vault is not None:
+            try:
+                vault.cleanup()
+                smoke.marker("PASS", "cleanup")
+            except (smoke.Failure, OSError) as exc:
+                smoke.marker("FAIL", "cleanup", smoke.reason(exc))
+                smoke.marker("RETAINED", vault.root.name)
+                success = False
+    return 0 if success else 1
+
+
 def execute(args, profile, smoke):
     if profile.system != os.uname().sysname:
         print("FAIL preflight wrong-platform")
         return 1
     if profile in profiles(REFUSALS):
         return check_refusal(args, profile, smoke)
+    if profile in profiles(READERS):
+        if profile.filesystem != "ext4" and not args.allow_experimental:
+            print("FAIL preflight experimental-reader-disabled")
+            return 1
+        return check_reader(args, profile, smoke)
     if profile not in profiles(WRITABLE) and (
         profile not in profiles(EXPERIMENTAL) or not args.allow_experimental
     ):
@@ -164,15 +331,19 @@ def execute(args, profile, smoke):
 
 
 def main():
-    choices = {p.key: p for p in profiles(WRITABLE + EXPERIMENTAL + REFUSALS)}
+    choices = {p.key: p for p in profiles(WRITABLE + EXPERIMENTAL + REFUSALS + READERS)}
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("profile", choices=choices)
     parser.add_argument("--scratch", help="Existing private fixture parent")
     parser.add_argument("--lurker", help="Absolute path to the installed CLI")
     parser.add_argument(
+        "--reader-sha256",
+        help="Expected digest of the encrypted disposable reader fixture",
+    )
+    parser.add_argument(
         "--allow-experimental",
         action="store_true",
-        help="Opt in to disposable development-build write profiles",
+        help="Opt in to disposable development-build profiles",
     )
     args = parser.parse_args()
     # Support python -I -S on an operator-staged copy of these two files.

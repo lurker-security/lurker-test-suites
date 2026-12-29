@@ -1,5 +1,8 @@
 """Check profile admission and case mapping without running any vault software."""
 
+import errno
+import hashlib
+import os
 import tempfile
 import unittest
 from collections import Counter
@@ -184,3 +187,105 @@ class FilesystemTests(unittest.TestCase):
                 size_mib=512,
                 mode="privileged",
             )
+
+    def test_readonly_profiles_and_experimental_gate(self):
+        self.assertEqual(len(self.matrices["fs-readers"]["variants"]), 4)
+        smoke = Mock()
+        for p in filesystems.profiles(filesystems.READERS):
+            if p.filesystem == "ext4":
+                self.assertEqual(p.system, "OpenBSD")
+                continue
+            with (
+                patch("os.uname", return_value=SimpleNamespace(sysname=p.system)),
+                patch("builtins.print"),
+            ):
+                self.assertEqual(
+                    filesystems.execute(
+                        SimpleNamespace(allow_experimental=False), p, smoke
+                    ),
+                    1,
+                )
+        smoke.Vault.assert_not_called()
+
+    def test_verify_reader_requires_mount_flag_exact_bytes_and_refusal(self):
+        with tempfile.TemporaryDirectory() as work:
+            leaf = Path(work)
+            vault = SimpleNamespace(leaf=leaf, live=vault_smoke.identity(leaf.stat()))
+            sample = b"test"
+            payloads = {"page.txt": (len(sample), hashlib.sha256(sample).hexdigest())}
+            (leaf / "page.txt").write_bytes(sample)
+            normal_open = os.open
+
+            def refuse(path, *args, **kwargs):
+                if path == ".airstrike-check":
+                    raise OSError(errno.EROFS, "read only")
+                return normal_open(path, *args, **kwargs)
+
+            with (
+                patch.object(filesystems, "PAYLOADS", payloads),
+                patch(
+                    "os.fstatvfs", return_value=SimpleNamespace(f_flag=os.ST_RDONLY)
+                ) as mnt,
+                patch.object(vault_smoke, "marker") as marker,
+            ):
+                with patch("os.open", side_effect=refuse):
+                    filesystems.verify_reader(vault, vault_smoke)
+                    marker.assert_called_with("PASS", "refusal")
+                with self.assertRaisesRegex(vault_smoke.Failure, "accepted-write"):
+                    filesystems.verify_reader(vault, vault_smoke)
+                (leaf / "page.txt").write_bytes(b"fake")
+                with self.assertRaisesRegex(vault_smoke.Failure, "reader-bytes"):
+                    filesystems.verify_reader(vault, vault_smoke)
+                mnt.return_value.f_flag = 0
+                with self.assertRaisesRegex(vault_smoke.Failure, "writable-mount"):
+                    filesystems.verify_reader(vault, vault_smoke)
+
+    def test_reader_requires_signed_off_digest_and_scratch_before_cli(self):
+        profile = filesystems.Profile("OpenBSD", "veracrypt", "ext4", "reader")
+        with (
+            patch.object(vault_smoke, "Vault") as vault,
+            patch.object(vault_smoke, "marker") as marker,
+        ):
+            for scratch, pin in [
+                (None, "0" * 64),
+                ("/var/tmp", "bad"),
+                ("/var/tmp", None),
+            ]:
+                args = SimpleNamespace(scratch=scratch, reader_sha256=pin)
+                self.assertEqual(
+                    filesystems.check_reader(args, profile, vault_smoke), 1
+                )
+                marker.assert_called_with("FAIL", "fixture", "missing-reader-pin")
+            vault.assert_not_called()
+
+    def test_stage_reader_verifies_the_private_copy_before_use(self):
+        profile = filesystems.Profile("OpenBSD", "veracrypt", "ext4", "reader")
+        with tempfile.TemporaryDirectory() as work:
+            parent = Path(work)
+            folder = parent / f"{profile.key}.seed"
+            folder.mkdir(mode=0o700)
+            source = folder / "vault.img"
+            secret = folder / "passphrase"
+            source.write_bytes(b"fixture")
+            secret.write_bytes(b"test-only")
+            source.chmod(0o600)
+            secret.chmod(0o600)
+            root = parent / "private"
+            root.mkdir(mode=0o700)
+            vault = SimpleNamespace(root=root, image=root / "vault.img", files={})
+            old_mask = os.umask(0o077)
+            self.addCleanup(os.umask, old_mask)
+            with self.assertRaisesRegex(vault_smoke.Failure, "wrong-reader-image"):
+                filesystems.stage_reader(vault, profile, "0" * 64, vault_smoke)
+            vault.image.unlink()
+            filesystems.stage_reader(
+                vault, profile, filesystems.digest(source), vault_smoke
+            )
+            self.assertNotEqual(vault.image.stat().st_ino, source.stat().st_ino)
+            self.assertEqual(vault.image.read_bytes(), source.read_bytes())
+            self.assertEqual(vault.state, "closed")
+            secret.chmod(0o644)
+            with self.assertRaisesRegex(vault_smoke.Failure, "unsafe-file"):
+                filesystems.stage_reader(
+                    vault, profile, filesystems.digest(source), vault_smoke
+                )
