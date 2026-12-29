@@ -1,0 +1,111 @@
+# Lurker test suites for AirStrike
+
+**Can the installed CLI create a file vault, write data, close it and
+recover the same bytes in a new session?** One deterministic case asks
+that question on eleven dedicated Hosts. AirStrike schedules the work
+and reports each stage separately.
+
+| Spec Matrix | Scope | Initial state |
+| --- | --- | --- |
+| [Vault Lifecycle](docs/smoke.md) | Six Linux distributions, four BSDs and macOS. One fresh file vault per Host | **Enabled** |
+| [Vault Key Management](suite/keys.py) | Generate, add, verify, replace and remove credentials. Check refusal to remove the last usable key | Disabled |
+| [Filesystems](suite/filesystems.py) | Regular-file profiles and experimental combinations with distinct prerequisites | Disabled |
+| [Command line](suite/frontends.py) | Command catalog, argument checks and a file round trip | Disabled |
+| [Native desktop](suite/frontends.py) | Slint forms, credential handling, themes and file operations | Disabled |
+| [Physical drives](docs/devices.md) | Inactive fixture requirements and refusal scenarios | Disabled, unticked and unbound |
+
+These declarations draw on the Lurker CLI, native desktop and the original
+`tools/lurker-test-suites` recipes at revision `0b3c406927ca`. The
+`vault-smoke` Campaign adapts S03 for a short round trip. The matrix
+describes expected defaults. A pass confirms the recorded observations
+for that Host and build. Full platform qualification has a wider scope.
+
+## Inspect the catalog offline
+
+Use Python 3.12 or newer with the standard library. The commands below
+use `uv` and `jq`. Exporting the definition and running the local tests
+require no Host connections or installed Lurker package.
+
+```bash
+set -euo pipefail
+umask 077
+work=$(mktemp -d)
+uv run --no-project --python 3.12 python -B -m suite > "$work/definition.json"
+jq '.matrices[] | {name, dimensions, rows: (.variants | length)}' "$work/definition.json"
+uv run --no-project --python 3.12 python -B -m unittest discover -s tests
+```
+
+Add `--smoke-only` after `-m suite` for an export limited to the eleven
+file-vault variants. The generator keeps one ordered list of columns per
+matrix. A tick declares a requirement. A case supplies the checks. Some
+ticked cells still need an implementation or a worker grant.
+
+## Connect a dedicated Target
+
+Use an AirStrike release with named Spec Matrices. Set `AIRSTRIKE_URL`
+and `AIRSTRIKE_TOKEN_FILE` for the CLI. Set `LURKER_TARGET` to the ID of a
+dedicated Target and record the installed build as its source revision.
+
+1. Configure each SSH worker for that Target. The binding key equals the
+   Host key printed below. Keep addresses, credentials and operator profiles
+   outside Git.
+2. Install the matching CLI and review the [smoke worker setup](docs/smoke.md).
+   Register `vault-smoke` as a fixed command using a reviewed copy of
+   [the runner](runner/vault_smoke.py). Each Host needs an isolated
+   scratch directory and a worker timeout of at least 900 seconds.
+3. Check the active Target and the permitted binding names before import.
+
+```bash
+target=${LURKER_TARGET:?Set the dedicated Lurker Target ID}
+airstrike target "$target" > "$work/base.json"
+jq '.target | {id, name, revision, source_revision}' "$work/base.json"
+jq -r '.hosts[] | [.binding, .platform, .architecture] | @tsv' "$work/definition.json"
+airstrike bindings "$target"
+```
+
+**Import replaces the complete working definition.** The command below
+preserves Agent settings. Use a fresh Target or first reconcile local
+inventory, cases, programs and user edits against `$work/base.json`.
+Subsequent changes made in the clients remain in AirStrike until you
+choose to incorporate them into these sources. The reviewed revision
+prevents overwriting concurrent changes.
+
+```bash
+airstrike import "$target" "$work/definition.json" \
+  --revision "$(jq -er .target.revision "$work/base.json")" \
+  --keep-agents --reason "Load Lurker matrices and file-vault smoke" > "$work/import.json"
+airstrike matrix "$target"
+airstrike preview "$target" --campaign vault-smoke > "$work/plan.json"
+jq '.assignments[] | {case, hosts, config, blocked, checks: (.checks | length)}' "$work/plan.json"
+```
+
+## Run just the file-vault smoke
+
+Expect **11 assignments, 10 checks each**. The following guard checks
+the planned Host assignments, case identity and scope. Start only after
+checking that each Host is available and its scratch space is safe.
+No Agent or model call is needed.
+
+```bash
+jq -e '
+  (.truncated == false) and
+  (.assignments | length == 11) and
+  ([.assignments[].config.host] | unique | length == 11) and
+  all(.assignments[];
+    .case == "vault-smoke" and .hosts == [.config.host] and
+    .blocked == "" and (.checks | length == 10))
+' "$work/plan.json" >/dev/null || exit 1
+run=$(airstrike start "$target" --plan "$work/plan.json" | jq -er .id)
+airstrike run "$target" "$run" --wait > "$work/run.json"
+jq '.assessment | {verdict, counts}' "$work/run.json"
+airstrike matrix "$target" show vault-lifecycle --run "$run"
+```
+
+In **Spec Matrices → Vault Lifecycle**, open the run and select a light
+to inspect the observation and job log. Check both cleanup and exit status.
+If a worker reports retained resources, resolve their ownership before
+retrying. To isolate one Host, add `--host` and its key to the preview
+command and review the resulting single assignment separately.
+
+AirStrike source and operator documentation are available at
+https://github.com/tf-wingman/airstrike
