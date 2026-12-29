@@ -1,4 +1,5 @@
 import unittest
+from itertools import product
 
 from suite.lifecycle import hosts_for, register
 from suite.model import Suite
@@ -31,6 +32,24 @@ class LifecycleTest(unittest.TestCase):
         self.assertEqual(len(hosts_for("Linux")), 6)
         with self.assertRaises(ValueError):
             hosts_for("linux")
+
+    def test_regeneration_only_allows_true_default_profiles(self):
+        [matrix] = self.definition["matrices"]
+        dims = matrix["dimensions"]
+        rules = self.definition["exclusions"]
+        self.assertEqual(self.definition["cases"][0]["when"], matrix["values"])
+        self.assertTrue(all(rule["invalid"] for rule in rules))
+        self.assertTrue(
+            all(set(rule["when"]) in ({"host", "os"}, set(dims)) for rule in rules)
+        )
+        generated = []
+        for values in product(*(matrix["values"][dim] for dim in dims)):
+            config = dict(zip(dims, values, strict=True))
+            if not any(
+                all(config[k] in vs for k, vs in rule["when"].items()) for rule in rules
+            ):
+                generated.append(config)
+        self.assertEqual(generated, [row["config"] for row in matrix["variants"]])
 
     def test_one_real_command_and_ten_distinct_checks(self):
         [case] = self.definition["cases"]

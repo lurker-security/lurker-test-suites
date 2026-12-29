@@ -93,3 +93,16 @@ class CatalogTest(unittest.TestCase):
                         ),
                         f"{case['key']} cannot reach a ticked cell for {key}",
                     )
+
+    def test_smoke_profile_constraints_do_not_suppress_other_matrices(self):
+        definition = build()
+        for matrix in definition["matrices"]:
+            for row in matrix["variants"]:
+                for rule in definition["exclusions"]:
+                    self.assertFalse(
+                        all(
+                            row["config"].get(k) in allowed
+                            for k, allowed in rule["when"].items()
+                        ),
+                        (matrix["key"], row["config"], rule["key"]),
+                    )

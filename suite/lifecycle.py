@@ -72,6 +72,39 @@ STAGES = (
 SOURCE = "runner/vault_smoke.py"
 CASE = "vault-smoke"
 ACTION = "vault-lifecycle"
+DIMENSIONS = ("host", "os", "method", "fs", "credential")
+
+
+def _profiles(s: Suite) -> tuple[list[dict[str, str]], dict[str, list[str]]]:
+    rows = [
+        {
+            "host": host.key,
+            "os": host.os,
+            "method": host.method,
+            "fs": host.fs,
+            "credential": host.credential,
+        }
+        for host in HOSTS
+    ]
+    domain = {dim: list(dict.fromkeys(row[dim] for row in rows)) for dim in DIMENSIONS}
+    # Regeneration must respect each Host's OS across all suites. Constrain
+    # method, FS and credential only for whole default-vault profiles so
+    # explicit filesystem tests and key-state tests retain their own rows.
+    for os in domain["os"]:
+        expected = next(row for row in rows if row["os"] == os)
+        keys = list(hosts_for(os))
+        for dim in DIMENSIONS[1:]:
+            alternatives = [value for value in domain[dim] if value != expected[dim]]
+            if alternatives:
+                constraint = {} if dim == "os" else domain
+                s.invalid(
+                    f"vault-{os.lower().replace(' ', '-')}-{dim}",
+                    {**constraint, "host": keys, dim: alternatives},
+                    f"These Hosts run {os}."
+                    if dim == "os"
+                    else f"The {os} smoke command uses {expected[dim]} for {dim}.",
+                )
+    return rows, domain
 
 
 def register(s: Suite) -> None:
@@ -110,25 +143,14 @@ def register(s: Suite) -> None:
     checks.append("vault-exit")
 
     columns = [f"behavior:{key}" for key in checks]
+    rows, domain = _profiles(s)
     s.matrix(
         ACTION,
         "Vault Lifecycle",
         "A file-vault round trip with a persistence check for each Host's default format.",
-        dimensions=["host", "os", "method", "fs", "credential"],
+        dimensions=DIMENSIONS,
         columns=columns,
-        rows=[
-            (
-                {
-                    "host": host.key,
-                    "os": host.os,
-                    "method": host.method,
-                    "fs": host.fs,
-                    "credential": host.credential,
-                },
-                dict.fromkeys(columns, "required"),
-            )
-            for host in HOSTS
-        ],
+        rows=[(row, dict.fromkeys(columns, "required")) for row in rows],
     )
     s.case(
         CASE,
@@ -136,6 +158,7 @@ def register(s: Suite) -> None:
         "A short CLI adaptation of S03. Keep the same file, credential and byte sample across both sessions.",
         steps=[step("round-trip", "Run the vault lifecycle", ACTION, checks, CASE)],
         source=SOURCE,
+        when=domain,
         hosts=[host.key for host in HOSTS],
         tags=["smoke", "cli", "file-vault", "S03"],
         disabled=False,

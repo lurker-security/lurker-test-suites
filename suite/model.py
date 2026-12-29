@@ -62,6 +62,7 @@ class Suite:
             for name in (
                 "hosts",
                 "matrices",
+                "exclusions",
                 "actions",
                 "behaviors",
                 "cases",
@@ -98,6 +99,9 @@ class Suite:
     def dimension(self, key: str, name: str) -> None:
         if self._names.setdefault(key, name) != name:
             raise ValueError(f"Conflicting labels for dimension {key!r}")
+
+    def invalid(self, key: str, when: Filters, reason: str) -> None:
+        self._add("exclusions", key, when=when, reason=reason, invalid=True)
 
     def matrix(
         self,
