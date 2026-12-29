@@ -9,6 +9,73 @@ from pathlib import Path
 from unittest.mock import patch
 
 from runner import key_management as keys
+from suite.keys import register
+from suite.lifecycle import hosts_for
+from suite.model import Suite
+
+
+class KeyMatrix(unittest.TestCase):
+    def setUp(self):
+        suite = Suite()
+        register(suite)
+        self.definition = suite.definition()
+        (self.matrix,) = self.definition["matrices"]
+
+    def test_requirements_and_inapplicability(self):
+        self.assertEqual(["os", "method", "credential", "key-state"], self.matrix["dimensions"])
+        self.assertEqual(5, len(self.matrix["columns"]))
+        self.assertEqual(10, len(self.matrix["variants"]))
+        for row in self.matrix["variants"]:
+            config, cells = row["config"], row["cells"]
+            self.assertEqual(set(cells), set(self.matrix["columns"]))
+            if config["os"] == "macOS":
+                self.assertEqual(cells["action:key-test"], "not_applicable")
+            if config["method"] == "LUKS2" and config["key-state"] == "Two usable slots":
+                self.assertEqual(cells["action:key-add"], "off")
+                self.assertEqual(cells["action:key-remove"], "required")
+            for column, intent in cells.items():
+                if intent != "required":
+                    continue
+                (rule,) = [
+                    behavior
+                    for behavior in self.definition["behaviors"]
+                    if column == "action:" + behavior["action"]
+                    and config["key-state"] in behavior["when"]["key-state"]
+                ]
+                refusal = config["key-state"] == "All slots occupied" or (
+                    column == "action:key-remove" and config["key-state"] == "One usable slot"
+                )
+                self.assertEqual(rule["expectation"], "refuse" if refusal else "allow")
+
+    def test_disabled_operations_match_host_and_state(self):
+        self.assertEqual(11, len(self.definition["cases"]))
+        for case in self.definition["cases"]:
+            self.assertTrue(case["disabled"])
+            self.assertEqual(case["hosts"], list(hosts_for(case["when"]["os"][0])))
+            (step,) = case["steps"]
+            command = step["task"]["command"]
+            self.assertEqual(step["behaviors"], [f"{command}-verified"])
+            self.assertIn(
+                command,
+                {
+                    "key-generate",
+                    "key-test",
+                    "key-add",
+                    "key-remove",
+                    "key-last",
+                    "key-replace",
+                },
+            )
+            if command != "key-generate":
+                self.assertEqual(case["when"]["method"], ["LUKS2"])
+            matched = [
+                v
+                for v in self.matrix["variants"]
+                if all(v["config"][k] in values for k, values in case["when"].items())
+            ]
+            self.assertTrue(matched)
+            for row in matched:
+                self.assertEqual(row["cells"]["action:" + step["action"]], "required")
 
 
 class Generation(unittest.TestCase):
