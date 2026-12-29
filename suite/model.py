@@ -1,0 +1,256 @@
+"""Small declarations for Lurker's AirStrike definition.
+
+The server is authoritative for validation, planning and execution. This
+builder keeps the public source readable and computes shared dimension domains
+from the actual rows, without expanding a cross product across matrices.
+"""
+
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from copy import deepcopy
+from typing import Any, Literal
+
+type Record = dict[str, Any]
+type Filters = Mapping[str, Sequence[str]]
+type Config = Mapping[str, str]
+type Cells = Mapping[str, Literal["required", "off", "not_applicable"]]
+type Row = tuple[Config, Cells]
+
+
+def marker(text: str) -> dict[str, str]:
+    """Compare an entire stdout line, never a prefix of a different marker."""
+    if not text or any(ch in text for ch in "\r\n\0"):
+        raise ValueError("A marker must contain one nonempty line")
+    literal = re.sub(r"([\\.^$|?*+()\[\]{}])", r"\\\1", text)
+    return {"field": "stdout", "comparison": "matches", "value": rf"(?m)^{literal}\r?$"}
+
+
+def exit_code(code: int = 0) -> dict[str, str]:
+    return {"field": "exit_code", "comparison": "equals", "value": str(code)}
+
+
+def step(
+    key: str,
+    name: str,
+    action: str,
+    behaviors: Sequence[str],
+    command: str,
+    *,
+    timeout_ms: int = 900_000,
+    requires: Sequence[str] = (),
+) -> Record:
+    """Reference a fixed operator command. No executable or arguments travel here."""
+    if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}", command):
+        raise ValueError(f"Expected an AirStrike command key, got {command!r}")
+    return {
+        "key": key,
+        "name": name,
+        "action": action,
+        "behaviors": list(behaviors),
+        "requires": list(requires),
+        "timeout_ms": timeout_ms,
+        "task": {"kind": "command", "command": command},
+    }
+
+
+class Suite:
+    """Accumulate independent named matrices and executable case mappings."""
+
+    def __init__(self) -> None:
+        self._items: dict[str, dict[str, Record]] = {
+            name: {}
+            for name in (
+                "hosts",
+                "matrices",
+                "actions",
+                "behaviors",
+                "cases",
+                "campaigns",
+            )
+        }
+        self._names = {
+            "host": "Host",
+            "os": "OS",
+            "method": "Encryption method",
+            "fs": "FS",
+            "credential": "Credential",
+        }
+
+    def _add(self, section: str, key: str, **fields: Any) -> None:
+        if key in self._items[section]:
+            raise ValueError(f"Duplicate {section} key {key!r}")
+        self._items[section][key] = {"key": key, **fields}
+
+    def host(self, key: str, name: str, platform: str, architecture: str) -> None:
+        self._add(
+            "hosts",
+            key,
+            name=name,
+            binding=key,
+            transport="ssh",
+            platform=platform,
+            architecture=architecture,
+            build=True,
+            test=True,
+            parallelism=1,
+        )
+
+    def dimension(self, key: str, name: str) -> None:
+        if self._names.setdefault(key, name) != name:
+            raise ValueError(f"Conflicting labels for dimension {key!r}")
+
+    def matrix(
+        self,
+        key: str,
+        name: str,
+        description: str,
+        *,
+        dimensions: Sequence[str],
+        columns: Sequence[str],
+        rows: Iterable[Row],
+    ) -> None:
+        if len(set(dimensions)) != len(dimensions) or len(set(columns)) != len(columns):
+            raise ValueError(f"{key}: repeated dimension or column")
+        values: dict[str, dict[str, None]] = {dim: {} for dim in dimensions}
+        variants = []
+        seen: set[tuple[str, ...]] = set()
+        for config, cells in rows:
+            if set(config) != values.keys():
+                raise ValueError(f"{key}: expected {dimensions}, got {list(config)}")
+            if not set(cells).issubset(columns):
+                raise ValueError(
+                    f"{key}: unknown cells {set(cells).difference(columns)}"
+                )
+            if not set(cells.values()).issubset({"required", "off", "not_applicable"}):
+                raise ValueError(f"{key}: invalid cell intent")
+            identity = tuple(config[dim] for dim in dimensions)
+            if identity in seen:
+                raise ValueError(f"{key}: duplicate variant {identity}")
+            seen.add(identity)
+            for dim in dimensions:
+                values[dim][config[dim]] = None
+            variants.append({"config": dict(config), "cells": dict(cells)})
+        if not variants:
+            raise ValueError(f"{key}: declare at least one variant")
+        self._add(
+            "matrices",
+            key,
+            name=name,
+            description=description,
+            dimensions=list(dimensions),
+            values={dim: list(domain) for dim, domain in values.items()},
+            columns=list(columns),
+            variants=variants,
+        )
+
+    def action(
+        self,
+        key: str,
+        name: str,
+        description: str,
+        *,
+        source: str = "",
+        precondition: str = "",
+    ) -> None:
+        self._add(
+            "actions",
+            key,
+            name=name,
+            description=description,
+            source=source,
+            precondition=precondition,
+        )
+
+    def behavior(
+        self,
+        key: str,
+        action: str,
+        name: str,
+        description: str,
+        *,
+        check: Mapping[str, str],
+        source: str = "",
+        expectation: str = "allow",
+        when: Filters | None = None,
+        critical: bool = False,
+    ) -> None:
+        self._add(
+            "behaviors",
+            key,
+            action=action,
+            name=name,
+            description=description,
+            check=dict(check),
+            source=source,
+            expectation=expectation,
+            when=when or {},
+            critical=critical,
+        )
+
+    def case(
+        self,
+        key: str,
+        name: str,
+        description: str,
+        *,
+        steps: Sequence[Record],
+        source: str = "",
+        when: Filters | None = None,
+        hosts: Sequence[str] = (),
+        tags: Sequence[str] = (),
+        disabled: bool = True,
+        exclusive: bool = True,
+    ) -> None:
+        self._add(
+            "cases",
+            key,
+            name=name,
+            description=description,
+            source=source,
+            steps=list(steps),
+            when=when or {},
+            hosts=list(hosts),
+            tags=list(tags),
+            disabled=disabled,
+            exclusive=exclusive,
+        )
+
+    def campaign(
+        self,
+        key: str,
+        name: str,
+        description: str,
+        *,
+        cases: Sequence[str] = (),
+        behaviors: Sequence[str] = (),
+        when: Filters | None = None,
+    ) -> None:
+        self._add(
+            "campaigns",
+            key,
+            name=name,
+            description=description,
+            cases=list(cases),
+            behaviors=list(behaviors),
+            when=when or {},
+            policy="exhaustive",
+        )
+
+    def definition(self) -> dict[str, list[Record]]:
+        """Preserve matrix order and infer shared values in first-use order."""
+        domains: dict[str, dict[str, None]] = {}
+        for matrix in self._items["matrices"].values():
+            for dim, values in matrix["values"].items():
+                domains.setdefault(dim, {}).update(dict.fromkeys(values))
+        result = {
+            section: list(entries.values()) for section, entries in self._items.items()
+        }
+        result["dimensions"] = [
+            {
+                "key": dim,
+                "name": self._names.get(dim, dim.replace("-", " ").title()),
+                "values": list(domain),
+            }
+            for dim, domain in domains.items()
+        ]
+        return deepcopy(result)

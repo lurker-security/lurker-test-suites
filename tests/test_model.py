@@ -1,0 +1,75 @@
+import re
+import unittest
+
+from suite.model import Suite, exit_code, marker, step
+
+
+class DeclarationTest(unittest.TestCase):
+    def test_command_is_a_fixed_reference_and_cases_default_to_disabled(self):
+        with self.assertRaises(ValueError):
+            step("do", "Run", "check", [], "action --args")
+        call = step("do", "Run", "check", ["exit"], "check-runner")
+        self.assertEqual(call["task"], {"kind": "command", "command": "check-runner"})
+        suite = Suite()
+        suite.action("check", "Check", "")
+        suite.behavior("exit", "check", "Exit", "", check=exit_code(0))
+        suite.case("checked", "Checked", "", steps=[call])
+        self.assertTrue(suite.definition()["cases"][0]["disabled"])
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            suite.case("checked", "Checked again", "", steps=[call])
+
+    def test_literal_markers_need_their_own_line(self):
+        expected = re.compile(marker("PASS write [v1.0]")["value"])
+        self.assertRegex("diagnostic\nPASS write [v1.0]\r\nmore", expected)
+        for other in (
+            "FAIL PASS write [v1.0]",
+            "PASS write 1",
+            "PASS write [v1.0] failed",
+        ):
+            self.assertNotRegex(other, expected)
+        with self.assertRaises(ValueError):
+            marker("PASS\nFAIL")
+
+    def test_value_subsets_and_ticks_survive_dimension_sharing(self):
+        suite = Suite()
+        for key, platforms in (
+            ("first", ["Linux", "macOS"]),
+            ("other", ["macOS", "FreeBSD"]),
+        ):
+            suite.matrix(
+                key,
+                key,
+                "",
+                dimensions=["os"],
+                columns=["action:test"],
+                rows=[({"os": os}, {"action:test": "off"}) for os in platforms],
+            )
+        output = suite.definition()
+        self.assertEqual(
+            output["dimensions"][0]["values"], ["Linux", "macOS", "FreeBSD"]
+        )
+        self.assertEqual(output["matrices"][0]["values"], {"os": ["Linux", "macOS"]})
+        self.assertEqual(output["matrices"][1]["values"], {"os": ["macOS", "FreeBSD"]})
+        output["matrices"][0]["variants"][0]["cells"] = {}
+        self.assertEqual(
+            suite.definition()["matrices"][0]["variants"][0]["cells"],
+            {"action:test": "off"},
+        )
+
+    def test_inconsistent_rows_are_rejected(self):
+        valid = ({"os": "Linux"}, {"action:test": "required"})
+        for rows in (
+            [valid, valid],
+            [({}, {})],
+            [({"os": "Linux"}, {"action:missing": "off"})],
+            [({"os": "Linux"}, {"action:test": "pass"})],
+        ):
+            with self.subTest(rows=rows), self.assertRaises(ValueError):
+                Suite().matrix(
+                    "one",
+                    "One",
+                    "",
+                    dimensions=["os"],
+                    columns=["action:test"],
+                    rows=rows,
+                )
