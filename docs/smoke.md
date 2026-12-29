@@ -34,7 +34,11 @@ before dispatch. The case never installs packages or changes Host settings.
 
 - `--lurker` overrides the installed CLI path. Use an absolute path to a
   protected administrator-owned executable named `lurker`. The default
-  paths follow the upstream installed package layout.
+  paths follow the upstream installed package layout. A verified,
+  administrator-owned package extract works too. Point `--lurker` at its
+  actual binary, keep the matching `lurker-helper` beside it and preserve
+  the package layout. Use protected parent directories without symlinks.
+  Keep this package separate from the login user's writable scratch space.
 - `--scratch` selects an existing, canonical parent directory. It needs
   at least 640 MiB free for the default case. Defaults are `/var/tmp` and,
   on macOS, `/private/tmp`. Keep paths short on OpenBSD and DragonFly BSD.
@@ -94,6 +98,12 @@ This procedure adapts S03 from Lurker's
 and `storage_cli_frontend.py`. It reduces the workload to a write/read
 session and a second verification session. The upstream suite contains
 the extended append, namespace, native device-chain and package checks.
+
+For the method and filesystem defaults, see `VolumeType::default_create_for`
+in `lurker/crates/lurker-core/src/model.rs` and `CreateFilesystem::for_vault`
+in `lurker/crates/lurker-core/src/api.rs`. On Linux, `linux_workflow.rs`
+selects Btrfs by default and `linux_loop.rs` checks for the matching helper
+beside the executable first.
 
 Run `python -B -m unittest discover -s tests/smoke` to check the runner
 with synthetic mounts, files and terminal prompts. Those tests need no
