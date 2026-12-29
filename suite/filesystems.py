@@ -1,6 +1,6 @@
 """Regular-file filesystem profiles drawn from the installed CLI suite."""
 
-from runner.filesystems import EXPERIMENTAL, WRITABLE, Profile, profiles
+from runner.filesystems import EXPERIMENTAL, REFUSALS, WRITABLE, Profile, profiles
 
 from .lifecycle import STAGES, hosts_for
 from .model import Suite, exit_code, marker, step
@@ -25,6 +25,16 @@ _STAGES = (
     *STAGES[1:],
     ("exit", "Exit", "The runner completes without interruption or cleanup failure."),
 )
+_REFUSAL_STAGES = (
+    (
+        "refusal",
+        "Refuse create",
+        "Exit 1 with the exact stable-build diagnostic for this OS and filesystem.",
+    ),
+    ("absent", "No image", "Leave the requested destination absent."),
+    ("cleanup", "Cleanup", "Verify the scratch directory stayed empty and release it."),
+    _STAGES[-1],
+)
 
 
 def _config(p: Profile) -> dict[str, str]:
@@ -35,7 +45,7 @@ def _config(p: Profile) -> dict[str, str]:
         "os": {"Darwin": "macOS", "DragonFly": "DragonFly BSD"}.get(p.system, p.system),
         "method": _METHODS[p.method],
         "fs": fs,
-        "fs-mode": p.mode.title(),
+        "fs-mode": "Creation refusal" if p.mode == "refuse" else p.mode.title(),
     }
 
 
@@ -57,6 +67,7 @@ def _register_matrix(s: Suite, key, name, description, routes, stages, source):
             label,
             evidence,
             check=exit_code() if stage == "exit" else marker(f"PASS {stage}"),
+            expectation="refuse" if stage == "refusal" else "allow",
             source=source,
         )
     columns = [f"behavior:{check}" for check in checks]
@@ -89,7 +100,7 @@ def _register_matrix(s: Suite, key, name, description, routes, stages, source):
 
 
 def register(s: Suite) -> None:
-    s.dimension("fs-mode", "Vault mode")
+    s.dimension("fs-mode", "Route")
     _register_matrix(
         s,
         "fs-writable",
@@ -107,4 +118,13 @@ def register(s: Suite) -> None:
         EXPERIMENTAL,
         _STAGES,
         _REFERENCE + "qualification_scope.py",
+    )
+    _register_matrix(
+        s,
+        "fs-admission",
+        "Filesystem creation refusals",
+        "L08 and O05 · On stable builds, refuse unsupported formats before prompting or publishing an image.",
+        REFUSALS,
+        _REFUSAL_STAGES,
+        "lurker/crates/lurker-core/src/api.rs",
     )

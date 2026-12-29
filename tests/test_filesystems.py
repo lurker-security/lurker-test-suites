@@ -1,11 +1,13 @@
 """Check profile admission and case mapping without running any vault software."""
 
+import tempfile
 import unittest
 from collections import Counter
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from runner import filesystems
+from runner import filesystems, vault_smoke
 from suite.filesystems import register
 from suite.model import Suite
 
@@ -17,6 +19,7 @@ class FilesystemTests(unittest.TestCase):
         definition = suite.definition()
         self.matrices = {m["key"]: m for m in definition["matrices"]}
         self.cases = definition["cases"]
+        self.behaviors = {b["key"]: b for b in definition["behaviors"]}
 
     def test_installed_v01_scope(self):
         rows = [r["config"] for r in self.matrices["fs-writable"]["variants"]]
@@ -92,6 +95,61 @@ class FilesystemTests(unittest.TestCase):
         self.assertEqual(
             filesystems.Profile("FreeBSD", "geli", "btrfs", "native").size_mib, 4096
         )
+
+    def test_creation_refusal_requires_exact_reason_and_no_image(self):
+        self.assertEqual(len(self.matrices["fs-admission"]["variants"]), 64)
+        self.assertEqual(
+            self.behaviors["fs-admission-refusal"]["expectation"], "refuse"
+        )
+        profile = filesystems.Profile("OpenBSD", "veracrypt", "ext4", "refuse")
+        refusal = b"lurker: ext4 is unavailable in stable builds on openbsd.\n"
+        for code, error, image, expected in (
+            (1, refusal, False, 0),
+            (0, refusal, False, 1),
+            (1, b"no permission", False, 1),
+            (1, b"Passphrase: " + refusal, False, 1),
+            (1, refusal, True, 1),
+        ):
+
+            def invoke(argv, *, image=image, code=code, error=error, **kw):
+                self.assertEqual(
+                    argv[1:6],
+                    ["create", "--method", "veracrypt", "--filesystem", "ext4"],
+                )
+                self.assertNotIn("--force", argv)
+                self.assertEqual(Path(argv[-1]), kw["cwd"] / "new.img")
+                if image:
+                    Path(argv[-1]).touch()
+                return SimpleNamespace(returncode=code, stdout=b"", stderr=error)
+
+            with (
+                self.subTest(code=code, error=error, image=image),
+                tempfile.TemporaryDirectory() as temp,
+                patch("os.uname", return_value=SimpleNamespace(sysname=profile.system)),
+                patch("os.getuid", return_value=123),
+                patch("os.geteuid", return_value=123),
+                patch("subprocess.run", side_effect=invoke) as command,
+                patch.object(vault_smoke, "marker") as marker,
+                patch.object(vault_smoke, "scratch_root", return_value=Path(temp)),
+                patch.object(vault_smoke, "program", return_value="/test/lurker"),
+            ):
+                args = SimpleNamespace(scratch=temp, lurker=None)
+                self.assertEqual(
+                    filesystems.execute(args, profile, vault_smoke), expected
+                )
+                command.assert_called_once()
+                if image:
+                    self.assertEqual(len(list(Path(temp).glob("*/new.img"))), 1)
+                    self.assertTrue(
+                        any(c.args[0] == "RETAINED" for c in marker.call_args_list)
+                    )
+                else:
+                    self.assertEqual(list(Path(temp).iterdir()), [])
+                if not expected:
+                    self.assertEqual(
+                        [c.args for c in marker.call_args_list],
+                        [("PASS", "refusal"), ("PASS", "absent"), ("PASS", "cleanup")],
+                    )
 
     def test_experiments_require_opt_in_and_never_write_apfs(self):
         experiments = set(filesystems.profiles(filesystems.EXPERIMENTAL))

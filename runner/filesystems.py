@@ -2,7 +2,9 @@
 
 import argparse
 import os
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
@@ -34,6 +36,19 @@ EXPERIMENTAL = (
     ("Darwin", "veracrypt", "native", "ufs2"),
 )
 
+# A stable build must refuse to create even the formats for which separate
+# development writers or read-only imports may exist.
+REFUSALS = (
+    ("Linux", "luks2 veracrypt", "refuse", "apfs hammer2 ufs1 ufs2"),
+    ("FreeBSD", "geli veracrypt", "refuse", "hammer2"),
+    ("FreeBSD", "veracrypt", "refuse", "apfs"),
+    ("OpenBSD", "veracrypt", "refuse", "apfs xfs ext4"),
+    ("NetBSD", "cgd", "refuse", "ext4"),
+    ("DragonFly", "luks1 veracrypt", "refuse", "ext4 ntfs exfat"),
+    ("Darwin", "apple veracrypt", "refuse", "ext4"),
+    ("Darwin", "veracrypt", "refuse", "ufs2"),
+)
+
 
 class Profile(NamedTuple):
     system: str
@@ -61,10 +76,79 @@ def profiles(routes):
                 yield Profile(system, method, filesystem, mode)
 
 
+def check_refusal(args, p, smoke):
+    """L08/O05. Reject before asking for authority, a secret or a file."""
+    scratch = args.scratch or ("/private/tmp" if p.system == "Darwin" else "/var/tmp")
+    platform = "macos" if p.system == "Darwin" else p.system.lower()
+    reason = f"lurker: {p.filesystem} is unavailable in stable builds on {platform}."
+    root = None
+    stage = "preflight"
+    success = False
+    try:
+        smoke.require(os.getuid() == os.geteuid() != 0, "login-user-required")
+        binary = smoke.program(args.lurker or smoke.PROFILES[p.system][1])
+        smoke.require(Path(binary).name == "lurker", "unexpected-program")
+        root = Path(
+            tempfile.mkdtemp(prefix="as-policy-", dir=smoke.scratch_root(scratch))
+        )
+        target = root / "new.img"
+        smoke.require(not os.path.lexists(target), "source-exists")
+        stage = "refusal"
+        completed = subprocess.run(
+            [
+                binary,
+                "create",
+                "--method",
+                p.method,
+                "--filesystem",
+                p.filesystem,
+                "--size=512MiB",
+                "--color=never",
+                str(target),
+            ],
+            env={
+                "LC_ALL": "C",
+                "HOME": str(root),
+                "TMPDIR": str(root),
+                "PATH": "/usr/bin:/bin",
+            },
+            cwd=root,
+            stdin=subprocess.DEVNULL,
+            start_new_session=True,
+            capture_output=True,
+            check=False,
+            timeout=30,
+        )
+        smoke.require(completed.returncode == 1, "unexpected-exit")
+        smoke.require(
+            not completed.stdout and completed.stderr.splitlines() == [reason.encode()],
+            "wrong-refusal",
+        )
+        smoke.marker("PASS", stage)
+        stage = "absent"
+        smoke.require(not os.path.lexists(target), "image-created")
+        smoke.marker("PASS", stage)
+        success = True
+    except (OSError, smoke.Failure, subprocess.TimeoutExpired) as exc:
+        smoke.marker("FAIL", stage, smoke.reason(exc))
+    finally:
+        if root is not None:
+            try:
+                root.rmdir()  # Never recurse into an unexpected object.
+                smoke.marker("PASS", "cleanup")
+            except OSError:
+                smoke.marker("FAIL", "cleanup", "retained-fixture")
+                smoke.marker("RETAINED", root.name)
+                success = False
+    return 0 if success else 1
+
+
 def execute(args, profile, smoke):
     if profile.system != os.uname().sysname:
         print("FAIL preflight wrong-platform")
         return 1
+    if profile in profiles(REFUSALS):
+        return check_refusal(args, profile, smoke)
     if profile not in profiles(WRITABLE) and (
         profile not in profiles(EXPERIMENTAL) or not args.allow_experimental
     ):
@@ -80,7 +164,7 @@ def execute(args, profile, smoke):
 
 
 def main():
-    choices = {p.key: p for p in profiles(WRITABLE + EXPERIMENTAL)}
+    choices = {p.key: p for p in profiles(WRITABLE + EXPERIMENTAL + REFUSALS)}
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("profile", choices=choices)
     parser.add_argument("--scratch", help="Existing private fixture parent")
