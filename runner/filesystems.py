@@ -23,6 +23,17 @@ WRITABLE = (
     ("Darwin", "veracrypt", "native", _APPLE + " btrfs xfs"),
 )
 
+# Development builds only. Never enable a driver on the test host. In
+# particular, APFS imports on Linux and the BSDs have no writable route.
+EXPERIMENTAL = (
+    ("Linux", "luks2 veracrypt", "privileged", "hammer2 ufs1 ufs2"),
+    ("FreeBSD", "geli veracrypt", "native", "hammer2"),
+    ("NetBSD", "cgd", "native", "ext4"),
+    ("DragonFly", "luks1 veracrypt", "native", "ext4 ntfs exfat"),
+    ("Darwin", "apple veracrypt", "native", "ext4"),
+    ("Darwin", "veracrypt", "native", "ufs2"),
+)
+
 
 class Profile(NamedTuple):
     system: str
@@ -54,6 +65,11 @@ def execute(args, profile, smoke):
     if profile.system != os.uname().sysname:
         print("FAIL preflight wrong-platform")
         return 1
+    if profile not in profiles(WRITABLE) and (
+        profile not in profiles(EXPERIMENTAL) or not args.allow_experimental
+    ):
+        print("FAIL preflight experimental-profile-disabled")
+        return 1
     return smoke.run(
         args,
         method=profile.method,
@@ -64,11 +80,16 @@ def execute(args, profile, smoke):
 
 
 def main():
-    choices = {p.key: p for p in profiles(WRITABLE)}
+    choices = {p.key: p for p in profiles(WRITABLE + EXPERIMENTAL)}
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("profile", choices=choices)
     parser.add_argument("--scratch", help="Existing private fixture parent")
     parser.add_argument("--lurker", help="Absolute path to the installed CLI")
+    parser.add_argument(
+        "--allow-experimental",
+        action="store_true",
+        help="Opt in to disposable development-build write profiles",
+    )
     args = parser.parse_args()
     # Support python -I -S on an operator-staged copy of these two files.
     sys.path.insert(0, str(Path(__file__).resolve().parent))

@@ -92,3 +92,37 @@ class FilesystemTests(unittest.TestCase):
         self.assertEqual(
             filesystems.Profile("FreeBSD", "geli", "btrfs", "native").size_mib, 4096
         )
+
+    def test_experiments_require_opt_in_and_never_write_apfs(self):
+        experiments = set(filesystems.profiles(filesystems.EXPERIMENTAL))
+        self.assertFalse(
+            experiments.intersection(filesystems.profiles(filesystems.WRITABLE))
+        )
+        self.assertEqual(len(self.matrices["fs-experimental"]["variants"]), 48)
+        smoke = Mock()
+        args = SimpleNamespace(allow_experimental=False)
+        for p in experiments:
+            self.assertNotEqual(p.filesystem, "apfs")
+            with (
+                patch("os.uname", return_value=SimpleNamespace(sysname=p.system)),
+                patch("builtins.print"),
+            ):
+                self.assertEqual(filesystems.execute(args, p, smoke), 1)
+        smoke.run.assert_not_called()
+        args.allow_experimental = True
+        with (
+            patch("os.uname", return_value=SimpleNamespace(sysname="Linux")),
+            patch("builtins.print"),
+        ):
+            apfs = filesystems.Profile("Linux", "luks2", "apfs", "privileged")
+            self.assertEqual(filesystems.execute(args, apfs, smoke), 1)
+            smoke.run.assert_not_called()
+            hammer = filesystems.Profile("Linux", "luks2", "hammer2", "privileged")
+            filesystems.execute(args, hammer, smoke)
+            smoke.run.assert_called_once_with(
+                args,
+                method="luks2",
+                filesystem="hammer2",
+                size_mib=512,
+                mode="privileged",
+            )

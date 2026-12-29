@@ -1,6 +1,6 @@
 """Regular-file filesystem profiles drawn from the installed CLI suite."""
 
-from runner.filesystems import WRITABLE, Profile, profiles
+from runner.filesystems import EXPERIMENTAL, WRITABLE, Profile, profiles
 
 from .lifecycle import STAGES, hosts_for
 from .model import Suite, exit_code, marker, step
@@ -98,4 +98,13 @@ def register(s: Suite) -> None:
         WRITABLE,
         _STAGES,
         _REFERENCE + "experimental_filesystems.py",
+    )
+    _register_matrix(
+        s,
+        "fs-experimental",
+        "Experimental filesystem writes",
+        "V01 · Development builds only. Require an opted-in driver and verify persistence in a disposable file.",
+        EXPERIMENTAL,
+        _STAGES,
+        _REFERENCE + "qualification_scope.py",
     )
