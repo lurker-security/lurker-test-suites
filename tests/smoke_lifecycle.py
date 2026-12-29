@@ -15,13 +15,14 @@ import vault_smoke as smoke
 
 
 class FakeCli:
-    def __init__(self, system, fault=""):
+    def __init__(self, system, fault="", profile=None):
         self.system = system
         self.fault = fault
         self.calls = []
         self.active = False
         self.saved = None
         self.prompt_reply = None
+        self.profile = profile or {}
 
     def __call__(self, argv, env, prompts, password, timeout):
         method, binary, sudo = smoke.PROFILES[self.system]
@@ -55,20 +56,30 @@ class FakeCli:
             )
             assert len(password) == 43
             key = password
+        explicit = []
+        if self.profile:
+            explicit = ["--method", self.profile["method"]]
+            if self.profile.get("mode"):
+                explicit += ["--mode", self.profile["mode"]]
         if action == "create":
             self.prompt_reply = key
-            assert options[1:] == ["--size=512MiB"]
-            image = Path(options[0])
+            size = self.profile.get("size_mib", 512)
+            assert options[-1] == f"--size={size}MiB"
+            if explicit:
+                explicit += ["--filesystem", self.profile["filesystem"]]
+            assert options[:-2] == explicit
+            image = Path(options[-2])
             assert not image.exists() and image.parent == Path(env["HOME"])
             with image.open("xb") as stream:
-                stream.truncate(512 * 1024**2)
+                stream.truncate(size * 1024**2)
             if self.system == "NetBSD":
                 image.with_suffix(".img.cgdparams").write_bytes(b"params")
             return
 
         assert action == "open" and self.prompt_reply == key and not self.active
         assert options[:-2] == (
-            ["--method", method] if self.saved is None or method == "cgd" else []
+            explicit
+            or (["--method", method] if self.saved is None or method == "cgd" else [])
         )
         assert Path(options[-2]).is_file()
         leaf = Path(options[-1])
@@ -80,8 +91,8 @@ class FakeCli:
 
 
 class Lifecycle(unittest.TestCase):
-    def scenario(self, system="Linux", fault=""):
-        fake = FakeCli(system, fault)
+    def scenario(self, system="Linux", fault="", **profile):
+        fake = FakeCli(system, fault, profile)
         out = io.StringIO()
         with tempfile.TemporaryDirectory() as scratch:
             args = SimpleNamespace(scratch=scratch, lurker=None)
@@ -99,7 +110,7 @@ class Lifecycle(unittest.TestCase):
                     ),
                     contextlib.redirect_stdout(out),
                 ):
-                    code = smoke.run(args)
+                    code = smoke.run(args, **profile)
                 retained = [p.name for p in Path(scratch).iterdir()]
             finally:
                 os.umask(old_mask)
@@ -125,6 +136,40 @@ class Lifecycle(unittest.TestCase):
                 self.assertEqual(
                     fake.calls, ["create", "open", "close", "open", "close"]
                 )
+                self.assertFalse(retained)
+
+    def test_explicit_file_profiles_preserve_mode_and_method(self):
+        for platform, profile in (
+            (
+                "Linux",
+                {"method": "luks2", "filesystem": "ext4", "mode": "unprivileged"},
+            ),
+            (
+                "Linux",
+                {"method": "veracrypt", "filesystem": "xfs", "mode": "privileged"},
+            ),
+            ("NetBSD", {"method": "cgd", "filesystem": "hammer2", "size_mib": 1032}),
+        ):
+            with self.subTest(platform=platform, profile=profile):
+                fake, code, lines, retained = self.scenario(platform, **profile)
+                self.assertEqual(code, 0, lines)
+                self.assertEqual(fake.calls.count("open"), 2)
+                self.assertFalse(retained)
+
+    def test_invalid_file_profiles_do_not_allocate_fixtures(self):
+        for profile in (
+            {"method": "apple", "filesystem": "apfs"},
+            {"method": "luks2", "filesystem": "--force"},
+            {"method": "luks2", "filesystem": "ext4", "mode": "--force"},
+            {"method": "luks2", "filesystem": "ext4", "size_mib": -1},
+            {"method": "luks2", "filesystem": "ext4", "size_mib": "512MiB"},
+            {"filesystem": "ext4"},
+        ):
+            with self.subTest(profile=profile):
+                fake, code, lines, retained = self.scenario(**profile)
+                self.assertEqual(code, 1)
+                self.assertTrue(lines[0].startswith("FAIL preflight "))
+                self.assertFalse(fake.calls)
                 self.assertFalse(retained)
 
     def test_persistence_failure_does_not_mask_cleanup(self):

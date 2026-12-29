@@ -157,7 +157,7 @@ def private_command(argv, env, prompts, password, timeout):
                 time.sleep(0.05)
 
 
-def scratch_root(value):
+def scratch_root(value, size_mib=512):
     root = Path(value)
     require(
         root.anchor == "/"
@@ -174,7 +174,7 @@ def scratch_root(value):
             and (not (info.st_mode & 0o002) or info.st_mode & stat.S_ISVTX),
             "untrusted-scratch",
         )
-    require(shutil.disk_usage(root).free >= 640 * 1024**2, "scratch-space")
+    require(shutil.disk_usage(root).free >= (size_mib + 128) * 1024**2, "scratch-space")
     return root
 
 
@@ -200,16 +200,62 @@ def mounted(path):
     return os.path.ismount(path)
 
 
+def profile_options(system, method, filesystem, size_mib, mode):
+    """Only file formats and modes. No arbitrary command arguments or destinations."""
+    methods = {
+        "Linux": {"luks1", "luks2", "veracrypt"},
+        "Darwin": {"apple", "veracrypt"},
+        "FreeBSD": {"geli", "veracrypt"},
+        "DragonFly": {"luks1", "veracrypt"},
+        "OpenBSD": {"softraid", "veracrypt"},
+        "NetBSD": {"cgd"},
+    }
+    filesystems = {
+        "apfs",
+        "btrfs",
+        "exfat",
+        "ext4",
+        "fat32",
+        "hammer2",
+        "ntfs",
+        "ufs1",
+        "ufs2",
+        "xfs",
+        "zfs",
+    }
+    require(type(size_mib) is int and 64 <= size_mib <= 4096, "invalid-size")
+    if method is None:
+        require(filesystem is None and mode is None, "missing-method")
+        return [], []
+    require(method in methods[system] and filesystem in filesystems, "invalid-profile")
+    options = ["--method", method]
+    if mode is not None:
+        require(
+            system == "Linux" and mode in ("privileged", "unprivileged"), "invalid-mode"
+        )
+        options += ["--mode", mode]
+    return [*options, "--filesystem", filesystem], options
+
+
 class Vault:
-    def __init__(self, system, args):
+    def __init__(
+        self, system, args, *, method=None, filesystem=None, size_mib=512, mode=None
+    ):
         require(os.getuid() == os.geteuid() != 0, "login-user-required")
         require(system in PROFILES, "unknown-platform")
-        self.method, default_cli, self.sudo = PROFILES[system]
+        default_method, default_cli, self.sudo = PROFILES[system]
+        self.create_options, self.open_options = profile_options(
+            system, method, filesystem, size_mib, mode
+        )
+        self.method = method or default_method
+        self.system = system
+        self.size_mib = size_mib
         self.cli = args.lurker or default_cli
         require(Path(self.cli).name == "lurker", "unexpected-program")
         self.command()  # Check executable paths before allocating any files.
         scratch = scratch_root(
-            args.scratch or ("/private/tmp" if system == "Darwin" else "/var/tmp")
+            args.scratch or ("/private/tmp" if system == "Darwin" else "/var/tmp"),
+            size_mib,
         )
         self.root = Path(tempfile.mkdtemp(prefix="as-vault-", dir=str(scratch)))
         self.original = identity(self.root.lstat())
@@ -263,7 +309,7 @@ class Vault:
         self.leaf.mkdir(mode=0o700)
         require(
             len(os.fsencode(self.leaf)) < 80
-            or self.method not in {"softraid", "luks1"},
+            or self.system not in {"OpenBSD", "DragonFly"},
             "mount-path-too-long",
         )
         if self.keyfile:
@@ -271,10 +317,14 @@ class Vault:
                 stream.write(secrets.token_bytes(32))
             self.files[self.keyfile] = private_file(self.keyfile)
         require(not os.path.lexists(self.image), "source-exists")
-        self.invoke("create", self.image, "--size=512MiB")
+        self.invoke(
+            "create", *self.create_options, self.image, f"--size={self.size_mib}MiB"
+        )
         self.files[self.image] = private_file(self.image)
         if self.method != "apple":
-            require(self.image.lstat().st_size == 512 * 1024**2, "incorrect-size")
+            require(
+                self.image.lstat().st_size == self.size_mib * 1024**2, "incorrect-size"
+            )
         if self.method == "cgd":
             params = self.image.with_suffix(".img.cgdparams")
             self.files[params] = private_file(params)
@@ -290,7 +340,9 @@ class Vault:
 
     def open(self, *, first):
         self.check_leaf()
-        options = ["--method", self.method] if first or self.method == "cgd" else []
+        options = self.open_options
+        if not options and (first or self.method == "cgd"):
+            options = ["--method", self.method]
         self.state = "opening"
         self.invoke("open", *options, self.image, self.leaf)
         require(mounted(self.leaf), "no-mount")
@@ -365,7 +417,7 @@ def reason(exc):
     return "runner-error"
 
 
-def run(args):
+def run(args, *, method=None, filesystem=None, size_mib=512, mode=None):
     interrupted = False
 
     def cancel(_signum, _frame):
@@ -379,7 +431,14 @@ def run(args):
     stage = "preflight"
     success = False
     try:
-        vault = Vault(os.uname().sysname, args)
+        vault = Vault(
+            os.uname().sysname,
+            args,
+            method=method,
+            filesystem=filesystem,
+            size_mib=size_mib,
+            mode=mode,
+        )
         sample = secrets.token_bytes(8192)
         for stage, operation in (
             ("create", vault.create),
