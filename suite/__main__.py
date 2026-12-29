@@ -12,8 +12,9 @@ def build(*, smoke_only: bool = False) -> dict[str, list[Record]]:
     suite = Suite()
     lifecycle.register(suite)
     if not smoke_only:
-        from . import devices, filesystems, frontends
+        from . import devices, filesystems, frontends, keys
 
+        keys.register(suite)
         filesystems.register(suite)
         frontends.register(suite)
         devices.register(suite)

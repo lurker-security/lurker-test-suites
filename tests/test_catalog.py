@@ -39,7 +39,7 @@ class CatalogTest(unittest.TestCase):
                 self.assertIn(item, full[section])
         self.assertEqual([m["key"] for m in smoke["matrices"]], ["vault-lifecycle"])
         self.assertTrue(
-            {"device-vault", "cli-interface", "fs-writable"}.issubset(
+            {"device-vault", "cli-interface", "fs-writable", "key-management"}.issubset(
                 m["key"] for m in full["matrices"]
             )
         )
