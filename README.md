@@ -8,10 +8,10 @@ and reports each stage separately.
 | Spec Matrix | Scope | Initial state |
 | --- | --- | --- |
 | [Vault Lifecycle](docs/smoke.md) | Six Linux distributions, four BSDs and macOS. One fresh file vault per Host | **Enabled** |
-| [Vault Key Management](suite/keys.py) | Generate, add, verify, replace and remove credentials. Check refusal to remove the last usable key | Disabled |
+| [Vault Key Management](docs/keys.md) | Generate, add, verify, replace and remove credentials. Check refusal to remove the last usable key | Disabled |
 | [Filesystems](suite/filesystems.py) | Regular-file profiles and experimental combinations with distinct prerequisites | Disabled |
-| [Command line](suite/frontends.py) | Command catalog, argument checks and a file round trip | Disabled |
-| [Native desktop](suite/frontends.py) | Slint forms, credential handling, themes and file operations | Disabled |
+| [Command line](docs/frontends.md) | Command catalog, argument checks and a file round trip | Disabled |
+| [Native desktop](docs/frontends.md) | Launcher resources, Slint forms, credentials, themes and file operations | Disabled |
 | [Physical drives](docs/devices.md) | Inactive fixture requirements and refusal scenarios | Disabled, unticked and unbound |
 
 These declarations draw on the Lurker CLI, native desktop and the original
