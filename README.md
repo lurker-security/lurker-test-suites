@@ -9,7 +9,7 @@ and reports each stage separately.
 | --- | --- | --- |
 | [Vault Lifecycle](docs/smoke.md) | Six Linux distributions, four BSDs and macOS. One fresh file vault per Host | **Enabled** |
 | [Vault Key Management](docs/keys.md) | Generate, add, verify, replace and remove credentials. Check refusal to remove the last usable key | Disabled |
-| [Filesystems](suite/filesystems.py) | Regular-file profiles and experimental combinations with distinct prerequisites | Disabled |
+| [Filesystems](docs/filesystems.md) | Writable formats, experimental writes, creation refusals and read-only imports | Disabled |
 | [Command line](docs/frontends.md) | Command catalog, argument checks and a file round trip | Disabled |
 | [Native desktop](docs/frontends.md) | Launcher resources, Slint forms, credentials, themes and file operations | Disabled |
 | [Physical drives](docs/devices.md) | Inactive fixture requirements and refusal scenarios | Disabled, unticked and unbound |
@@ -39,6 +39,11 @@ Add `--smoke-only` after `-m suite` for an export limited to the eleven
 file-vault variants. The generator keeps one ordered list of columns per
 matrix. A tick declares a requirement. A case supplies the checks. Some
 ticked cells still need an implementation or a worker grant.
+
+Generating variants in **Vault Lifecycle** preserves the eleven supported
+Host profiles. Each Host has a fixed OS and the smoke command uses that
+platform's default format. To test another format, choose a row in the
+[filesystem matrices](docs/filesystems.md) and review its prerequisites.
 
 ## Connect a dedicated Target
 
