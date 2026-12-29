@@ -38,7 +38,11 @@ class CatalogTest(unittest.TestCase):
             for item in smoke[section]:
                 self.assertIn(item, full[section])
         self.assertEqual([m["key"] for m in smoke["matrices"]], ["vault-lifecycle"])
-        self.assertIn("device-vault", [m["key"] for m in full["matrices"]])
+        self.assertTrue(
+            {"device-vault", "cli-interface", "fs-writable"}.issubset(
+                m["key"] for m in full["matrices"]
+            )
+        )
 
     def test_an_unintentionally_enabled_recipe_aborts_the_export(self):
         def unsafe(suite):
