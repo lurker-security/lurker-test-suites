@@ -120,3 +120,60 @@ def register(s: Suite) -> None:
         "CLI",
         cli,
     )
+
+    desktop = _case(
+        s,
+        "Desktop",
+        "desktop-components",
+        "Exercise native desktop controls",
+        "Drive six named Slint tests in the desktop test binary with a software renderer.",
+        "The matching native lurker-desktop test harness and its build source tree are available.",
+        [
+            (
+                "desktop-views",
+                "Render tabs",
+                "Render all four tabs and check the fields and actions.",
+                "allow",
+            ),
+            (
+                "desktop-methods",
+                "Choose method",
+                "Keep the selection when an unavailable method is clicked.",
+                "allow",
+            ),
+            (
+                "desktop-slots",
+                "Key slots",
+                "The stepper filters invalid input and respects method limits.",
+                "allow",
+            ),
+            (
+                "desktop-credentials",
+                "Credentials",
+                "Switch editors and submit only the active credential.",
+                "allow",
+            ),
+            (
+                "desktop-theme",
+                "Switch theme",
+                "Change the workspace theme and retain the active action.",
+                "allow",
+            ),
+            (
+                "desktop-age",
+                "File round trip",
+                "Encrypt and recover a sample through the file form and clear the secret drafts.",
+                "allow",
+            ),
+        ],
+        tags=["desktop", "slint", "source"],
+        timeout_ms=1_140_000,
+    )
+    _matrix(
+        s,
+        "desktop-interface",
+        "Native desktop",
+        "Exercise Lurker's own Slint component tests on each native platform.",
+        "Desktop",
+        desktop,
+    )

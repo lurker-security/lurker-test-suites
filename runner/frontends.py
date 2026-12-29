@@ -163,7 +163,56 @@ def cli_age(binary):
     print("PASS cli-age")
 
 
-PROBES = {"cli-contract": cli_contract, "cli-age": cli_age}
+# These are display-free Slint tests in lurker-desktop/src/main.rs. They drive
+# real components via the software renderer. No product CLI emulates the UI.
+COMPONENTS = {
+    "desktop-views": "main_window_renders_all_views_with_software_renderer",
+    "desktop-methods": "method_buttons_and_unified_pages_follow_the_catalog",
+    "desktop-slots": "key_slot_stepper_filters_input_and_stops_at_method_limits",
+    "desktop-credentials": "credential_selectors_keep_drafts_and_submit_only_the_visible_choice",
+    "desktop-theme": "theme_button_changes_only_the_workspace_on_all_tabs",
+    "desktop-age": "desktop_file_round_trip_uses_only_the_active_credential",
+}
+
+
+def desktop_components(binary):
+    failed = []
+    for key, name in COMPONENTS.items():
+        selector = f"tests::{name}"
+        code, out, _ = invoke(
+            binary,
+            [
+                "--exact",
+                selector,
+                "--format=pretty",
+                "--test-threads=1",
+                "--color=never",
+            ],
+            timeout=180,
+        )
+        # Libtest also exits zero for a renamed, filtered or ignored test.
+        lines = [line for line in out.splitlines() if line]
+        if (
+            code == 0
+            and len(lines) == 3
+            and lines[0] == "running 1 test"
+            and lines[1] == f"test {selector} ... ok"
+            and lines[2].startswith(
+                "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured;"
+            )
+        ):
+            print(f"PASS {key}", flush=True)
+        else:
+            failed.append(key)
+            print(f"FAIL {key} expected-single-passing-test", flush=True)
+    check(not failed, "component-errors")
+
+
+PROBES = {
+    "cli-contract": cli_contract,
+    "cli-age": cli_age,
+    "desktop-components": desktop_components,
+}
 
 
 def main():

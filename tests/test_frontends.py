@@ -144,3 +144,56 @@ class CliProbes(unittest.TestCase):
                 call.return_value = (0, json.dumps([row | changes]), "")
                 with self.assertRaises(runner.Failure):
                     runner.cli_age(None)
+
+
+class DesktopComponents(unittest.TestCase):
+    @staticmethod
+    def receipt(selected):
+        return (
+            f"\nrunning 1 test\ntest {selected} ... ok\n\n"
+            "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; "
+            "77 filtered out; finished in 0.02s\n\n"
+        )
+
+    def test_every_checked_behavior_runs_its_native_test_exactly_once(self):
+        suite = Suite()
+        frontends.register(suite)
+        definition = suite.definition()
+        case = next(c for c in definition["cases"] if c["key"] == "desktop-components")
+        self.assertTrue(case["disabled"])
+        self.assertEqual(case["when"], {"frontend": ["Desktop"]})
+        selectors = []
+
+        def run(_binary, args, **_):
+            self.assertEqual(args[0], "--exact")
+            selectors.append(args[1])
+            return 0, self.receipt(args[1]), ""
+
+        with patch.object(runner, "invoke", run):
+            results = observe(runner.desktop_components, None)
+        self.assertEqual(
+            selectors, [f"tests::{name}" for name in runner.COMPONENTS.values()]
+        )
+        self.assertEqual(
+            results, [f"PASS {key}" for key in case["steps"][0]["behaviors"]]
+        )
+
+    def test_renamed_or_skipped_test_is_a_failure_without_leaking_output(self):
+        for raw in (
+            "running 0 tests\ntest result: ok. 0 passed",
+            self.receipt("tests::other"),
+            self.receipt("tests::example").replace("... ok", "... ignored"),
+            self.receipt("tests::example").replace("1 passed", "0 passed"),
+        ):
+            stream = io.StringIO()
+            with (
+                self.subTest(raw=raw),
+                contextlib.redirect_stdout(stream),
+                patch.object(runner, "COMPONENTS", {"desktop-views": "example"}),
+                patch.object(runner, "invoke", return_value=(0, raw, "private")),
+                self.assertRaises(runner.Failure),
+            ):
+                runner.desktop_components(None)
+            self.assertEqual(
+                stream.getvalue(), "FAIL desktop-views expected-single-passing-test\n"
+            )
