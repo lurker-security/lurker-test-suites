@@ -3,6 +3,7 @@
 import base64
 import contextlib
 import io
+import signal
 import subprocess
 import unittest
 from pathlib import Path
@@ -105,6 +106,8 @@ class Generation(unittest.TestCase):
             self.assertEqual(argv[1], "generatePassphrase")
             if bad == "timeout":
                 raise subprocess.TimeoutExpired(argv, 120, output=b"PRIVATE")
+            if bad == "cancel":
+                signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
             value = base64.urlsafe_b64encode(b"A" * 32).rstrip(b"=")
             if "--length=1" in argv:
                 value = b"1"
@@ -130,6 +133,14 @@ class Generation(unittest.TestCase):
 
     def test_private_generation(self):
         self.assertEqual(self.exercise(), (0, "PASS generate\n"))
+
+    def test_cancellation_discards_private_fixture_and_restores_handlers(self):
+        before = {
+            sig: signal.getsignal(sig) for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
+        }
+        self.assertEqual(self.exercise("cancel"), (1, "FAIL generate cancelled\n"))
+        for sig, handler in before.items():
+            self.assertEqual(signal.getsignal(sig), handler)
 
     def test_failure_never_exposes_cli_output(self):
         for bad in ("overwrite", "mode", "other", "mixed", "timeout"):

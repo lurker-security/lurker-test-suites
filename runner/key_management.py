@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import signal
 import stat
 import string
 import subprocess
@@ -282,9 +283,21 @@ def main(argv):
         print("FAIL invalid-operation")
         return 2
     action = argv[0]
+    previous = {}
+    cancelled = False
+
+    def cancel(_signum, _frame):
+        # Unwind the private fixture once, even if the worker escalates a cancellation.
+        nonlocal cancelled
+        if not cancelled:
+            cancelled = True
+            raise Failure("cancelled")
+
     try:
         require(login_user(), "login-user-required")
         cli = installed("lurker")
+        for sig in (signal.SIGINT, signal.SIGHUP, signal.SIGTERM):
+            previous[sig] = signal.signal(sig, cancel)
         with tempfile.TemporaryDirectory(prefix="lurker-keys-", dir="/tmp") as work:
             if action == "generate":
                 generate(Path(work), cli)
@@ -296,6 +309,9 @@ def main(argv):
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
         print("FAIL", action, "private-operation-error")
         return 1
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler if handler is not None else signal.SIG_DFL)
     print("PASS", action)
     return 0
 
