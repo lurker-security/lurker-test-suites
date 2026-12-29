@@ -75,7 +75,9 @@ def keyfile(path):
             "keyfile-properties",
         )
         data = os.read(fd, 33)
-        require(len(data) == 32 and os.path.samestat(info, path.lstat()), "keyfile-read")
+        require(
+            len(data) == 32 and os.path.samestat(info, path.lstat()), "keyfile-read"
+        )
         return (info.st_dev, info.st_ino, info.st_mtime_ns, data)
     finally:
         os.close(fd)
@@ -90,7 +92,8 @@ def generate(root, cli):
     result = run(root, cli, "generateKeyFile", path)
     require(
         result.returncode == 1
-        and b"lurker: Key file destination already exists." in result.stderr.splitlines(),
+        and b"lurker: Key file destination already exists."
+        in result.stderr.splitlines(),
         "existing-keyfile-refusal",
     )
     require(
@@ -100,7 +103,10 @@ def generate(root, cli):
 
     def passphrase(*options):
         result = run(root, cli, "generatePassphrase", *options)
-        require(result.returncode == 0 and result.stdout.endswith(b"\n"), "generate-passphrase")
+        require(
+            result.returncode == 0 and result.stdout.endswith(b"\n"),
+            "generate-passphrase",
+        )
         return result.stdout[:-1]
 
     encoded = passphrase()
@@ -111,7 +117,8 @@ def generate(root, cli):
         "passphrase-encoding",
     )
     require(
-        re.fullmatch(rb"[0-9]", passphrase("--length=1", "--numbers")), "passphrase-minimum"
+        re.fullmatch(rb"[0-9]", passphrase("--length=1", "--numbers")),
+        "passphrase-minimum",
     )
     require(
         re.fullmatch(rb"[A-Za-z0-9_-]{4096}", passphrase("--length", "4096")),
@@ -187,7 +194,13 @@ def keyslots(root, cli, action):
 
     def authenticate(credential, slot):
         observe(
-            native, "open", "--test-passphrase", "--key-slot", slot, "--key-file", credential
+            native,
+            "open",
+            "--test-passphrase",
+            "--key-slot",
+            slot,
+            "--key-file",
+            credential,
         )
 
     def snapshot(offset):
@@ -200,7 +213,9 @@ def keyslots(root, cli, action):
         return digest.digest()
 
     def layout(expected):
-        metadata = json.loads(observe(native, "luksDump", "--dump-json-metadata").stdout)
+        metadata = json.loads(
+            observe(native, "luksDump", "--dump-json-metadata").stdout
+        )
         require(set(metadata["keyslots"]) == expected, "unexpected-keyslots")
         segment = metadata["segments"]["0"]
         return int(segment["offset"]), segment["encryption"], segment["sector_size"]
@@ -249,13 +264,21 @@ def keyslots(root, cli, action):
         require(before == snapshot(0), "test-mutated-image")
     elif action == "add":
         product(
-            "addKey", "--new-key-slot", "1", "--key-file", original, "--new-key-file", other
+            "addKey",
+            "--new-key-slot",
+            "1",
+            "--key-file",
+            original,
+            "--new-key-file",
+            other,
         )
         authenticate(original, "0")
         authenticate(other, "1")
     elif action == "last":
         before = snapshot(0)
-        result = product("removeKey", "--key-slot", "0", "--key-file", original, expected=1)
+        result = product(
+            "removeKey", "--key-slot", "0", "--key-file", original, expected=1
+        )
         require(
             b"Refusing to remove the last usable LUKS keyslot." in result.stderr,
             "last-slot-diagnostic",
@@ -265,7 +288,13 @@ def keyslots(root, cli, action):
     elif action in ("replace", "remove"):
         if action == "replace":
             product(
-                "changeKey", "--key-slot", "0", "--key-file", original, "--new-key-file", other
+                "changeKey",
+                "--key-slot",
+                "0",
+                "--key-file",
+                original,
+                "--new-key-file",
+                other,
             )
         else:
             product("removeKey", "--key-slot", "0", "--key-file", other)

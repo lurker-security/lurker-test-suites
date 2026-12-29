@@ -10,7 +10,10 @@ _TWO = "Two usable slots"
 _FULL = "All slots occupied"
 _SINGLE = "Single credential"
 _ACTIONS = {
-    "generate": ("Create Key", "Generate an independent passphrase or private keyfile."),
+    "generate": (
+        "Create Key",
+        "Generate an independent passphrase or private keyfile.",
+    ),
     "add": ("Add Key", "Enroll a second credential with addKey."),
     "test": ("Test Key", "Authenticate with testKey without opening a session."),
     "replace": ("Replace Key", "Use changeKey to replace a credential."),
@@ -29,11 +32,23 @@ def _variants():
         ("Linux", "VeraCrypt", "Passphrase", _SINGLE, common, common),
         ("FreeBSD", "GELI", "Keyfile", _ONE, _ACTIONS, _ACTIONS),
         ("NetBSD", "CGD", "Passphrase", _SINGLE, common - {"test"}, common),
-        ("OpenBSD", "softraid CRYPTO", "Passphrase", _SINGLE, common - {"test"}, common),
+        (
+            "OpenBSD",
+            "softraid CRYPTO",
+            "Passphrase",
+            _SINGLE,
+            common - {"test"},
+            common,
+        ),
         ("DragonFly BSD", "LUKS1", "Keyfile", _SINGLE, {"generate"}, {"generate"}),
         ("macOS", "Apple", "Passphrase", _SINGLE, common - {"test"}, common),
     ):
-        config = {"os": os, "method": method, "credential": credential, "key-state": state}
+        config = {
+            "os": os,
+            "method": method,
+            "credential": credential,
+            "key-state": state,
+        }
         cells = {}
         for op in _ACTIONS:
             intent = "required" if op in selected else "off"
@@ -154,7 +169,9 @@ def register(s: Suite) -> None:
             f"key-{op}",
             name,
             "Use a new regular-file image and check its payload bytes after the operation.",
-            steps=[step(op, name, f"key-{action}", [f"key-{op}-verified"], f"key-{op}")],
+            steps=[
+                step(op, name, f"key-{action}", [f"key-{op}-verified"], f"key-{op}")
+            ],
             source=_SOURCE,
             hosts=hosts_for("Linux"),
             when={

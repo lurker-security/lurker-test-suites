@@ -24,7 +24,9 @@ class KeyMatrix(unittest.TestCase):
         (self.matrix,) = self.definition["matrices"]
 
     def test_requirements_and_inapplicability(self):
-        self.assertEqual(["os", "method", "credential", "key-state"], self.matrix["dimensions"])
+        self.assertEqual(
+            ["os", "method", "credential", "key-state"], self.matrix["dimensions"]
+        )
         self.assertEqual(5, len(self.matrix["columns"]))
         self.assertEqual(10, len(self.matrix["variants"]))
         for row in self.matrix["variants"]:
@@ -32,7 +34,10 @@ class KeyMatrix(unittest.TestCase):
             self.assertEqual(set(cells), set(self.matrix["columns"]))
             if config["os"] == "macOS":
                 self.assertEqual(cells["action:key-test"], "not_applicable")
-            if config["method"] == "LUKS2" and config["key-state"] == "Two usable slots":
+            if (
+                config["method"] == "LUKS2"
+                and config["key-state"] == "Two usable slots"
+            ):
                 self.assertEqual(cells["action:key-add"], "off")
                 self.assertEqual(cells["action:key-remove"], "required")
             for column, intent in cells.items():
@@ -45,7 +50,8 @@ class KeyMatrix(unittest.TestCase):
                     and config["key-state"] in behavior["when"]["key-state"]
                 ]
                 refusal = config["key-state"] == "All slots occupied" or (
-                    column == "action:key-remove" and config["key-state"] == "One usable slot"
+                    column == "action:key-remove"
+                    and config["key-state"] == "One usable slot"
                 )
                 self.assertEqual(rule["expectation"], "refuse" if refusal else "allow")
 
@@ -115,7 +121,9 @@ class Generation(unittest.TestCase):
             elif "4096" in argv:
                 value = b"a" * 4096
             elif "16" in argv:
-                value = b"AAAa! 12PRIVATE0" if bad != "mixed" else b"PRIVATE" * 2 + b"00"
+                value = (
+                    b"AAAa! 12PRIVATE0" if bad != "mixed" else b"PRIVATE" * 2 + b"00"
+                )
             return subprocess.CompletedProcess(argv, 0, value + b"\n", b"PRIVATE")
 
         out = io.StringIO()
@@ -137,7 +145,8 @@ class Generation(unittest.TestCase):
 
     def test_cancellation_discards_private_fixture_and_restores_handlers(self):
         before = {
-            sig: signal.getsignal(sig) for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
+            sig: signal.getsignal(sig)
+            for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
         }
         self.assertEqual(self.exercise("cancel"), (1, "FAIL generate cancelled\n"))
         for sig, handler in before.items():
@@ -213,12 +222,16 @@ class KeySlots(unittest.TestCase):
                 elif verb == "open":
                     self.assertIn("--test-passphrase", args)
                     if "--key-slot" in args:
-                        authorized = slots.get(argument("--key-slot")) == argument("--key-file")
+                        authorized = slots.get(argument("--key-slot")) == argument(
+                            "--key-file"
+                        )
                     else:
                         authorized = argument("--key-file") in slots.values()
                     code = 0 if authorized else 2
                 elif verb == "luksAddKey":
-                    self.assertEqual(slots[argument("--key-slot")], argument("--key-file"))
+                    self.assertEqual(
+                        slots[argument("--key-slot")], argument("--key-file")
+                    )
                     slots[argument("--new-key-slot")] = argument("--new-keyfile")
                 else:
                     self.fail("unrecognized native operation")
@@ -235,7 +248,9 @@ class KeySlots(unittest.TestCase):
                         self.assertEqual(slots["1"], argument("--key-file"))
                         slots.pop(argument("--key-slot"))
                 elif verb == "testKey":
-                    self.assertEqual(slots[argument("--key-slot")], argument("--key-file"))
+                    self.assertEqual(
+                        slots[argument("--key-slot")], argument("--key-file")
+                    )
                     out = b"Credential verified. No mapping created.\n"
                 elif verb in ("changeKey", "addKey"):
                     self.assertEqual(slots["0"], argument("--key-file"))
