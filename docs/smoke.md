@@ -71,6 +71,12 @@ The upstream references are `DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md` and
 The runner emits `PASS <stage>` only after each observation succeeds.
 The case checks each complete line and checks the final exit code.
 
+The ten checks share one worker command. Unticking **Write** removes
+that comparison from the plan. The runner still writes the payload when
+another check, such as **Verify data**, needs the round trip. Keep all
+ten checks selected for the smoke Campaign. To skip a Host, filter the
+launch or untick that entire row. Review the assignments before starting.
+
 | Stage | Observation |
 | --- | --- |
 | `create` | The CLI published a fresh, private file. CGD also published its parameter file |
