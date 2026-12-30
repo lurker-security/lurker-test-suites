@@ -2,6 +2,7 @@ import json
 import subprocess
 import sys
 import unittest
+from itertools import product
 from unittest.mock import patch
 
 from suite import devices
@@ -50,6 +51,23 @@ class CatalogTest(unittest.TestCase):
 
         with patch.object(devices, "register", unsafe), self.assertRaises(ValueError):
             build()
+
+    def test_shared_values_only_generate_supported_tuples_for_each_matrix(self):
+        for matrix in build()["matrices"]:
+            with self.subTest(matrix=matrix["key"]):
+                axes = matrix["dimensions"]
+                generated = []
+                for profile in matrix["profiles"]:
+                    self.assertTrue(profile["name"])
+                    self.assertEqual(set(profile["when"]), set(axes))
+                    generated.extend(product(*(profile["when"][d] for d in axes)))
+                self.assertCountEqual(
+                    generated,
+                    [
+                        tuple(row["config"][d] for d in axes)
+                        for row in matrix["variants"]
+                    ],
+                )
 
     def test_each_executable_check_reaches_a_required_cell(self):
         definition = build()

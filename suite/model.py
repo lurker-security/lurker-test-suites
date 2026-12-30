@@ -17,6 +17,31 @@ type Cells = Mapping[str, Literal["required", "off", "not_applicable"]]
 type Row = tuple[Config, Cells]
 
 
+def _profiles(dimensions: Sequence[str], variants: list[Record]) -> list[Record]:
+    """Keep the supported tuples independent of the editor's current selection."""
+    if not dimensions:
+        return []
+    choices = [{d: [row["config"][d]] for d in dimensions} for row in variants]
+    # First combine Hosts with identical profiles. Merge filesystems only if
+    # every other axis, including the resulting Host list, agrees exactly.
+    for axis in ("host", "fs"):
+        if axis not in dimensions:
+            continue
+        groups = {}
+        for when in choices:
+            key = tuple(tuple(when[d]) for d in dimensions if d != axis)
+            if key in groups:
+                groups[key][axis].extend(when[axis])
+            else:
+                groups[key] = when
+        choices = list(groups.values())
+    profiles = []
+    for when in choices:
+        label = " · ".join(v[0] for d, v in when.items() if d not in ("host", "fs"))
+        profiles.append({"name": label or f"Profile {len(profiles) + 1}", "when": when})
+    return profiles
+
+
 def marker(text: str) -> dict[str, str]:
     """Compare an entire stdout line, never a prefix of a different marker."""
     if not text or any(ch in text for ch in "\r\n\0"):
@@ -57,6 +82,7 @@ class Suite:
     """Accumulate independent named matrices and executable case mappings."""
 
     def __init__(self) -> None:
+        self._domains: dict[str, dict[str, None]] = {}
         self._items: dict[str, dict[str, Record]] = {
             name: {}
             for name in (
@@ -112,9 +138,12 @@ class Suite:
         dimensions: Sequence[str],
         columns: Sequence[str],
         rows: Iterable[Row],
+        use_all: Sequence[str] = (),
     ) -> None:
         if len(set(dimensions)) != len(dimensions) or len(set(columns)) != len(columns):
             raise ValueError(f"{key}: repeated dimension or column")
+        if not set(use_all).issubset(dimensions):
+            raise ValueError(f"{key}: unknown shared dimension")
         values: dict[str, dict[str, None]] = {dim: {} for dim in dimensions}
         variants = []
         seen: set[tuple[str, ...]] = set()
@@ -142,10 +171,17 @@ class Suite:
             name=name,
             description=description,
             dimensions=list(dimensions),
-            values={dim: list(domain) for dim, domain in values.items()},
+            values={
+                dim: list(domain)
+                for dim, domain in values.items()
+                if dim not in use_all
+            },
+            profiles=_profiles(dimensions, variants),
             columns=list(columns),
             variants=variants,
         )
+        for dim, domain in values.items():
+            self._domains.setdefault(dim, {}).update(domain)
 
     def action(
         self,
@@ -242,10 +278,6 @@ class Suite:
 
     def definition(self) -> dict[str, list[Record]]:
         """Preserve matrix order and infer shared values in first-use order."""
-        domains: dict[str, dict[str, None]] = {}
-        for matrix in self._items["matrices"].values():
-            for dim, values in matrix["values"].items():
-                domains.setdefault(dim, {}).update(dict.fromkeys(values))
         result = {
             section: list(entries.values()) for section, entries in self._items.items()
         }
@@ -255,6 +287,6 @@ class Suite:
                 "name": self._names.get(dim, dim.replace("-", " ").title()),
                 "values": list(domain),
             }
-            for dim, domain in domains.items()
+            for dim, domain in self._domains.items()
         ]
         return deepcopy(result)

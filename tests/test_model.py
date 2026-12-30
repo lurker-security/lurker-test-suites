@@ -73,3 +73,38 @@ class DeclarationTest(unittest.TestCase):
                     columns=["action:test"],
                     rows=rows,
                 )
+
+    def test_use_all_keeps_scoped_support_even_when_shared_values_grow(self):
+        suite = Suite()
+        suite.matrix(
+            "write",
+            "Write",
+            "",
+            dimensions=["host", "os", "fs"],
+            columns=[],
+            rows=[
+                ({"host": host, "os": "Linux", "fs": fs}, {})
+                for host, fs in (("a", "ext4"), ("a", "XFS"), ("b", "ext4"))
+            ],
+            use_all=["fs"],
+        )
+        suite.matrix(
+            "read",
+            "Read",
+            "",
+            dimensions=["fs"],
+            columns=[],
+            rows=[({"fs": "APFS"}, {})],
+        )
+        result = suite.definition()
+        write, read = result["matrices"]
+        self.assertNotIn("fs", write["values"])
+        self.assertEqual(read["values"]["fs"], ["APFS"])
+        self.assertEqual(result["dimensions"][2]["values"], ["ext4", "XFS", "APFS"])
+        self.assertEqual(
+            [profile["when"] for profile in write["profiles"]],
+            [
+                {"host": ["a", "b"], "os": ["Linux"], "fs": ["ext4"]},
+                {"host": ["a"], "os": ["Linux"], "fs": ["XFS"]},
+            ],
+        )
