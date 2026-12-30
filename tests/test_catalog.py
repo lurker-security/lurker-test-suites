@@ -26,19 +26,24 @@ class CatalogTest(unittest.TestCase):
                 )
                 self.assertEqual(len(result["hosts"]), 11)
 
-    def test_smoke_is_identical_inside_the_complete_definition(self):
+    def test_default_smoke_checks_are_unchanged_in_the_full_catalog(self):
         smoke, full = build(smoke_only=True), build()
-        for section in (
-            "hosts",
-            "cases",
-            "actions",
-            "behaviors",
-            "campaigns",
-            "matrices",
-        ):
+        for section in ("hosts", "actions", "behaviors", "campaigns"):
             for item in smoke[section]:
                 self.assertIn(item, full[section])
-        self.assertEqual([m["key"] for m in smoke["matrices"]], ["vault-lifecycle"])
+        [defaults] = smoke["matrices"]
+        self.assertEqual(defaults["key"], "vault-lifecycle")
+        matrix = full["matrices"][0]
+        for key in ("key", "dimensions", "columns"):
+            self.assertEqual(defaults[key], matrix[key])
+        self.assertEqual(
+            defaults["variants"],
+            [row for row in matrix["variants"] if "required" in row["cells"].values()],
+        )
+        self.assertEqual(
+            smoke["cases"][0]["steps"][0]["behaviors"],
+            full["cases"][0]["steps"][0]["behaviors"],
+        )
         self.assertTrue(
             {"device-vault", "cli-interface", "fs-writable", "key-management"}.issubset(
                 m["key"] for m in full["matrices"]
@@ -90,7 +95,10 @@ class CatalogTest(unittest.TestCase):
                 self.assertTrue(case["disabled"])
                 continue
             for step in case["steps"]:
-                self.assertEqual(step["task"]["kind"], "command")
+                self.assertEqual(
+                    step["task"]["kind"],
+                    "command_map" if case["key"] == "vault-smoke" else "command",
+                )
                 for key in step["behaviors"]:
                     check = checks[key]
                     action = check["action"]

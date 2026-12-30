@@ -4,15 +4,17 @@ import argparse
 import json
 import sys
 
-from . import lifecycle
+from . import filesystems, lifecycle
 from .model import Record, Suite
 
 
 def build(*, smoke_only: bool = False) -> dict[str, list[Record]]:
     suite = Suite()
-    lifecycle.register(suite)
+    lifecycle.register(
+        suite, formats=None if smoke_only else filesystems.lifecycle_formats()
+    )
     if not smoke_only:
-        from . import devices, filesystems, frontends, keys
+        from . import devices, frontends, keys
 
         keys.register(suite)
         filesystems.register(suite)

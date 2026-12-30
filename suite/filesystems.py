@@ -79,6 +79,20 @@ def _config(p: Profile) -> dict[str, str]:
     }
 
 
+def lifecycle_formats() -> dict[tuple[str, str, str], str]:
+    """Pick one stable write route for each OS, method and filesystem."""
+    commands = {}
+    for profile in profiles(WRITABLE):
+        if profile.mode != ("privileged" if profile.system == "Linux" else "native"):
+            continue
+        config = _config(profile)
+        key = config["os"], config["method"], config["fs"]
+        if key in commands:
+            raise ValueError(f"Ambiguous lifecycle format {key}")
+        commands[key] = profile.key
+    return commands
+
+
 def _register_matrix(s: Suite, key, name, description, routes, stages, source):
     s.action(
         key,
