@@ -99,6 +99,10 @@ class FilesystemTests(unittest.TestCase):
         self.assertEqual(
             filesystems.Profile("FreeBSD", "geli", "btrfs", "native").size_mib, 4096
         )
+        for fs, size in (("btrfs", 2176), ("xfs", 640), ("exfat", 512)):
+            self.assertEqual(
+                filesystems.Profile("Darwin", "veracrypt", fs, "native").size_mib, size
+            )
 
     def test_creation_refusal_requires_exact_reason_and_no_image(self):
         self.assertEqual(len(self.matrices["fs-admission"]["variants"]), 64)

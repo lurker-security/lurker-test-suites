@@ -88,6 +88,9 @@ class Profile(NamedTuple):
             return 1032  # Require at least 1025 MiB inside the CGD disklabel.
         if self.system == "FreeBSD" and self.filesystem == "btrfs":
             return 4096
+        if self.system == "Darwin" and self.method == "veracrypt":
+            # M02 leaves room for the encryption headers and guardian image.
+            return {"btrfs": 2176, "xfs": 640}.get(self.filesystem, 512)
         return 512
 
 
