@@ -7,7 +7,7 @@ and reports each stage separately.
 
 | Spec Matrix | Scope | Initial state |
 | --- | --- | --- |
-| [Vault Lifecycle](docs/smoke.md) | Six Linux distributions, four BSDs and macOS. One fresh file vault per Host | **Enabled** |
+| [Vault Lifecycle](docs/smoke.md) | 132 supported file-vault variants on six Linux distributions, four BSDs and macOS | **11 defaults ticked**, 121 alternatives unticked |
 | [Vault Key Management](docs/keys.md) | Generate, add, verify, replace and remove credentials. Check refusal to remove the last usable key | Disabled |
 | [Filesystems](docs/filesystems.md) | Writable formats, experimental writes, creation refusals and read-only imports | Disabled |
 | [Command line](docs/frontends.md) | Command catalog, argument checks and a file round trip | Disabled |
@@ -16,9 +16,23 @@ and reports each stage separately.
 
 These declarations draw on the Lurker CLI, native desktop and the original
 `tools/lurker-test-suites` recipes at revision `0b3c406927ca`. The
-`vault-smoke` Campaign adapts S03 for a short round trip. The matrix
-describes expected defaults. A pass confirms the recorded observations
+`vault-smoke` Campaign adapts S03 for a short round trip and V01 for
+explicit formats. A pass confirms the recorded observations
 for that Host and build. Full platform qualification has a wider scope.
+
+## Pick another filesystem
+
+Open **Spec matrices → Vault Lifecycle → Specification**. Each Linux Host
+has seven filesystem rows for LUKS2 and seven for VeraCrypt. The matrix
+uses all FS values by default. AirStrike limits each Host to combinations
+supported by the [stable file profiles](docs/filesystems.md#select-a-route).
+
+For example, find **Ubuntu · Linux · LUKS2 · ext4 · Keyfile**, tick the
+checks you want and save. Preview **Vault lifecycle smoke** and narrow
+the launch to Ubuntu, LUKS2 and ext4 for that row alone. The preview
+should contain one assignment. A missing Host grant blocks the row.
+The [command mapping](docs/smoke.md#select-a-format) keeps each
+combination tied to its own reviewed worker command.
 
 ## Inspect the catalog offline
 
@@ -36,18 +50,13 @@ uv run --no-project --python 3.12 python -B -m unittest discover -s tests
 ```
 
 Add `--smoke-only` after `-m suite` for an export limited to the eleven
-file-vault variants. The generator keeps one ordered list of columns per
+default file vaults. The generator keeps one ordered list of columns per
 matrix. A tick declares a requirement. A case supplies the checks. Some
 ticked cells still need an implementation or a worker grant.
 
-Generating variants in **Vault Lifecycle** preserves the eleven supported
-Host profiles. Each Host has a fixed OS and the smoke command uses that
-platform's default format. To test another format, choose a row in the
-[filesystem matrices](docs/filesystems.md) and review its prerequisites.
-
 ## Connect a dedicated Target
 
-Use an AirStrike release with named Spec Matrices. Set `AIRSTRIKE_URL`
+Use an AirStrike release with matrix profiles and command maps. Set `AIRSTRIKE_URL`
 and `AIRSTRIKE_TOKEN_FILE` for the CLI. Set `LURKER_TARGET` to the ID of a
 dedicated Target and record the installed build as its source revision.
 
@@ -57,7 +66,8 @@ dedicated Target and record the installed build as its source revision.
 2. Install the matching CLI and review the [smoke worker setup](docs/smoke.md).
    Register `vault-smoke` as a fixed command using a reviewed copy of
    [the runner](runner/vault_smoke.py). Each Host needs an isolated
-   scratch directory and a worker timeout of at least 900 seconds.
+   scratch directory and a worker timeout of at least 900 seconds. Register
+   the [additional commands](docs/smoke.md#select-a-format) you intend to use.
 3. Check the active Target and the permitted binding names before import.
 
 ```bash
@@ -86,16 +96,19 @@ jq '.assignments[] | {case, hosts, config, blocked, checks: (.checks | length)}'
 
 ## Run just the file-vault smoke
 
-Expect **11 assignments, 10 checks each**. The following guard checks
-the planned Host assignments, case identity and scope. Start only after
+The starter selection contains **11 assignments, 10 checks each**. The
+following guard compares their configurations with the default export,
+so a later change from Btrfs to ext4 also requires review. Start only after
 checking that each Host is available and its scratch space is safe.
 No Agent or model call is needed.
 
 ```bash
-jq -e '
+uv run --no-project --python 3.12 python -B -m suite --smoke-only > "$work/defaults.json"
+jq -e --slurpfile defaults "$work/defaults.json" '
   (.truncated == false) and
   (.assignments | length == 11) and
-  ([.assignments[].config.host] | unique | length == 11) and
+  ([.assignments[].config] | sort) ==
+    ([$defaults[0].matrices[0].variants[].config] | sort) and
   all(.assignments[];
     .case == "vault-smoke" and .hosts == [.config.host] and
     .blocked == "" and (.checks | length == 10))
@@ -110,7 +123,8 @@ In **Spec Matrices → Vault Lifecycle**, open the run and select a light
 to inspect the observation and job log. Check both cleanup and exit status.
 If a worker reports retained resources, resolve their ownership before
 retrying. To isolate one Host, add `--host` and its key to the preview
-command and review the resulting single assignment separately.
+command. Add `--when method=LUKS2 --when fs=ext4` to select only that format
+on a Linux Host with that row ticked.
 
 AirStrike source and operator documentation are available at
 https://github.com/tf-wingman/airstrike

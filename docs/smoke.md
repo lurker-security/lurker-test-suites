@@ -1,10 +1,10 @@
 # Vault lifecycle smoke
 
 The [Vault Lifecycle matrix](../suite/lifecycle.py) maps one reusable
-`vault-smoke` case to eleven Host variants. Select the **Vault lifecycle
-smoke** campaign for one short round trip on each available Host. Narrow
-the run to one Host to diagnose a failure. Each assignment asks the
-installed Lurker CLI to create one **new 512 MiB regular file**.
+`vault-smoke` case to 132 stable file-vault variants. The **Vault lifecycle
+smoke** campaign includes each row with at least one ticked check. It
+starts with the eleven Host defaults below. Each default assignment asks
+the installed Lurker CLI to create one **new 512 MiB regular file**.
 
 | Host family | First open | Expected default FS | Credential |
 | --- | --- | --- | --- |
@@ -15,12 +15,49 @@ installed Lurker CLI to create one **new 512 MiB regular file**.
 | DragonFly BSD | LUKS1 | UFS1 | Passphrase |
 | macOS | Apple disk image | APFS | Passphrase |
 
-The [runner](../runner/vault_smoke.py) omits method, cipher and filesystem
-on creation. It specifies the expected method on first open, then uses
+For these defaults the [runner](../runner/vault_smoke.py) omits method,
+cipher and filesystem on creation. It specifies the expected method on
+first open, then uses
 automatic detection on reopen except for CGD, which needs its original
 parameters. The FS column records the expected platform default. This
 small test measures the round trip. Full native filesystem identification,
 key management, device testing and experimental profiles have separate scopes.
+
+## Select a format
+
+Choose FS and encryption values in the matrix editor. The matrix's eleven
+profiles map each OS and method to its supported Hosts, credentials and
+[writable filesystems](filesystems.md#select-a-route). **Use all values**
+includes all supported combinations. The 121 non-default rows start
+unticked. Tick the checks on the rows you want, save and preview the
+campaign. Each selected row starts its own file-vault round trip.
+
+For example, after ticking Ubuntu, LUKS2 and ext4 in the full matrix,
+preview that single row with the CLI.
+
+```bash
+airstrike preview "$LURKER_TARGET" --campaign vault-smoke --host ubuntu \
+  --when method=LUKS2 --when fs=ext4 |
+  jq '.assignments[] | {config, hosts, blocked, checks: (.checks | length)}'
+```
+
+The case has a command map with 62 routes. Each route specifies all five
+dimensions and matches one or more Hosts. The six default formats use
+the existing `vault-smoke` binding. The other 56 routes select a fixed
+[filesystem command](filesystems.md#bind-one-reviewed-command) with
+explicit method and filesystem. For the example above, grant the command
+`fs-linux-luks2-ext4-privileged` on Ubuntu using this invocation.
+
+```sh
+python3 -I -S /opt/airstrike/runner/filesystems.py fs-linux-luks2-ext4-privileged
+```
+
+Linux uses the privileged route and a keyfile. The BSDs and macOS use
+their native route and a passphrase. A missing grant blocks that variant.
+There is no fallback command. The separate V01 cases stay disabled.
+The lifecycle case reuses their reviewed worker commands.
+The smaller `--smoke-only` export contains just the default rows and
+one fixed command with no command map.
 
 ## Operator binding
 
@@ -71,11 +108,11 @@ The upstream references are `DIRECTIVES/ENVIRONMENT_SETUP/HOSTS.md` and
 The runner emits `PASS <stage>` only after each observation succeeds.
 The case checks each complete line and checks the final exit code.
 
-The ten checks share one worker command. Unticking **Write** removes
+The ten checks on a row share one worker command. Unticking **Write** removes
 that comparison from the plan. The runner still writes the payload when
 another check, such as **Verify data**, needs the round trip. Keep all
-ten checks selected for the smoke Campaign. To skip a Host, filter the
-launch or untick that entire row. Review the assignments before starting.
+ten checks selected for a full round trip. To skip a variant, filter the
+launch or untick its entire row. Review the assignments before starting.
 
 | Stage | Observation |
 | --- | --- |

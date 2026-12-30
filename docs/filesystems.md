@@ -3,8 +3,10 @@
 Start with the [vault lifecycle smoke](smoke.md) for one default round trip per Host.
 The four optional matrices below let a reviewer ask narrower questions, such as
 whether OpenBSD can read an existing ext4 vault and refuse creating one.
-**All 120 filesystem cases are disabled.** A tick specifies required evidence.
-It cannot enable a case or certify a Host.
+**All 120 standalone filesystem cases are disabled.** A tick specifies
+required evidence. It cannot enable a case or certify a Host. For a
+stable file round trip, tick the format directly in [Vault Lifecycle](smoke.md#select-a-format).
+That case reuses fixed worker commands independently of these four matrices.
 
 | Matrix | Commands | Host variants | Evidence |
 | --- | ---: | ---: | --- |
@@ -55,10 +57,17 @@ There is no installation, driver activation or host reconfiguration step.
 - **Writes** use the selected method on both opens. Linux uses a fresh keyfile
   and explicit privilege mode. Other platforms use a disposable passphrase.
   The runner checks a synchronized 8 KiB sample before and after reopening.
-  Allow 512 MiB for the image, 1,032 MiB for NetBSD HAMMER2 or 4,096 MiB
-  for FreeBSD Btrfs, plus at least 128 MiB free. These checks exercise the
-  requested CLI route. Independent native format identification, V02
-  directory backing, namespace stress and full qualification remain separate.
+  Allow 512 MiB for most images plus at least 128 MiB free. NetBSD HAMMER2
+  needs 1,032 MiB and FreeBSD Btrfs needs 4,096 MiB. On macOS, VeraCrypt
+  Btrfs and XFS need 2,176 MiB and 640 MiB respectively.
+- **Explicit stable Linux writes** require a tracked Lurker session. At both
+  opens the runner verifies the private file, mountpoint, method, effective
+  mode and writable filesystem from `lurker session status --json`. It
+  reports a line such as `PROFILE luks2 ext4 privileged`. The first
+  verification gates the Create result, even if that is the only tick.
+  An unavailable or ambiguous session fails the check. Other platforms
+  verify the round trip with the requested CLI options. Independent native
+  format identification and full qualification remain separate.
 - **Experimental writes** require `--allow-experimental` in the binding
   and a disposable Host prepared with the corresponding development build.
   The flag changes only the runner's selection policy. A stable-build
