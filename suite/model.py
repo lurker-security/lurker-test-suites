@@ -15,6 +15,7 @@ type Filters = Mapping[str, Sequence[str]]
 type Config = Mapping[str, str]
 type Cells = Mapping[str, Literal["required", "off", "not_applicable"]]
 type Row = tuple[Config, Cells]
+type CommandRoute = tuple[str, Filters]
 
 
 def _profiles(dimensions: Sequence[str], variants: list[Record]) -> list[Record]:
@@ -54,19 +55,41 @@ def exit_code(code: int = 0) -> dict[str, str]:
     return {"field": "exit_code", "comparison": "equals", "value": str(code)}
 
 
+def _command_key(value: str) -> str:
+    if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}", value):
+        raise ValueError(f"Expected an AirStrike command key, got {value!r}")
+    return value
+
+
+def _task(command: str | Sequence[CommandRoute]) -> Record:
+    if isinstance(command, str):
+        return {"kind": "command", "command": _command_key(command)}
+    if not command:
+        raise ValueError("A command map needs at least one route")
+    routes = []
+    for key, when in command:
+        if not when or any(not v or isinstance(v, str) for v in when.values()):
+            raise ValueError(f"{key}: expected explicit filters for the command route")
+        routes.append(
+            {
+                "command": _command_key(key),
+                "when": {d: list(values) for d, values in when.items()},
+            }
+        )
+    return {"kind": "command_map", "routes": routes}
+
+
 def step(
     key: str,
     name: str,
     action: str,
     behaviors: Sequence[str],
-    command: str,
+    command: str | Sequence[CommandRoute],
     *,
     timeout_ms: int = 900_000,
     requires: Sequence[str] = (),
 ) -> Record:
-    """Reference a fixed operator command. No executable or arguments travel here."""
-    if not re.fullmatch("[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}", command):
-        raise ValueError(f"Expected an AirStrike command key, got {command!r}")
+    """Reference fixed operator commands. No executable or arguments travel here."""
     return {
         "key": key,
         "name": name,
@@ -74,7 +97,7 @@ def step(
         "behaviors": list(behaviors),
         "requires": list(requires),
         "timeout_ms": timeout_ms,
-        "task": {"kind": "command", "command": command},
+        "task": _task(command),
     }
 
 

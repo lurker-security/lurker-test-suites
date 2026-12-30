@@ -30,6 +30,27 @@ class DeclarationTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             marker("PASS\nFAIL")
 
+    def test_command_map_requires_named_commands_with_explicit_filters(self):
+        selector = {"fs": ["ext4"]}
+        call = step("do", "Run", "check", [], [("verify-ext4", selector)])
+        self.assertEqual(
+            call["task"],
+            {
+                "kind": "command_map",
+                "routes": [{"command": "verify-ext4", "when": selector}],
+            },
+        )
+        for invalid in (
+            [],
+            [("verify --fs ext4", selector)],
+            [("verify-{{fs}}", selector)],
+            [("verify", {})],
+            [("verify", {"fs": []})],
+            [("verify", {"fs": "ext4"})],
+        ):
+            with self.subTest(routes=invalid), self.assertRaises(ValueError):
+                step("do", "Run", "check", [], invalid)
+
     def test_value_subsets_and_ticks_survive_dimension_sharing(self):
         suite = Suite()
         for key, platforms in (
