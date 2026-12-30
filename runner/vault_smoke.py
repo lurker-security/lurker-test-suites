@@ -265,6 +265,7 @@ class Vault:
         self.method = method or default_method
         self.filesystem = filesystem
         self.mode = mode
+        self.verify_profile = system == "Linux" and filesystem in LINUX_FILESYSTEMS
         self.system = system
         self.size_mib = size_mib
         self.cli = args.lurker or default_cli
@@ -366,7 +367,7 @@ class Vault:
         self.live = identity(self.leaf.lstat())
         self.state = "open"
         require(self.leaf.lstat().st_uid == os.getuid(), "unexpected-mount-owner")
-        if self.system == "Linux" and self.filesystem in LINUX_FILESYSTEMS:
+        if self.verify_profile:
             self.check_linux_profile()
 
     def check_linux_profile(self):
@@ -516,6 +517,13 @@ def run(args, *, method=None, filesystem=None, size_mib=512, mode=None):
         ):
             require(not interrupted, "interrupted")
             operation()
+            if vault.verify_profile:
+                # A Create-only tick still promises the requested filesystem.
+                # The first live mount supplies that evidence.
+                if stage == "create":
+                    continue
+                if stage == "open":
+                    marker("PASS", "create")
             marker("PASS", stage)
         success = True
     except Exception as exc:  # noqa: BLE001 - never publish private terminal diagnostics.

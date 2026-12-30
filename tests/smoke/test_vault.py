@@ -202,6 +202,15 @@ class Lifecycle(unittest.TestCase):
                 self.assertEqual(fake.queries, 2 if platform == "Linux" else 0)
                 self.assertFalse(retained)
 
+    def test_experimental_profile_keeps_its_original_markers(self):
+        fake, code, lines, retained = self.scenario(
+            method="luks2", filesystem="ufs2", mode="privileged"
+        )
+        self.assertEqual(code, 0, lines)
+        self.assertFalse(retained)
+        self.assertEqual(fake.queries, 0)
+        self.assertEqual(lines[:2], ["PASS create", "PASS open"])
+
     def test_linux_session_evidence_on_both_opens(self):
         for filesystem, driver in (
             ("ext4", "ext4"),
@@ -218,11 +227,9 @@ class Lifecycle(unittest.TestCase):
                 self.assertEqual(code, 0, lines)
                 self.assertFalse(retained)
                 self.assertEqual(fake.queries, 2)
-                for stage in ("open", "reopen"):
-                    self.assertEqual(
-                        lines[lines.index(f"PASS {stage}") - 1],
-                        f"PROFILE luks2 {filesystem} privileged",
-                    )
+                evidence = f"PROFILE luks2 {filesystem} privileged"
+                self.assertEqual(lines[:3], [evidence, "PASS create", "PASS open"])
+                self.assertEqual(lines[lines.index("PASS reopen") - 1], evidence)
 
     def test_uncertain_or_wrong_linux_profile_refuses_payload_and_closes(self):
         for fault, status, reason in (
@@ -246,9 +253,7 @@ class Lifecycle(unittest.TestCase):
                     mode="privileged",
                 )
                 self.assertEqual(code, 1)
-                self.assertEqual(
-                    lines, ["PASS create", f"FAIL open {reason}", "PASS cleanup"]
-                )
+                self.assertEqual(lines, [f"FAIL open {reason}", "PASS cleanup"])
                 self.assertEqual(fake.calls, ["create", "open", "close"])
                 self.assertIsNone(fake.saved)
                 self.assertFalse(retained)
