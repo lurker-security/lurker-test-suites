@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import errno
+import json
 import os
 import pty
 import re
@@ -11,6 +12,7 @@ import select
 import shutil
 import signal
 import stat
+import subprocess
 import sys
 import tempfile
 import termios
@@ -25,6 +27,18 @@ PROFILES = {
     "DragonFly": ("luks1", "/usr/local/bin/lurker", "/usr/local/bin/sudo"),
     "OpenBSD": ("softraid", "/usr/local/bin/lurker", "/usr/local/bin/sudo"),
     "NetBSD": ("cgd", "/usr/pkg/bin/lurker", "/usr/pkg/bin/sudo"),
+}
+
+# Linux session status reports the mounted driver. A generic FUSE mount
+# alone cannot identify NTFS. Keep experimental formats out of V01.
+LINUX_FILESYSTEMS = {
+    "btrfs": ("btrfs",),
+    "ext4": ("ext4",),
+    "xfs": ("xfs",),
+    "exfat": ("exfat",),
+    "fat32": ("vfat",),
+    "ntfs": ("ntfs", "ntfs3"),
+    "zfs": ("zfs",),
 }
 
 
@@ -249,6 +263,8 @@ class Vault:
             system, method, filesystem, size_mib, mode
         )
         self.method = method or default_method
+        self.filesystem = filesystem
+        self.mode = mode
         self.system = system
         self.size_mib = size_mib
         self.cli = args.lurker or default_cli
@@ -350,6 +366,52 @@ class Vault:
         self.live = identity(self.leaf.lstat())
         self.state = "open"
         require(self.leaf.lstat().st_uid == os.getuid(), "unexpected-mount-owner")
+        if self.system == "Linux" and self.filesystem in LINUX_FILESYSTEMS:
+            self.check_linux_profile()
+
+    def check_linux_profile(self):
+        """Verify this private file's live session before accepting either open."""
+        try:
+            result = subprocess.run(
+                [*self.command(), "session", "status", "--json", str(self.leaf)],
+                cwd=self.root,
+                env=self.env,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+                check=True,
+                timeout=15,
+            )
+            session = json.loads(result.stdout)
+        except (OSError, subprocess.SubprocessError, ValueError):
+            raise Failure("session-unavailable") from None
+        require(
+            isinstance(session, dict)
+            and session.get("source_path") == str(self.image)
+            and session.get("mountpoint") == str(self.leaf)
+            and session.get("state") == "Mounted"
+            and session.get("kind") == "Vault"
+            and session.get("readonly") is False,
+            "session-mismatch",
+        )
+        require(session.get("method") == self.method, "method-mismatch")
+        mode = session.get("effective_mode")
+        require(
+            mode in ("privileged", "unprivileged")
+            and (self.mode is None or mode == self.mode),
+            "mode-mismatch",
+        )
+        require(
+            session.get("filesystem_type") in LINUX_FILESYSTEMS[self.filesystem],
+            "filesystem-mismatch",
+        )
+        self.check_files()
+        require(
+            mounted(self.leaf) and identity(self.leaf.lstat()) == self.live,
+            "mount-changed",
+        )
+        marker("PROFILE", self.method, self.filesystem, mode)
 
     def close(self):
         self.check_files()

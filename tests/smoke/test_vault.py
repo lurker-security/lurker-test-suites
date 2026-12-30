@@ -2,8 +2,10 @@
 
 import contextlib
 import io
+import json
 import os
 import signal
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -16,7 +18,7 @@ import vault_smoke as smoke
 
 
 class FakeCli:
-    def __init__(self, system, fault="", profile=None):
+    def __init__(self, system, fault="", profile=None, status=None):
         self.system = system
         self.fault = fault
         self.calls = []
@@ -24,6 +26,42 @@ class FakeCli:
         self.saved = None
         self.prompt_reply = None
         self.profile = profile or {}
+        self.status = status or {}
+        self.queries = 0
+
+    def session(self, argv, **kwargs):
+        self.queries += 1
+        assert self.active and self.system == "Linux" and self.profile
+        root = kwargs["cwd"]
+        assert argv == [
+            smoke.PROFILES["Linux"][1],
+            "session",
+            "status",
+            "--json",
+            str(root / "mnt"),
+        ]
+        assert kwargs["stdin"] == kwargs["stderr"] == subprocess.DEVNULL
+        assert kwargs["stdout"] == subprocess.PIPE
+        assert kwargs["check"] and kwargs["start_new_session"]
+        assert 0 < kwargs["timeout"] <= 15
+        if self.fault == "untracked":
+            raise subprocess.CalledProcessError(1, argv, output=b"private diagnostic")
+        if self.fault == "bad-status":
+            return SimpleNamespace(stdout=b"private diagnostic")
+        response = {
+            "source_path": str(root / "vault.img"),
+            "mountpoint": str(root / "mnt"),
+            "state": "Mounted",
+            "kind": "Vault",
+            "readonly": False,
+            "method": self.profile["method"],
+            "effective_mode": self.profile["mode"],
+            "filesystem_type": self.profile["filesystem"],
+            **self.status,
+        }
+        if self.fault == "changed-format" and self.queries == 2:
+            response["filesystem_type"] = "btrfs"
+        return SimpleNamespace(stdout=json.dumps(response).encode())
 
     def __call__(self, argv, env, prompts, password, timeout):
         method, binary, sudo = smoke.PROFILES[self.system]
@@ -95,8 +133,8 @@ class FakeCli:
 
 
 class Lifecycle(unittest.TestCase):
-    def scenario(self, system="Linux", fault="", **profile):
-        fake = FakeCli(system, fault, profile)
+    def scenario(self, system="Linux", fault="", status=None, **profile):
+        fake = FakeCli(system, fault, profile, status)
         out = io.StringIO()
         with tempfile.TemporaryDirectory() as scratch:
             args = SimpleNamespace(scratch=scratch, lurker=None)
@@ -109,6 +147,7 @@ class Lifecycle(unittest.TestCase):
                     ),
                     patch.object(smoke, "program", side_effect=str),
                     patch.object(smoke, "private_command", fake),
+                    patch.object(smoke.subprocess, "run", fake.session),
                     patch.object(
                         smoke, "mounted", side_effect=lambda _leaf: fake.active
                     ),
@@ -138,6 +177,7 @@ class Lifecycle(unittest.TestCase):
                 fake, code, lines, retained = self.scenario(platform)
                 self.assertEqual(lines, ["PASS " + stage for stage in stages])
                 self.assertEqual(code, 0)
+                self.assertEqual(fake.queries, 0)
                 self.assertEqual(
                     fake.calls, ["create", "open", "close", "open", "close"]
                 )
@@ -159,7 +199,74 @@ class Lifecycle(unittest.TestCase):
                 fake, code, lines, retained = self.scenario(platform, **profile)
                 self.assertEqual(code, 0, lines)
                 self.assertEqual(fake.calls.count("open"), 2)
+                self.assertEqual(fake.queries, 2 if platform == "Linux" else 0)
                 self.assertFalse(retained)
+
+    def test_linux_session_evidence_on_both_opens(self):
+        for filesystem, driver in (
+            ("ext4", "ext4"),
+            ("ntfs", "ntfs3"),
+            ("fat32", "vfat"),
+        ):
+            with self.subTest(driver=driver):
+                fake, code, lines, retained = self.scenario(
+                    method="luks2",
+                    filesystem=filesystem,
+                    mode="privileged",
+                    status={"filesystem_type": driver},
+                )
+                self.assertEqual(code, 0, lines)
+                self.assertFalse(retained)
+                self.assertEqual(fake.queries, 2)
+                for stage in ("open", "reopen"):
+                    self.assertEqual(
+                        lines[lines.index(f"PASS {stage}") - 1],
+                        f"PROFILE luks2 {filesystem} privileged",
+                    )
+
+    def test_uncertain_or_wrong_linux_profile_refuses_payload_and_closes(self):
+        for fault, status, reason in (
+            ("untracked", {}, "session-unavailable"),
+            ("bad-status", {}, "session-unavailable"),
+            ("", {"source_path": "/other"}, "session-mismatch"),
+            ("", {"mountpoint": "/other"}, "session-mismatch"),
+            ("", {"readonly": True}, "session-mismatch"),
+            ("", {"state": "Opened"}, "session-mismatch"),
+            ("", {"method": "veracrypt"}, "method-mismatch"),
+            ("", {"effective_mode": "unprivileged"}, "mode-mismatch"),
+            ("", {"filesystem_type": "btrfs"}, "filesystem-mismatch"),
+            ("", {"filesystem_type": None}, "filesystem-mismatch"),
+        ):
+            with self.subTest(fault=fault, status=status):
+                fake, code, lines, retained = self.scenario(
+                    fault=fault,
+                    status=status,
+                    method="luks2",
+                    filesystem="ext4",
+                    mode="privileged",
+                )
+                self.assertEqual(code, 1)
+                self.assertEqual(
+                    lines, ["PASS create", f"FAIL open {reason}", "PASS cleanup"]
+                )
+                self.assertEqual(fake.calls, ["create", "open", "close"])
+                self.assertIsNone(fake.saved)
+                self.assertFalse(retained)
+
+    def test_changed_linux_filesystem_after_reopen_fails_and_closes(self):
+        fake, code, lines, retained = self.scenario(
+            fault="changed-format",
+            method="luks2",
+            filesystem="ext4",
+            mode="privileged",
+        )
+        self.assertEqual(code, 1)
+        self.assertEqual(fake.queries, 2)
+        self.assertEqual(
+            lines[-2:], ["FAIL reopen filesystem-mismatch", "PASS cleanup"]
+        )
+        self.assertEqual(fake.calls.count("close"), 2)
+        self.assertFalse(retained)
 
     def test_invalid_file_profiles_do_not_allocate_fixtures(self):
         for profile in (
