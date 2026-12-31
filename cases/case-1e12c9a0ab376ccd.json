@@ -1,0 +1,260 @@
+{
+  "schema_version": 1,
+  "id": "case-1e12c9a0ab376ccd",
+  "revision": 1,
+  "title": "Clear a Shred target when leaving its tab",
+  "suite_id": "desktop-task-fcb84e31",
+  "obligation_ids": [
+    "obl_f3627c7bb5a05c2747a942b5a7975ef1"
+  ],
+  "guarantee": "After selecting an owned file in Shred without confirming destruction, switching to another tab and returning leaves no actionable destruction selection. Navigation does not alter the selected file, a second owned file or a neighboring sentinel.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/src/navigation.rs:188-209 clears the shredder selection on tab switch; :63-67 offers Shred in Utilities and :199 labels its sidebar entry Shredder. logic.rs:22-35 also clears the selection when selecting a non-destruction action. Assignment obl_f3627c7bb5a05c2747a942b5a7975ef1 specifies the public stale-target prevention outcome.",
+  "risk": "A tab switch rebuilds navigation but retains the held Shred target, so returning restores an actionable old selection. Starting with an established target and inspecting the returned form before any reselection exposes this through selection-cleared.",
+  "failure_check": "selection-cleared",
+  "open_questions": [],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Select a Shred target, switch tabs, return and inspect without confirming destruction",
+  "boundary": "Public native tab controls, Utilities Shredder entry, target picker/display and destruction confirmation availability, followed by independent file-content inspection. Internal target ownership is not asserted.",
+  "real_components": [
+    "Native desktop tabs and sidebar",
+    "Shred file selection and confirmation gating",
+    "Native filesystem contents of owned synthetic files"
+  ],
+  "replacements": [
+    "Real user data is replaced by three disposable synthetic files. Navigation, target selection and confirmation gating remain real."
+  ],
+  "exclusions": [
+    "Executing Shred or Scramble",
+    "Proving internal Target destruction or operating-system handle release",
+    "Catalog-wide task availability and storage operations"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan approximately 300 seconds for all three variants in the intended graphical setup. For each variant create a fresh owned temporary directory containing target-a.txt with exactly ASCII airstrike-target-A followed by one LF, control-b.txt with exactly ASCII airstrike-control-B followed by one LF, and sentinel.txt with exactly ASCII airstrike-sentinel followed by one LF. Independently inspect and record all initial bytes using an OS file viewer capable of distinguishing the terminating LF. Launch /product/lurker-desktop in an intended Linux graphical environment, or launch the authorized native build on another declared host. Begin with no destruction selection. Record case revision, variant, host/display environment, observer, time and temporary directory. Do not reuse a selected target across variants.",
+  "prerequisites": [
+    "Assigned observer with a native graphical desktop and the authorized desktop build. No elevated authority, native storage adapter or system mount is required.",
+    "Use an isolated nonprivileged account and a new observer-owned temporary directory for each variant. No real user files, devices, networks or other installations may be selected.",
+    "Describe observations on the declared Linux distributions, Apple-silicon macOS and x86-64 BSD hosts where the authorized native desktop build is available. Missing display/build capacity is an unavailable prerequisite, not a product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "via-vault",
+      "inputs": {
+        "control_bytes": "airstrike-control-B\n",
+        "control_name": "control-b.txt",
+        "other_tab": "Vault",
+        "sentinel_bytes": "airstrike-sentinel\n",
+        "sentinel_name": "sentinel.txt",
+        "target_bytes": "airstrike-target-A\n",
+        "target_name": "target-a.txt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "via-directory",
+      "inputs": {
+        "control_bytes": "airstrike-control-B\n",
+        "control_name": "control-b.txt",
+        "other_tab": "Directory",
+        "sentinel_bytes": "airstrike-sentinel\n",
+        "sentinel_name": "sentinel.txt",
+        "target_bytes": "airstrike-target-A\n",
+        "target_name": "target-a.txt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "via-file",
+      "inputs": {
+        "control_bytes": "airstrike-control-B\n",
+        "control_name": "control-b.txt",
+        "other_tab": "File",
+        "sentinel_bytes": "airstrike-sentinel\n",
+        "sentinel_name": "sentinel.txt",
+        "target_bytes": "airstrike-target-A\n",
+        "target_name": "target-a.txt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "select-target",
+      "action": "Open Utilities, select the Shredder sidebar entry for the Shred action, and use its normal file-selection control to select target_name from this variant's temporary directory. Stop before any destruction confirmation. Record the displayed path and available action state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selection-established",
+          "observed": "Initial Shred target display",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Screenshot identifying the selected path. Rule: the displayed target must be this variant's owned target_name, not the control or sentinel. No destructive confirmation may have been taken.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "leave-utilities",
+      "action": "Activate the native tab labelled other_tab. Do not execute any task on that tab. Inspect the selected tab before returning.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "other_tab"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "other-tab-selected",
+          "observed": "Selected native tab label",
+          "comparison": "eq",
+          "expected": {
+            "$input": "other_tab"
+          },
+          "evidence": "Screenshot showing the selected destination tab after leaving Utilities.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "return-to-shred",
+      "action": "Return to Utilities and open Shredder again if it is not already displayed. Do not select, drop or browse for another file, and do not activate destruction. Inspect the target display and confirmation availability immediately after the form is shown.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selection-cleared",
+          "observed": "Shred target display after returning",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Before-switch and returned-form screenshots. Rule: no file is selected on return; an empty-state prompt is acceptable, but neither the previous target nor another file may be restored as a selection.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "confirmation-unavailable",
+          "observed": "Destruction confirmation availability without a new selection",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Returned-form screenshot and observer note. Rule: the returned form must not offer an enabled confirmation capable of acting on the old target; do not click a destructive control to test this.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-files",
+      "action": "Before dismissing the form or deleting anything, independently reopen all three owned files in an OS file viewer. Inspect their full bytes, including terminating LF, rather than relying on the desktop target display. Record each result separately.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target_name",
+        "target_bytes",
+        "control_name",
+        "control_bytes",
+        "sentinel_name",
+        "sentinel_bytes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "target-unchanged",
+          "observed": "Freshly read full bytes of target_name",
+          "comparison": "eq",
+          "expected": {
+            "$input": "target_bytes"
+          },
+          "evidence": "Independent full-byte read and initial-byte record identifying the same owned path.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "control-unchanged",
+          "observed": "Freshly read full bytes of control_name",
+          "comparison": "eq",
+          "expected": {
+            "$input": "control_bytes"
+          },
+          "evidence": "Independent full-byte read and initial-byte record identifying the control path.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-unchanged",
+          "observed": "Freshly read full bytes of sentinel_name",
+          "comparison": "eq",
+          "expected": {
+            "$input": "sentinel_bytes"
+          },
+          "evidence": "Independent full-byte read and initial-byte record identifying the neighboring sentinel path.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dismiss-and-remove-fixtures",
+      "action": "After recording returned-form and file observations, dismiss the test-owned desktop form or window without confirming destruction. Close file viewers, then remove only this variant's owned temporary directory using the OS file manager. Record cleanup completion or any unresolved issue.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, never confirm destruction. First preserve screenshots and independently inspect all three files so cleanup cannot conceal navigation-induced changes. Then close only test-owned windows and remove only the known temporary directory. If an unexpected operation starts, stop the case, record its visible state and affected owned files, and do not interact with unrelated resources."
+}
