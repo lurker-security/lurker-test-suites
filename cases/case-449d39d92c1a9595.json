@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "id": "case-449d39d92c1a9595",
+  "revision": 1,
+  "title": "Refuse missing method-required generation values",
+  "suite_id": "generated-keys-643c650e",
+  "obligation_ids": [
+    "obl_1d3448d580b48448784ffc60104cf3e8"
+  ],
+  "guarantee": "Help identifies output for age/OpenSSL and user-id for GnuPG; explicitly selected methods refuse generation when their required value is omitted, without creating key material.",
+  "basis": "Assignment obl_1d3448d580b48448784ffc60104cf3e8 supplies the refusal and preservation expectations. lurker/crates/lurker-cli/src/cli.rs:73 supplies the help hint; :83 supplies ACTION --help syntax. lurker/crates/lurker-core/src/actions/catalog.rs:66–67 specifies generateKeyPair, zero operands, method/output/user-id options and the three methods. file_crypto/operations.rs:176–177 delegates generation; no artifact-naming or default-method expectation is asserted.",
+  "risk": "An implementation documents the required option but invokes generation with a default location or identity when it is absent. Running each explicit method with precisely that option absent exposes this at command completion, before cleanup can hide generated state.",
+  "failure_check": "missing-value-refused",
+  "open_questions": [],
+  "actor": "CLI user through an isolated nonprivileged command runner",
+  "operation": "Request generation help, then request explicit-method generation with its required value absent.",
+  "boundary": "Real executable argument parsing, help rendering and generation admission, including actual backend state. No mocked backend results or private entry points.",
+  "real_components": [
+    "Lurker executable from the assigned revision",
+    "Installed real backend tools and isolated backend state",
+    "Filesystem observations from outside the product process"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Successful generation, artifact names, overwrite defaults and permissions are outside this narrow admission case.",
+    "No cryptographic strength assessment, network access, personal key store or privileged operation."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "method",
+      "omitted_option"
+    ],
+    "rows": [
+      {
+        "method": "age",
+        "omitted_option": "output"
+      },
+      {
+        "method": "openssl",
+        "omitted_option": "output"
+      },
+      {
+        "method": "gnupg",
+        "omitted_option": "user-id"
+      }
+    ]
+  },
+  "setup": "For every variant create a fresh owner-only directory with separate work, home, gnupg, temporary, XDG and evidence directories. Use an explicit environment pointing these locations into that tree; retain only the tool search path needed by the actual installed prerequisites. Run in work. Create work/sentinel.txt with exact UTF-8 bytes 'generation-admission-sentinel\\n'. Keep harness evidence outside product output locations. Record the empty backend key inventory after prerequisite initialization. Do not provide output, user-id, positional operands or stdin credentials unless explicitly present in the variant's argument vector. Allow approximately 120 seconds for all three rows after prerequisites are prepared.",
+  "prerequisites": [
+    "Use /product/lurker on the supplied Linux workers. Equivalent builds of the assigned source revision and a nonprivileged command runner are needed on other declared catalog targets; unavailable capacity is not a product refusal.",
+    "Real GnuPG and OpenSSL prerequisites must be available and usable before testing admission, so missing-tool errors cannot satisfy the refusal check.",
+    "Confirm that HOME, GNUPGHOME, working directory, temporary directory and applicable XDG directories resolve exclusively to the owned disposable tree. Do not proceed if backend state can reach a personal key store.",
+    "Prepare a native backend inventory reader able to list public and private GnuPG key identities in the disposable home without printing private material. Confirm the initially empty inventory and initialize any ordinary backend bookkeeping before taking the baseline."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "age-without-output",
+      "inputs": {
+        "args": [
+          "generateKeyPair",
+          "--method",
+          "age"
+        ],
+        "method": "age",
+        "omitted_option": "output"
+      },
+      "expected": {
+        "missing-value-diagnostic": "(?i)\\boutput\\b"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openssl-without-output",
+      "inputs": {
+        "args": [
+          "generateKeyPair",
+          "--method",
+          "openssl"
+        ],
+        "method": "openssl",
+        "omitted_option": "output"
+      },
+      "expected": {
+        "missing-value-diagnostic": "(?i)\\boutput\\b"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-without-user-id",
+      "inputs": {
+        "args": [
+          "generateKeyPair",
+          "--method",
+          "gnupg"
+        ],
+        "method": "gnupg",
+        "omitted_option": "user-id"
+      },
+      "expected": {
+        "missing-value-diagnostic": "(?i)user[-_ ]id"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "read-help",
+      "action": "Invoke /product/lurker generateKeyPair --help with the isolated environment and capture completion status and public output. On another supported host use its prerequisite revision-matched executable with the same arguments.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "help-exit",
+          "observed": "help process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Completed process status, executable identity and argument vector.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "help-requirements",
+          "observed": "combined help output",
+          "comparison": "contains",
+          "expected": "Use --output for age or OpenSSL, --user-id for GnuPG.",
+          "evidence": "Captured help output at process completion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "record-baseline",
+      "action": "After help completes, capture generation_state: the sorted public/private GnuPG key identity inventory and the paths, types and content digests of regular files outside the initialized GnuPG bookkeeping area in all product-writable locations. Inside that area also inventory private-key storage files and exported key files. Do not record key contents. Keep evidence files out of the inventory. This baseline distinguishes generated material from already initialized backend bookkeeping.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "generation_state"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-without-value",
+      "action": "Invoke the real executable using the exact args vector, in the same isolated environment. Close stdin rather than supplying a credential or allowing a prompt to hang. Wait for completion. Capture exit status and diagnostics; redact any accidental private output before retaining evidence. A timeout or unavailable prerequisite is not a successful refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "args",
+        "method",
+        "omitted_option"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "missing-value-refused",
+          "observed": "completed generation request exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Process completion status and exact arguments showing explicit method and absence of its required option.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "missing-value-diagnostic",
+          "observed": "completed request diagnostic output",
+          "comparison": "matches",
+          "evidence": "Captured diagnostic identifying the omitted method-required value, not merely a backend installation error.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-refusal-state",
+      "action": "Before any cleanup, independently repeat the generation_state inventory using the same readers and scope as record-baseline. Freshly read sentinel.txt. Inspect newly encountered product files without publishing private bytes; retain only paths, types, digests and public identity metadata. This observation must precede deleting the workspace or stopping owned backend processes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-generated-material",
+          "observed": "fresh generation_state inventory",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-baseline.generation_state"
+          },
+          "evidence": "Before/after public and private key identity lists and scoped artifact inventories, excluding only initialized non-key bookkeeping.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-preserved",
+          "observed": "fresh sentinel.txt bytes decoded as UTF-8",
+          "comparison": "eq",
+          "expected": "generation-admission-sentinel\n",
+          "evidence": "Fresh filesystem read after request completion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "On success, failure or timeout, first preserve the release and state observations. Stop only children or backend agents belonging to this disposable home; use home-scoped backend shutdown where necessary and confirm their exit. Remove only the owned disposable tree. Never signal a shared agent or remove a personal key store.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always perform cleanup-owned-state after preserving observations. On timeout terminate and reap the owned product process before removing its files. If ownership of a process or directory cannot be established, leave it untouched and report the cleanup prerequisite failure."
+}
