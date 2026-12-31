@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "id": "case-aca5ebe6e9975ef8",
+  "revision": 1,
+  "title": "Compare readiness discovery with independent host inventory",
+  "suite_id": "readiness-59fbebbf",
+  "obligation_ids": [
+    "obl_1f3f4c749c33e0b96b857071101c8de1"
+  ],
+  "guarantee": "On each declared host, the real public probe reports evidenced installed platform tools accurately and includes directory-tool statuses. Tool discovery is not evidence of usable storage.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/lib.rs:357–379 selects system, macOS or BSD probing and extends tools with folder::tool_statuses(). api.rs:290–300 defines ToolStatus { name, path, required } and SystemProbe { is_root, tools }. Assignment obl_1f3f4c749c33e0b96b857071101c8de1 requires real dependency-boundary comparison across the declared hosts.",
+  "risk": "An implementation returns only platform statuses, dropping installed directory tools. With independently inventoried directory tools present, directory-included fails even if platform discovery remains correct.",
+  "failure_check": "directory-included",
+  "open_questions": [],
+  "actor": "Readiness consumer using a native direct-call test",
+  "operation": "Call lurker_core::probe_system() -> AppResult<SystemProbe> without arguments.",
+  "boundary": "Public Rust API through actual selected host discovery and directory-tool discovery; no private probe substitutes.",
+  "real_components": [
+    "lurker-core public probe_system",
+    "Actual platform discovery implementation",
+    "Actual directory-tool discovery and native qualified lookup environment"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No storage creation, mounting, cryptographic operation or backend-usability claim.",
+    "No assertions about required flags, absent-tool row conventions, ordering or unprovided error contracts.",
+    "No privileged installation or modification of system lookup directories."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently, select the named native host and an isolated nonprivileged account with disposable process state. Establish a manifest from installation records and independent filesystem observations, not from probe output. Record present and absent candidates separately and verify that installed files still exist at their qualified locations immediately before the call. Do not install packages, change system paths or access unrelated installations during the test. Include only evidenced eligible tools in comparisons; do not invent tool names from the generic API types.",
+  "prerequisites": [
+    "An importable build from the authorized revision and a native runner on each specified host; supplied CLI binaries alone do not expose this direct-call interface.",
+    "A read-only, independently established inventory manifest for each disposable host: eligible installed platform tools, eligible installed directory tools, their qualified executable paths, and the directory status names expected by the selected adapter. The supplied fragments do not enumerate these names or lookup rules; the writer needs those adapter definitions and independently verified installation records before binding comparisons.",
+    "Each host inventory must contain at least one discovered platform tool and one discovered directory tool, plus an independently recorded absent candidate where supported by the qualified setup. Missing native packages or inaccessible qualified lookup locations block execution rather than establish a product refusal.",
+    "Use actual native packages when disposable lookup paths are not supported. No assumption that changing PATH controls discovery.",
+    "Native macOS and BSD hosts are unavailable in the supplied sandbox; their builds, qualified inventories and nonprivileged observers remain prerequisites."
+  ],
+  "resources": [
+    "Planned probe-and-comparison budget: approximately 600 seconds total once native builds and qualified inventories exist; obtaining those environments is outside that estimate."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "archlinux",
+      "inputs": {
+        "host": "Arch Linux x86-64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "debian",
+      "inputs": {
+        "host": "Debian x86-64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ubuntu",
+      "inputs": {
+        "host": "Ubuntu x86-64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fedora",
+      "inputs": {
+        "host": "Fedora x86-64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "opensuse",
+      "inputs": {
+        "host": "openSUSE Leap x86-64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gentoo",
+      "inputs": {
+        "host": "Gentoo x86-64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos",
+      "inputs": {
+        "host": "macOS Apple silicon"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd",
+      "inputs": {
+        "host": "FreeBSD x86-64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd",
+      "inputs": {
+        "host": "OpenBSD x86-64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd",
+      "inputs": {
+        "host": "NetBSD x86-64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonflybsd",
+      "inputs": {
+        "host": "DragonFly BSD x86-64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "inventory",
+      "action": "On the selected host, load and independently validate the pre-established manifest. Record present platform tool names, all expected directory status names, and a name-to-qualified-path inventory. Capture this baseline before invoking the product. Resolve aliases only according to evidenced discovery rules.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host"
+      ],
+      "captures": [
+        "baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "probe",
+      "action": "Call lurker_core::probe_system() once in the selected native nonprivileged process. Record the complete returned AppResult and, on success, every tools entry including name, path and required. Wait for the synchronous return before comparisons. If an error prevents inventory comparison, retain it and leave the inventory checks unverified; do not treat an unavailable setup as a passing refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "probe-result"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inventory-agrees",
+          "observed": "Whether every returned tool entry with a non-null path matches an independently identified eligible installed tool and its qualified path in inventory.baseline",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Full returned tools list, independent manifest and per-entry name/path comparison; no expectation is derived from returned discovery data.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "platform-present",
+          "observed": "Whether every evidenced installed platform tool in inventory.baseline is represented with its independently expected path in the returned tools list",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent present-platform roster and the complete returned tools list.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "directory-included",
+          "observed": "Whether all directory status names in inventory.baseline occur in the returned tools list and each independently installed directory tool has its expected qualified path",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent directory-status roster, installation evidence and complete returned tools list. Absent candidates impose no unprovided path or required-flag rule.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Release result values and runner handles; restore any test-owned process environment and delete only test-owned manifest copies and evidence scratch files after retaining the report.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run release after success or failure. No packages, native services or storage state are changed; retain independent inventory and raw result evidence before removing disposable runner state."
+}
