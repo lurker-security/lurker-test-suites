@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "id": "case-b8fa081afa0b4789",
+  "revision": 1,
+  "title": "Exclude Restore from an observed VeraCrypt session",
+  "suite_id": "restore-session-ea5b21cb",
+  "obligation_ids": [
+    "obl_4d1bbf8c21b633356265ed9ee3c32a90"
+  ],
+  "guarantee": "The public metadata action list for an observed VeraCrypt session does not offer Restore; inspecting and dismissing the menu leaves the disposable source unchanged.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/src/navigation.rs:23 excludes VeraCrypt from MetadataRestore and :120 labels MetadataRestore as Restore. lurker/crates/lurker-desktop/src/sessions/rows.rs:19-52 filters live-row choices by the observed method and :73-98 constructs the row and metadata menu. Assigned obligation supplies the independent unchanged-source observation.",
+  "risk": "The session menu includes catalog metadata actions without filtering against the observed VeraCrypt method. Opening the complete metadata action list on that live row would expose Restore, even though a later submission might refuse it.",
+  "failure_check": "restore-absent",
+  "open_questions": [
+    "Desktop release applicability and the exact public metadata-menu control need confirmation on each intended native host; unavailable applicability or controls leave that host unverified."
+  ],
+  "actor": "Native desktop observer acting as a desktop user",
+  "operation": "Inspect Restore eligibility without invoking an operation",
+  "boundary": "Real desktop inventory, observed VeraCrypt row and its public metadata action list. No component-only callback test and no restore submission.",
+  "real_components": [
+    "Native desktop and session controller",
+    "Actual session inventory and row metadata choices"
+  ],
+  "replacements": [
+    "User storage and credentials are replaced only by an owned disposable session fixture."
+  ],
+  "exclusions": [
+    "Restore execution, recovery correctness and metadata write validation",
+    "Additional backend eligibility rows",
+    "Creating a session or performing privileged setup in the sandbox"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "observed_method"
+    ],
+    "rows": [
+      {
+        "observed_method": "veracrypt"
+      }
+    ]
+  },
+  "setup": "Use a fresh isolated application profile and only the supplied disposable session. On Linux the available entry executable is /product/lurker-desktop; on other hosts use the revision-matched installed native desktop. Navigate to Sessions and positively identify the observed VeraCrypt row by its full source path and displayed method. A manually typed draft method or filename is not an observed VeraCrypt session. Have the fixture owner make an independent local byte snapshot of the source and record its path, size and comparison baseline outside the application. Keep the source quiescent throughout the check. If these prerequisites cannot be established, leave the variant unverified.",
+  "prerequisites": [
+    "An assigned observer, native graphical display and revision-matched desktop are required. These are unavailable in the supplied sandbox.",
+    "An authorized fixture owner must supply an already observed, disposable VeraCrypt file-backed session with known ownership, a source that can be independently read, and any necessary disposable runtime credentials. Use credential_profile viewer; do not record credentials.",
+    "Repeat on each applicable catalog host with a working native desktop and VeraCrypt session adapter. Confirm applicability rather than infer it from worker availability. Catalog hosts are Arch, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86-64; Apple-silicon macOS; and FreeBSD, OpenBSD, NetBSD and DragonFly BSD x86-64.",
+    "The supplied excerpts do not identify the native control that opens the metadata list. Before execution, identify that public control on the selected row or its Session details view. Do not substitute a private callback, injected model or helper-only invocation."
+  ],
+  "resources": [
+    "Allow approximately 300 seconds per applicable host once the required disposable session and native desktop are available. Fixture provisioning is a separate prerequisite whose duration is not established."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "veracrypt-public-menu",
+      "inputs": {
+        "observed_method": "veracrypt"
+      },
+      "expected": {},
+      "setup": "Start with an independently identified observed VeraCrypt session and a fresh source baseline. Do not reuse a session modified by another variant.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "inspect-menu",
+      "action": "In Sessions, select the fixture's observed VeraCrypt row. Open its public metadata action list, expanding or scrolling it sufficiently to inspect the complete list. Do not activate any operation. Record the selected source identity, displayed method and complete list.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "observed_method"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "restore-absent",
+          "observed": "Whether the complete selected session metadata action list offers Restore",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Timestamped screenshots or recording showing the selected source, VeraCrypt method and every portion of the metadata action list. A closed, clipped or unopened menu is insufficient evidence.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dismiss-and-compare",
+      "action": "Dismiss the menu without choosing an action. Before any fixture teardown, independently reread and compare the complete source against the pre-inspection snapshot with a local byte-comparison viewer. Record the comparison and the fixture's current session state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Independent comparison of source before menu inspection and after dismissal",
+          "comparison": "judgment",
+          "expected": "The same source path exists and its complete bytes equal the baseline taken before menu inspection.",
+          "evidence": "Identify the source and baseline, retain evidence of both observations and the complete byte-comparison result. A UI success message or unchanged displayed filename is not sufficient.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-fixture",
+      "action": "After preserving the source comparison and session-state evidence, close the owned desktop instance. Return the disposable session to its fixture owner for supported release and remove only owned snapshots and disposable state after release. On failure, dismiss any open menu and preserve evidence before the same teardown.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Never invoke Restore to clean up. Preserve the pre-teardown comparison even on failure; close only the owned application and have the authorized fixture owner release the disposable session before deleting its files."
+}
