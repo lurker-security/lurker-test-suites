@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "id": "case-1da26d1ba813d220",
+  "revision": 1,
+  "title": "Discover disposal confirmation in CLI help",
+  "suite_id": "file-disposal-4dde5e31",
+  "obligation_ids": [
+    "obl_eef59762de1fa0e96b30fab67eb7dfc6"
+  ],
+  "guarantee": "Public action help for both Scramble and Shred advertises typing the action name at a terminal to confirm. Help is not evidence that execution enforces confirmation.",
+  "basis": "Assigned obligation obl_eef59762de1fa0e96b30fab67eb7dfc6 supplies the discoverability requirement. lurker/crates/lurker-cli/src/cli.rs:28–35 prints disposal-specific help and its confirmation notice; :83–92 lists public action names; :196–209 accepts general and named help. lurker/crates/lurker-core/src/actions/route.rs:331 identifies Scramble and Shred as shredder actions.",
+  "risk": "The Scramble help branch prints usage but omits the terminal confirmation notice. After discovering its public name and requesting its help, scramble-help-confirmation would fail.",
+  "failure_check": "scramble-help-confirmation",
+  "open_questions": [],
+  "actor": "CLI user, represented by an isolated process wrapper",
+  "operation": "Read public general help, then named help for both disposal actions.",
+  "boundary": "Built lurker executable through its public help interface, with captured stdout, stderr and process termination. No disposal operation is invoked.",
+  "real_components": [
+    "Built CLI executable",
+    "Public help dispatcher and action catalog"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Confirmation enforcement and file mutation",
+    "Warning text not supplied in the evidence",
+    "Any physical-erasure guarantee"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create a fresh disposable directory containing separate working, HOME and XDG configuration/data/cache directories. Pass those directories explicitly to each child and inherit no credential or privilege-elevation environment. Use pipes for stdin, stdout and stderr; close stdin. No target files, credentials, desktop, mounts or elevated services are required. Run the default variant independently on each intended host with its native binary.",
+  "prerequisites": [
+    "Executable built from source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165; use /product/lurker on supplied Linux workers.",
+    "For other declared supported hosts, provide the corresponding revision-equivalent native CLI build and an unprivileged process runner. Missing host capacity is an unavailable prerequisite, not a refusal result."
+  ],
+  "resources": [
+    "Disposable local working and environment directories",
+    "Approximately 60 seconds per intended host: Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86_64; Apple-silicon macOS; FreeBSD, OpenBSD, NetBSD and DragonFly BSD x86_64."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {},
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "inventory",
+      "action": "Invoke /product/lurker help on Linux, or the supplied native lurker executable with argument help elsewhere. Wait for process termination and retain stdout, stderr and exit status. From the public action table identify the entries corresponding to Scramble and Shred and capture their exact advertised spellings as disposal_names; do not guess command spellings. Record which table rows supplied the mapping. Failure to advertise either action fails disposal-actions-listed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "disposal_names"
+      ],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inventory-completed",
+          "observed": "General-help process exit status after termination",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Complete argument vector, stdout, stderr and exit status",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "disposal-actions-listed",
+          "observed": "Whether the public action table identifies both assigned disposal actions",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "General-help action-table rows identifying Scramble and Shred, with their exact public names",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "named-help",
+      "action": "Using each exact public name in inventory.disposal_names, invoke the same executable with arguments help and that name, once for Scramble and once for Shred. These are named-help requests, not disposal invocations. Wait for each process to terminate and retain separate stdout, stderr and exit status. Inspect the complete stdout for each notice independently.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 20000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "scramble-help-completed",
+          "observed": "Scramble named-help process exit status after termination",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Scramble help argument vector, stdout, stderr and exit status",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "scramble-help-confirmation",
+          "observed": "Scramble named-help stdout",
+          "comparison": "contains",
+          "expected": "Type the action name at a terminal to confirm.",
+          "evidence": "Complete Scramble help stdout showing the terminal and action-name confirmation notice",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "shred-help-completed",
+          "observed": "Shred named-help process exit status after termination",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Shred help argument vector, stdout, stderr and exit status",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "shred-help-confirmation",
+          "observed": "Shred named-help stdout",
+          "comparison": "contains",
+          "expected": "Type the action name at a terminal to confirm.",
+          "evidence": "Complete Shred help stdout showing the terminal and action-name confirmation notice",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After retaining all completion evidence, stop and reap any owned child remaining after a timeout, then remove only the disposable working and environment directories. Apply this cleanup on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Retain process-completion evidence before cleanup. Reap only owned children and remove only case-owned disposable directories on success or failure."
+}
