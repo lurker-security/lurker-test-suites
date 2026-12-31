@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "id": "case-48eef569cf54ca8e",
+  "revision": 1,
+  "title": "Reveal and remask without changing secret text",
+  "suite_id": "secret-visibility-6eba7a79",
+  "obligation_ids": [
+    "obl_efaa80f2e8678f08d377c048f91b7fc9"
+  ],
+  "guarantee": "In a publicly reachable desktop secret Editor, successive eye activations reveal, mask and reveal again without changing the synthetic field content. Empty content remains empty throughout.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/controls.slint:307-315 defines reveal/content and secret fields; :376-382 binds editable content and selects password input while secret and not revealed; :392-395 displays eye/eye-off and toggles reveal without editing content. This case covers only the assigned public toggle behavior, not field replacement or an unspecified cross-field reveal policy.",
+  "risk": "An eye handler could alter or clear the editable content while changing visibility, or fail to remask it. The same field is inspected after the first reveal, second activation and final reveal without intervening typing, so a content change cannot be concealed by re-entering the original text.",
+  "failure_check": "final-value",
+  "open_questions": [],
+  "actor": "Assigned native-desktop observer using a disposable profile",
+  "operation": "Activate the public secret field's eye control three times",
+  "boundary": "Actual lurker-desktop form, native renderer, TextInput and pointer interaction; no private component construction or callback hook.",
+  "real_components": [
+    "Revision-matched lurker-desktop application",
+    "Real publicly reachable secret form and Editor eye control",
+    "Native windowing, rendering and pointer handling"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No real secret values or submission of storage operations",
+    "No private component harness, callback probe or inferred backend result",
+    "No field replacement, keyboard/accessibility support assertion or reveal-policy assertion beyond toggling the same field"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Open the identified public form without starting a backend operation. Record the application revision, host, native backend, navigation route, field label and observer. Use a fresh form/profile state for each variant so reveal starts off. Enter the variant text in the secret field and then make no further text edits during its toggle sequence. Keep the full nonempty text visible within the field when revealed. Each variant runs alone; estimate approximately 180 seconds for both variants and cleanup on an available native desktop.",
+  "prerequisites": [
+    "Provide an assigned observer and authorized native desktop with a revision-matched application and disposable isolated profile; native display is unavailable in the sandbox.",
+    "Identify and document the actual public navigation route and visible field label for a form using the secret Editor, including an empty editable state that remains reachable without submitting an operation. The supplied evidence does not identify this screen or its callback bindings.",
+    "Confirm the selected desktop/backend is supported before scheduling. Slint X11, Wayland and software-rendering build features do not by themselves establish desktop support on every catalog OS."
+  ],
+  "resources": [
+    "Disposable application profile",
+    "Native display and pointer",
+    "Synthetic-only screenshots or observation notes"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "public-toggle-nonempty",
+      "inputs": {
+        "text": "Lurker-Demo_42!"
+      },
+      "expected": {},
+      "setup": "Start with a fresh secret Editor, reveal off, containing the exact nonempty synthetic input.",
+      "required": true
+    },
+    {
+      "id": "public-toggle-empty",
+      "inputs": {
+        "text": ""
+      },
+      "expected": {},
+      "setup": "Start with a fresh secret Editor, reveal off, with empty content. Do not insert a placeholder or submit the form.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "inspect-initial",
+      "action": "Inspect the selected field and its eye control before activating it. Record the actual field and route so subsequent observations concern the same Editor.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "initially-masked",
+          "observed": "Initial secret presentation and eye icon",
+          "comparison": "judgment",
+          "expected": "Reveal is off: nonempty synthetic text is masked rather than readable, or empty input shows no content characters; the control displays the eye icon rather than eye-off.",
+          "evidence": "Observer notes or a screenshot identifying the field, initial content condition and eye icon. Do not infer password mode solely from an empty display.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reveal-first",
+      "action": "Activate the eye once with the pointer, without editing, navigating or submitting. After the rendered state updates, inspect the entire displayed field content and icon.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-reveal",
+          "observed": "Complete displayed content after the first activation",
+          "comparison": "judgment",
+          "expected": {
+            "$input": "text"
+          },
+          "evidence": "The observer must verify exact character-for-character equality with the variant input and an eye-off icon. For empty input, verify no content characters and the eye-off icon; empty display alone does not establish a toggle.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "mask-second",
+      "action": "Activate the same control a second time without editing the field. After rendering updates, inspect the masking and icon.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "second-masks",
+          "observed": "Presentation after the second activation",
+          "comparison": "judgment",
+          "expected": "Reveal is off again: nonempty text is masked and unreadable, or empty input has no content characters; the control returns to the eye icon.",
+          "evidence": "Record the same field after the second activation, including the icon and content presentation. Do not use masked-character count as proof of unchanged content.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reveal-final",
+      "action": "Activate the same eye a third time without any intervening edit. After rendering updates, inspect the full content before closing or resetting the form.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-value",
+          "observed": "Complete displayed content after the final reveal",
+          "comparison": "judgment",
+          "expected": {
+            "$input": "text"
+          },
+          "evidence": "Verify exact equality with the original variant input, not merely equality with the first revealed observation. Record the full synthetic text, or confirmed empty content, and the eye-off icon. Retain evidence from the initial, first-reveal and final states.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After preserving observations, remask any displayed synthetic text, close or cancel the owned form without submitting it, close the owned application instance and remove its disposable profile data. Record cleanup completion even if a check failed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "The assigned observer closes the owned form/application and removes only the disposable profile after inspection. Never use a real credential to make the form reachable. If public reachability or native display is unavailable, leave checks unverified rather than claiming a component-only substitute passes."
+}
