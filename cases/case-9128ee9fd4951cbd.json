@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "id": "case-9128ee9fd4951cbd",
+  "revision": 1,
+  "title": "Unchecked mount field refuses editing and browsing",
+  "suite_id": "form-paths-0ec940a9",
+  "obligation_ids": [
+    "obl_7a3af151652496e3ddadb5528666cd16"
+  ],
+  "guarantee": "An unchecked public mount field cannot be edited or open its chooser; its complete synthetic value survives attempted interaction. Checking mount enables the input and Browse hit again.",
+  "basis": "Current source behavior in lurker/crates/lurker-desktop/ui/controls.slint:306,315-316,376-395: mount enablement follows field.checked, the TextInput uses root.enabled, and the Browse TouchArea uses the same guard. The assignment requires the visible public refusal, not unseen chooser selection semantics.",
+  "risk": "The Browse hit could remain active when mount is unchecked, opening a chooser despite the disabled input. Attempting that hit while unchecked makes the no-chooser check decisive.",
+  "failure_check": "no-chooser",
+  "open_questions": [
+    "Which public screen and navigation sequence expose this mount field?",
+    "Which native desktop artifacts and windowing environments are supported for this control?"
+  ],
+  "actor": "Assigned native-desktop observer using a disposable application profile",
+  "operation": "Attempt editing and browsing an unchecked mount field, then verify the checked control state.",
+  "boundary": "Real public desktop form, renderer, focus handling and Browse hit. No private callback harness and no mount operation.",
+  "real_components": [
+    "Public application form and its actual field bindings",
+    "Native renderer, focus handling and chooser binding"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No chooser selection, overwrite, cancellation-value or backend mount contract is asserted.",
+    "No callback count or inaccessible internal state is inferred from dialog absence."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "The observer opens the identified public form in an isolated profile. With mount checked, enter the literal synthetic path /lurker-synthetic/disabled-a and inspect its complete text while focused. Do not create or mount that path. Start each run from a fresh form with no owned chooser open. Record target OS, desktop backend and application revision. Estimate 180 seconds once the public route and desktop are available.",
+  "prerequisites": [
+    "Identify the application's actual public route to a form exposing a mount checkbox, mount input and Browse hit. Record the route in the evidence; the supplied excerpts do not name the screen or navigation sequence.",
+    "Provide an authorized native desktop and matching product artifact. Graphical display is unavailable in the sandbox.",
+    "Use only an isolated disposable profile with no real storage targets or credentials. Confirm the form can be dismissed without submitting a mount or storage operation."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "public-unchecked-mount",
+      "inputs": {
+        "attempted_text": "replacement-b",
+        "initial_value": "/lurker-synthetic/disabled-a"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "disable-and-attempt-edit",
+      "action": "Verify the focused checked field contains initial_value, then uncheck its mount checkbox. Attempt to focus the input by pointer and by normal keyboard navigation. If focus enters it, attempt to select its text and type attempted_text. Do not activate any form submission control. Record focus and editing behavior.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "initial_value",
+        "attempted_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unchecked-input",
+          "observed": "Unchecked mount input accepts focus and editing",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Before/after screenshots or recording showing the checkbox state, input interaction and focus behavior.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attempt-browse",
+      "action": "While mount remains unchecked, click the Browse/folder hit. Observe the desktop and owned windows through completion of event processing and for five seconds. If a chooser appears, record failure before dismissing only that chooser without making a selection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-chooser",
+          "observed": "A chooser opens in response to the unchecked Browse attempt",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Time-labelled recording of the unchecked checkbox, Browse hit and resulting desktop/window state for the observation interval.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "enable-and-read",
+      "action": "Check mount again. Focus the input and inspect the complete unelided text before making any edit. Confirm the input is enabled and the Browse hit is no longer disabled, using native control-state inspection where exposed and visible interaction state otherwise. Do not select a path or submit the form.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "initial_value"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "checked-enabled",
+          "observed": "Checked mount input and Browse hit are enabled",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Checked checkbox, focused input and recorded enabled-state observations for both controls.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "value-unchanged",
+          "observed": "Complete input text after re-enabling, before further editing",
+          "comparison": "eq",
+          "expected": {
+            "$input": "initial_value"
+          },
+          "evidence": "Full focused text after the unchecked edit and Browse attempts; include the setup observation of the same literal value.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore-unchecked",
+      "action": "Uncheck mount again without editing the value. Record the restored checkbox state before closing the form.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unchecked-restored",
+          "observed": "Mount checkbox checked state",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Screenshot of the restored unchecked state before dismissal.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dismiss-owned-form",
+      "action": "On success or failure, record any remaining owned chooser or form first. Dismiss only the owned chooser without selection if present, close the owned form without submission, and record completion. Remove only the disposable application profile after the application releases it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Never perform a mount. Preserve failure evidence before dismissing windows. Close only windows owned by this run and remove only disposable profile state; leave unrelated applications and files untouched."
+}
