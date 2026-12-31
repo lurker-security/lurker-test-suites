@@ -1,0 +1,357 @@
+{
+  "schema_version": 1,
+  "id": "case-14af71bc2065dc65",
+  "revision": 1,
+  "title": "Retire only the selected, safely replaceable GELI slot",
+  "suite_id": "manage-credentials-a23981a3",
+  "obligation_ids": [
+    "obl_57645eb02fba21a008e10913661f5655",
+    "obl_e2616b64634b54a4741d8df01fb68a64"
+  ],
+  "guarantee": "GELI removal refuses unless both slots are occupied and the other slot's credential verifies. Refusals preserve state; completed removal deletes only the selected slot and preserves surviving access and payload.",
+  "basis": "Assigned obligations obl_57645eb02fba21a008e10913661f5655 and obl_e2616b64634b54a4741d8df01fb68a64; lurker/crates/lurker-core/src/actions/freebsd.rs:31-36 rejects zero-slot metadata, :54-58 admits slot 0 or 1, :164-170 checks occupancy and verifies the other slot before delkey, :224-226 reports completion after native command success. Exact public invocation is not supplied.",
+  "risk": "An implementation issues deletion without the occupancy guard, destroying the only working slot in the only-slot0 or only-slot1 row; alternatively it deletes the wrong slot on success. A fresh occupancy read immediately after the action exposes either error before cleanup.",
+  "failure_check": "fresh-occupancy",
+  "open_questions": [],
+  "actor": "Authorized FreeBSD observer acting as the disposable volume owner",
+  "operation": "Public GELI selected-slot removal, with the row's provider, selected slot and runtime survivor credential",
+  "boundary": "Real Lurker public removal route through native GELI on a disposable FreeBSD provider; native metadata and credential consumers independently observe the result.",
+  "real_components": [
+    "Lurker public GELI removal route",
+    "Native /sbin/geli and real provider metadata",
+    "Native independent slot verification and synthetic payload consumer"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No other BSD backend, malformed slot syntax, key-file matrix or credential rotation is covered.",
+    "No private function invocation or substituted native output establishes this case."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "occupancy",
+      "selected_slot",
+      "survivor_valid"
+    ],
+    "rows": [
+      {
+        "occupancy": "00",
+        "selected_slot": 0,
+        "survivor_valid": false
+      },
+      {
+        "occupancy": "01",
+        "selected_slot": 0,
+        "survivor_valid": false
+      },
+      {
+        "occupancy": "10",
+        "selected_slot": 1,
+        "survivor_valid": false
+      },
+      {
+        "occupancy": "11",
+        "selected_slot": 0,
+        "survivor_valid": false
+      },
+      {
+        "occupancy": "11",
+        "selected_slot": 0,
+        "survivor_valid": true
+      },
+      {
+        "occupancy": "11",
+        "selected_slot": 1,
+        "survivor_valid": true
+      }
+    ]
+  },
+  "setup": "Use a distinct disposable provider for every row, initially detached, and an ownership ledger containing its backing file, native provider identity and any test attachments. Occupancy notation is bit1 bit0: 01 means only slot 0 is occupied. Supply distinct runtime credentials C0 and C1 where their slots are occupied, plus an invalid runtime credential. Record native headers, working selected-slot credential outcomes, marker bytes 'lurker-geli-retirement-marker-v1', and attachment state. For 00, record the marker before preparing zero-slot state, then record a full provider-byte baseline after preparation; do not claim it remains decryptable. Keep recovery material private and separate. Each row starts independently. Intended native procedure estimate: approximately 3600 seconds for both refusal and successful-retirement groups, including shared setup and cleanup.",
+  "prerequisites": [
+    "An authorized FreeBSD x86-64 manual environment with native GELI tools and disposable file-backed providers; no execution is possible in the supplied sandbox.",
+    "Before binding, obtain the actual public GELI removal invocation and credential-input mechanism, including the binding of the evidenced key-slot option and absolute provider operand. Request::geli_provider is not a public CLI command.",
+    "Provide native setup and independent observation capabilities for all four occupancy states, including an isolated zero-slot provider with a previously recorded synthetic marker. Do not create or restore this state on shared storage.",
+    "Provide independent selected-slot credential verification, fresh native header reads, synthetic payload reads and test-owned attachment inventory. Credentials come from credential_profile geli-retirement at runtime; record no secrets."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty",
+      "inputs": {
+        "credential_profile": "geli-retirement",
+        "expected_auth": {
+          "C0": false,
+          "C1": false
+        },
+        "occupancy": "00",
+        "payload_rule": "Full provider bytes must equal the post-preparation baseline; no decryptability claim.",
+        "selected_slot": 0,
+        "supplied_credential": "invalid",
+        "survivor_valid": false
+      },
+      "expected": {
+        "fresh-occupancy": "00",
+        "result": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "only-slot0",
+      "inputs": {
+        "credential_profile": "geli-retirement",
+        "expected_auth": {
+          "C0-slot0": true
+        },
+        "occupancy": "01",
+        "payload_rule": "Reopened marker must equal the recorded marker; refusal must also leave provider bytes unchanged.",
+        "selected_slot": 0,
+        "supplied_credential": "invalid",
+        "survivor_valid": false
+      },
+      "expected": {
+        "fresh-occupancy": "01",
+        "result": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "only-slot1",
+      "inputs": {
+        "credential_profile": "geli-retirement",
+        "expected_auth": {
+          "C1-slot1": true
+        },
+        "occupancy": "10",
+        "payload_rule": "Reopened marker must equal the recorded marker; refusal must also leave provider bytes unchanged.",
+        "selected_slot": 1,
+        "supplied_credential": "invalid",
+        "survivor_valid": false
+      },
+      "expected": {
+        "fresh-occupancy": "10",
+        "result": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "invalid-survivor",
+      "inputs": {
+        "credential_profile": "geli-retirement",
+        "expected_auth": {
+          "C0-slot0": true,
+          "C1-slot1": true
+        },
+        "occupancy": "11",
+        "payload_rule": "Reopened marker must equal the recorded marker; refusal must also leave provider bytes unchanged.",
+        "selected_slot": 0,
+        "supplied_credential": "invalid",
+        "survivor_valid": false
+      },
+      "expected": {
+        "fresh-occupancy": "11",
+        "result": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "remove-slot0",
+      "inputs": {
+        "credential_profile": "geli-retirement",
+        "expected_auth": {
+          "C0-slot0": false,
+          "C1-slot1": true
+        },
+        "occupancy": "11",
+        "payload_rule": "Marker reopened using C1 must equal the recorded marker.",
+        "selected_slot": 0,
+        "supplied_credential": "C1",
+        "survivor_valid": true
+      },
+      "expected": {
+        "fresh-occupancy": "10",
+        "result": "completed"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "remove-slot1",
+      "inputs": {
+        "credential_profile": "geli-retirement",
+        "expected_auth": {
+          "C0-slot0": true,
+          "C1-slot1": false
+        },
+        "occupancy": "11",
+        "payload_rule": "Marker reopened using C0 must equal the recorded marker.",
+        "selected_slot": 1,
+        "supplied_credential": "C0",
+        "survivor_valid": true
+      },
+      "expected": {
+        "fresh-occupancy": "01",
+        "result": "completed"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Have the authorized observer identify the row's owned provider and record fresh native headers, occupancy, selected-slot credential verification outcomes, payload or full-byte baseline as specified, and absence of attachments. Confirm these match setup before proceeding.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "occupancy",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "remove",
+      "action": "Invoke the confirmed public Lurker GELI removal route once for this provider and selected_slot, supplying the named runtime credential through the supported credential channel. Do not retry. Wait for the public operation to return and record its status and diagnostic, distinguishing refusal from native completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_slot",
+        "supplied_credential",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "result",
+          "observed": "Public operation terminal outcome, not merely request acceptance",
+          "comparison": "eq",
+          "evidence": "Observer, timestamp, redacted invocation, terminal status and diagnostic after return",
+          "required": true,
+          "manual_by": "Authorized FreeBSD observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "Before any restoration or cleanup, independently obtain fresh native headers. Compare occupancy with the row expectation and all metadata with the baseline on refusal. Independently test the named credentials against the relevant slots without relying on Lurker's removal response. Use an independently confirmed nonattaching verification route where available; record and close any test-owned attachments needed by subsequent payload reads.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "expected_auth"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "fresh-occupancy",
+          "observed": "Fresh native occupied-slot mask rendered as bit1 bit0",
+          "comparison": "eq",
+          "evidence": "Baseline and post-operation native header observations tied to the same provider identity",
+          "required": true,
+          "manual_by": "Authorized FreeBSD observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "credential-state",
+          "observed": "Independent per-slot credential verification outcomes and refusal metadata preservation",
+          "comparison": "judgment",
+          "expected": "Each outcome must match expected_auth; every previously working credential must remain usable on refusal, and refusal metadata must equal its baseline. An empty provider has no previously working credential to verify.",
+          "evidence": "Baseline and post-operation verification outcomes by credential label and slot, plus baseline and fresh headers; no secret values",
+          "required": true,
+          "manual_by": "Authorized FreeBSD observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-payload",
+      "action": "Apply payload_rule. For nonempty rows, independently reopen the owned provider with a surviving working credential and read the marker. For the empty row compare the full provider bytes instead; do not attempt to infer readable payload from an inaccessible zero-slot provider.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "payload_rule"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "payload",
+          "observed": "Synthetic marker comparison or zero-slot provider-byte comparison",
+          "comparison": "judgment",
+          "expected": "The row's payload_rule must hold, using the baseline recorded before removal. Evidence must include both baseline and fresh observations.",
+          "evidence": "Marker comparison and, for refusals, provider-byte comparison, with provider identity and timestamps",
+          "required": true,
+          "manual_by": "Authorized FreeBSD observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-observation",
+      "action": "Close only attachments opened by this row for verification, then inspect native attachment inventory and the ownership ledger before releasing any provider. Do not remove a provider to conceal an unexpected attachment.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release-state",
+          "observed": "Ownership and attachment state before provider release",
+          "comparison": "judgment",
+          "expected": "Every affected provider and attachment is test-owned, the provider identity is unchanged, and no row-created attachment remains; unrelated attachment inventory is unchanged.",
+          "evidence": "Initial and final native inventory and ownership ledger before provider release",
+          "required": true,
+          "manual_by": "Authorized FreeBSD observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On success or failure, record remaining state, close only confirmed test-owned attachments, release only owned disposable providers, delete their backing files and private recovery material, and record cleanup completion. If identity or ownership is uncertain, stop destructive cleanup and refer to the authorized observer.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always preserve outcome and pre-release inventory evidence first. Remove only this row's disposable resources and runtime credentials; never restore or delete unrelated providers."
+}

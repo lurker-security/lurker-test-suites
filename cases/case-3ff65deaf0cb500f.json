@@ -1,0 +1,340 @@
+{
+  "schema_version": 1,
+  "id": "case-3ff65deaf0cb500f",
+  "revision": 1,
+  "title": "Enforce GELI replacement password byte limit",
+  "suite_id": "manage-credentials-a23981a3",
+  "obligation_ids": [
+    "obl_887008a123f1d6d84f2161fe2965b7fd"
+  ],
+  "guarantee": "GELI replacement passwords of 1022 and 1023 UTF-8 bytes are accepted; 1024-byte passwords are rejected without changing credential state or payload. The limit counts bytes, not characters.",
+  "basis": "Assigned obligation obl_887008a123f1d6d84f2161fe2965b7fd supplies the accepted and rejected outcomes. lurker/crates/lurker-core/src/actions/freebsd.rs:202–204 obtains the replacement password and rejects new.len() > 1023 with GELI password exceeds 1023 bytes. :181–187 requires an occupied position for changeKey and verifies the current credential before setkey; :199–209 supplies replacement input on a separate inherited pipe. actions/catalog.rs:58–61 defines changeKey SOURCE and testKey SOURCE with GELI support. actions/common.rs:29–54 separates current/new passwords and rejects empty or delimiter-containing passwords.",
+  "risk": "An implementation checks Unicode character count rather than UTF-8 byte count, admitting the 1024-byte multibyte password and changing the selected credential despite the specified limit.",
+  "failure_check": "request-outcome",
+  "open_questions": [
+    "What public position configuration selects the occupied GELI credential for this replacement path? Exact defaults and forwarding are absent from the supplied fragment.",
+    "Post-success retirement semantics for the original password are not established. Record its status if useful, but do not assert that it must remain valid or become invalid in accepted rows."
+  ],
+  "actor": "Assigned FreeBSD native qualification observer acting as disposable provider owner",
+  "operation": "Public GELI changeKey password path followed by fresh credential verification and open/read",
+  "boundary": "Installed lurker CLI, native GELI adapter, actual disposable GELI provider and independent native observations; not a mocked command or direct invocation of private adapter code.",
+  "real_components": [
+    "lurker CLI and GELI adapter",
+    "Real GELI credential storage and native verification",
+    "Filesystem reads and native attachment inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Keyfile replacement and other backends' password limits",
+    "Embedded credential delimiters, replay and injected native failures",
+    "Cryptanalytic assessment"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 1023,
+    "unit": "bytes"
+  },
+  "setup": "Use an isolated FreeBSD x86_64 test account with a unique owned workspace geli-password-boundary. For each row independently prepare a disposable recoverable GELI provider with one selected occupied credential position, a known valid original password, marker.txt containing geli-boundary-marker-v1, and a recovery copy. Record provider identity, initial metadata, unrelated occupied positions and attachment inventory. The runtime credential profile geli-boundary supplies original and distinct replacement passwords; do not store them in records, argv, environment or evidence. Prepare replacement values by the specified encoding construction and verify their exact UTF-8 byte lengths independently without recording their contents. Do not include NUL, CR or LF. Estimated total for all six rows in the intended native setup is 2400 seconds including reset, observation and cleanup.",
+  "prerequisites": [
+    "Assigned observer with a native FreeBSD build at the authorized revision, GELI tools, interactive terminal, legitimate authorization and disposable provider setup. These capabilities and native attachment observations are unavailable in the supplied sandbox.",
+    "Bind the known public operation changeKey SOURCE with method geli and the documented occupied-position option using lurker help changeKey. The catalog admits key-slot, but the partial GELI excerpt does not establish complete slot selection/default rules. Confirm those rules and private password prompt/input handling before binding. Do not use new-key-file: this case specifically exercises the replacement-password path.",
+    "Bind public testKey, metadataDump, open and close using their help and the native GELI inspection interface. Obtain a fresh credential-verification observation; a still-unlocked provider is not proof of replacement authentication."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "ascii-1022",
+      "inputs": {
+        "bytes": 1022,
+        "construction": "1022 printable one-byte ASCII characters, generated at runtime",
+        "credential_profile": "geli-boundary",
+        "read_credential": "replacement"
+      },
+      "expected": {
+        "payload-readable": "geli-boundary-marker-v1",
+        "replacement-auth": true,
+        "request-outcome": true,
+        "state-preserved": "Only the documented selected credential state may change; unrelated occupied positions and storage remain unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ascii-1023",
+      "inputs": {
+        "bytes": 1023,
+        "construction": "1023 printable one-byte ASCII characters, generated at runtime",
+        "credential_profile": "geli-boundary",
+        "read_credential": "replacement"
+      },
+      "expected": {
+        "payload-readable": "geli-boundary-marker-v1",
+        "replacement-auth": true,
+        "request-outcome": true,
+        "state-preserved": "Only the documented selected credential state may change; unrelated occupied positions and storage remain unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ascii-1024",
+      "inputs": {
+        "bytes": 1024,
+        "construction": "1024 printable one-byte ASCII characters, generated at runtime",
+        "credential_profile": "geli-boundary",
+        "read_credential": "original"
+      },
+      "expected": {
+        "payload-readable": "geli-boundary-marker-v1",
+        "replacement-auth": false,
+        "request-outcome": false,
+        "state-preserved": "The request is rejected for exceeding 1023 bytes; fresh credential metadata equals the recorded baseline, original authentication remains valid, replacement authentication fails, and unrelated state remains unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "utf8-1022",
+      "inputs": {
+        "bytes": 1022,
+        "construction": "511 printable Unicode scalars each encoded as exactly two UTF-8 bytes, generated at runtime",
+        "credential_profile": "geli-boundary",
+        "read_credential": "replacement"
+      },
+      "expected": {
+        "payload-readable": "geli-boundary-marker-v1",
+        "replacement-auth": true,
+        "request-outcome": true,
+        "state-preserved": "Only the documented selected credential state may change; unrelated occupied positions and storage remain unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "utf8-1023",
+      "inputs": {
+        "bytes": 1023,
+        "construction": "511 printable Unicode scalars each encoded as exactly two UTF-8 bytes plus one printable one-byte ASCII character, generated at runtime",
+        "credential_profile": "geli-boundary",
+        "read_credential": "replacement"
+      },
+      "expected": {
+        "payload-readable": "geli-boundary-marker-v1",
+        "replacement-auth": true,
+        "request-outcome": true,
+        "state-preserved": "Only the documented selected credential state may change; unrelated occupied positions and storage remain unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "utf8-1024",
+      "inputs": {
+        "bytes": 1024,
+        "construction": "512 printable Unicode scalars each encoded as exactly two UTF-8 bytes, generated at runtime",
+        "credential_profile": "geli-boundary",
+        "read_credential": "original"
+      },
+      "expected": {
+        "payload-readable": "geli-boundary-marker-v1",
+        "replacement-auth": false,
+        "request-outcome": false,
+        "state-preserved": "The request is rejected for exceeding 1023 bytes; fresh credential metadata equals the recorded baseline, original authentication remains valid, replacement authentication fails, and unrelated state remains unchanged."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Record provider identity, selected occupied position, fresh metadata and unrelated occupied positions. Independently verify the original credential, open/read the marker and normally close the provider. Confirm the replacement is distinct and does not already authenticate. Record native attachments.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "initial-access",
+          "observed": "Original and replacement authentication before the request, and initial payload",
+          "comparison": "judgment",
+          "expected": "Original authentication succeeds, replacement authentication fails, marker equals geli-boundary-marker-v1, and metadata and attachment baselines are recorded.",
+          "evidence": "Observer, host, time, redacted verification results, metadata, marker read and attachment inventory.",
+          "required": true,
+          "manual_by": "Assigned FreeBSD native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "prepare-password",
+      "action": "Prepare the runtime replacement using the construction. Independently measure its UTF-8 encoding byte count without printing the value, including confirming that no prompt or input path truncates or transforms the supplied text. Resolve any inability to provide the exact bytes as a prerequisite failure, not a product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "bytes",
+        "construction"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "byte-count",
+          "observed": "Replacement UTF-8 byte count supplied to the public password input",
+          "comparison": "eq",
+          "expected": {
+            "$input": "bytes"
+          },
+          "evidence": "Non-secret byte-count and construction attestation; no password content retained.",
+          "required": true,
+          "manual_by": "Assigned FreeBSD native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "replace",
+      "action": "Invoke public changeKey for the recorded GELI provider and occupied position. Authenticate with the original credential and supply the replacement through the confirmed private password mechanism. Wait for CLI exit; record completed success or rejection and the redacted diagnostic.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "request-outcome",
+          "observed": "Completed replacement succeeded",
+          "comparison": "eq",
+          "evidence": "Observer and time, redacted invocation shape, exit status and completion/error output; over-limit rows must report rejection rather than success.",
+          "required": true,
+          "manual_by": "Assigned FreeBSD native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-state",
+      "action": "Before cleanup or recovery, read fresh native/public credential metadata and independently test the replacement with testKey and native verification. For rejected rows also independently verify the original and compare all credential metadata directly to the baseline. For accepted rows compare unrelated positions to the baseline without assuming original-password retirement semantics. Record observations even after an unexpected result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "replacement-auth",
+          "observed": "Fresh replacement credential authentication",
+          "comparison": "eq",
+          "evidence": "Separate timestamped public and native credential-verification results tied to the provider identity, with no reused unlocked attachment.",
+          "required": true,
+          "manual_by": "Assigned FreeBSD native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "state-preserved",
+          "observed": "Credential metadata and unaffected state after the completed request",
+          "comparison": "judgment",
+          "evidence": "Both baseline and final metadata, interpreted position changes, original verification for rejected rows and diagnostic showing the byte-limit rejection.",
+          "required": true,
+          "manual_by": "Assigned FreeBSD native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-payload",
+      "action": "Freshly open the provider with read_credential: replacement for accepted rows, original for over-limit rows. Read marker.txt and compare it to the known literal. Do not repair or restore first.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "read_credential"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "payload-readable",
+          "observed": "Freshly reopened marker.txt contents",
+          "comparison": "eq",
+          "evidence": "Timestamped fresh open result, credential-role label and marker read tied to the provider identity.",
+          "required": true,
+          "manual_by": "Assigned FreeBSD native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "Normally close every procedure-owned opening. Before deleting or restoring any data, inspect native mount/provider/backing-attachment inventory and associated workers for this source.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "released",
+          "observed": "Procedure-owned native resources after close",
+          "comparison": "judgment",
+          "expected": "All procedure-owned mounted filesystems, unlocked provider attachments, backing attachments and workers are released; unrelated resources match the initial inventory.",
+          "evidence": "Completed close results and timestamped native inventory before cleanup.",
+          "required": true,
+          "manual_by": "Assigned FreeBSD native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After observations and confirmed release, remove only this row's disposable provider storage, recovery copy, mount directories and runtime credentials. On failure, preserve observations, attempt ordinary closure of owned resources, and retain isolated storage for observer recovery if release is uncertain. Do not force-detach or delete a potentially attached backing file.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run owned-resource cleanup on every exit. Never reuse a modified provider as another row's starting state, and never restore before recording rejection-state and release evidence."
+}

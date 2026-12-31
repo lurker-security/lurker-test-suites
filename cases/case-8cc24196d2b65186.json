@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "id": "case-8cc24196d2b65186",
+  "revision": 1,
+  "title": "Change Apple passwords without placing them in native arguments",
+  "suite_id": "manage-credentials-a23981a3",
+  "obligation_ids": [
+    "obl_db12427ca27cf14aee411e308c7bf5b5"
+  ],
+  "guarantee": "Apple image and APFS password changes interoperate with their native consumers, provide usable replacement access without old-password access, preserve the marker, and place neither password in native process arguments.",
+  "basis": "Assigned obligation obl_db12427ca27cf14aee411e308c7bf5b5; lurker/crates/lurker-core/src/actions/apple.rs:1-15 defines NUL versus line framing, :20-37 selects image versus APFS device, :58-64 constructs hdiutil chpass with stdin password flags, :66-83 constructs diskutil apfs changePassphrase with stdin password flags, and :89-99 executes and returns native results. Exact public Lurker invocations are not supplied.",
+  "risk": "The image route sends line-delimited rather than NUL-delimited input, producing an unusable change, or a route appends current or replacement passwords to native argv. Independent reopening detects transport errors, and complete native argument observation detects the leak even if reopening succeeds.",
+  "failure_check": "argv-private",
+  "open_questions": [],
+  "actor": "Authorized Apple-silicon macOS observer acting as the disposable volume owner",
+  "operation": "Public password replacement for an encrypted Apple image and an isolated encrypted APFS data volume",
+  "boundary": "Real public Lurker Apple change route through /usr/bin/hdiutil or /usr/sbin/diskutil, with test-owned process argument observation and independent native reopening",
+  "real_components": [
+    "Lurker public Apple password-change routes",
+    "Native hdiutil image consumer",
+    "Native diskutil APFS consumer",
+    "Authorized observation of test-owned native process arguments"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Embedded-delimiter handling, key-file support and other Apple operations are not assigned.",
+    "Successful interoperability does not directly establish internal stdin bytes; no inaccessible stdin observation is asserted."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Prepare a separate disposable encrypted image and an isolated encrypted APFS data volume with a single test-controlled disk-user credential, distinct current and replacement runtime passwords, and marker 'lurker-apple-password-marker-v1'. Record image identity or APFS data-volume identity, owned backing resources, marker bytes and initial native attachment inventory. Independently confirm current access works and replacement access fails. Prevent cached unlock credentials from substituting for supplied passwords by using a fresh locked-source verification route. Each variant starts independently; recreate fixtures rather than rotating a previous row's result. Keep private recovery material separate and never store passwords in case records or evidence. Intended native procedure estimate: approximately 1800 seconds for both routes with shared setup and cleanup.",
+  "prerequisites": [
+    "An authorized Apple-silicon macOS manual environment with native hdiutil and diskutil, isolated disposable image and APFS data-volume fixtures, and authorization. Never use the boot volume or a shared physical device.",
+    "Obtain and bind the actual public Lurker password-change routes and supported secure credential input for each backend. The evidenced ChangeKey action and backend commands do not establish CLI spelling or desktop controls.",
+    "Provide a native observer able to inspect complete argv for every test-owned hdiutil or diskutil execution during the change, including short-lived processes. Occasional process snapshots cannot establish absence. No product-private hook or substituted native executable may stand in for this observation.",
+    "Provide independent native old/new password verification or fresh locked-source reopening, marker reads and attachment inventory. credential_profile apple-password-change supplies distinct current and replacement synthetic passwords at runtime, without NUL or newline characters."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "apple-image",
+      "inputs": {
+        "backend": "encrypted Apple image",
+        "credential_profile": "apple-password-change",
+        "native_action": "chpass with -oldstdinpass and -newstdinpass",
+        "native_program": "/usr/bin/hdiutil",
+        "source_kind": "owned disposable encrypted image file"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "apfs",
+      "inputs": {
+        "backend": "encrypted APFS data volume",
+        "credential_profile": "apple-password-change",
+        "native_action": "apfs changePassphrase with -user disk, -oldStdinpassphrase and -newStdinpassphrase",
+        "native_program": "/usr/sbin/diskutil",
+        "source_kind": "owned isolated disposable APFS data volume"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Identify the owned source_kind and backend. Record native identity, baseline marker and independent current-success/replacement-failure access outcomes. Close verification attachments or lock the isolated source as required by the confirmed native workflow, and record the resulting baseline inventory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "source_kind",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "change",
+      "action": "Before invoking the confirmed public password-change route, start the authorized complete native argv observation for this owned operation. Invoke the route once with runtime current and replacement passwords through its supported secure credential channel. Observe native_program and native_action, continuing observation through operation return. Record terminal status separately from acceptance. Compare argv locally against both runtime passwords without copying those passwords into the report.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "native_program",
+        "native_action"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "argv-private",
+          "observed": "Presence of either runtime password in complete arguments of the owned native change processes",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Observer, time interval, source identity, native process identities, observation coverage and comparison result for both passwords. Keep evidence redacted; incomplete coverage remains unverified.",
+          "required": true,
+          "manual_by": "Authorized macOS process observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "change-completed",
+          "observed": "Public operation terminal success after native completion",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Observer, timestamp, redacted public action and terminal status or diagnostic",
+          "required": true,
+          "manual_by": "Authorized macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-access",
+      "action": "Use an independent native verification or fresh locked-source reopening route that cannot reuse a cached unlock. Test the replacement password and the old password separately, closing any test-owned verification attachment between attempts as necessary. A mounted source by itself is not proof that the supplied replacement password works.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "new-access",
+          "observed": "Independent verification or fresh reopening with replacement password",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Native result tied to source identity, replacement credential label and fresh locked-source or noncached verification conditions",
+          "required": true,
+          "manual_by": "Authorized macOS observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "old-access",
+          "observed": "Independent verification or fresh reopening with old password",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Native refusal tied to the same source identity and old credential label, with cache exclusion documented",
+          "required": true,
+          "manual_by": "Authorized macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-marker",
+      "action": "Freshly reopen the owned image or isolated APFS volume with the replacement password and read the marker through the native consumer. Record the actual bytes before any restoration or deletion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "marker",
+          "observed": "Marker bytes after replacement-password reopening",
+          "comparison": "eq",
+          "expected": "lurker-apple-password-marker-v1",
+          "evidence": "Baseline and fresh marker observations, source identity and replacement credential label",
+          "required": true,
+          "manual_by": "Authorized macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-observation",
+      "action": "Close only verification mounts and attachments belonging to this fixture. Inspect native attachment and mount inventory against the ownership ledger before deleting the image or releasing the APFS backing resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release-state",
+          "observed": "Ownership and attachment state before fixture release",
+          "comparison": "judgment",
+          "expected": "The observed source is the original owned fixture; no verification-created attachment or mount remains, and unrelated native inventory is unchanged. No resource has been deleted to hide an attachment.",
+          "evidence": "Initial and pre-release native inventories and ownership ledger",
+          "required": true,
+          "manual_by": "Authorized macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On success or failure first preserve redacted operation, argument-observation and access evidence. Stop the argument observer, close only identified test-owned attachments, release only the fixture's isolated APFS resources or image, delete private recovery material and dispose of runtime credentials. Record cleanup completion; refer uncertain ownership to the authorized observer rather than deleting it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always collect pre-release observations before removing fixtures. Never touch boot, shared or unrelated volumes; never retain password values or unredacted argument evidence containing them."
+}

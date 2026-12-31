@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "id": "case-2cfeb94a84c393fa",
+  "revision": 1,
+  "title": "Validate enrollment slot bounds through the CLI",
+  "suite_id": "manage-credentials-a23981a3",
+  "obligation_ids": [
+    "obl_4ee7c7f045f4be078deed9a08cf6785b"
+  ],
+  "guarantee": "For the catalog-admitted enrollment option new-key-slot, generic parsing rejects values outside inclusive 0–31 and does not reject values within that range as slot-range errors. This does not assert backend slot support.",
+  "basis": "Vault maintenance Q3 cites lurker/crates/lurker-core/src/actions/mod.rs:328,331,333 for u8 parsing and the inclusive 0–31 contract. catalog.rs:54-55 admits addKey SOURCE with new-key-slot for luks1, luks2 and geli; it does not admit key-slot for enrollment. cli.rs:196 declares cli::run(args: &[OsString]) -> AppResult<()> and main.rs:12-15 supplies the executable route.",
+  "risk": "The parser accepts -1 or 32 through unchecked conversion or wraparound, or rejects the valid endpoint 31. A later missing-source failure alone would conceal an out-of-range value passing validation, so a distinguishable parser-stage result is required.",
+  "failure_check": "slot-range-decision",
+  "open_questions": [],
+  "actor": "Vault owner using an isolated unprivileged CLI process",
+  "operation": "Parse addKey with an explicit new-key-slot value and a disposable absent source operand.",
+  "boundary": "Built lurker executable, public enrollment option parsing and validation; later source refusal is only a safe stop, not enrollment success.",
+  "real_components": [
+    "Built lurker executable",
+    "Real public option parser and shared request validation",
+    "Real isolated local filesystem"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "key-slot is omitted because catalog.rs:54 admits only new-key-slot for addKey.",
+    "Backend acceptance of slot 31, enrollment success and adapter-specific narrower limits",
+    "Credential prompts and native privileged operations"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 31,
+    "unit": "slot index"
+  },
+  "setup": "For every variant independently create a fresh private temporary directory. Leave absent-source.bin nonexistent and create sentinel.bin containing the literal UTF-8 text airstrike-slot-sentinel followed by a newline. Use explicit method luks2, noninteractive stdin and no credentials. The absent source prevents enrollment even for parser-valid values. Test lower boundary neighbors -1, 0 and 1, and upper boundary neighbors 30, 31 and 32. Reserve approximately 180 seconds for the complete family after prerequisites are available.",
+  "prerequisites": [
+    "Confirm public option tokenization for new-key-slot, including a negative numeric value. catalog.rs establishes the option name but the supplied CLI fragment omits argument parsing. Bind only the actual supported syntax.",
+    "Identify public diagnostics that distinguish slot-range rejection from completion of generic slot validation followed by missing-source rejection. Establish that missing-source validation does not bypass slot validation. Without this capability, do not count a generic nonzero result or merely absent range text as proof of parser acceptance.",
+    "Confirm a safe public invocation of addKey using method luks2 and an absent source reaches the relevant parser without requiring credentials, elevation, a device, a mount or a native enrollment effect.",
+    "Use isolated account-owned runtime state; HOME redirection alone is insufficient according to ARCHITECTURE.md:268-273."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "new-slot-minus-one",
+      "inputs": {
+        "action": "addKey",
+        "method": "luks2",
+        "option": "new-key-slot",
+        "slot_text": "-1",
+        "source_name": "absent-source.bin"
+      },
+      "expected": {
+        "slot-range-decision": "slot-range-refusal"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "new-slot-zero",
+      "inputs": {
+        "action": "addKey",
+        "method": "luks2",
+        "option": "new-key-slot",
+        "slot_text": "0",
+        "source_name": "absent-source.bin"
+      },
+      "expected": {
+        "slot-range-decision": "slot-validation-passed-then-missing-source-refusal"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "new-slot-one",
+      "inputs": {
+        "action": "addKey",
+        "method": "luks2",
+        "option": "new-key-slot",
+        "slot_text": "1",
+        "source_name": "absent-source.bin"
+      },
+      "expected": {
+        "slot-range-decision": "slot-validation-passed-then-missing-source-refusal"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "new-slot-thirty",
+      "inputs": {
+        "action": "addKey",
+        "method": "luks2",
+        "option": "new-key-slot",
+        "slot_text": "30",
+        "source_name": "absent-source.bin"
+      },
+      "expected": {
+        "slot-range-decision": "slot-validation-passed-then-missing-source-refusal"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "new-slot-thirty-one",
+      "inputs": {
+        "action": "addKey",
+        "method": "luks2",
+        "option": "new-key-slot",
+        "slot_text": "31",
+        "source_name": "absent-source.bin"
+      },
+      "expected": {
+        "slot-range-decision": "slot-validation-passed-then-missing-source-refusal"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "new-slot-thirty-two",
+      "inputs": {
+        "action": "addKey",
+        "method": "luks2",
+        "option": "new-key-slot",
+        "slot_text": "32",
+        "source_name": "absent-source.bin"
+      },
+      "expected": {
+        "slot-range-decision": "slot-range-refusal"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "verify-start",
+      "action": "Verify the source operand does not exist and sentinel.bin has the exact setup bytes. Reset completely rather than reusing another variant's directory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "parse-slot",
+      "action": "Invoke the built lurker executable for action with source_name, method and option set to slot_text using confirmed public syntax. Wait for completion and classify the public validation result using the independently confirmed diagnostic mapping. Unknown-option rejection or unrelated early failure is not a passing range check.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "action",
+        "method",
+        "option",
+        "slot_text",
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "slot-range-decision",
+          "observed": "completed public validation result classified as slot-range-refusal or slot-validation-passed-then-missing-source-refusal",
+          "comparison": "eq",
+          "evidence": "Actual redacted stdout/stderr and the established parser-order/diagnostic mapping. In-range rows require positive evidence of passing slot validation, not merely absence of range text.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "completed-refusal",
+          "observed": "completed process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Actual exit status. In-range requests still fail because the source is deliberately absent; this status is not evidence of slot rejection.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-operands",
+      "action": "After process completion and before cleanup, inspect the source pathname without following links and independently reread sentinel.bin.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-still-absent",
+          "observed": "existence of any filesystem entry at absent-source.bin",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Fresh post-exit pathname inspection, including detection of a symlink or other unexpected entry.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-preserved",
+          "observed": "fresh sentinel.bin UTF-8 contents",
+          "comparison": "eq",
+          "expected": "airstrike-slot-sentinel\n",
+          "evidence": "Independent full-file reread against the literal setup value.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After observations, stop any owned test process and remove only this variant's disposable directory and test-owned artifacts. Repeat from a fresh directory for the next variant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Perform cleanup on success or failure. Never create a native mapping, mount or enrolled credential for this parser-only family."
+}

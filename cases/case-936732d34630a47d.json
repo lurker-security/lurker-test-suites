@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "id": "case-936732d34630a47d",
+  "revision": 1,
+  "title": "Reject conflicting enrollment credential sources",
+  "suite_id": "manage-credentials-a23981a3",
+  "obligation_ids": [
+    "obl_a66424605c3404509b5e1df7a8597161"
+  ],
+  "guarantee": "An enrollment request supplying both passphrase and passphrase-file inputs is refused for that conflict without changing either disposable operand.",
+  "basis": "Assigned obligation obl_a66424605c3404509b5e1df7a8597161 and Vault maintenance Q2 establish the conflict rule. lurker/crates/lurker-core/src/actions/catalog.rs:54-55 identifies addKey SOURCE and its method admission; its listed options do not establish passphrase input mapping. lurker/crates/lurker-cli/src/main.rs:12-15 forwards arguments to cli::run and reports AppError; cli.rs:196 declares pub fn run(args: &[OsString]) -> AppResult<()>. The supplied common.rs fragment does not include the conflict implementation.",
+  "risk": "The request silently selects one credential source and proceeds toward enrollment. Even if the synthetic source later fails validation, the required conflict diagnostic would be missing.",
+  "failure_check": "conflict-reported",
+  "open_questions": [
+    "Does the public addKey interface admit both passphrase inputs, despite their absence from catalog.rs:54? If not, this assigned enrollment-specific conflict scenario needs clarification rather than an unsupported-option test."
+  ],
+  "actor": "Vault owner using an isolated unprivileged CLI process",
+  "operation": "Submit addKey SOURCE with both conflicting credential sources through their confirmed public input channels.",
+  "boundary": "Built lurker executable through cli::run and public enrollment validation; no native enrollment or cryptographic operation is claimed.",
+  "real_components": [
+    "Built lurker executable",
+    "Public addKey validation and diagnostic handling",
+    "Real disposable local files"
+  ],
+  "replacements": [
+    "Runtime fixture supplies synthetic credentials only; no enrollment backend is replaced or credited with successful behavior."
+  ],
+  "exclusions": [
+    "Successful enrollment, authentication, native adapters and credential rollback",
+    "Unconfirmed CLI spellings and private validation helper calls"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh private temporary directory, no elevation, and no existing sessions. Create source.bin containing 128 repetitions of the UTF-8 line airstrike-disposable-source followed by a newline; this is deliberately not a real vault. Create a private credential file populated at runtime by credential_profile viewer. Supply distinct synthetic values through the two conflicting channels so silent selection cannot be justified as duplicate input. Do not use real devices, mounted storage or user data. Reserve approximately 90 seconds after prerequisites are available.",
+  "prerequisites": [
+    "Confirm the public addKey input mapping for simultaneous passphrase and passphrase-file values. The supplied catalog lists method, new-key-slot, key-file and new-key-file, not these two inputs; do not invent flags or substitute key-file for passphrase-file.",
+    "Identify a distinguishable conflict diagnostic through that public route. An unknown-option, unsupported-action, missing-tool or invalid-source diagnostic cannot satisfy the conflict check.",
+    "Provide an isolated disposable account or equivalent containment for account-owned runtime state. ARCHITECTURE.md:268-273 says changing HOME alone does not isolate that state.",
+    "Provide disposable runtime credentials under credential_profile viewer. Never include credential values in arguments, evidence or persisted test records unless the confirmed product interface explicitly requires that channel; no actual credentials are supplied by this plan."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "conflicting-credential-sources",
+      "inputs": {
+        "action": "addKey",
+        "credential_file_name": "credential.txt",
+        "credential_profile": "viewer",
+        "method": "luks2",
+        "source_name": "source.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Before invocation, independently read source.bin and credential.txt and retain their complete bytes in private test-process memory as source_bytes and credential_bytes. Do not publish credential contents in evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "source_bytes",
+        "credential_bytes"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit-conflict",
+      "action": "Invoke the built executable with action, method and source_name, using the confirmed public mapping to supply both runtime passphrase and credential_file_name as passphrase-file. Use credential_profile only to obtain disposable values. Close noninteractive stdin unless the confirmed interface requires an identified secret-input channel. Wait for process completion; preserve exit status and redacted diagnostics. Do not treat a timeout as refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "action",
+        "method",
+        "source_name",
+        "credential_file_name",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "conflict-reported",
+          "observed": "completed process diagnostic identifies simultaneous passphrase and passphrase-file inputs as the reason for refusal",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Redacted stdout/stderr and the confirmed public conflict-diagnostic mapping; unrelated validation failures do not qualify.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "request-refused",
+          "observed": "completed process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Actual process exit status recorded separately from diagnostic classification.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-operands",
+      "action": "After the CLI has exited and before cleanup, freshly open both files and compare their complete bytes with the baseline captures. Keep credential bytes private and report only comparison results.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-preserved",
+          "observed": "fresh source.bin bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.source_bytes"
+          },
+          "evidence": "Independent post-exit full-file comparison against the pre-invocation capture.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "credential-file-preserved",
+          "observed": "fresh credential.txt bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.credential_bytes"
+          },
+          "evidence": "Independent post-exit full-file comparison; evidence contains no credential contents.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After collecting observations, stop any owned test child, discard in-memory credentials and remove only the disposable directory and test-owned runtime artifacts. Preserve failure evidence without secrets.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run cleanup on success or failure. Never remove unrelated account runtime state. No mount, device or native credential cleanup is part of this refusal-only case."
+}

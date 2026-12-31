@@ -1,0 +1,281 @@
+{
+  "schema_version": 1,
+  "id": "case-180351323970f023",
+  "revision": 1,
+  "title": "Enroll a usable credential without replacing existing access",
+  "suite_id": "manage-credentials-a23981a3",
+  "obligation_ids": [
+    "obl_b58b89c173c1db23610db58c42f377c5"
+  ],
+  "guarantee": "A completed documented enrollment adds independently usable new access while preserving original access, unrelated occupied positions, other disposable storage and the known payload.",
+  "basis": "Assigned obligation obl_b58b89c173c1db23610db58c42f377c5 and both supplied enrollment Q1 answers establish usable enrollment and preservation of access and payload. lurker/crates/lurker-core/src/actions/catalog.rs:54–55 defines addKey SOURCE for luks1/luks2/geli with method, new-key-slot, key-file and new-key-file options; :60–61 defines testKey; :68 defines metadataDump. cli.rs:196 declares run(args: &[OsString]) -> AppResult<()> and main.rs:12–15 provides the executable route. actions/native.rs:35 declares Request::run_native; :51–55 rejects unsupported method/action combinations. freebsd.rs:181–187 requires a free position for GELI addKey and verifies current authentication before setkey.",
+  "risk": "An adapter reports successful enrollment but overwrites the original occupied position. The new credential works, yet independent old-credential authentication after the operation fails.",
+  "failure_check": "old-access",
+  "open_questions": [
+    "Which explicit position and password/keyfile configurations are supported and actually forwarded for each adapter? The writer must bind only confirmed configurations; no default or arbitrary field combination is asserted.",
+    "What exact public LUKS2 selector applies through the supplied CLI route? The partial catalog and model parser excerpts differ."
+  ],
+  "actor": "Assigned native qualification observer acting as disposable vault owner",
+  "operation": "Public CLI addKey followed by fresh slot inspection, independent old/new authentication and open/read/close",
+  "boundary": "Installed lurker executable through public CLI and real native LUKS/GELI adapters, native credential verification, filesystem and attachment inventory. No mocked native output or private adapter invocation.",
+  "real_components": [
+    "lurker CLI, core request parsing and native dispatch",
+    "Real native LUKS or GELI tools and disposable storage",
+    "Real filesystem and independent native credential/attachment observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Unsupported host/adapter combinations, desktop transport and helper authorization qualification",
+    "Rollback, lost-reply replay and injected native failures",
+    "Other password limits or cryptographic hardness"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use an isolated native test account and unique owned workspace single-enrollment. Prepare a recoverable disposable source with working original credential A, marker.txt containing enrollment-marker-v1, a documented free enrollment position, and a recovery copy. Use runtime credential profile single-enrollment for distinct disposable A and B; retain no credential values in evidence. Record source identity, fresh credential metadata including all occupied positions, initial attachment inventory and an unrelated disposable canary file containing enrollment-canary-v1. Establish that B does not already authenticate. Reset completely between variants and hosts. Estimated total native procedure time is 2700 seconds across the route families, including setup, verification and cleanup.",
+  "prerequisites": [
+    "An assigned observer, native revision-matched build, required native tools, suitable filesystem support, interactive terminal and legitimate authority are required. Native mounts, elevated operations and their observations are unavailable in the supplied sandbox.",
+    "Bind addKey SOURCE using lurker help addKey. Use only documented adapter-specific password/keyfile and explicit free-position configurations; the catalog alone does not prove forwarding. Exact adapter defaults and field applicability remain unconfirmed. Do not pass secrets in argv, environment, logs or persisted requests.",
+    "Confirm the public method selector before binding LUKS2: the catalog uses luks2 while the supplied model.rs parse excerpt lists luks but not luks2. Bind testKey, metadataDump, open and close from their public help rather than inventing flags.",
+    "Provide real fresh credential metadata and independent native authentication observations for the configured route. A public refusal due to an unsupported configuration is not a substitute for the supported enrollment outcome; an unavailable tool or observer is a prerequisite failure."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "luks1-enrollment",
+      "inputs": {
+        "credential_profile": "single-enrollment",
+        "hosts": "Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86_64",
+        "route": "LUKS1"
+      },
+      "expected": {},
+      "setup": "Use the documented LUKS1 native enrollment route on each listed Linux distribution, with a confirmed free enrollment position and explicit documented credential configuration.",
+      "required": true
+    },
+    {
+      "id": "luks2-enrollment",
+      "inputs": {
+        "credential_profile": "single-enrollment",
+        "hosts": "Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86_64",
+        "route": "LUKS2"
+      },
+      "expected": {},
+      "setup": "Use the documented LUKS2 native enrollment route on each listed Linux distribution after resolving selector spelling, with a confirmed free enrollment position.",
+      "required": true
+    },
+    {
+      "id": "geli-enrollment",
+      "inputs": {
+        "credential_profile": "single-enrollment",
+        "hosts": "FreeBSD x86_64",
+        "route": "GELI"
+      },
+      "expected": {},
+      "setup": "Use a disposable GELI provider with the original occupied position and one confirmed free documented enrollment position.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Record source identity, original occupied position, documented free destination, other occupied positions, metadata, canary and native attachment inventory. Independently verify A and verify that B fails authentication. Open using A, read marker.txt and normally close before enrollment.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "route",
+        "hosts",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline",
+          "observed": "Initial independent credential access, payload and state",
+          "comparison": "judgment",
+          "expected": "A authenticates; B does not; marker equals enrollment-marker-v1; canary equals enrollment-canary-v1; destination position is free and all baseline identities and unrelated occupied positions are recorded.",
+          "evidence": "Observer, host, time, redacted credential results, initial metadata, marker/canary reads and native inventory.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "enroll",
+      "action": "Invoke public addKey for the recorded source and selected documented route. Authenticate using A and request distinct new B at the confirmed free position using only supported credential options. Supply credentials through the confirmed private input mechanism. Wait for CLI exit and record the completed outcome.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "route",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "enrollment-completed",
+          "observed": "Completed enrollment success",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Redacted invocation shape identifying source, method and documented position/options, timestamp, exit result and completion output; acceptance alone is insufficient.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-layout",
+      "action": "Immediately fresh-read public metadataDump and native credential metadata for the same source. Compare against the baseline before opening, cleanup or any recovery. On a reported enrollment error, still collect layout and subsequent access evidence without assuming rollback.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "layout",
+          "observed": "Fresh credential layout after enrollment",
+          "comparison": "judgment",
+          "expected": "The documented destination contains the added credential; the original and unrelated occupied positions remain present according to the adapter's documented representation. No unrelated position is removed or replaced.",
+          "evidence": "Both baseline and fresh native/public metadata, source identity and explicit documented position interpretation.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-old",
+      "action": "Independently authenticate A with public testKey and a native credential check after any prior attachment has closed. Freshly open with A, read marker.txt, record the result and normally close before testing B.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "old-access",
+          "observed": "Fresh original credential authentication and reopening",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Timestamped A testKey, independent native verification and fresh open result; no cached session counts as authentication.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-new",
+      "action": "Independently authenticate B using public testKey and native verification. Freshly open with B, read marker.txt and record the result. Compare both A and B marker reads to the known literal. Inspect unrelated occupied positions and the disposable canary.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "new-access",
+          "observed": "Fresh new credential authentication and reopening",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Timestamped B testKey, independent native verification and fresh open result linked to the same source identity.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "payload",
+          "observed": "Marker contents through both independent reopenings",
+          "comparison": "eq",
+          "expected": "enrollment-marker-v1",
+          "evidence": "Labeled A and B fresh marker reads; missing or failed reads cannot pass.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unrelated-state",
+          "observed": "Unrelated occupied positions and disposable canary after enrollment",
+          "comparison": "judgment",
+          "expected": "Every baseline unrelated occupied position remains present and usable, and the canary remains enrollment-canary-v1. Compare baseline and final evidence directly.",
+          "evidence": "Baseline/final metadata, independent verification for any unrelated occupied positions and canary reads. If no unrelated position exists, record that fact rather than inventing one.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "Normally close any remaining procedure-owned session. Before deleting, restoring or removing backing storage, independently inspect native mounts, decrypted providers/mappings, backing attachments and associated workers for this source.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "released",
+          "observed": "Owned native attachment and worker inventory after closure",
+          "comparison": "judgment",
+          "expected": "No procedure-owned mounted filesystem, unlocked provider/mapping, backing attachment or worker remains, and unrelated resources match the initial inventory.",
+          "evidence": "Completed close result, observer and time, native inventory collected before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After preserving evidence and confirming release, remove only this variant's disposable source, recovery copy, canary, mount directories and runtime credentials. On failure record current state, attempt ordinary closure of owned resources and retain isolated storage and recovery material if release cannot be confirmed. Do not force-detach or delete potentially attached backing files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply owned-resource cleanup on every exit, with release evidence first. Recreate independent state for every route and host; never use the cumulative-enrollment case's modified storage as this case's baseline."
+}

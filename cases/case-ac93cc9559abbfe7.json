@@ -1,0 +1,299 @@
+{
+  "schema_version": 1,
+  "id": "case-ac93cc9559abbfe7",
+  "revision": 1,
+  "title": "Retain both sequentially enrolled credentials",
+  "suite_id": "manage-credentials-a23981a3",
+  "obligation_ids": [
+    "obl_765c9ff816364cb5e0e199520da79da4"
+  ],
+  "guarantee": "On a documented route with capacity for A, B and C, enrolling C after B retains both B and original credential A, adds usable C, preserves unrelated state and payload, and permits release of owned attachments.",
+  "basis": "Assigned obligation obl_765c9ff816364cb5e0e199520da79da4 requires cumulative preservation. lurker/crates/lurker-core/src/actions/catalog.rs:54–55 identifies addKey SOURCE and the luks1/luks2/geli methods; :60–61 identifies testKey; :68 identifies metadataDump. cli.rs:196 declares run(args: &[OsString]) -> AppResult<()>; main.rs:12–15 connects executable arguments to it. actions/native.rs:35 declares Request::run_native(&self, kind: VolumeType, secrets: &Secrets) -> AppResult<String>. Supplied enrollment Q1 answers establish independent credential and payload verification; exact adapter slot behavior is not supplied.",
+  "risk": "The second addKey rebuilds credential state using only A and C. Both enrollment responses and C authentication succeed, but the earlier B enrollment disappears. Testing B freshly after C exposes this mistake.",
+  "failure_check": "b-retained",
+  "open_questions": [
+    "Does the documented GELI enrollment route admit A plus two independently usable new credentials simultaneously? If not, the assigned fixed cumulative setup conflicts with that route's capacity.",
+    "Which explicit slot/keyfile configurations are documented for each adapter, and how are their positions represented publicly? Exact placement expectations must be bound to that documentation rather than inferred from the shared catalog."
+  ],
+  "actor": "Assigned native qualification observer acting as owner of disposable storage",
+  "operation": "Public CLI addKey twice, followed by fresh metadataDump, testKey, open/read and close operations",
+  "boundary": "Installed lurker executable through CLI parsing and native adapter execution, real native credential verification and filesystem reads. No direct invocation of private Rust helpers or replaced native command results.",
+  "real_components": [
+    "lurker CLI and core native dispatch",
+    "Native LUKS or GELI tools and disposable storage",
+    "Real filesystem, attachment inventory and fresh credential checks"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Other hosts or adapters without an evidenced enrollment route",
+    "Failure injection, blind replay and rollback guarantees",
+    "Testing cryptographic hardness or manipulating unrelated installations"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use an isolated native test account and a unique owned workspace named enrollment-sequence. Prepare a recoverable disposable source containing marker.txt with literal non-secret content enrollment-sequence-marker-v1 and an unrelated disposable canary file outside the source. Keep a recovery copy outside the source. The runtime credential profile enrollment-sequence supplies distinct disposable A, B and C without recording their values. Establish A as working, document its position and all other occupied positions, and establish two distinct free documented enrollment positions. Record source identity, payload contents, initial metadata, canary contents and existing attachments. Start each variant from a newly prepared source, not the result of another row. Estimated total qualification time is 14400 seconds across intended native route families and host coverage, including setup, observations and cleanup.",
+  "prerequisites": [
+    "An assigned observer, native build at the authorized revision, required native tools, suitable filesystem support, interactive terminal and legitimate authorization are needed. Native mounts, elevated GELI operations and their observations are unavailable in the supplied sandbox.",
+    "Use lurker help addKey, help testKey, help metadataDump, help open and help close to bind the catalog operations to the installed CLI. The confirmed enrollment interface is addKey with one SOURCE and catalog options method, new-key-slot, key-file and new-key-file. Resolve adapter applicability, actual method selector spelling, credential prompt behavior and explicit position syntax before binding; do not assume every catalog option is forwarded. In particular, the supplied model.rs parse excerpt does not list the catalog token luks2.",
+    "The native observer must provide a documented configuration with two free enrollment positions in addition to original A. GELI capacity for this three-credential sequence is not established by the excerpts. If unavailable, mark that row prerequisite-unavailable; do not overwrite A, combine credentials or substitute a rotation.",
+    "Obtain real fresh metadata and native authentication observations for the selected route. No private observer hook is supplied or assumed."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "luks1-sequential",
+      "inputs": {
+        "credential_profile": "enrollment-sequence",
+        "first_new": "B",
+        "hosts": "Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86_64",
+        "route": "LUKS1",
+        "second_new": "C"
+      },
+      "expected": {},
+      "setup": "Use the documented LUKS1 native enrollment route on each listed Linux distribution. Confirm A and two free positions before starting.",
+      "required": true
+    },
+    {
+      "id": "luks2-sequential",
+      "inputs": {
+        "credential_profile": "enrollment-sequence",
+        "first_new": "B",
+        "hosts": "Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86_64",
+        "route": "LUKS2",
+        "second_new": "C"
+      },
+      "expected": {},
+      "setup": "Use the documented LUKS2 native enrollment route on each listed Linux distribution. Resolve selector spelling before binding. Confirm A and two free positions.",
+      "required": true
+    },
+    {
+      "id": "geli-sequential",
+      "inputs": {
+        "credential_profile": "enrollment-sequence",
+        "first_new": "B",
+        "hosts": "FreeBSD x86_64",
+        "route": "GELI",
+        "second_new": "C"
+      },
+      "expected": {},
+      "setup": "Use a disposable GELI provider only if the documented route supports the required three simultaneous independent credentials. Otherwise record the unavailable capacity prerequisite without issuing enrollment.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "For the selected route and host, record the disposable source identity and fresh credential metadata. Independently authenticate A, open the source, read marker.txt and close it. Record the canary and unrelated occupied positions. Confirm two documented free positions and no owned attachments remain.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "route",
+        "hosts",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline",
+          "observed": "Initial access, marker, position availability and attachment inventory",
+          "comparison": "judgment",
+          "expected": "A authenticates and reads enrollment-sequence-marker-v1; two distinct additional documented positions are free; source identity and unrelated state are recorded; no procedure-owned attachment remains.",
+          "evidence": "Observer, host, time, redacted metadata and credential-check results, marker read and native attachment inventory.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "enroll-b",
+      "action": "Invoke public addKey on the recorded source using A as current authentication and B as the new credential. Use the first confirmed free position and only documented credential options. Supply secrets through the confirmed private prompt/input mechanism, never argv or evidence. Wait for the CLI to exit and record its completed result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "route",
+        "credential_profile",
+        "first_new"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "b-added",
+          "observed": "Completed first enrollment result",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Redacted invocation shape, observer and timestamp, CLI exit result and completion message; not merely request acceptance.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-first",
+      "action": "Fresh-read metadata. Independently test A and B with public testKey and a fresh native verification. Open and read marker.txt using each in separate sessions, normally closing each before the next authentication.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-access",
+          "observed": "Independent A and B authentication and payload reads after first enrollment",
+          "comparison": "judgment",
+          "expected": "A and B each independently authenticate and read enrollment-sequence-marker-v1; the first new credential is usable before the second request.",
+          "evidence": "Separate timestamped A/B test results, fresh metadata and marker reads; no cached unlocked session used as authentication evidence.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "enroll-c",
+      "action": "Invoke public addKey on the same source, using A as current authentication and only C as the new credential at the second confirmed free position. Do not supply B as a new credential or reenroll it. Wait for CLI completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "route",
+        "credential_profile",
+        "second_new"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "c-added",
+          "observed": "Completed second enrollment result",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Redacted invocation shape showing the second position and distinct credential roles, timestamp and completed CLI result.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-cumulative",
+      "action": "Before any cleanup or recovery, fresh-read native and public metadata. Independently authenticate B first, then A and C using fresh testKey/native checks, without reusing an unlocked session. Separately open/read marker.txt with A, B and C and normally close each session. Inspect initial occupied positions and the external canary. If either request reported failure, still collect these observations and label the completed-outcome checks failed rather than assuming rollback.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "b-retained",
+          "observed": "Fresh independent B authentication after C enrollment",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Timestamped B testKey and independent native verification after the second request, tied to the original source identity.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "all-access",
+          "observed": "Fresh A and C authentication after both enrollments",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Separate A and C credential-verification results; authentication attempts occur after prior attachments close.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "layout-preserved",
+          "observed": "Final credential layout and unrelated disposable state",
+          "comparison": "judgment",
+          "expected": "Initial occupied positions remain present and usable; both documented enrollment positions contain their intended additions; the external canary is unchanged. Compare final and baseline records directly.",
+          "evidence": "Baseline and fresh final metadata with documented position interpretation, associated credential probes and canary reads.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "payload-preserved",
+          "observed": "Marker read through independent A, B and C reopenings",
+          "comparison": "eq",
+          "expected": "enrollment-sequence-marker-v1",
+          "evidence": "Three labeled fresh reopening/read records, one for each credential, with the same source identity.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "Normally close any remaining procedure-owned session. Before removing files or performing recovery, inspect native mounts, decrypted providers/mappings, backing attachments and associated workers belonging to this procedure. Record release evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "released",
+          "observed": "Procedure-owned attachment and worker inventory",
+          "comparison": "judgment",
+          "expected": "No procedure-owned mounted filesystem, unlocked provider/mapping, backing attachment or live worker remains; unrelated resources match the initial inventory.",
+          "evidence": "Observer and time, completed close results and native inventory before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After preserving all observations and confirming release, remove only disposable sources, recovery copies, canary, mount directories and runtime credentials owned by this variant. On any failure, first record current state and attempt ordinary owned-resource closure. If release is uncertain, retain the isolated source and recovery copy for the assigned observer and do not force-detach or delete backing files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply the cleanup step on success or failure. Observe release before deleting anything that could conceal an attachment leak. Reset to independent disposable state for every row and host."
+}

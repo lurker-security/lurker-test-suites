@@ -1,0 +1,274 @@
+{
+  "schema_version": 1,
+  "id": "case-0ad8dbe28a8450c5",
+  "revision": 1,
+  "title": "Rotate a LUKS credential only with selected-slot authorization",
+  "suite_id": "manage-credentials-a23981a3",
+  "obligation_ids": [
+    "obl_3ae55d2575d8d075d89130083e83e89c",
+    "obl_8806bb31a23389747790388f5a2020b2"
+  ],
+  "guarantee": "A credential valid only for another slot, or an invalid credential, cannot authorize rotation of the selected current slot. Completed replacement provides usable new access, retires the selected old slot, and preserves unrelated access and payload.",
+  "basis": "Assigned obligations obl_3ae55d2575d8d075d89130083e83e89c and obl_8806bb31a23389747790388f5a2020b2; lurker/crates/lurker-core/src/actions/luks.rs:115-126 binds and tests the current slot, :146-148 selects the lowest free slot, :153-187 adds and verifies the replacement before retiring the original and reporting success; :199-202 requires file sources to be closed. Public CLI spellings and the complete admitted format matrix are absent.",
+  "risk": "Rotation verifies a supplied credential against any slot rather than the selected slot. In the other-slot-credential row C1 would authorize changing slot 0, despite C1 working only in slot 1; the fresh expected unchanged layout would then fail.",
+  "failure_check": "slot-layout",
+  "open_questions": [
+    "Which LUKS formats are admitted by the public replacement route on each supported Linux host? Bind and record confirmed formats before qualification; do not claim complete format coverage from these partial excerpts."
+  ],
+  "actor": "Authorized native Linux observer acting as the disposable volume owner",
+  "operation": "Public LUKS credential replacement with explicitly selected current slot 0",
+  "boundary": "Real public Lurker rotation through native cryptsetup on an owned, detached disposable LUKS source, followed by independent native metadata and access checks",
+  "real_components": [
+    "Lurker public LUKS rotation route",
+    "Native cryptsetup and real LUKS metadata",
+    "Independent native credential tests and payload reopening"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No KDF-only upgrade, key-file combinations, injected native failures, replay recovery or unsupported format admission is asserted.",
+    "These checks do not prove internal write ordering or behavior under an artificially induced verification failure."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For every variant and each confirmed admitted format use a separate, recoverable disposable file-backed source. Occupied, bound slot 0 uses C0; occupied, bound slot 1 uses distinct C1; every other slot is empty. Confirm C1 fails slot 0 and C0 fails slot 1. N differs from both and initially fails all slots. Record the native header, slot layout, independent credential outcomes, synthetic marker 'lurker-luks-rotation-marker-v1', source identity and initial attachment inventory. Keep a private recovery copy separate. Close all test mappings before rotation. Each variant starts independently and can run in any order. Intended native procedure estimate: approximately 3300 seconds for refusal and completion groups with shared setup and cleanup for one bound format; additional admitted formats require fresh repetitions.",
+  "prerequisites": [
+    "An authorized manual Linux environment with native cryptsetup, isolated disposable storage, and the necessary authorization for independent payload reopening; unavailable in the supplied unprivileged sandbox.",
+    "Obtain the confirmed public LUKS replacement invocation, method selection, explicit current key-slot binding, password input mechanism and completion signal. Do not call private Request::rotate as a substitute.",
+    "Bind the format only to a format confirmed admitted by that public route on the chosen host. Repeat with independent fixtures for every confirmed admitted format; do not infer the complete matrix from the implementation's version branches.",
+    "Provide fresh independent slot-layout reads, slot-specific credential tests, read-only synthetic payload access and attachment inventory. credential_profile luks-rotation supplies distinct disposable C0, C1, replacement N and invalid credentials at runtime."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "other-slot-credential",
+      "inputs": {
+        "credential_profile": "luks-rotation",
+        "current_slot": 0,
+        "expected_access": {
+          "C0-slot0": true,
+          "C1-slot1": true,
+          "N-any-slot": false
+        },
+        "format": "confirmed admitted LUKS format",
+        "preserve_header": true,
+        "replacement": "N",
+        "supplied_current": "C1"
+      },
+      "expected": {
+        "rotation-result": "refused",
+        "slot-layout": [
+          0,
+          1
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "invalid-current",
+      "inputs": {
+        "credential_profile": "luks-rotation",
+        "current_slot": 0,
+        "expected_access": {
+          "C0-slot0": true,
+          "C1-slot1": true,
+          "N-any-slot": false
+        },
+        "format": "confirmed admitted LUKS format",
+        "preserve_header": true,
+        "replacement": "N",
+        "supplied_current": "invalid"
+      },
+      "expected": {
+        "rotation-result": "refused",
+        "slot-layout": [
+          0,
+          1
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "completed-replacement",
+      "inputs": {
+        "credential_profile": "luks-rotation",
+        "current_slot": 0,
+        "expected_access": {
+          "C0-any-slot": false,
+          "C1-slot1": true,
+          "C1-slot2": false,
+          "N-slot1": false,
+          "N-slot2": true
+        },
+        "format": "confirmed admitted LUKS format",
+        "preserve_header": false,
+        "replacement": "N",
+        "supplied_current": "C0"
+      },
+      "expected": {
+        "rotation-result": "completed",
+        "slot-layout": [
+          1,
+          2
+        ]
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Record the bound admitted format and host, owned source identity, fresh native metadata and slot-specific baseline credential outcomes. Reopen and record the marker, then close the test-owned mapping and confirm the file is detached. Confirm exactly slots 0 and 1 are occupied and bound before proceeding.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "format",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "rotate",
+      "action": "Invoke the confirmed public Lurker replacement route once, explicitly selecting current_slot and supplying supplied_current and replacement through supported credential channels. Do not enable upgrade-kdf or retry after a lost response. Wait for operation return; record acceptance separately from the terminal status and diagnostic.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "current_slot",
+        "supplied_current",
+        "replacement",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "rotation-result",
+          "observed": "Public operation terminal classification after return",
+          "comparison": "eq",
+          "evidence": "Observer, timestamp, redacted invocation, terminal status and completion or refusal diagnostic",
+          "required": true,
+          "manual_by": "Authorized Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-state",
+      "action": "Before any recovery or cleanup, independently read a fresh native header from the same source and enumerate occupied and bound slots. Compare with the baseline when preserve_header is true. Independently verify all expected_access entries using slot-specific tests, or all occupied slots for an any-slot entry. If a partial failure is reported unexpectedly, still record this entire state before cleanup; do not interpret partial failure as completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "expected_access",
+        "preserve_header"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "slot-layout",
+          "observed": "Sorted occupied and bound slot numbers in a fresh native read",
+          "comparison": "eq",
+          "evidence": "Baseline and post-operation native layouts, format and source identity; retain any occupied-versus-bound discrepancy",
+          "required": true,
+          "manual_by": "Authorized Linux observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "credential-access",
+          "observed": "Independent old, replacement and unrelated credential outcomes and refusal header preservation",
+          "comparison": "judgment",
+          "expected": "Every outcome must match expected_access. If preserve_header is true, the header must equal its baseline and all baseline working credentials must still work. Completion reporting must agree with retired C0 access, usable N access and unchanged C1 access.",
+          "evidence": "Baseline and fresh native headers, per-credential per-slot verification outcomes, and public diagnostic, with no secret values",
+          "required": true,
+          "manual_by": "Authorized Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen",
+      "action": "Independently open the owned source using C1 for a refusal row or N for the completion row, use read-only payload access and read the synthetic marker. Record the actual consumer result rather than inferring usability from slot presence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "marker",
+          "observed": "Marker bytes read through independent reopening",
+          "comparison": "eq",
+          "expected": "lurker-luks-rotation-marker-v1",
+          "evidence": "Baseline marker and fresh marker observation tied to source identity and credential label",
+          "required": true,
+          "manual_by": "Authorized Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-observation",
+      "action": "Close the read-only mount and mapping created for verification. Before deleting any source or releasing any storage, compare native mapping and mount inventories with the initial ownership ledger.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release-state",
+          "observed": "Source ownership and pre-release mapping and mount inventory",
+          "comparison": "judgment",
+          "expected": "The source remains the owned test source; no test-created mapping or mount remains, and unrelated mappings and mounts are unchanged.",
+          "evidence": "Initial and pre-release inventories and ownership ledger",
+          "required": true,
+          "manual_by": "Authorized Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On every exit preserve diagnostic and fresh-state evidence, close only identified test-owned mappings and mounts, delete this variant's source and recovery copy, dispose of runtime credentials, and record completion. Resolve uncertain ownership with the authorized observer before destructive cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "No blind replay or recovery write before recording actual slots and credential outcomes. Remove only this variant's disposable state after recording release observations."
+}
