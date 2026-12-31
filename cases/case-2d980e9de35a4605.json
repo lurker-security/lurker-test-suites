@@ -1,0 +1,238 @@
+{
+  "schema_version": 1,
+  "id": "case-2d980e9de35a4605",
+  "revision": 1,
+  "title": "Reset a Shred selection and confirm only its replacement",
+  "suite_id": "desktop-shred-70b38bee",
+  "obligation_ids": [
+    "obl_315c8b49fc398a5a68cd07ac9ffdafe2"
+  ],
+  "guarantee": "Selection displays the held file's path and byte size; Reset clears it; reselection followed by valid Shred confirmation dispatches only the newly held target and consumes that selection.",
+  "basis": "lurker/crates/lurker-desktop/src/shredder.rs:13-16 clears displayed selection and releases the submission closure; :19-35 opens one selected target; :39-42 displays its debug-formatted path and byte size; :44-75 gates confirmation, takes the held target once, clears selection and calls target.execute(action). The assigned obligation limits this case to selection, reset, reselection and confirmed Shred routing.",
+  "risk": "Reset clears the label but leaves the first held target actionable. After selecting a differently named and sized second file, confirmation dispatches Shred against the first file instead of the displayed replacement.",
+  "failure_check": "dispatch_new_target",
+  "open_questions": [],
+  "actor": "Assigned native desktop tester and authorized execution observer",
+  "operation": "Select a disposable file in Shred, use Reset, select another file and confirm Shred through its real confirmation interface.",
+  "boundary": "Native desktop held-target selection and the real Target.execute dispatch. File outcomes are inspected separately from the UI result; helper-only testing cannot establish this routing.",
+  "real_components": [
+    "Native lurker-desktop Shred page and public file-selection, Reset and confirmation controls",
+    "Real held Target and Target.execute implementation"
+  ],
+  "replacements": [
+    "Only the selected files and neighboring sentinel are synthetic disposable data; no target implementation is replaced."
+  ],
+  "exclusions": [
+    "No deletion, overwrite pattern, physical erasure or storage-media guarantee is asserted.",
+    "Multiple selection, cancellation and execution-failure variants are outside this assignment.",
+    "A success message or changed file alone cannot prove the exact dispatch target and count."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create a fresh owned directory for this variant. Write exactly the four ASCII bytes AAAA to shred-first.bin, the nine ASCII bytes BBBBBBBBB to shred-second.bin and the four ASCII bytes KEEP to neighbor.txt, without trailing newlines. Record absolute paths, byte counts and ordinary file identities. Start the real desktop on Shred with no pending operation or message. Prepare execution observation before selection; do not replace or rename files while held.",
+  "prerequisites": [
+    "An authorized native desktop on a confirmed supported host is required; the sandbox has no native display.",
+    "Resolve the visible file-selection, Reset and confirmation bindings in the actual Shred page. The source supplies their behavior but not all visible control syntax.",
+    "Exact dispatch identity and count require an authorized observer of the real execution boundary, identifying action, target identity and invocation count. No such public observer is supplied. Do not invent a private hook or claim this check runnable from file outcomes alone; leave it unverified until suitable evidence is available.",
+    "The tester must be able to inspect the disposable paths and surviving files before cleanup, and observe release of any test-owned open file resources without modifying the target implementation."
+  ],
+  "resources": [
+    "Estimated intended-setup execution time: 360 seconds, excluding prerequisite resolution.",
+    "A fresh private directory containing regular files shred-first.bin, shred-second.bin and neighbor.txt; no symlinks, devices or shared files."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "Shred",
+      "inputs": {
+        "first_bytes": 4,
+        "first_content": "AAAA",
+        "first_name": "shred-first.bin",
+        "second_bytes": 9,
+        "second_content": "BBBBBBBBB",
+        "second_name": "shred-second.bin",
+        "sentinel_content": "KEEP",
+        "sentinel_name": "neighbor.txt"
+      },
+      "expected": {},
+      "setup": "Run independently with newly created files and no previous held selection.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "select-first",
+      "action": "Through the public Shred file-selection interface, select only shred-first.bin. Wait for selection loading to finish and inspect the selected-file display.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "first_name",
+        "first_bytes"
+      ],
+      "captures": [],
+      "after": "Selection loading finishes and the selected-file display is populated.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first_selection",
+          "observed": "Selected-file display",
+          "comparison": "judgment",
+          "expected": "The display identifies the absolute path recorded for shred-first.bin and shows 4 bytes, allowing the documented debug-format path quoting.",
+          "evidence": "Tester records the baseline absolute path and a screenshot or transcription of the completed selection display.",
+          "required": true,
+          "manual_by": "Assigned native desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reset-selection",
+      "action": "Use the public Reset control and inspect selection immediately, before choosing another file. Record available evidence that the first held resource has been released.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reset_empty",
+          "observed": "Selected-file value after Reset",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Tester records the empty selection display immediately after Reset; resource-release evidence is recorded separately and is not inferred from an empty label.",
+          "required": true,
+          "manual_by": "Assigned native desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "select-second",
+      "action": "Through the same public selection interface, select only shred-second.bin and wait for loading to finish. Do not select the first file again.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "second_name",
+        "second_bytes"
+      ],
+      "captures": [],
+      "after": "Replacement selection loading finishes.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "replacement_selection",
+          "observed": "Replacement selected-file display",
+          "comparison": "judgment",
+          "expected": "The display identifies the recorded absolute path of shred-second.bin and shows 9 bytes, not the first file's path or 4-byte size.",
+          "evidence": "Tester records both selection displays and both setup identities; no earlier observation is represented as an automated capture.",
+          "required": true,
+          "manual_by": "Assigned native desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "confirm-shred",
+      "action": "Activate Shred once to open the real warning. Inspect the selected path and action before accepting. Complete valid confirmation while its countdown remains positive; the source initializes the countdown to 10 and rejects confirmed submission when it is nonpositive. Record request acceptance separately from dispatch and the eventual terminal result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "Valid confirmation is accepted and the real execution boundary is observed.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "confirmation_target",
+          "observed": "Action and selected target at confirmation",
+          "comparison": "judgment",
+          "expected": "The active action is Shred and the selection still identifies shred-second.bin with 9 bytes, matching the replacement observation rather than the reset target.",
+          "evidence": "Tester records the warning, active action, selected-file display and confirmation timing without inventing additional confirmation controls.",
+          "required": true,
+          "manual_by": "Assigned native desktop tester",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "dispatch_new_target",
+          "observed": "Real execution action, target identity and count",
+          "comparison": "judgment",
+          "expected": "Exactly one dispatch for this confirmation invokes Shred on the held identity recorded for shred-second.bin; there is no dispatch for shred-first.bin or neighbor.txt.",
+          "evidence": "Authorized execution observer records action, target identity, invocation count and their association with this confirmation. If that observer is unavailable, this check remains unverified, regardless of the dialog or file outcome.",
+          "required": true,
+          "manual_by": "Authorized execution observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "selection_consumed",
+          "observed": "Selected-file value after accepted dispatch",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Tester records the cleared selection after acceptance, separately from busy state and the terminal result.",
+          "required": true,
+          "manual_by": "Assigned native desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-outcomes",
+      "action": "Wait for the terminal operation result and record success or execution failure without inferring erasure. Before cleanup, inspect both disposable paths, any surviving replacement file, the neighboring sentinel and available held-resource release evidence. Do not retry Shred or reselect either file.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "first_content",
+        "sentinel_content"
+      ],
+      "captures": [],
+      "after": "The operation presents its terminal result and pre-cleanup path inspection is possible.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "untouched_neighbors",
+          "observed": "Reset file and neighboring sentinel after replacement execution",
+          "comparison": "judgment",
+          "expected": "shred-first.bin still contains exactly AAAA and neighbor.txt still contains exactly KEEP at their original recorded paths; neither was acted on by this Shred confirmation.",
+          "evidence": "Tester records pre- and post-operation path/content evidence for the first file and sentinel, plus the second path's observed state and terminal result. No required deletion outcome is assigned to the second file.",
+          "required": true,
+          "manual_by": "Assigned native desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "On success or failure, preserve pre-cleanup outcome and release observations first. Dismiss pending messages, reset any remaining selection and leave the Shred page. Record resource release, then remove only the owned disposable files and directory when safe. Never operate on a replacement path or unrelated file to finish cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release the held selection through Reset or leaving the page on every exit, record release observations before deleting surviving owned files, and remove only the private disposable directory. Escalate an unreleased owned resource to the authorized observer rather than concealing it through cleanup."
+}
