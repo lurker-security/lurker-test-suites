@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "id": "case-fefa830ffd528662",
+  "revision": 1,
+  "title": "Check valid and wrong disposable credentials explicitly",
+  "suite_id": "storage-check-452a0736",
+  "obligation_ids": [
+    "obl_515cbc42bb946e684e50d2386f636cdf"
+  ],
+  "guarantee": "An explicitly selected supported credential-validation mode reports the actual validation outcome for the selected synthetic source and does not modify source bytes.",
+  "basis": "lurker/crates/lurker-core/src/actions/catalog.rs:86–87 declares check, optional SOURCE, method and credential/backup options. Supplied operation op_231ff0c990c92c717f68e474 and assignment obl_515cbc42bb946e684e50d2386f636cdf establish positive and negative explicit-mode outcomes and source preservation. lurker/crates/lurker-cli/src/cli.rs:196–212 establishes the executable entry through Request::parse; lines 207–209 establish public action help.",
+  "risk": "The command reports generic success without performing the explicitly requested credential validation. The wrong-credential row would then incorrectly report validation success, failing selected-validation-result.",
+  "failure_check": "selected-validation-result",
+  "open_questions": [
+    "Which catalog method and credential option provide the supported nonprivileged validation mode, and which completed diagnostics distinguish actual credential validation from dispatch or dependency failure? This binding can affect source preparation and interpretation; no particular method is established by the supplied excerpts."
+  ],
+  "actor": "CLI user through an isolated process test",
+  "operation": "Invoke the built lurker executable's check action with an explicit supported credential-validation method, source and credential option.",
+  "boundary": "Real CLI parsing, dispatch and supported nonprivileged check implementation, with fresh filesystem reads after process completion.",
+  "real_components": [
+    "Built /product/lurker executable on Linux",
+    "Real supported check implementation and its ordinary dependencies",
+    "Disposable local source and fresh byte reads"
+  ],
+  "replacements": [
+    "User material and credentials are replaced with independently prepared synthetic material and runtime disposable credential profiles."
+  ],
+  "exclusions": [
+    "Implicit check selection and source omission",
+    "Native mounts, elevation, devices and network access",
+    "Benchmark behavior and cryptographic strength assessment",
+    "Backup-validation modes not selected by this credential-validation family"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "credential_relation"
+    ],
+    "rows": [
+      {
+        "credential_relation": "valid"
+      },
+      {
+        "credential_relation": "wrong"
+      }
+    ]
+  },
+  "setup": "Estimate 600 seconds per distinct supported mode in its intended nonprivileged setup. Use an isolated working directory and product data environment. Prepare a disposable supported source named check-source using an independently known-valid credential supplied at runtime by profile viewer. Preserve an independent byte-for-byte reference outside the source. Each row starts from a fresh copy of that same reference, has no shared mutable state and can run alone in any order. Bind the explicit method and credential option once the prerequisites are resolved; do not allow automatic method selection.",
+  "prerequisites": [
+    "Supply a confirmed supported nonprivileged credential-validation mode and an independently valid source for it. The supplied catalog lists methods but does not identify which method and option combination implements this mode without native mounts or authority.",
+    "Resolve exact parser syntax and credential input mechanism using the public check interface before binding. Public lurker help check is evidenced; no unshown flag, export or check-type selector is assumed.",
+    "Supply a documented mapping from the selected mode's completed diagnostic to credential-valid or credential-invalid. Do not derive that mapping merely from process success or fabricate output fields.",
+    "A runtime profile viewer must supply the disposable credential matching the prepared source; profile wrong-viewer must supply a different disposable credential. Do not store credential values in the case or retained diagnostics.",
+    "If the selected implementation requires native resources or privilege, this automated case is unavailable; do not emulate the backend or silently treat a prerequisite error as an invalid credential."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "valid-credential",
+      "inputs": {
+        "check_mode": "explicit supported nonprivileged credential validation",
+        "credential_profile": "viewer",
+        "credential_relation": "valid",
+        "source_name": "check-source"
+      },
+      "expected": {
+        "selected-validation-result": "credential-valid"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-credential",
+      "inputs": {
+        "check_mode": "explicit supported nonprivileged credential validation",
+        "credential_profile": "wrong-viewer",
+        "credential_relation": "wrong",
+        "source_name": "check-source"
+      },
+      "expected": {
+        "selected-validation-result": "credential-invalid"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "snapshot-source",
+      "action": "Read and capture the entire prepared source as baseline_bytes before invoking check. Confirm preparation against the independent reference and retain the exact selected source identity. Resolve the variant's runtime credential profile without logging its secret.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "credential_profile"
+      ],
+      "captures": [
+        "baseline_bytes"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "run-check",
+      "action": "Invoke /product/lurker check with the confirmed explicit method, the selected source and the confirmed credential option populated from the variant's runtime profile. Use explicit arguments and isolated environment. Wait for process completion and retain exit status and redacted stdout/stderr. Classify only the specific completed validation diagnostic using the independently established mapping; dependency, parser and authorization failures are not credential-invalid results.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "check_mode",
+        "credential_profile",
+        "credential_relation"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-validation-result",
+          "observed": "Semantic credential-validation result from the completed selected-mode diagnostic for the requested source",
+          "comparison": "eq",
+          "evidence": "Exact nonsecret arguments, explicit method/mode binding, selected source identity, exit status, redacted stdout/stderr and documented diagnostic interpretation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-source-again",
+      "action": "After the check process exits, freshly open and read the selected source, rather than using a cached buffer or the command's result. Compare its complete bytes with snapshot-source.baseline_bytes, including length.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Complete fresh source bytes after command completion",
+          "comparison": "eq",
+          "expected": {
+            "$output": "snapshot-source.baseline_bytes"
+          },
+          "evidence": "Independent pre-command byte capture and post-command fresh byte read, with complete byte comparison and lengths.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-owned-state",
+      "action": "Before deleting data, record any surviving procedure-owned child processes or open resources. Stop only owned children, retain failure evidence and remove the isolated source, runtime credential material and product state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Use finalization on every exit. Preserve redacted diagnostics, byte-comparison results and resource observations before stopping owned children or removing isolated data. No shared files, devices, mounts or privileged resources may be used."
+}

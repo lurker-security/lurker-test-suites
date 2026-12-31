@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "id": "case-bdc665d72c96823c",
+  "revision": 1,
+  "title": "Refuse unsupported Apple APFS validation",
+  "suite_id": "storage-check-452a0736",
+  "obligation_ids": [
+    "obl_9a1c7d8abddfee12283c2387087723eb"
+  ],
+  "guarantee": "The public Apple APFS check route refuses unsupported validation without changing the selected source's persistent metadata or known payload.",
+  "basis": "Current behavior: check is catalogued in lurker/crates/lurker-core/src/actions/catalog.rs:86–87. Assignment obl_9a1c7d8abddfee12283c2387087723eb identifies apple.rs:44,85 as distinguishing image checks from refused APFS checks; those adapter lines are not included in the supplied excerpts.",
+  "risk": "The APFS route returns a generic successful validation result instead of its mandatory refusal. Selecting an actual APFS check rather than image verification makes apfs-refused expose this mistake.",
+  "failure_check": "apfs-refused",
+  "open_questions": [],
+  "actor": "Assigned macOS arm64 storage observer",
+  "operation": "Request check through the public Apple APFS route for a disposable APFS source.",
+  "boundary": "Public check action through the real macOS Apple adapter and native dependencies, not a direct adapter call or an image-verification substitute.",
+  "real_components": [
+    "Native macOS arm64 Lurker build",
+    "Public check dispatch and Apple APFS adapter",
+    "Native metadata, payload and attachment observations"
+  ],
+  "replacements": [
+    "Only user data is replaced with procedure-owned synthetic APFS material."
+  ],
+  "exclusions": [
+    "Successful Apple image checking",
+    "Repair, damaged-data recovery and cryptographic assessment",
+    "Shared storage and physical devices"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan approximately 900 seconds in the intended native setup. Create only a procedure-owned disposable APFS source named apfs-check, with payload file marker.txt containing the literal text APFS refusal sentinel followed by a newline. Finish setup writes before recording a reference copy of the payload and persistent metadata, including source identity, volume identity and filesystem type. Exclude access-time fields changed solely by the observation itself. Record any baseline attachments and workers by identity. Never select an existing user's source. Start this variant from newly prepared state.",
+  "prerequisites": [
+    "A separate authorized native macOS arm64 observer and disposable environment are required; neither is available in the supplied sandbox.",
+    "Before binding the action, identify the exact public invocation and source representation that reach APFS checking rather than image verification. The catalog establishes check and method apple, but the supplied material does not establish this dispatch mapping or full argument syntax.",
+    "Provide the required native tools and authority, plus an independent nonmutating way to read persistent APFS metadata and the known payload before and after refusal.",
+    "Provide native attachment and worker observations for procedure-owned resources. Do not replace the adapter or fabricate a private observation hook."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "apple-apfs",
+      "inputs": {
+        "method": "apple",
+        "payload_name": "marker.txt",
+        "payload_text": "APFS refusal sentinel\n",
+        "source_name": "apfs-check"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "The observer records the selected source's identity, independent persistent-metadata baseline, payload reference, native attachment identities and owned workers. Confirm that the bound public action reaches the APFS-check route; otherwise leave the test unverified rather than treating setup failure as refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "method",
+        "payload_name",
+        "payload_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-check",
+      "action": "Request the public check operation with explicit Apple method and the selected APFS source using the confirmed public mapping. Wait for command or action completion and retain the full diagnostic and completion status.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "method"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "apfs-refused",
+          "observed": "Completed APFS check diagnostic and result",
+          "comparison": "judgment",
+          "expected": "The completed action explicitly refuses unsupported APFS checking; neither generic success nor successful APFS integrity validation is reported. A parser error, missing tool or authorization failure does not satisfy this check.",
+          "evidence": "Observer identity, time, exact public invocation or action, dispatch qualification, complete diagnostic and completion status.",
+          "required": true,
+          "manual_by": "Assigned macOS arm64 storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After the check completes, independently reread the same source's persistent metadata and marker.txt. Use the established nonmutating reader, not cached product output. Record native attachments and owned workers before any release or deletion could conceal remaining resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "payload_name",
+        "payload_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "metadata-preserved",
+          "observed": "Fresh persistent metadata and source identity",
+          "comparison": "judgment",
+          "expected": "Source identity and all baseline persistent-metadata fields equal the independently recorded baseline; only previously identified observation-induced access fields may be excluded.",
+          "evidence": "Both baseline and fresh metadata records, source identities, reader used and explicit field comparison.",
+          "required": true,
+          "manual_by": "Assigned macOS arm64 storage observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "payload-preserved",
+          "observed": "Freshly read marker.txt bytes",
+          "comparison": "eq",
+          "expected": {
+            "$input": "payload_text"
+          },
+          "evidence": "Independent baseline payload reference and fresh payload read from the same identified source.",
+          "required": true,
+          "manual_by": "Assigned macOS arm64 storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-owned-state",
+      "action": "After retaining attachment and worker observations, normally release only procedure-owned attachments and stop only owned workers. Record any release failure and retain unresolved resources for authorized recovery; do not force release unrelated resources. Remove disposable source and reference material only after confirmed release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve diagnostics and pre-cleanup resource observations first. Release only identified procedure-owned native resources, record completion or unresolved ownership, then remove disposable material. Never use cleanup as evidence that the check itself released resources."
+}
