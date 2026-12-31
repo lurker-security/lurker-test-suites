@@ -1,0 +1,238 @@
+{
+  "schema_version": 1,
+  "id": "case-1651dd57b9afc954",
+  "revision": 1,
+  "title": "Reject tracked-empty native listing on non-BSD hosts",
+  "suite_id": "native-inventory-4f85fe23",
+  "obligation_ids": [
+    "obl_3687ab381ca4bf4df6ef8096b7045a3a"
+  ],
+  "guarantee": "On each supported non-BSD host, list-native --tracked returns the BSD-only unsupported response even with empty tracked state, and leaves that state unchanged.",
+  "basis": "Current behavior: lurker/crates/lurker-helper/src/main.rs:91-97 admits list-native --tracked without --as-root. Lines 167-174 reject unsupported hosts before calling native_sources or returning tracked-empty success. The exact error is Authorized native listing is supported on BSD only. NativeVolumeListResponse fields are defined in lurker/crates/lurker-core/src/api.rs:340-343. Supported non-BSD hosts are the six catalog Linux distributions and Apple-silicon macOS in the assignment inputs.",
+  "risk": "Moving the tracked-empty fast path above the host check returns ok=true on an unsupported host. Every row begins with independently established empty tracked state, so the unsupported-ok check exposes that mistake rather than merely testing a default listing.",
+  "failure_check": "unsupported-ok",
+  "open_questions": [
+    "The supplied helper excerpt ends before the list-native response/exit-status mapping. What numeric process status is specified for this structured unsupported result? Record the actual status separately; do not invent an exact-status assertion or infer success from it."
+  ],
+  "actor": "Unprivileged inventory client",
+  "operation": "Run the host-built lurker-helper list-native --tracked with isolated empty tracked state.",
+  "boundary": "Built helper process, its public parser and structured native-list response, plus a fresh read of its isolated tracked state.",
+  "real_components": [
+    "Host-built lurker-helper executable",
+    "Public list-native --tracked parsing and host-check ordering",
+    "NativeVolumeListResponse serialization"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "BSD discovery and authorization brokers",
+    "Native resources, devices, shared user state and elevation",
+    "Inferring that process exit zero means operation success"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh disposable working directory and a supported isolated product state namespace for each host row. Through the supported setup interface, establish native tracked sources as empty and verify that emptiness independently. Use an ordinary non-root account, no --as-root argument, no credentials and no resources requiring a broker. Keep all tracked-state files within the owned namespace. Restore the baseline independently for every row.",
+  "prerequisites": [
+    "The supported tracked-state initialization, isolation and fresh-read interfaces are missing. Resolve them before binding setup or state comparison; do not guess a registry path, environment variable or private hook.",
+    "A host-built helper must be available for each row. /product/lurker-helper is supplied for Linux x86_64; a macOS arm64 artifact and intended macOS environment are not supplied.",
+    "State setup must be independently verified as empty. Inability to establish isolation is an unavailable prerequisite, not an unsupported-response test pass."
+  ],
+  "resources": [
+    "Estimated allowance: 45 seconds per intended host setup for baseline read, helper invocation, fresh read and cleanup; artifact provisioning and resolution of the missing state interface are additional."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "archlinux-tracked-empty",
+      "inputs": {
+        "args": [
+          "list-native",
+          "--tracked"
+        ],
+        "host": "archlinux"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "debian-tracked-empty",
+      "inputs": {
+        "args": [
+          "list-native",
+          "--tracked"
+        ],
+        "host": "debian"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ubuntu-tracked-empty",
+      "inputs": {
+        "args": [
+          "list-native",
+          "--tracked"
+        ],
+        "host": "ubuntu"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fedora-tracked-empty",
+      "inputs": {
+        "args": [
+          "list-native",
+          "--tracked"
+        ],
+        "host": "fedora"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "opensuse-tracked-empty",
+      "inputs": {
+        "args": [
+          "list-native",
+          "--tracked"
+        ],
+        "host": "opensuse"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gentoo-tracked-empty",
+      "inputs": {
+        "args": [
+          "list-native",
+          "--tracked"
+        ],
+        "host": "gentoo"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-tracked-empty",
+      "inputs": {
+        "args": [
+          "list-native",
+          "--tracked"
+        ],
+        "host": "macos"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "read-baseline",
+      "action": "Use the resolved supported state reader to independently confirm empty native tracked sources. Capture the complete isolated tracked-state snapshot, including absence versus presence of tracked records, as tracked_before. Stop before invoking the helper if the namespace is not isolated and empty.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "tracked_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-tracked",
+      "action": "Invoke the host-built lurker-helper with args in the isolated environment, close stdin and wait for process completion. Record numeric exit status, stdout and stderr separately. Decode stdout as one NativeVolumeListResponse; malformed or missing structured output fails the response checks. Do not treat acceptance, process status or an empty volumes array as operation success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "args"
+      ],
+      "captures": [
+        "process_status"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unsupported-ok",
+          "observed": "Decoded NativeVolumeListResponse.ok",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Complete stdout JSON and process completion record.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unsupported-error",
+          "observed": "Decoded NativeVolumeListResponse.error",
+          "comparison": "eq",
+          "expected": "Authorized native listing is supported on BSD only.",
+          "evidence": "Complete stdout JSON, with stderr and numeric exit status preserved separately.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-after",
+      "action": "After helper completion, perform a fresh read through the resolved supported state interface, without reusing a cached inventory result. Compare the same isolated tracked-state fields and record presence/absence used in read-baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "tracked-unchanged",
+          "observed": "Fresh isolated tracked-state snapshot",
+          "comparison": "eq",
+          "expected": {
+            "$output": "read-baseline.tracked_before"
+          },
+          "evidence": "Before and after state snapshots from independent reads.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-owned-state",
+      "action": "Observe that the owned helper process has exited and release owned process/pipe handles before deleting the isolated namespace. On failure, stop and reap only owned children. Remove only disposable state and working files; preserve response and state-comparison evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "After fresh state and process-release observations, remove the owned working directory and isolated namespace on success or failure. Never inspect or modify another installation's state."
+}

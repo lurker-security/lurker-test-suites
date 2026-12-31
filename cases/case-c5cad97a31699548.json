@@ -1,0 +1,461 @@
+{
+  "schema_version": 1,
+  "id": "case-c5cad97a31699548",
+  "revision": 1,
+  "title": "Delegate selected BSD native inventory by platform",
+  "suite_id": "native-inventory-4f85fe23",
+  "obligation_ids": [
+    "obl_e7d52bcc5a4b2e568b93d23f78a4fe51"
+  ],
+  "guarantee": "For an already authorized effective-root BSD caller, the selected path set reaches native discovery. Only OpenBSD and DragonFly also invoke selected folder discovery and include its returned rows.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/lib.rs:385-400 exposes list_native_active_volumes(selected: &[PathBuf]) -> AppResult<Vec<ActiveVolume>>, checks effective root, calls bsd::selected_volumes(selected), and conditionally adds selected folder inventory on OpenBSD and DragonFly. The assignment leaves downstream empty-selection semantics and ordered/duplicate preservation unestablished.",
+  "risk": "The OpenBSD/DragonFly branch calls unselected folder inventory or is enabled on all BSDs. Distinct selected paths and a unique folder-result sentinel expose broadened arguments or unwanted folder rows.",
+  "failure_check": "discovery-selection",
+  "open_questions": [
+    "Does the supported contract require selected-path order and duplicate multiplicity preservation? Pending clarification retain raw arguments but assert path-set equality only. Do not infer downstream empty-selection disclosure semantics."
+  ],
+  "actor": "Previously authorized selected-session caller",
+  "operation": "Call lurker_core::list_native_active_volumes(&selected) on each actual BSD target build.",
+  "boundary": "Public core function with counted native and folder discovery neighbors. Claims cover product delegation and result composition, not privacy or correctness inside delegated discovery.",
+  "real_components": [
+    "Public list_native_active_volumes function",
+    "Compile-time platform routing and effective-identity admission",
+    "Composition of successful discovery results"
+  ],
+  "replacements": [
+    "Counted bsd::selected_volumes neighbor returning one synthetic ActiveVolume with source_path neighbor/native",
+    "Counted folder::selected_volumes neighbor returning one distinct synthetic ActiveVolume with source_path neighbor/folder"
+  ],
+  "exclusions": [
+    "Downstream empty-selection disclosure semantics",
+    "Selected-path ordering and duplicate-multiplicity guarantees",
+    "Authorization policy, non-root refusal and non-BSD refusal, outside this assigned delegation case",
+    "Real session enumeration, mounts and private registry access"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "host",
+      "selection"
+    ],
+    "rows": [
+      {
+        "host": "freebsd",
+        "selection": "explicit"
+      },
+      {
+        "host": "freebsd",
+        "selection": "empty"
+      },
+      {
+        "host": "freebsd",
+        "selection": "duplicates"
+      },
+      {
+        "host": "netbsd",
+        "selection": "explicit"
+      },
+      {
+        "host": "netbsd",
+        "selection": "empty"
+      },
+      {
+        "host": "netbsd",
+        "selection": "duplicates"
+      },
+      {
+        "host": "openbsd",
+        "selection": "explicit"
+      },
+      {
+        "host": "openbsd",
+        "selection": "empty"
+      },
+      {
+        "host": "openbsd",
+        "selection": "duplicates"
+      },
+      {
+        "host": "dragonfly",
+        "selection": "explicit"
+      },
+      {
+        "host": "dragonfly",
+        "selection": "empty"
+      },
+      {
+        "host": "dragonfly",
+        "selection": "duplicates"
+      }
+    ]
+  },
+  "setup": "Reset all call records for each independent row. Construct synthetic PathBuf inputs without opening paths. Explicit selection is [selected/a, selected/b]; duplicates is [selected/a, selected/b, selected/a]; empty is []. Native discovery returns one valid synthetic row with source_path neighbor/native. Folder discovery returns one distinct valid synthetic row with source_path neighbor/folder. Both neighbors succeed even for empty inputs, isolating wrapper delegation from downstream selection semantics. On FreeBSD and NetBSD folder discovery must have zero calls and returned-sources must contain only neighbor/native. On OpenBSD and DragonFly folder discovery must have one call and returned-sources must contain both sentinels. Do not inspect a real private namespace.",
+  "prerequisites": [
+    "The counted discovery seam is missing. A supported native binding must retain the actual function and platform branch while observing both selected discovery neighbors.",
+    "Each target needs its corresponding BSD build; changing an OS string in a Linux build does not exercise compile-time branches.",
+    "A separately authorized effective-root context with prior helper authorization is required by the assigned starting state. Neither exists in the sandbox. Do not elevate or run privileged tests there; effective root alone does not establish prior authorization.",
+    "The complete ActiveVolume definition is needed for valid synthetic results. The supplied declaration is partial; use the specified distinct source_path fields and inert values for other required fields."
+  ],
+  "resources": [
+    "Estimated direct-test allowance: 60 seconds for twelve rows after missing bindings and authorized target contexts exist; host provisioning is additional."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd-explicit",
+      "inputs": {
+        "host": "freebsd",
+        "selected": [
+          "selected/a",
+          "selected/b"
+        ],
+        "selected_set": [
+          "selected/a",
+          "selected/b"
+        ],
+        "selection": "explicit"
+      },
+      "expected": {
+        "folder-count": 0,
+        "returned-sources": [
+          "neighbor/native"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-empty",
+      "inputs": {
+        "host": "freebsd",
+        "selected": [],
+        "selected_set": [],
+        "selection": "empty"
+      },
+      "expected": {
+        "folder-count": 0,
+        "returned-sources": [
+          "neighbor/native"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-duplicates",
+      "inputs": {
+        "host": "freebsd",
+        "selected": [
+          "selected/a",
+          "selected/b",
+          "selected/a"
+        ],
+        "selected_set": [
+          "selected/a",
+          "selected/b"
+        ],
+        "selection": "duplicates"
+      },
+      "expected": {
+        "folder-count": 0,
+        "returned-sources": [
+          "neighbor/native"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd-explicit",
+      "inputs": {
+        "host": "netbsd",
+        "selected": [
+          "selected/a",
+          "selected/b"
+        ],
+        "selected_set": [
+          "selected/a",
+          "selected/b"
+        ],
+        "selection": "explicit"
+      },
+      "expected": {
+        "folder-count": 0,
+        "returned-sources": [
+          "neighbor/native"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd-empty",
+      "inputs": {
+        "host": "netbsd",
+        "selected": [],
+        "selected_set": [],
+        "selection": "empty"
+      },
+      "expected": {
+        "folder-count": 0,
+        "returned-sources": [
+          "neighbor/native"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd-duplicates",
+      "inputs": {
+        "host": "netbsd",
+        "selected": [
+          "selected/a",
+          "selected/b",
+          "selected/a"
+        ],
+        "selected_set": [
+          "selected/a",
+          "selected/b"
+        ],
+        "selection": "duplicates"
+      },
+      "expected": {
+        "folder-count": 0,
+        "returned-sources": [
+          "neighbor/native"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-explicit",
+      "inputs": {
+        "host": "openbsd",
+        "selected": [
+          "selected/a",
+          "selected/b"
+        ],
+        "selected_set": [
+          "selected/a",
+          "selected/b"
+        ],
+        "selection": "explicit"
+      },
+      "expected": {
+        "folder-count": 1,
+        "returned-sources": [
+          "neighbor/folder",
+          "neighbor/native"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-empty",
+      "inputs": {
+        "host": "openbsd",
+        "selected": [],
+        "selected_set": [],
+        "selection": "empty"
+      },
+      "expected": {
+        "folder-count": 1,
+        "returned-sources": [
+          "neighbor/folder",
+          "neighbor/native"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-duplicates",
+      "inputs": {
+        "host": "openbsd",
+        "selected": [
+          "selected/a",
+          "selected/b",
+          "selected/a"
+        ],
+        "selected_set": [
+          "selected/a",
+          "selected/b"
+        ],
+        "selection": "duplicates"
+      },
+      "expected": {
+        "folder-count": 1,
+        "returned-sources": [
+          "neighbor/folder",
+          "neighbor/native"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-explicit",
+      "inputs": {
+        "host": "dragonfly",
+        "selected": [
+          "selected/a",
+          "selected/b"
+        ],
+        "selected_set": [
+          "selected/a",
+          "selected/b"
+        ],
+        "selection": "explicit"
+      },
+      "expected": {
+        "folder-count": 1,
+        "returned-sources": [
+          "neighbor/folder",
+          "neighbor/native"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-empty",
+      "inputs": {
+        "host": "dragonfly",
+        "selected": [],
+        "selected_set": [],
+        "selection": "empty"
+      },
+      "expected": {
+        "folder-count": 1,
+        "returned-sources": [
+          "neighbor/folder",
+          "neighbor/native"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-duplicates",
+      "inputs": {
+        "host": "dragonfly",
+        "selected": [
+          "selected/a",
+          "selected/b",
+          "selected/a"
+        ],
+        "selected_set": [
+          "selected/a",
+          "selected/b"
+        ],
+        "selection": "duplicates"
+      },
+      "expected": {
+        "folder-count": 1,
+        "returned-sources": [
+          "neighbor/folder",
+          "neighbor/native"
+        ]
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "list-selected",
+      "action": "On the build matching host, reset and bind the counted neighbors, then call lurker_core::list_native_active_volumes with selected converted to PathBuf values. At return record the result and every discovery invocation with its original ordered arguments. Normalize argument sets only for the specified set comparisons and retain raw logs for review.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "selection",
+        "selected",
+        "selected_set"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "native-count",
+          "observed": "number of bsd::selected_volumes calls",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Counted native discovery log.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "native-selection",
+          "observed": "sorted distinct paths passed to native discovery",
+          "comparison": "eq",
+          "expected": {
+            "$input": "selected_set"
+          },
+          "evidence": "Original native arguments and normalized set.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "folder-count",
+          "observed": "number of folder::selected_volumes calls",
+          "comparison": "eq",
+          "evidence": "Counted folder discovery log, including zero-call evidence on FreeBSD and NetBSD.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "discovery-selection",
+          "observed": "every discovery invocation uses selected discovery and receives exactly selected_set with no added or omitted distinct paths",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "All native and folder call targets and argument lists compared with literal variant input. Empty input must remain an empty argument set.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "returned-sources",
+          "observed": "sorted source_path strings from successful returned rows, retaining row multiplicity",
+          "comparison": "eq",
+          "evidence": "Returned AppResult and synthetic ActiveVolume source_path fields. Refusal or error cannot satisfy the successful-result comparison.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "Account for owned handles before restoring discovery bindings. Preserve evidence, discard synthetic results and logs, and restore process-local state even after a failed check.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "No filesystem or storage data is created by these synthetic calls. Restore counted neighbors and release process-local resources between independent variants."
+}

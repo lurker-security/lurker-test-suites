@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "id": "case-8eabfb64ca7102d0",
+  "revision": 1,
+  "title": "Refuse ordinary-user native-list reentry",
+  "suite_id": "native-inventory-4f85fe23",
+  "obligation_ids": [
+    "obl_05a09a61f08a9656ba4d4bad5a8a1dc0"
+  ],
+  "guarantee": "On a supported BSD, --as-root does not confer authority: an ordinary effective identity receives the specified refusal, no inventory, and unchanged native and registry state.",
+  "basis": "Current behavior: lurker/crates/lurker-helper/src/main.rs:19-25 requires --as-root before the action; :91-102 parses list-native and emits JSON with process status 0; :167-203 rejects non-root reentry with the exact error. NativeVolumeListResponse fields are defined at lurker/crates/lurker-core/src/api.rs:340-344. Assigned obligation obl_05a09a61f08a9656ba4d4bad5a8a1dc0.",
+  "risk": "An implementation could treat the reentry flag as proof of authorization and perform discovery, returning success instead of the required refusal.",
+  "failure_check": "refused",
+  "open_questions": [],
+  "actor": "Assigned BSD inventory observer using an ordinary disposable login account",
+  "operation": "Invoke the host-built lurker-helper --as-root list-native without --tracked.",
+  "boundary": "Real helper argument parsing, effective-identity guard and serialized response on each catalog BSD; independent native and registry observations surround the request.",
+  "real_components": [
+    "Host-built lurker-helper at the authorized revision",
+    "BSD effective identity and disposable native/registry state"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No broker substitution, privileged execution or native resource creation by this request.",
+    "Internal discovery-call instrumentation is not supplied; the checks establish public refusal and preserved state, not an internal call trace.",
+    "Non-BSD rejection and invalid argument combinations belong outside this assignment."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Run each host variant independently on reset disposable state. Establish and record a baseline containing only identified synthetic resources, including their source, mapper, mount and registry identities as applicable. Record the ordinary effective UID and helper identity. Use no --tracked option, so the tracked-empty early return cannot apply. Keep the baseline intact through the post-request observation. Estimated total manual effort is 480 seconds across the four prepared host variants; unavailable host provisioning is additional.",
+  "prerequisites": [
+    "A separately authorized disposable FreeBSD, OpenBSD, NetBSD or DragonFly host, matching helper build and assigned human observer are required; none is available in the sandbox.",
+    "The observer must have an ordinary effective UID and an independently authorized read-only way to inspect the disposable native resources and private registry before and after the request.",
+    "Resolve the supported native/registry observation interfaces before binding the test; their commands and registry location are not supplied. Do not replace the public helper with an internal hook."
+  ],
+  "resources": [
+    "Disposable BSD host and ordinary account",
+    "Synthetic native and registry state owned exclusively by this test"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "bsd-nonroot-as-root-freebsd",
+      "inputs": {
+        "argv": [
+          "--as-root",
+          "list-native"
+        ],
+        "host": "FreeBSD 15.2-RELEASE amd64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-nonroot-as-root-openbsd",
+      "inputs": {
+        "argv": [
+          "--as-root",
+          "list-native"
+        ],
+        "host": "OpenBSD 8.0 amd64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-nonroot-as-root-netbsd",
+      "inputs": {
+        "argv": [
+          "--as-root",
+          "list-native"
+        ],
+        "host": "NetBSD 11.1 amd64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-nonroot-as-root-dragonfly",
+      "inputs": {
+        "argv": [
+          "--as-root",
+          "list-native"
+        ],
+        "host": "DragonFly 6.4-RELEASE x86_64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "On the specified host, record the helper revision, effective UID and independently observed synthetic native and registry baseline. An effective UID of zero is an unavailable starting condition, not evidence of refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request",
+      "action": "As the ordinary account, invoke the actual host helper with argv, close stdin without a payload, and record stdout, stderr and process status when the helper exits. Inspect the completed NativeVolumeListResponse, not just process success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "Completed response projected to ok and error",
+          "comparison": "eq",
+          "expected": {
+            "error": "Authorized native listing requires an effective root identity.",
+            "ok": false
+          },
+          "evidence": "Observer, timestamp, exact invocation, effective UID and complete stdout response.",
+          "required": true,
+          "manual_by": "Assigned BSD inventory observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "empty-inventory",
+          "observed": "Completed response volumes",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Complete stdout response from the same invocation.",
+          "required": true,
+          "manual_by": "Assigned BSD inventory observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "process-status",
+          "observed": "Helper process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Recorded exit status associated with the response; zero is not interpreted as operation success.",
+          "required": true,
+          "manual_by": "Assigned BSD inventory observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread",
+      "action": "After helper completion and before resetting or closing any baseline resources, independently reread native and registry state using the same observation scope as baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "state-preserved",
+          "observed": "Native and registry state after refused reentry",
+          "comparison": "judgment",
+          "expected": "Every baseline-owned native resource and registry record retains its identity and relevant state; no resource or record is added, removed or changed by listing.",
+          "evidence": "Both timestamped baseline and fresh native/registry observations, with an explicit identity and state comparison.",
+          "required": true,
+          "manual_by": "Assigned BSD inventory observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "After retaining all post-request evidence, close only test-owned resources through supported product operations and remove only the disposable test state. Record cleanup completion or hand off unresolved owned resources to the authorized host operator.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve the refusal and fresh-state evidence before cleanup. Restore only test-owned state through supported product operations; never edit or delete unrelated registry records or resources. If the helper does not complete, record the incomplete observation, arrange authorized termination of only the owned invocation, and leave affected checks unverified."
+}

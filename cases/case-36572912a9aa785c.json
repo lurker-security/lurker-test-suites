@@ -1,0 +1,244 @@
+{
+  "schema_version": 1,
+  "id": "case-36572912a9aa785c",
+  "revision": 1,
+  "title": "Cancel native-list authorization without replay",
+  "suite_id": "native-inventory-4f85fe23",
+  "obligation_ids": [
+    "obl_d1c4af14bbf23ef4b98621b39b45b99a"
+  ],
+  "guarantee": "For the actual pkexec listing route, cancellation returning status 126 produces the cancellation envelope after exactly one elevation attempt, without replay, native changes or retained owned processes.",
+  "basis": "Current behavior: lurker/crates/lurker-helper/src/main.rs:91-102 emits the listing response with helper exit status 0; :171-176 bypasses elevation for empty tracked sources; :203-213 performs one listing reexecution; :216-223 maps pkexec status 126 to 'Authorization was cancelled.'. Response fields: lurker/crates/lurker-core/src/api.rs:340-344. Assigned obligation obl_d1c4af14bbf23ef4b98621b39b45b99a.",
+  "risk": "A cancelled broker could trigger an alternate authorization attempt or be reported as successful empty discovery. A nonempty tracked selection ensures the request actually reaches elevation rather than passing through the tracked-empty success path.",
+  "failure_check": "single-attempt",
+  "open_questions": [],
+  "actor": "Assigned BSD authorizing operator with an independent OS process observer",
+  "operation": "As an ordinary account, invoke lurker-helper list-native --tracked and cancel its actual pkexec authorization request.",
+  "boundary": "Real helper, selected authorization broker, broker exit status and completed helper response; independently observed disposable native/registry state and owned process lifetimes.",
+  "real_components": [
+    "Authorized host-built helper",
+    "Actual product-selected pkexec broker and authorization UI",
+    "BSD native/registry state and authorized OS process observation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "A fake broker, injected status or intercepted helper response cannot establish this integration.",
+    "The exact cancellation string is asserted only for the evidenced pkexec status-126 route; cancellation contracts for other brokers are not supplied.",
+    "Authorization grant, denial and empty tracked sources are not this case."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each host variant, reset the disposable account and test-owned native state. Establish at least one uniquely named synthetic tracked source under an exclusive temporary directory, for example /var/tmp/lurker-airstrike-cancel/source-a.img; allocate an unused directory rather than overwriting an existing path. Record the nonempty selection, native and registry identities, effective non-root UID and baseline processes. Start independent launch observation before the request. Do not supply credentials or grant authorization. Estimated total manual effort is 900 seconds across prepared applicable BSD configurations, excluding unavailable host provisioning.",
+  "prerequisites": [
+    "Separately authorized disposable BSD host, ordinary account, actual supported broker/UI and assigned human observers are unavailable in the sandbox.",
+    "Confirm before binding that this product configuration selects real pkexec and its user cancellation returns status 126. The broker-selection implementation and host dependency requirements are not supplied. A configuration that cannot establish this route is unavailable, not a product refusal or a passed cancellation test.",
+    "Establish a nonempty native_sources selection through supported product operations. The tracked-store production interface is not supplied and must be resolved without inventing registry edits or helper flags.",
+    "An authorized OS-level observer must independently record all elevation launches, including short-lived or alternate brokers, their exit status, and the termination of invocation-owned helper/broker processes. A prompt count alone is insufficient.",
+    "Provide independent read-only native and registry observations for all test-owned resources; exact host commands are not supplied."
+  ],
+  "resources": [
+    "Prepared disposable BSD host with real authorization UI",
+    "Nonempty tracked synthetic source selection",
+    "Authorized launch and lifetime observer"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "bsd-broker-cancel-freebsd",
+      "inputs": {
+        "argv": [
+          "list-native",
+          "--tracked"
+        ],
+        "broker": "pkexec",
+        "cancellation_status": 126,
+        "host": "FreeBSD 15.2-RELEASE amd64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-broker-cancel-openbsd",
+      "inputs": {
+        "argv": [
+          "list-native",
+          "--tracked"
+        ],
+        "broker": "pkexec",
+        "cancellation_status": 126,
+        "host": "OpenBSD 8.0 amd64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-broker-cancel-netbsd",
+      "inputs": {
+        "argv": [
+          "list-native",
+          "--tracked"
+        ],
+        "broker": "pkexec",
+        "cancellation_status": 126,
+        "host": "NetBSD 11.1 amd64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-broker-cancel-dragonfly",
+      "inputs": {
+        "argv": [
+          "list-native",
+          "--tracked"
+        ],
+        "broker": "pkexec",
+        "cancellation_status": 126,
+        "host": "DragonFly 6.4-RELEASE x86_64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Confirm the prepared host and actual selected broker route, record the nonempty tracked selection and independent native/registry baseline, and begin invocation-correlated OS launch observation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "broker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cancel-request",
+      "action": "Invoke the real helper with argv as the ordinary account. At its actual authorization UI, cancel without granting access. Independently record that the selected broker exits with cancellation_status. Continue observation through helper completion to detect any replay or alternate broker. Record stdout, stderr and helper exit status. If the broker does not return the specified cancellation status, report the unmet route precondition rather than interpreting a different result as this mapping test.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv",
+        "broker",
+        "cancellation_status"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "single-attempt",
+          "observed": "Number of elevation launches attributable to this listing invocation through helper completion",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Independent timestamped launch/lifetime record identifying the actual broker, status 126, and absence of any subsequent elevation launch.",
+          "required": true,
+          "manual_by": "Assigned OS process observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "cancelled",
+          "observed": "Completed helper response projected to ok and error",
+          "comparison": "eq",
+          "expected": {
+            "error": "Authorization was cancelled.",
+            "ok": false
+          },
+          "evidence": "Complete timestamped helper output linked to the independently observed broker cancellation.",
+          "required": true,
+          "manual_by": "Assigned BSD authorizing operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "empty-inventory",
+          "observed": "Completed response volumes",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Complete helper stdout response.",
+          "required": true,
+          "manual_by": "Assigned BSD authorizing operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "process-status",
+          "observed": "Outer helper exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Outer process completion record, distinguished from broker status 126 and response ok=false.",
+          "required": true,
+          "manual_by": "Assigned BSD authorizing operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-and-release",
+      "action": "After outer helper completion, independently reread test-owned native and registry state and finish OS lifetime observation before any teardown or process termination could conceal a leak.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "state-preserved",
+          "observed": "Fresh native and registry state following cancellation",
+          "comparison": "judgment",
+          "expected": "All baseline-owned resources and registry records retain their identities and relevant state; listing cancellation adds, removes or changes none.",
+          "evidence": "Baseline and fresh observations with an explicit comparison of identities and state.",
+          "required": true,
+          "manual_by": "Assigned BSD inventory observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "processes-released",
+          "observed": "Remaining invocation-owned helper and broker processes at completion",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Independent lifetime record and fresh process observation identifying only invocation-owned processes; unrelated services are excluded.",
+          "required": true,
+          "manual_by": "Assigned OS process observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "Retain completion, state and process-release evidence first. Then close only owned synthetic resources through supported product operations and remove the disposable test data. Record any authorized recovery of leaked owned processes separately from the release check.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit preserve evidence before restoring state. Do not dismiss additional prompts silently: record replay, then cancel them without granting authority. Recover only invocation-owned processes and resources under the host operator's authorization. If completion or observation is unavailable, leave affected checks unverified and record the missing capability; never substitute a broker."
+}
