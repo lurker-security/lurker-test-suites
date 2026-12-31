@@ -1,0 +1,328 @@
+{
+  "schema_version": 1,
+  "id": "case-dfa9da6ae6590eb2",
+  "revision": 1,
+  "title": "Retain Cryptomator compatibility requirements for Auto",
+  "suite_id": "storage-admission-21c9d81f",
+  "obligation_ids": [
+    "obl_cb3d358f09739dba80ccbfd792aa6696"
+  ],
+  "guarantee": "The evidenced positive Cryptomator and Auto rows retain their macOS fence or FreeBSD managed-close requirement before backend detection. Validation independently refuses requests with Unknown authority.",
+  "basis": "lurker/crates/lurker-core/src/lib.rs:219-229 documents conservative Auto handling and exports request_requires_cryptomator_fence(&CommandAction) -> AppResult<bool> and request_requires_cryptomator_managed_close(&CommandAction) -> bool. lib.rs:331-338 exports validate_request(&CommandAction) -> AppResult<()>. Supplied answer Q4 states that Unknown authority is refused. api.rs:203-225 and 247-261 declare the request fields. The delegated folder predicate bodies and part of validate_platform are absent.",
+  "risk": "A requirement predicate may check only an explicit Cryptomator format or prematurely detect a regular file and return false for Auto. The Auto file and directory rows must both still require compatibility, independently of authority refusal.",
+  "failure_check": "compatibility-required",
+  "open_questions": [
+    "What exact error or classification identifies Unknown authority in the omitted validate_platform branch? This must distinguish the assigned refusal from unrelated errors.",
+    "Do the omitted requires_fence_protocol and requires_managed_protocol declarations impose qualifications beyond the documented positive Cryptomator/Auto rows? Retain the independent authority check if a qualification changes a predicate row."
+  ],
+  "actor": "Frontend program",
+  "operation": "Directly evaluate exported validation and compatibility predicates without making a storage call.",
+  "boundary": "Exported lurker-core functions on their actual compiled macOS or FreeBSD target; filesystem inputs are private synthetic files and directories. No helper negotiation or authorization is inferred.",
+  "real_components": [
+    "validate_request",
+    "request_requires_cryptomator_fence",
+    "request_requires_cryptomator_managed_close",
+    "Private synthetic filesystem objects"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No storage operation is invoked.",
+    "Requirement decisions do not establish helper authorization or completed negotiation.",
+    "No negative format or cross-OS predicate expectations are inferred from the omitted folder implementation."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "os",
+      "format",
+      "source_kind",
+      "predicate"
+    ],
+    "rows": [
+      {
+        "format": "Cryptomator",
+        "os": "macos",
+        "predicate": "fence",
+        "source_kind": "Directory"
+      },
+      {
+        "format": "Auto",
+        "os": "macos",
+        "predicate": "fence",
+        "source_kind": "Directory"
+      },
+      {
+        "format": "Auto",
+        "os": "macos",
+        "predicate": "fence",
+        "source_kind": "File"
+      },
+      {
+        "format": "Cryptomator",
+        "os": "freebsd",
+        "predicate": "managed-close",
+        "source_kind": "Directory"
+      },
+      {
+        "format": "Auto",
+        "os": "freebsd",
+        "predicate": "managed-close",
+        "source_kind": "Directory"
+      },
+      {
+        "format": "Auto",
+        "os": "freebsd",
+        "predicate": "managed-close",
+        "source_kind": "File"
+      }
+    ]
+  },
+  "setup": "Run each row independently under a non-root account on its indicated host. Allocate a private temporary root with an empty directory vault-dir, regular file vault.bin containing lurker-auto-requirement-v1, and empty directory mount. Resolve all paths there. Build typed requests using the supplied api.rs fields, not guessed wire enum spelling. No passphrase, token or key is stored. Estimate 60 seconds total function-test execution excluding host provisioning.",
+  "prerequisites": [
+    "Importable builds for Apple-silicon macOS and x86-64 FreeBSD are required. Host cfg cannot be replaced with a runtime OS string; these hosts are unavailable in the local sandbox.",
+    "The complete Unknown-authority validation branch or its documented error classification is needed to bind a check that specifically identifies that refusal. An unrelated malformed-request, credential or backend error must not satisfy the authority check.",
+    "The writer must confirm the delegated folder predicate contracts for the documented positive rows. No unspecified negative truth-table rows are proposed."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "macos-cryptomator-directory",
+      "inputs": {
+        "command_payload": {
+          "file_identity": null,
+          "keyfile": null,
+          "mountpoint": "mount",
+          "open_only": false,
+          "passphrase": null,
+          "privilege_mode": "Unknown",
+          "readonly": false,
+          "source": "vault-dir",
+          "tag": null,
+          "volume_type": "Cryptomator"
+        },
+        "format": "Cryptomator",
+        "operation": "Mount",
+        "os": "macos",
+        "predicate": "fence",
+        "source_kind": "Directory"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-auto-directory",
+      "inputs": {
+        "command_payload": {
+          "file_identity": null,
+          "keyfile": null,
+          "mountpoint": "mount",
+          "open_only": false,
+          "passphrase": null,
+          "privilege_mode": "Unknown",
+          "readonly": false,
+          "source": "vault-dir",
+          "tag": null,
+          "volume_type": "Auto"
+        },
+        "format": "Auto",
+        "operation": "Mount",
+        "os": "macos",
+        "predicate": "fence",
+        "source_kind": "Directory"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-auto-file",
+      "inputs": {
+        "command_payload": {
+          "file_identity": null,
+          "keyfile": null,
+          "mountpoint": "mount",
+          "open_only": false,
+          "passphrase": null,
+          "privilege_mode": "Unknown",
+          "readonly": false,
+          "source": "vault.bin",
+          "tag": null,
+          "volume_type": "Auto"
+        },
+        "format": "Auto",
+        "operation": "Mount",
+        "os": "macos",
+        "predicate": "fence",
+        "source_kind": "File"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-cryptomator-directory",
+      "inputs": {
+        "command_payload": {
+          "assert_file_vault": false,
+          "force": false,
+          "privilege_mode": "Unknown",
+          "tag": null,
+          "target": "vault-dir",
+          "volume_type": "Cryptomator"
+        },
+        "format": "Cryptomator",
+        "operation": "Unmount",
+        "os": "freebsd",
+        "predicate": "managed-close",
+        "source_kind": "Directory"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-auto-directory",
+      "inputs": {
+        "command_payload": {
+          "assert_file_vault": false,
+          "force": false,
+          "privilege_mode": "Unknown",
+          "tag": null,
+          "target": "vault-dir",
+          "volume_type": "Auto"
+        },
+        "format": "Auto",
+        "operation": "Unmount",
+        "os": "freebsd",
+        "predicate": "managed-close",
+        "source_kind": "Directory"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-auto-file",
+      "inputs": {
+        "command_payload": {
+          "assert_file_vault": false,
+          "force": false,
+          "privilege_mode": "Unknown",
+          "tag": null,
+          "target": "vault.bin",
+          "volume_type": "Auto"
+        },
+        "format": "Auto",
+        "operation": "Unmount",
+        "os": "freebsd",
+        "predicate": "managed-close",
+        "source_kind": "File"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "construct",
+      "action": "On the indicated actual host construct CommandAction::Mount or CommandAction::Unmount using command_payload and the private resolved paths. Keep Unknown authority explicit rather than relying on a default.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "os",
+        "operation",
+        "command_payload"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "validate",
+      "action": "Call validate_request(command: &CommandAction) -> AppResult<()> without running storage. Inspect the returned error using the confirmed Unknown-authority branch or classification.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unknown-authority-refused",
+          "observed": "Validation returned an error identifying Unknown authority",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record the full typed request, returned AppResult and error classification/message. Other refusal reasons are not evidence for this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "requirement",
+      "action": "Independently of the validation result, call the selected exported predicate on the same immutable request: request_requires_cryptomator_fence for fence, or request_requires_cryptomator_managed_close for managed-close. Record the native result type. For AppResult<bool>, require Ok before inspecting its contained bool.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "predicate"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "requirement-returned",
+          "observed": "Predicate completed normally, with Ok for the AppResult-returning predicate",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record the native bool or AppResult<bool>, including any error rather than treating an error as false.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "compatibility-required",
+          "observed": "Returned compatibility requirement bool",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record the bool alongside OS, format and source kind. The independent expected value comes from the documented conservative positive requirement, not detected source content.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Release any handles and remove only the private temporary root on every exit. No storage release is needed because only validation and requirement functions were called.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "No storage cleanup is required. Release temporary filesystem resources and restore process state between independent rows."
+}

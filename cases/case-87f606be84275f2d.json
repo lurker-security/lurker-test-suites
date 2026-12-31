@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "id": "case-87f606be84275f2d",
+  "revision": 1,
+  "title": "FreeBSD requests require the native guardian",
+  "suite_id": "storage-admission-21c9d81f",
+  "obligation_ids": [
+    "obl_ace5769f5d9b48484457011e32f399d9"
+  ],
+  "guarantee": "On a FreeBSD build, the evidenced native and Auto mount/close requests and XFS/Btrfs native creation requests return true from the native guardian requirement predicate.",
+  "basis": "lurker/crates/lurker-core/src/lib.rs:234 declares pub fn request_requires_freebsd_native_guardian(command: &CommandAction) -> bool; :232-233 explains conservative fencing before decryption; :235-239 shows the FreeBSD gate and Create branch. Assigned obligation and Q12 supply the positive XFS/Btrfs creation behavior. The branch body and full request structures are omitted.",
+  "risk": "The predicate fences explicit native mount requests but overlooks Auto requests, allowing a helper requirement to be omitted before format detection.",
+  "failure_check": "guardian-required",
+  "open_questions": [
+    "Which exact VolumeType members and creation qualifiers occur in the omitted explicit-native branch? Auto mount and Auto close checks remain independently defined; native rows must not be bound until this membership is confirmed."
+  ],
+  "actor": "Preparing frontend represented by a direct test caller",
+  "operation": "Determine the FreeBSD native guardian requirement",
+  "boundary": "The actual exported lurker_core::request_requires_freebsd_native_guardian(&CommandAction) predicate compiled for FreeBSD; no helper negotiation or storage execution.",
+  "real_components": [
+    "FreeBSD-compiled lurker-core predicate and real CommandAction representation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No negative selection rows are asserted from the partial branch.",
+    "A true predicate does not prove any caller negotiates a guardian protocol.",
+    "No helper process, mount, decryption or elevated operation."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "action",
+      "selection",
+      "filesystem"
+    ],
+    "rows": [
+      {
+        "action": "Mount",
+        "filesystem": null,
+        "selection": "Auto"
+      },
+      {
+        "action": "Unmount",
+        "filesystem": null,
+        "selection": "Auto"
+      },
+      {
+        "action": "Mount",
+        "filesystem": null,
+        "selection": "explicit-native"
+      },
+      {
+        "action": "Unmount",
+        "filesystem": null,
+        "selection": "explicit-native"
+      },
+      {
+        "action": "Create",
+        "filesystem": "XFS",
+        "selection": "explicit-native"
+      },
+      {
+        "action": "Create",
+        "filesystem": "Btrfs",
+        "selection": "explicit-native"
+      }
+    ]
+  },
+  "setup": "Use a fresh request per row on an importable FreeBSD build of the authorized revision. Requests name only files inside a disposable temporary root, such as guardian-input.vault and guardian-view. Construct requests without opening storage or submitting them to run, helper, or native adapters. No credentials are needed for this predicate; use absent optional secrets where the declaration permits. Estimate 30 seconds of execution after build and binding preparation.",
+  "prerequisites": [
+    "An importable FreeBSD-target build and a native direct-call runner are required; a Linux build cannot exercise the true side of this cfg gate.",
+    "The full CreateCommand, MountCommand and UnmountCommand declarations are needed to bind complete request payloads, including harmless values for unrelated required fields. They are not present in the excerpts.",
+    "The omitted lib.rs:239-254 branch must identify the explicit native VolumeType membership and any creation qualifiers before binding the explicit-native rows. This record deliberately does not invent a native enum variant.",
+    "Binding must preserve the semantic rows below and document the concrete request fields; an unavailable constructor or FreeBSD runner is not a false predicate result."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "auto-mount",
+      "inputs": {
+        "action": "Mount",
+        "filesystem": null,
+        "selection": "Auto"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "auto-close",
+      "inputs": {
+        "action": "Unmount",
+        "filesystem": null,
+        "selection": "Auto"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-mount",
+      "inputs": {
+        "action": "Mount",
+        "filesystem": null,
+        "selection": "explicit-native"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-close",
+      "inputs": {
+        "action": "Unmount",
+        "filesystem": null,
+        "selection": "explicit-native"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "create-xfs",
+      "inputs": {
+        "action": "Create",
+        "filesystem": "XFS",
+        "selection": "explicit-native"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "create-btrfs",
+      "inputs": {
+        "action": "Create",
+        "filesystem": "Btrfs",
+        "selection": "explicit-native"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "construct",
+      "action": "Construct a fresh CommandAction for the row. Auto means VolumeType::Auto. For explicit-native, use a concrete member of the evidenced native-selection branch once its membership is resolved; do not choose a directory or unrelated format by inference. For creation select the supplied filesystem. Give source/destination fields only disposable file paths, set unrelated fields to documented harmless values, and record the complete bound request without secret values.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "action",
+        "selection",
+        "filesystem"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "requirement",
+      "action": "Call lurker_core::request_requires_freebsd_native_guardian(&command) once on the constructed request and inspect its returned bool.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "guardian-required",
+          "observed": "predicate return value",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "FreeBSD target identity, bound non-secret request fields, and returned boolean for this row.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "The predicate is pure: no product resource cleanup is required. Release request values and remove any owned temporary directory allocated by the harness; reset between variants."
+}

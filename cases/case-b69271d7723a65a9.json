@@ -1,0 +1,368 @@
+{
+  "schema_version": 1,
+  "id": "case-b69271d7723a65a9",
+  "revision": 1,
+  "title": "Preflight refuses invalid authority and Linux userspace conflicts",
+  "suite_id": "storage-admission-21c9d81f",
+  "obligation_ids": [
+    "obl_5107971028cb3c0ad883999783f4153c"
+  ],
+  "guarantee": "Unknown authority and the evidenced ineligible unprivileged requests return errors without storage mutation. Otherwise eligible Linux privileged requests consult userspace conflicts and refuse a reported conflict. Validation alone neither authorizes nor executes storage work.",
+  "basis": "Current behavior supplied by Q4 and assigned obligation. lurker/crates/lurker-core/src/lib.rs:331 declares pub fn validate_request(command: &CommandAction) -> AppResult<()>; :332-335 orders platform validation, credential validation and the Linux privileged conflict gate. Q4 cites :264-305 for non-directory unprivileged restrictions. Full platform validation and conflict-check implementation are omitted.",
+  "risk": "The Linux privileged branch skips the userspace-conflict check and returns Ok for a request whose disposable source is already reported as served by the login-user backend.",
+  "failure_check": "validation-result",
+  "open_questions": [
+    "The omitted conflict implementation must establish its applicable actions and accepted conflict representation; if Mount is excluded, the conflict rows require rebinding to an evidenced conflict-checked action rather than accepting an unrelated failure.",
+    "The omitted platform rules must establish otherwise eligible non-directory request formats for Linux and FreeBSD controls. No particular native format or constructor is invented here."
+  ],
+  "actor": "Preparing frontend represented by a direct test caller",
+  "operation": "Validate a constructed storage request before any submission",
+  "boundary": "Actual lurker_core::validate_request(&CommandAction), with controlled conflict observations and, for the root-refusal row only, a controlled effective-UID dependency. No elevated process or backend storage submission.",
+  "real_components": [
+    "Exported validate_request function",
+    "Actual platform and credential validation logic",
+    "Real CommandAction types"
+  ],
+  "replacements": [
+    "Counted userspace-conflict dependency supplies conflict/no-conflict observations without real sessions.",
+    "Controlled effective UID for the root-refusal row only, if an applicable seam is available.",
+    "Synthetic source-kind classification for block refusal, if the confirmed interface supports it.",
+    "Disposable files, credentials and isolated session state replace user data."
+  ],
+  "exclusions": [
+    "No run or run_storage call, helper invocation, mount, elevation or real device access.",
+    "Successful validation is not authorization or completed storage work.",
+    "No claim about conflict matching internals; only use of the supplied dependency result.",
+    "No new public hook is assumed to exist."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "platform",
+      "authority",
+      "action",
+      "source_kind",
+      "effective_uid",
+      "conflict"
+    ],
+    "rows": [
+      {
+        "action": "Mount",
+        "authority": "Unknown",
+        "conflict": false,
+        "effective_uid": 1000,
+        "platform": "linux",
+        "source_kind": "file"
+      },
+      {
+        "action": "Mount",
+        "authority": "Privileged",
+        "conflict": true,
+        "effective_uid": 1000,
+        "platform": "linux",
+        "source_kind": "file"
+      },
+      {
+        "action": "Mount",
+        "authority": "Privileged",
+        "conflict": false,
+        "effective_uid": 1000,
+        "platform": "linux",
+        "source_kind": "file"
+      },
+      {
+        "action": "Mount",
+        "authority": "Unprivileged",
+        "conflict": false,
+        "effective_uid": 1000,
+        "platform": "linux",
+        "source_kind": "file"
+      },
+      {
+        "action": "Mount",
+        "authority": "Unprivileged",
+        "conflict": false,
+        "effective_uid": 0,
+        "platform": "linux",
+        "source_kind": "file"
+      },
+      {
+        "action": "Create",
+        "authority": "Unprivileged",
+        "conflict": false,
+        "effective_uid": 1000,
+        "platform": "linux",
+        "source_kind": "block"
+      },
+      {
+        "action": "Mount",
+        "authority": "Privileged",
+        "conflict": false,
+        "effective_uid": 1000,
+        "platform": "freebsd",
+        "source_kind": "file"
+      }
+    ]
+  },
+  "setup": "For every row start a fresh isolated process/state context with owned temporary paths preflight-source.vault, preflight-destination and preflight-unrelated.vault. Fill the two files with distinct synthetic marker bytes and snapshot their bytes and metadata. Snapshot the isolated session state separately. Use non-directory request formats and otherwise platform- and credential-eligible file-vault requests; establish this eligibility before varying authority or conflict. Supply disposable credentials at runtime through credential_profile viewer only if required by the confirmed request type. Never put secret values into the record or evidence. A block source is only a controlled synthetic source-kind classification, not an actual device path. Estimate 60 seconds after capability preparation.",
+  "prerequisites": [
+    "The full MountCommand/CreateCommand declarations and platform/credential admission rules are required to bind otherwise eligible requests; the supplied excerpts do not provide complete constructors or the exact per-host admitted format.",
+    "A counted controlled neighbor at the actual userspace-conflict dependency is required, returning the specified conflict result for the disposable source. No such seam or exact conflict representation is supplied. Do not replace validate_request itself or mistake an unrelated error for conflict refusal.",
+    "An observer must distinguish no conflict-dependency entry from a positive number of entries. The excerpts do not establish an exact positive call count, so the test asserts only zero versus at least one.",
+    "The root-refusal row needs a controlled effective-UID dependency representing zero without running as root. No such hook is supplied. Production effective_uid() calls libc::geteuid at lib.rs:512-514.",
+    "The block-creation row needs a confirmed non-device way to construct the evidenced non-file request classification. Do not access or fabricate an arbitrary real device.",
+    "A read-only isolated session-state snapshot and an observer for storage-effect calls are required; their interfaces are not supplied. File-byte observations alone cannot establish absence of all storage effects.",
+    "The FreeBSD control requires an importable FreeBSD build. Linux rows run nonprivileged; Privileged denotes the request field, not permission to elevate the test."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "unknown-authority",
+      "inputs": {
+        "action": "Mount",
+        "authority": "Unknown",
+        "conflict": false,
+        "effective_uid": 1000,
+        "platform": "linux",
+        "source_kind": "file"
+      },
+      "expected": {
+        "conflict-check-count": 0,
+        "validation-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-privileged-conflict",
+      "inputs": {
+        "action": "Mount",
+        "authority": "Privileged",
+        "conflict": true,
+        "effective_uid": 1000,
+        "platform": "linux",
+        "source_kind": "file"
+      },
+      "expected": {
+        "conflict-check-count": 1,
+        "validation-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-privileged-clear",
+      "inputs": {
+        "action": "Mount",
+        "authority": "Privileged",
+        "conflict": false,
+        "effective_uid": 1000,
+        "platform": "linux",
+        "source_kind": "file"
+      },
+      "expected": {
+        "conflict-check-count": 1,
+        "validation-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-unprivileged-clear",
+      "inputs": {
+        "action": "Mount",
+        "authority": "Unprivileged",
+        "conflict": false,
+        "effective_uid": 1000,
+        "platform": "linux",
+        "source_kind": "file"
+      },
+      "expected": {
+        "conflict-check-count": 0,
+        "validation-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-unprivileged-root",
+      "inputs": {
+        "action": "Mount",
+        "authority": "Unprivileged",
+        "conflict": false,
+        "effective_uid": 0,
+        "platform": "linux",
+        "source_kind": "file"
+      },
+      "expected": {
+        "conflict-check-count": 0,
+        "validation-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-unprivileged-block-create",
+      "inputs": {
+        "action": "Create",
+        "authority": "Unprivileged",
+        "conflict": false,
+        "effective_uid": 1000,
+        "platform": "linux",
+        "source_kind": "block"
+      },
+      "expected": {
+        "conflict-check-count": 0,
+        "validation-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-privileged-control",
+      "inputs": {
+        "action": "Mount",
+        "authority": "Privileged",
+        "conflict": false,
+        "effective_uid": 1000,
+        "platform": "freebsd",
+        "source_kind": "file"
+      },
+      "expected": {
+        "conflict-check-count": 0,
+        "validation-result": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Confirm the build matches the row platform, construct the otherwise eligible request with the supplied action, authority and source kind, configure only the stated controlled dependencies, reset their counters and the storage-effect observer, and snapshot disposable source/unrelated file state and isolated session state. A real nonzero UID is sufficient for non-root rows; never change the real UID to zero. Capture snapshots as source_before and sessions_before.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "platform",
+        "authority",
+        "action",
+        "source_kind",
+        "effective_uid",
+        "conflict"
+      ],
+      "captures": [
+        "source_before",
+        "sessions_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "validate",
+      "action": "Call lurker_core::validate_request(&command) once without dispatching the command. At return record Result::is_err(), any error category/message, and whether the conflict dependency was entered. For refusal rows confirm the diagnostic corresponds to the intended authority, platform, or controlled conflict refusal, rather than a setup or credential error. Encode conflict-dependency entry as 0 for no calls and 1 for one or more calls; retain the raw count as evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "validation-result",
+          "observed": "Result::is_err() from validate_request",
+          "comparison": "eq",
+          "evidence": "Bound non-secret request, target, returned Result and diagnostic identifying the intended refusal when applicable.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "conflict-check-count",
+          "observed": "conflict dependency entry indicator, 0 for none and 1 for at least one",
+          "comparison": "eq",
+          "evidence": "Raw dependency call count and arguments identifying the disposable source, together with the normalized indicator.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "storage-effects",
+          "observed": "storage-effect calls during validation",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Storage-effect observer record covering the validator call, not merely absence of a mount in logs.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "Before cleanup or restoring controlled dependencies, freshly inspect the owned file bytes/metadata and isolated session state. Compare with the captured baseline; do not use the returned Result as evidence of preservation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-preserved",
+          "observed": "fresh disposable source and unrelated file state",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.source_before"
+          },
+          "evidence": "Before and fresh-after bytes/metadata snapshots of both owned files.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sessions-preserved",
+          "observed": "fresh isolated session state",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.sessions_before"
+          },
+          "evidence": "Independent before and after session-state snapshots taken across validation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After recording unchanged-state and storage-effect evidence, release request values and dependency controls, restore process state, and delete only the owned temporary files and isolated state. On failure retain diagnostics and report unexpected effects before any cleanup can conceal them.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Restore controlled neighbors and process state on success or failure, release handles, and remove owned disposable files only after post-validation observations. Reset everything before the next row."
+}

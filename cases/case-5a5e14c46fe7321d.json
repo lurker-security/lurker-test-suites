@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "id": "case-5a5e14c46fe7321d",
+  "revision": 1,
+  "title": "Fence macOS Auto and VeraCrypt requests with guardian negotiation",
+  "suite_id": "storage-admission-21c9d81f",
+  "obligation_ids": [
+    "obl_b2fcc8c35f75cb7f94ee583439038609"
+  ],
+  "guarantee": "On macOS the selected Auto and VeraCrypt requests report a native guardian requirement. The actual frontend consumer must refuse a genuinely incompatible guardian protocol before protected calls and preserve the selected source, session inventory and storage visibility.",
+  "basis": "lurker/crates/lurker-core/src/lib.rs:256-260 defines request_requires_macos_native_guardian(&CommandAction) -> bool using the macOS target and Auto/Veracrypt volume type. The assigned obligation supplies the incompatible-negotiation preservation requirement. api.rs:203-225 and 247-261 supply the MountCommand and UnmountCommand fields. Neither the negotiation consumer nor its protocol acceptance contract is supplied.",
+  "risk": "A frontend may ignore a true guardian requirement and continue with an incompatible helper. The Auto open row exposes premature unlock; the explicit VeraCrypt close row exposes premature teardown of an owned session.",
+  "failure_check": "protected-calls-zero",
+  "open_questions": [
+    "Which first-party frontend consumer negotiates this requirement for open and owned close, and what exact capability response constitutes incompatibility? This determines the binding and diagnostic interpretation.",
+    "What supported disposable-session interface can supply and observe the owned-close state without inventing a private registry or mount hook?"
+  ],
+  "actor": "Frontend consumer",
+  "operation": "Evaluate the exported guardian predicate, then submit the same request through actual frontend guardian preparation with incompatible capabilities.",
+  "boundary": "Real macOS predicate and actual first-party frontend negotiation consumer. Controlled helper capability delivery and counted protected-call boundaries are replacements, not a substitute frontend or a real elevated helper.",
+  "real_components": [
+    "request_requires_macos_native_guardian",
+    "Actual frontend negotiation consumer, once identified",
+    "Actual source/session selection and inventory interfaces, once bound"
+  ],
+  "replacements": [
+    "Controlled delivery of the contractually incompatible helper capability response",
+    "Counted secret-submission, elevation and storage neighbors that record attempted calls without carrying out protected work"
+  ],
+  "exclusions": [
+    "No helper authorization claim follows from the predicate.",
+    "No actual elevation, real device, system mount, external installation or network access is proposed for automation.",
+    "Matching-protocol negotiation is not established by these incompatible rows; the separate preparation case includes a control."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "format",
+      "operation",
+      "helper_capability"
+    ],
+    "rows": [
+      {
+        "format": "Auto",
+        "helper_capability": "incompatible-required-guardian",
+        "operation": "Mount"
+      },
+      {
+        "format": "Veracrypt",
+        "helper_capability": "incompatible-required-guardian",
+        "operation": "Unmount"
+      }
+    ]
+  },
+  "setup": "For each variant independently allocate a private temporary root containing vault.bin with bytes lurker-guardian-source-v1 and a separate empty mount directory. Resolve the relative path inputs within that root. Use only disposable session state. The close row additionally needs a contract-valid selected guardian-owned session for vault.bin; do not fabricate a registry record or assume an empty session exercises owned close. Install only the controlled neighbors described above. Capture baselines after setup and before invoking the frontend. Plan approximately 60 seconds of test execution once prerequisites exist, excluding environment provisioning.",
+  "prerequisites": [
+    "An importable Apple-silicon macOS build of this revision is required; the Linux binary cannot establish the macOS cfg branch.",
+    "The exact actual frontend preparation entry point, its invocation signature and its applicability to these requests must be identified. No such consumer entry point is established by the supplied declarations.",
+    "A supported way to supply a capability response that is genuinely incompatible with the required macOS guardian protocol is missing. Bind the semantic capability profile only after obtaining the actual acceptance contract; do not invent a version number, response field or helper flag.",
+    "A supported observation or test integration capability is missing for counting secret submission, elevation and protected storage calls through the real consumer. Each replacement must stop at that dependency boundary and must not perform elevation or storage work.",
+    "For the close row, a supported way to provide a disposable guardian-owned session and independently read its inventory and visibility without real mounts is missing. If it requires native mounts, that portion needs a separately provisioned intended macOS environment and is not sandbox automation."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "auto-open-incompatible",
+      "inputs": {
+        "command_payload": {
+          "file_identity": null,
+          "keyfile": null,
+          "mountpoint": "mount",
+          "open_only": false,
+          "passphrase": null,
+          "privilege_mode": "Privileged",
+          "readonly": false,
+          "source": "vault.bin",
+          "tag": null,
+          "volume_type": "Auto"
+        },
+        "format": "Auto",
+        "helper_capability": "incompatible-required-guardian",
+        "operation": "Mount"
+      },
+      "expected": {},
+      "setup": "Construct CommandAction::Mount with the typed values shown; the payload is a construction description, not asserted wire enum spelling. Begin with the selected disposable source closed and no corresponding active session.",
+      "required": true
+    },
+    {
+      "id": "veracrypt-close-incompatible",
+      "inputs": {
+        "command_payload": {
+          "assert_file_vault": false,
+          "force": false,
+          "privilege_mode": "Privileged",
+          "tag": null,
+          "target": "vault.bin",
+          "volume_type": "Veracrypt"
+        },
+        "format": "Veracrypt",
+        "helper_capability": "incompatible-required-guardian",
+        "operation": "Unmount"
+      },
+      "expected": {},
+      "setup": "Construct CommandAction::Unmount with the typed values shown. Begin with the selected disposable guardian-owned session present and independently observable; preserve its initial visibility for the refusal check.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Resolve the variant's command paths inside the private root and capture source bytes and metadata, fresh selected-session inventory, and selected storage visibility before negotiation. Reset all protected-call counters.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "command_payload"
+      ],
+      "captures": [
+        "source_before",
+        "sessions_before",
+        "visibility_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "predicate",
+      "action": "Call request_requires_macos_native_guardian(command: &CommandAction) -> bool on the constructed request.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "guardian-required",
+          "observed": "Returned guardian requirement",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record the typed request, target OS and returned bool.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "negotiate",
+      "action": "Submit the same constructed request through the actual frontend preparation consumer. Supply the bound incompatible guardian capability profile. Observe until preparation returns; do not invoke a predicate-only surrogate.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "helper_capability"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "negotiation-refused",
+          "observed": "Preparation accepted the required guardian negotiation",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Capture the completed preparation result and actual incompatibility diagnostic; a missing test prerequisite is not a refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "protected-calls-zero",
+          "observed": "Total secret-submission, elevation and protected-storage call attempts through completion of refused preparation",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Capture the complete ordered dependency-call trace, including attempted calls intercepted by the controlled boundaries.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-state",
+      "action": "Before cleanup, independently reread source state, selected-session inventory and selected storage visibility using the same baseline observation definitions.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-preserved",
+          "observed": "Fresh source bytes and metadata",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.source_before"
+          },
+          "evidence": "Retain both source snapshots; do not use negotiation logs as source-state evidence.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sessions-preserved",
+          "observed": "Fresh selected-session inventory",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.sessions_before"
+          },
+          "evidence": "Retain fresh inventory and baseline, including the selected session identity and ownership.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "visibility-preserved",
+          "observed": "Fresh selected storage visibility",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.visibility_before"
+          },
+          "evidence": "Retain independent visibility observations before cleanup could conceal premature open or close.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After preserving evidence, release test-owned handles, remove controlled neighbors and dispose only of the private root and test-owned session state. Use the supported release path if a separately provisioned native session was necessary.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve the pre-cleanup call trace and fresh state observations, then release only disposable resources and restore process state. Never close unrelated storage."
+}
