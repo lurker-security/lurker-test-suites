@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "id": "case-c5b29047f226190c",
+  "revision": 1,
+  "title": "Reply reaches the waiting desktop action",
+  "suite_id": "answer-prompt-5eb1d95b",
+  "obligation_ids": [
+    "obl_930c722cd6d8dbde7c3920ed8620421a"
+  ],
+  "guarantee": "The prompt displays output supplied by its waiting operation, and each publicly supported reply reaches that same operation with the supplied choice and text unchanged at the dialog boundary. Completion or refusal is established at the consumer, not from dialog disappearance.",
+  "basis": "app-window.slint:102,575-578 declares console-reply(string,string) and forwards ConsoleDialog output, flags and replies. lurker/crates/lurker-desktop/src/veracrypt.rs:22-25 identifies VeraCrypt ChangeKey and DragonFly TestKey as interactive routes; :187-207 consumes current, new and typed choices; :164-175 selects stored current/new credentials or typed text; :224-240 reports completion, refusal or cancellation. The exact public submission route and ConsoleDialog controls are not supplied.",
+  "risk": "The dialog renders correctly but a stale reply handler sends the answer to another waiting operation, leaving the selected action waiting or producing an unrelated result.",
+  "failure_check": "same-consumer",
+  "open_questions": [
+    "Which ConsoleDialog controls expose typed, current and new replies, and which publicly reachable prompt states permit each? The consumer recognizes these choices, but public control availability is not supplied.",
+    "What independently observable continuation or refusal discriminates exact reply delivery for each eligible prompt? Resolve before binding the manual oracle; a generic success banner is insufficient."
+  ],
+  "actor": "Desktop user and assigned native-desktop observer",
+  "operation": "Open an eligible interactive maintenance action through the real desktop form and answer its ConsoleDialog.",
+  "boundary": "Real desktop action submission, ConsoleDialog and the actual waiting operation through its public continuation or refusal. Do not invoke callbacks or the private --desktop-veracrypt-console worker directly.",
+  "real_components": [
+    "MainWindow and ConsoleDialog",
+    "Actual interactive action and its reply consumer",
+    "Native operation on disposable state"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No direct callback invocation, synthetic replacement consumer or private worker invocation.",
+    "No cryptanalysis, real storage devices, real credentials, shared targets or assumption that every catalog host supports the desktop.",
+    "Password masking, unspecified empty-input behavior and cancellation controls are outside this obligation."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reserve approximately 600 seconds for this family after its prerequisites are available. For each variant start a fresh desktop process and an independently disposable synthetic target. Record target identity, initial sessions, owned processes/resources and the selected operation. Prepare only the disposable credentials needed by that target through credential_profile viewer at runtime; do not include credential values in evidence. Bind a real public interactive route, preferably the evidenced VeraCrypt ChangeKey route; DragonFly TestKey is eligible only on that platform. Before running, document the exact public controls, expected printable operation output and a consumer outcome that discriminates the intended reply from a missing or misrouted reply. Reset between variants; never chain credential-changing variants on the same target.",
+  "prerequisites": [
+    "A qualified native desktop host, human observer, installed required native tools and an authorized disposable target; the sandbox has no native display or privileged services.",
+    "The public form-to-veracrypt::start binding and exact ConsoleDialog reply controls are absent. The writer must establish their public invocation without substituting a private worker or injected component.",
+    "A safe real prompt for each variant and an independent public consumer observation that distinguishes the selected reply from a missing, altered or misrouted reply are required. The supplied excerpts do not provide that observation procedure or the full prompt transcript.",
+    "Current/new rows require runtime-provided disposable credentials and public actions exposing the corresponding flags. No real credentials, devices or user data may be used.",
+    "A public resource inventory sufficient to observe owned worker/session release before cleanup is required; its exact interface is not supplied."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "typed",
+      "inputs": {
+        "credential_profile": "viewer",
+        "prompt_state": "A publicly supported prompt accepting this non-secret synthetic typed reply",
+        "reply_choice": "typed",
+        "reply_text": "reply-marker-c5b29047"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "current-password",
+      "inputs": {
+        "credential_profile": "viewer",
+        "prompt_state": "A publicly supported waiting prompt with current-password availability enabled",
+        "reply_choice": "current",
+        "reply_text": ""
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "new-password",
+      "inputs": {
+        "credential_profile": "viewer",
+        "prompt_state": "A publicly supported waiting prompt with new-password availability enabled",
+        "reply_choice": "new",
+        "reply_text": ""
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-waiting-action",
+      "action": "Use the bound public desktop controls to submit the recorded operation on its disposable target and reach the variant's waiting prompt. Record operation identity and the public output reference established before running. Do not start a second operation or infer readiness from a busy overlay.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "prompt_state",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-prompt",
+      "action": "While that operation is waiting, inspect the console output and available reply controls. Preserve a non-secret transcript or screenshot with the operation identity and reference output.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "prompt-output",
+          "observed": "ConsoleDialog rendered output",
+          "comparison": "judgment",
+          "expected": "The displayed printable output matches the independently established output of the identified waiting operation, in order; it is not output belonging to a previous action.",
+          "evidence": "Observer, host, timestamp, operation identity, reference output and displayed non-secret transcript.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "answer-and-observe-consumer",
+      "action": "Submit the variant's reply using its actual public control. For typed, enter reply_text exactly. For current/new, use the corresponding offered choice without typing credentials. Follow the identified action to its independently observable continuation or refusal and final consumer result. Record the completion signal. If observation is unavailable or exceeds the intended observation budget, leave the consumer check unverified rather than treating dialog disappearance as success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "reply_choice",
+        "reply_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "same-consumer",
+          "observed": "Identified waiting operation's continuation or refusal and affected disposable state",
+          "comparison": "judgment",
+          "expected": "The recorded operation, on the recorded target, exhibits the pre-established reply-discriminating consumer outcome. Typed delivers reply-marker-c5b29047 exactly; current/new select that operation's runtime-supplied current/new credential respectively. At the dialog boundary the selected choice and supplied text are unchanged. No other operation or target changes. Closing the dialog or displaying a generic result alone does not satisfy this check.",
+          "evidence": "Public action identity, submitted control and non-secret typed text, independent consumer evidence with the pre-established comparison rule, final result and fresh affected-state observation. Do not record credential contents.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "After the consumer's terminal completion or refusal and before resetting or deleting anything, inspect the public inventories for resources owned by this action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owned-resources",
+          "observed": "Owned waiting worker/session resources after completion or refusal",
+          "comparison": "judgment",
+          "expected": "No waiting console worker remains for the completed or refused action, and unrelated sessions/resources match their initial inventory. Any intentionally retained owned resource agrees with the recorded operation result.",
+          "evidence": "Initial and final public inventories, operation identity and terminal consumer result, obtained before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-disposable-state",
+      "action": "On every exit, use supported public cancellation or closure for this action if it remains active, record whether release completed, close the test desktop and remove only this variant's disposable state. Do not erase leak evidence before recording it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply cleanup-disposable-state on success, refusal, failure or unavailable observation. Preserve non-secret evidence and unresolved ownership; never remove unrelated state."
+}
