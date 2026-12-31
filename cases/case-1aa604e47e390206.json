@@ -1,0 +1,273 @@
+{
+  "schema_version": 1,
+  "id": "case-1aa604e47e390206",
+  "revision": 1,
+  "title": "Match each independent session identity alternative",
+  "suite_id": "session-inspect-c5622a57",
+  "obligation_ids": [
+    "obl_886e084676ac6e96bcd81ce31d8c1141"
+  ],
+  "guarantee": "matches_session returns true for each source, mountpoint, mapper-path, mapper-name and device/inode identity alternative, and false for an unrelated file, without changing the borrowed row or filesystem fixtures.",
+  "basis": "Assigned exported interface lurker_core::actions::matches_session(&ActiveVolume, &Path). lurker/crates/lurker-core/src/actions/route.rs:26–36 compares literal paths, metadata device/inode pairs and the mapper name. route.rs:284 shows its use for session filtering. This boolean predicate does not implement collection-level ambiguity refusal.",
+  "risk": "A simplified implementation may compare only literal paths and mapper names. The hard-link source target differs textually from every stored identifier but has the source's device/inode pair, so a false result exposes the omitted identity comparison.",
+  "failure_check": "identity-match",
+  "open_questions": [],
+  "actor": "Session inspector through a native Rust test harness",
+  "operation": "Call lurker_core::actions::matches_session with one borrowed exported ActiveVolume and a borrowed std::path::Path.",
+  "boundary": "Exported single-row predicate with real local filesystem metadata. No session collector, native mapping, mount or provider replacement is involved.",
+  "real_components": [
+    "Authorized lurker-core build and exported predicate",
+    "std::fs metadata identity checks",
+    "Disposable local hard links and symlinks"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Collection ambiguity handling",
+    "Native device discovery and macOS device canonicalization",
+    "Session ownership, authority and mount lifecycle",
+    "Cryptographic evaluation"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "identity_alternative"
+    ],
+    "rows": [
+      {
+        "identity_alternative": "source-path"
+      },
+      {
+        "identity_alternative": "mountpoint"
+      },
+      {
+        "identity_alternative": "mapper-path"
+      },
+      {
+        "identity_alternative": "mapper-name"
+      },
+      {
+        "identity_alternative": "source-inode-alias"
+      },
+      {
+        "identity_alternative": "mountpoint-inode-alias"
+      },
+      {
+        "identity_alternative": "mapper-inode-alias"
+      },
+      {
+        "identity_alternative": "unrelated-file"
+      }
+    ]
+  },
+  "setup": "Reset completely between variants. Use a fresh private directory as the working directory of an owned native-runner process. Create directories source, mount, mapper, aliases and other. Create source/data.bin and mapper/device.bin as distinct ordinary files containing FIXTURE followed by LF; create other/data.bin with identical bytes but a different inode. Create directory mount/plain. Create aliases/source.bin as a hard link to source/data.bin, aliases/mapper.bin as a hard link to mapper/device.bin, and aliases/plain as a relative symlink to ../mount/plain. Construct one valid ActiveVolume with source_path Some(PathBuf(source/data.bin)), mountpoint Some(PathBuf(mount/plain)), mapper_path PathBuf(mapper/device.bin) and mapper_name mapper-fixture. Set other required fields to valid non-secret synthetic values using the actual exported type. No target except mapper-fixture is equal to that mapper name. No credentials or real mounts are involved.",
+  "prerequisites": [
+    "Importable authorized workspace build and constructible exported ActiveVolume fixtures, as required by the assignment. The full construction definition is absent from supplied fragments: use the actual exported type definition, not an assumed Default, Deserialize or invented constructor.",
+    "A disposable local filesystem supporting ordinary hard links and directory symlinks. Missing filesystem capability makes the affected variant unavailable, not a predicate refusal.",
+    "Target-native builds are needed to run the same predicate test on other declared hosts; Linux worker availability is not a support claim."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "source-path",
+      "inputs": {
+        "identity_alternative": "source-path",
+        "target": "source/data.bin"
+      },
+      "expected": {
+        "identity-match": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mountpoint",
+      "inputs": {
+        "identity_alternative": "mountpoint",
+        "target": "mount/plain"
+      },
+      "expected": {
+        "identity-match": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mapper-path",
+      "inputs": {
+        "identity_alternative": "mapper-path",
+        "target": "mapper/device.bin"
+      },
+      "expected": {
+        "identity-match": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mapper-name",
+      "inputs": {
+        "identity_alternative": "mapper-name",
+        "target": "mapper-fixture"
+      },
+      "expected": {
+        "identity-match": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "source-inode-alias",
+      "inputs": {
+        "identity_alternative": "source-inode-alias",
+        "target": "aliases/source.bin"
+      },
+      "expected": {
+        "identity-match": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mountpoint-inode-alias",
+      "inputs": {
+        "identity_alternative": "mountpoint-inode-alias",
+        "target": "aliases/plain"
+      },
+      "expected": {
+        "identity-match": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mapper-inode-alias",
+      "inputs": {
+        "identity_alternative": "mapper-inode-alias",
+        "target": "aliases/mapper.bin"
+      },
+      "expected": {
+        "identity-match": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unrelated-file",
+      "inputs": {
+        "identity_alternative": "unrelated-file",
+        "target": "other/data.bin"
+      },
+      "expected": {
+        "identity-match": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Establish fixture validity independently with filesystem metadata: the hard-link pairs must share device and inode, the directory symlink must resolve to mount/plain, and other/data.bin must differ in device/inode identity from both regular stored paths. Confirm distinct literal matching fields, and confirm mapper-fixture does not exist. Reject invalid setup rather than counting it as a product result. Capture the complete serialized row and a filesystem snapshot including bytes, entry types, link targets and device/inode identities. Do not canonicalize or replace the variant target before the product call.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "identity_alternative",
+        "target"
+      ],
+      "captures": [
+        "row",
+        "files"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "match",
+      "action": "Call lurker_core::actions::matches_session(&volume, std::path::Path::new(target)) exactly once for this variant and record its boolean return immediately.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "identity-match",
+          "observed": "matches_session boolean return",
+          "comparison": "eq",
+          "evidence": "Native function return with the supplied unmodified target path; expected identity is established by fixture construction, not by the predicate itself.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-state",
+      "action": "Before cleanup, serialize the borrowed row again and freshly inspect the disposable filesystem, including hard-link identities and the symlink target.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "row-preserved",
+          "observed": "complete post-call serialized ActiveVolume fixture",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.row"
+          },
+          "evidence": "Post-call row serialization compared with the earlier captured baseline.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "files-preserved",
+          "observed": "fresh filesystem snapshot of bytes, entry types, link targets and device/inode identities",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.files"
+          },
+          "evidence": "Independent filesystem reads before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-fixtures",
+      "action": "Drop fixture values and close owned handles, then remove only the private directory and end the owned runner process, whether the test passed or failed. Do not follow symlinks when recursively removing entries.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "No product session or mapping requires closure. Remove owned local fixtures after preservation evidence; isolate or restore working-directory state before another variant."
+}

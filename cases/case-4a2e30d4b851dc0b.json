@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "id": "case-4a2e30d4b851dc0b",
+  "revision": 1,
+  "title": "Refuse missing and ambiguous session targets",
+  "suite_id": "session-inspect-c5622a57",
+  "obligation_ids": [
+    "obl_583f7230b4bd0f55436e5e1c57d0038e"
+  ],
+  "guarantee": "Single-target session formatting returns an error for zero or multiple distinct matching rows, including matches through different identity alternatives. It returns no selected status and does not change the caller's fixture collection or files.",
+  "basis": "lurker/crates/lurker-core/src/actions/route.rs:272–286 exposes Request::sessions with Vec<ActiveVolume>, retains matching rows locally, and returns Target is untracked. or Ambiguous session target. cli.rs:237 shows the production caller. route.rs:26–36 supplies the alternative matching fields. This controlled formatting test does not establish native discovery freshness.",
+  "risk": "An implementation may search source paths first and return the first source match without considering a second row whose mountpoint matches the same target. The cross-field row makes that implementation return status instead of the required ambiguity error.",
+  "failure_check": "refused",
+  "open_questions": [],
+  "actor": "Session inspector through a native Rust test harness",
+  "operation": "Call the public Request::sessions method with a single-target request and a controlled Vec<ActiveVolume>.",
+  "boundary": "Public lurker_core::actions::Request session-formatting interface and real local path-identity checks. The supplied collection replaces native collection only; no discovery, registry ownership or mount claim is made.",
+  "real_components": [
+    "Authorized lurker-core build",
+    "Request parsing and Request::sessions",
+    "matches_session and local filesystem metadata"
+  ],
+  "replacements": [
+    "Native session discovery is replaced by an explicitly supplied synthetic Vec<ActiveVolume>."
+  ],
+  "exclusions": [
+    "Native mounts and session lifecycle",
+    "macOS /dev resolution",
+    "JSON field schema and authority inference",
+    "Claiming that a consumed Vec is unchanged internally: sessions intentionally filters its owned local copy."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "collection_shape"
+    ],
+    "rows": [
+      {
+        "collection_shape": "empty"
+      },
+      {
+        "collection_shape": "unrelated"
+      },
+      {
+        "collection_shape": "same-field"
+      },
+      {
+        "collection_shape": "cross-field"
+      }
+    ]
+  },
+  "setup": "Run each variant in a fresh owned native-runner process whose working directory is a private disposable directory. Create ordinary synthetic files shared, source-a, source-b, mount-a, mount-b, mapper-a and mapper-b, each containing its own filename plus LF; all are distinct inodes. These path-shaped fixture values are not actual mounts or devices. Construct row A with source_path Some(source-a), mountpoint Some(mount-a), mapper_path mapper-a and mapper_name map-a; row B uses the corresponding b values and map-b. Use valid non-secret fixture values for other ActiveVolume fields according to the actual exported type. Make rows distinct beyond any shared matching field. No user records, native collector or credentials are used.",
+  "prerequisites": [
+    "Importable authorized workspace build and constructible exported ActiveVolume fixtures. The supplied fragments omit the full ActiveVolume construction definition; the writer must use the build's actual public definition and must not assume Default, Deserialize or an invented constructor.",
+    "Use public Request::parse with native OsString command arguments session, status, shared, following the production parsing interface shown at cli.rs:212. Confirm its exact borrowing signature from the authorized build. The resulting request must have the two PathBuf operands status and shared. No private collector hook is needed because Request::sessions accepts the collection directly."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty-collection",
+      "inputs": {
+        "collection_shape": "empty",
+        "rows": []
+      },
+      "expected": {
+        "refusal-reason": "Target is untracked."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unrelated-row",
+      "inputs": {
+        "collection_shape": "unrelated",
+        "rows": [
+          {
+            "overrides": {},
+            "row": "A"
+          }
+        ]
+      },
+      "expected": {
+        "refusal-reason": "Target is untracked."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "same-field-ambiguity",
+      "inputs": {
+        "collection_shape": "same-field",
+        "rows": [
+          {
+            "overrides": {
+              "source_path": "shared"
+            },
+            "row": "A"
+          },
+          {
+            "overrides": {
+              "source_path": "shared"
+            },
+            "row": "B"
+          }
+        ]
+      },
+      "expected": {
+        "refusal-reason": "Ambiguous session target."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cross-field-ambiguity",
+      "inputs": {
+        "collection_shape": "cross-field",
+        "rows": [
+          {
+            "overrides": {
+              "source_path": "shared"
+            },
+            "row": "A"
+          },
+          {
+            "overrides": {
+              "mountpoint": "shared"
+            },
+            "row": "B"
+          }
+        ]
+      },
+      "expected": {
+        "refusal-reason": "Ambiguous session target."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Build the canonical fixture collection from rows and the setup row definitions. Parse the public single-target request. Capture the canonical collection's complete serialized field values and order, and a filesystem snapshot containing entry names, types, bytes and device/inode identities. Retain the canonical collection; sessions will receive a deep clone.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "rows"
+      ],
+      "captures": [
+        "collection",
+        "files"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "match-target",
+      "action": "Call Request::sessions(&request, cloned_collection) with shared as the target. Record whether the return is Err, the displayed error text and any successful String result. Keep this call separate from request construction so a parser failure cannot count as a matching refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "Request::sessions returned Err",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Native function return discriminant.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-reason",
+          "observed": "displayed AppError text",
+          "comparison": "eq",
+          "evidence": "Error returned by Request::sessions, not by request parsing.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-status-result",
+          "observed": "successful status String, or null for Err",
+          "comparison": "eq",
+          "expected": null,
+          "evidence": "Captured return value; no row or status output may be substituted for the error.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-state",
+      "action": "Before cleanup, independently serialize the retained canonical fixture collection again and freshly inspect all disposable files. Compare with baseline. This verifies caller-owned fixture state, not preservation of the consumed and deliberately filtered local Vec.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "collection-preserved",
+          "observed": "fresh canonical collection field values and order",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.collection"
+          },
+          "evidence": "Independent post-call serialization compared with the earlier captured baseline.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "files-preserved",
+          "observed": "fresh entry names, types, file bytes and device/inode identities",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.files"
+          },
+          "evidence": "Fresh filesystem inspection before removal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-fixtures",
+      "action": "Drop owned fixture values and request, release handles and remove only the disposable directory on success or failure. End the owned native-runner process to avoid leaking working-directory changes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Remove owned local fixture state only after the preservation observations. No real session exists to close."
+}

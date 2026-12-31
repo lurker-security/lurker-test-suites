@@ -1,0 +1,247 @@
+{
+  "schema_version": 1,
+  "id": "case-3e7ef916b98ca3dd",
+  "revision": 1,
+  "title": "List isolated sessions in JSON and text",
+  "suite_id": "session-inspect-c5622a57",
+  "obligation_ids": [
+    "obl_9cc07f42b8a942791b6687fc041af46f"
+  ],
+  "guarantee": "For independently established empty and populated tracked collections, successful public list commands return a JSON array containing exactly the expected sessions, and text identifies the same collection.",
+  "basis": "Current behavior: actions/catalog.rs:52 declares session [list | status TARGET] and the json option; cli.rs:237 obtains frontend inventory; actions/route.rs:288–305 emits JSON arrays for lists; route.rs:307–317 emits the empty message or session table. All paths are under lurker/crates/lurker-core/src except lurker/crates/lurker-cli/src/cli.rs. DIRECTIVES/SPECS/CATALOGS/PLATFORMS.md:120–122 distinguishes optional display records from storage authority.",
+  "risk": "The list formatter incorrectly emits an object for one collection or silently drops the second tracked session. With two distinct synthetic sources and mountpoints, the populated identity check fails even if the remaining entry looks valid.",
+  "failure_check": "json-identities",
+  "open_questions": [],
+  "actor": "CLI user in an exclusively disposable test installation",
+  "operation": "Run public session list commands without changing the collection",
+  "boundary": "Real executable, frontend collection acquisition and stdout formatting. No replacement collector or private route invocation.",
+  "real_components": [
+    "Installed CLI and its real session collectors",
+    "Real optional Sessions records where needed for display selection",
+    "Real native mount and worker state for the populated row"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No real user inventories, devices or shared installations",
+    "No authorization, creation, persistence or close-success guarantee inferred from list output",
+    "No backend interoperability claim based on synthetic registry injection"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "collection"
+    ],
+    "rows": [
+      {
+        "collection": "empty"
+      },
+      {
+        "collection": "populated"
+      }
+    ]
+  },
+  "setup": "Reset the exclusive disposable instance for every row and distribution. Reserve /work/lurker-session-inspect exclusively for this case. Record the absence of prior product operations and independently inventory owned mounts and workers before discovery. For the empty row, create no sessions or optional display records. For the populated row, an authorized preparer uses the installed public create/open interfaces to provision two disposable gocryptfs directory sessions at the input source and mountpoint paths, with optional display selection records if the frontend requires them. Confirm each mount independently and record its source, mountpoint and worker identity without using the list output under test as the oracle. Keep both sessions live and unchanged throughout the row. If actual collection inclusion cannot be independently established, mark the prerequisite unavailable rather than expecting an empty result. Allow approximately ten minutes for populated provisioning and release, plus up to 120 seconds for the list-command observations per distribution.",
+  "prerequisites": [
+    "Provide a genuinely isolated disposable OS instance with a disposable nonprivileged account and no pre-existing Lurker sessions or shared product runtime. Changing HOME alone is insufficient. Establish isolation before any inventory command; otherwise leave the variant unverified without invoking discovery.",
+    "Run both rows on each available declared Linux distribution: Arch, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo. Record unavailable builds separately; the generic local worker does not substitute for their coverage.",
+    "Use /product/lurker where supplied. In the isolated instance, confirm the installed public vocabulary with /product/lurker help session before the test. An interface discrepancy is a prerequisite issue, not permission to guess parser behavior.",
+    "The populated row requires independently provisioned real synthetic sessions and working native mount prerequisites. Mount creation is not available in the sandbox and must not be automated there. An authorized preparer in the intended disposable environment must supply the sessions before the automated read-only commands.",
+    "Fixture credentials are supplied interactively at runtime under credential_profile viewer; never put credentials in arguments, records or evidence."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty",
+      "inputs": {
+        "collection": "empty",
+        "json_argv": [
+          "session",
+          "--json",
+          "list"
+        ],
+        "session_count": 0,
+        "sessions": [],
+        "text_argv": [
+          "session",
+          "list"
+        ],
+        "text_marker": "No active sessions."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "populated",
+      "inputs": {
+        "collection": "populated",
+        "json_argv": [
+          "session",
+          "--json",
+          "list"
+        ],
+        "session_count": 2,
+        "sessions": [
+          {
+            "mountpoint": "/work/lurker-session-inspect/plain-a",
+            "source": "/work/lurker-session-inspect/cipher-a"
+          },
+          {
+            "mountpoint": "/work/lurker-session-inspect/plain-b",
+            "source": "/work/lurker-session-inspect/cipher-b"
+          }
+        ],
+        "text_argv": [
+          "session",
+          "list"
+        ],
+        "text_marker": "STATE               KIND       METHOD       SOURCE  MOUNTPOINT"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "list-json",
+      "action": "Invoke /product/lurker with json_argv in the isolated account and explicit disposable environment. Wait for process completion. Save stdout, stderr and exit status separately. Parse stdout as one JSON document. Normalize each entry to its independently recorded source/mountpoint identity; require each expected pair to occur together in exactly one entry, with no additional entries. Do not assume ordering or require an undocumented complete JSON schema.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "json_argv",
+        "sessions",
+        "session_count"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "json-exit",
+          "observed": "completed process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Exit status, stdout and stderr from the completed list process.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "json-array",
+          "observed": "parsed stdout top-level JSON type",
+          "comparison": "eq",
+          "expected": "array",
+          "evidence": "Complete raw stdout and JSON parse result; invalid JSON fails this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "json-count",
+          "observed": "number of JSON array entries",
+          "comparison": "eq",
+          "expected": {
+            "$input": "session_count"
+          },
+          "evidence": "Parsed array and independently established collection manifest.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "json-identities",
+          "observed": "unordered normalized source/mountpoint identities of all JSON entries",
+          "comparison": "eq",
+          "expected": {
+            "$input": "sessions"
+          },
+          "evidence": "Raw entries, their identity projection and the independent preparation manifest. Missing, duplicate, extra or substituted identities fail.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "list-text",
+      "action": "With the collection unchanged, invoke a fresh /product/lurker process with text_argv. Wait for completion and record stdout, stderr and exit status. Normalize table rows to source/mountpoint pairs using the known whitespace-free fixture paths. For the empty row require the empty message and no session rows; do not mistake an error or an unparseable table for an empty collection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "text_argv",
+        "sessions",
+        "text_marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "text-exit",
+          "observed": "completed text-list process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Exit status, stdout and stderr from the fresh text process.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "text-marker",
+          "observed": "text-list stdout",
+          "comparison": "contains",
+          "expected": {
+            "$input": "text_marker"
+          },
+          "evidence": "Complete stdout showing the empty message or table header.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "text-identities",
+          "observed": "unordered normalized source/mountpoint identities of all text rows",
+          "comparison": "eq",
+          "expected": {
+            "$input": "sessions"
+          },
+          "evidence": "Raw text, row projection and independent preparation manifest; compare against the manifest rather than deriving the expected set from JSON.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-owned-state",
+      "action": "After collecting all observations, the authorized preparer closes only the two owned sessions if present using the installed public close interface. Independently inspect their mount and worker identities before removing records or files. Record any retained resources and use the environment's approved recovery process without forced or broad termination. Stop owned test children. Remove disposable files only after confirmed release; destroy the exclusively owned disposable instance when safe.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run release-owned-state on success, assertion failure or timeout. Preserve evidence of mounts, workers and retained state before cleanup can hide a leak. Never delete shared runtime state or act on an unexpected session."
+}
