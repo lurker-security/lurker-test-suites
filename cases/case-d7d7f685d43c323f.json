@@ -1,0 +1,414 @@
+{
+  "schema_version": 1,
+  "id": "case-d7d7f685d43c323f",
+  "revision": 1,
+  "title": "Select the real authorization broker and terminal policy",
+  "suite_id": "helper-authorize-7fe8f5bf",
+  "obligation_ids": [
+    "obl_c71e789994a22c77efb93f3d9e12ce16"
+  ],
+  "guarantee": "For a validated request requiring delegated authority, a nonempty recognized display environment and trusted pkexec availability select pkexec; every other row selects sudo. Nonterminal stderr selects the product's noninteractive invocation policy, and only one broker is launched.",
+  "basis": "Supplied Q9 establishes display/trusted-broker selection and nonterminal stderr policy, citing lurker/crates/lurker-helper/src/main.rs:331, :421 and :488. The supplied excerpt at :324-328 tests nonempty environment values and trusted executable resolution; :382-399 constructs and waits for the actual broker. Q6 and :322-323 prohibit fallback replay.",
+  "risk": "The implementation treats an empty display value as present, ignores trusted pkexec availability, or tests stdout rather than stderr for terminal status. The empty-display rows expose incorrect pkexec selection; nonterminal-stderr rows with terminal stdout expose the wrong terminal probe.",
+  "failure_check": "selected-broker",
+  "open_questions": [],
+  "actor": "Authorizing operator and independent process observer",
+  "operation": "Submit one disposable JSON operation through lurker-helper run in each independently reset broker/environment row, observe the real broker invocation, and refuse authorization.",
+  "boundary": "Public helper executable and real trusted authorization broker integration on separately authorized disposable hosts.",
+  "real_components": [
+    "Assigned-revision lurker-helper",
+    "Actual trusted pkexec where available",
+    "Actual trusted sudo",
+    "Real terminal/nonterminal stderr and native authorization interfaces"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No PATH broker substitutes, patched helper or private broker-selection hook.",
+    "No sandbox privilege access or changes to installed system brokers.",
+    "No assertion of successful backend creation, durable writes or cross-version compatibility.",
+    "This case covers delegated routes, not macOS login-user routes that bypass these brokers."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "display_state",
+      "trusted_pkexec_available",
+      "stderr_terminal"
+    ],
+    "rows": [
+      {
+        "display_state": "absent",
+        "stderr_terminal": true,
+        "trusted_pkexec_available": true
+      },
+      {
+        "display_state": "absent",
+        "stderr_terminal": false,
+        "trusted_pkexec_available": true
+      },
+      {
+        "display_state": "absent",
+        "stderr_terminal": true,
+        "trusted_pkexec_available": false
+      },
+      {
+        "display_state": "absent",
+        "stderr_terminal": false,
+        "trusted_pkexec_available": false
+      },
+      {
+        "display_state": "empty",
+        "stderr_terminal": true,
+        "trusted_pkexec_available": true
+      },
+      {
+        "display_state": "empty",
+        "stderr_terminal": false,
+        "trusted_pkexec_available": true
+      },
+      {
+        "display_state": "empty",
+        "stderr_terminal": true,
+        "trusted_pkexec_available": false
+      },
+      {
+        "display_state": "empty",
+        "stderr_terminal": false,
+        "trusted_pkexec_available": false
+      },
+      {
+        "display_state": "nonempty",
+        "stderr_terminal": true,
+        "trusted_pkexec_available": true
+      },
+      {
+        "display_state": "nonempty",
+        "stderr_terminal": false,
+        "trusted_pkexec_available": true
+      },
+      {
+        "display_state": "nonempty",
+        "stderr_terminal": true,
+        "trusted_pkexec_available": false
+      },
+      {
+        "display_state": "nonempty",
+        "stderr_terminal": false,
+        "trusted_pkexec_available": false
+      }
+    ]
+  },
+  "setup": "Reserve approximately 900 seconds for the complete table in the intended setup. Each row gets an independent private directory with vault.luks absent and keep.txt containing keep-v1 followed by a newline. Record its contents and test-owned resource inventory. Prepare action=create, privilege_mode=privileged, target=the absolute private vault.luks path, size_gb=0.0625, force=false, source_kind=file, volume_type=luks, cipher=aes, filesystem=ext4, keyfile=null, with passphrase supplied privately at runtime by credential_profile viewer. Invoke lurker-helper run as an ordinary user without --as-root. Reset authorization and disposable state between every row. Keep stdout attached to a terminal in all rows, recording output through a non-secret observer; vary stderr independently so a stdout-based terminal probe is distinguishable.",
+  "prerequisites": [
+    "Separately authorized disposable native integration hosts are required; the supplied sandbox cannot run these checks. Provision trusted-pkexec-available and trusted-pkexec-unavailable states independently without altering a shared installation. Trusted sudo must be available in both.",
+    "The exact display variable names evaluated by choose_broker are missing from the supplied fragment. Before binding, identify those names from the assigned revision. Absent means all are unset; empty means all are present with empty values; nonempty means a recognized variable identifies the real authorized display.",
+    "The exact noninteractive argv spelling is absent from the supplied fragment. Before binding, identify the product's broker-specific reexec arguments and their documented terminal policy; do not invent flags. A real process observer must expose executable identity, argv without credentials, launches and exits.",
+    "Confirm that the disposable create request described in setup passes pre-delegation validation and reaches the broker on the selected host. The full validation chain is not supplied.",
+    "Provide uncached, non-passwordless disposable authorization contexts that cannot approve the request automatically. The operator must be able to refuse actual interactive authorization; noninteractive rows must be allowed to finish without granting credentials.",
+    "Provide runtime credential_profile viewer and private stdin delivery. Do not retain secret input in evidence."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "absent-available-terminal",
+      "inputs": {
+        "display_state": "absent",
+        "stderr_terminal": true,
+        "trusted_pkexec_available": true
+      },
+      "expected": {
+        "selected-broker": "sudo",
+        "terminal-policy": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "absent-available-nonterminal",
+      "inputs": {
+        "display_state": "absent",
+        "stderr_terminal": false,
+        "trusted_pkexec_available": true
+      },
+      "expected": {
+        "selected-broker": "sudo",
+        "terminal-policy": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "absent-unavailable-terminal",
+      "inputs": {
+        "display_state": "absent",
+        "stderr_terminal": true,
+        "trusted_pkexec_available": false
+      },
+      "expected": {
+        "selected-broker": "sudo",
+        "terminal-policy": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "absent-unavailable-nonterminal",
+      "inputs": {
+        "display_state": "absent",
+        "stderr_terminal": false,
+        "trusted_pkexec_available": false
+      },
+      "expected": {
+        "selected-broker": "sudo",
+        "terminal-policy": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-available-terminal",
+      "inputs": {
+        "display_state": "empty",
+        "stderr_terminal": true,
+        "trusted_pkexec_available": true
+      },
+      "expected": {
+        "selected-broker": "sudo",
+        "terminal-policy": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-available-nonterminal",
+      "inputs": {
+        "display_state": "empty",
+        "stderr_terminal": false,
+        "trusted_pkexec_available": true
+      },
+      "expected": {
+        "selected-broker": "sudo",
+        "terminal-policy": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-unavailable-terminal",
+      "inputs": {
+        "display_state": "empty",
+        "stderr_terminal": true,
+        "trusted_pkexec_available": false
+      },
+      "expected": {
+        "selected-broker": "sudo",
+        "terminal-policy": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-unavailable-nonterminal",
+      "inputs": {
+        "display_state": "empty",
+        "stderr_terminal": false,
+        "trusted_pkexec_available": false
+      },
+      "expected": {
+        "selected-broker": "sudo",
+        "terminal-policy": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonempty-available-terminal",
+      "inputs": {
+        "display_state": "nonempty",
+        "stderr_terminal": true,
+        "trusted_pkexec_available": true
+      },
+      "expected": {
+        "selected-broker": "pkexec",
+        "terminal-policy": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonempty-available-nonterminal",
+      "inputs": {
+        "display_state": "nonempty",
+        "stderr_terminal": false,
+        "trusted_pkexec_available": true
+      },
+      "expected": {
+        "selected-broker": "pkexec",
+        "terminal-policy": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonempty-unavailable-terminal",
+      "inputs": {
+        "display_state": "nonempty",
+        "stderr_terminal": true,
+        "trusted_pkexec_available": false
+      },
+      "expected": {
+        "selected-broker": "sudo",
+        "terminal-policy": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonempty-unavailable-nonterminal",
+      "inputs": {
+        "display_state": "nonempty",
+        "stderr_terminal": false,
+        "trusted_pkexec_available": false
+      },
+      "expected": {
+        "selected-broker": "sudo",
+        "terminal-policy": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "configure-row",
+      "action": "Use the independently provisioned trusted-broker state for this row. Set the recognized display environment and attach stderr to a real terminal or nonterminal as specified, keeping stdout terminal-attached. Independently verify those starting conditions, uncached authorization, the absent target, sentinel contents and fresh test-owned inventory. Start process observation before launch.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "display_state",
+        "trusted_pkexec_available",
+        "stderr_terminal"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-and-inspect",
+      "action": "Submit the prepared request once using the public lurker-helper run interface and private stdin. Inspect the actual selected broker executable and argv before responding to authorization. Record exact invocation evidence without secret input.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-broker",
+          "observed": "Identity of the actual selected trusted broker executable",
+          "comparison": "eq",
+          "evidence": "Independent real executable identity and launch evidence, associated with this helper invocation and the verified row conditions.",
+          "required": true,
+          "manual_by": "Assigned process observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "terminal-policy",
+          "observed": "Whether broker argv selects the product's noninteractive policy",
+          "comparison": "eq",
+          "evidence": "Exact non-secret broker argv, verified stderr terminal status and the broker-specific argument interpretation resolved before binding.",
+          "required": true,
+          "manual_by": "Assigned native integration reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "refuse-and-complete",
+      "action": "Refuse any real interactive authorization prompt without granting authority. For noninteractive refusal, allow the broker to return without supplying credentials. Observe helper completion and its complete OperationResponse. Do not retry on denial or an uncertain reply; unanswered completion-dependent checks remain unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refusal-envelope",
+          "observed": "Completed helper OperationResponse ok after refused authorization",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Complete response and associated broker refusal/completion evidence; process exit status alone is insufficient.",
+          "required": true,
+          "manual_by": "Assigned native integration reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-final-state",
+      "action": "Before cleanup, close the process observation interval after helper completion, record any surviving test-owned child, and freshly inspect the disposable target, sentinel and public test-owned inventory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "single-broker",
+          "observed": "Total alternative-authorization broker launches attributable to this request through helper completion",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Continuous independent launch record including pkexec and sudo, with exits and any survivors recorded before cleanup.",
+          "required": true,
+          "manual_by": "Assigned process observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-state",
+          "observed": "Fresh disposable state compared with the row's before-state record",
+          "comparison": "judgment",
+          "expected": "vault.luks remains absent; keep.txt still contains exactly keep-v1 followed by a newline; fresh test-owned resource inventory equals the inventory recorded before this row.",
+          "evidence": "Both before and fresh after filesystem and inventory evidence, collected before recovery.",
+          "required": true,
+          "manual_by": "Assigned native integration reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-row",
+      "action": "Preserve evidence, then recover only positively identified test-owned children or resources through documented native interfaces. Remove the row's private directory and disposable authorization context. Restore the observer's terminal/display configuration and record recovery completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Every row runs alone and in any order. On every exit preserve process and state observations before recovery, release only test-owned resources, discard runtime secrets and remove the private directory. Do not modify a shared broker installation or replay the operation to discover its outcome."
+}

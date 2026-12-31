@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "id": "case-cdf6d535ea185e93",
+  "revision": 1,
+  "title": "Cancel real pkexec authorization without replay",
+  "suite_id": "helper-authorize-7fe8f5bf",
+  "obligation_ids": [
+    "obl_a708b4ef80c504ceaf0751416dc69ffe"
+  ],
+  "guarantee": "When the selected real pkexec returns status 126 after operator cancellation, the helper reports cancellation and does not replay the request through another broker or change the disposable target.",
+  "basis": "Current behavior: supplied Q6 identifies pkexec status 126 as cancellation and prohibits fallback replay; lurker/crates/lurker-helper/src/main.rs:322-328 selects a transport before launch, :319 delegates, and :104-110 writes the OperationResponse. Create request fields are declared in lurker/crates/lurker-core/src/api.rs:46-62.",
+  "risk": "The helper treats cancellation as a transport failure and launches sudo; the same pending create request could then execute despite the operator cancelling pkexec. Recording all broker launches through helper completion and checking the still-absent target exposes this implementation.",
+  "failure_check": "no-replay",
+  "open_questions": [],
+  "actor": "Authorizing operator, assisted by an independent process observer",
+  "operation": "Invoke lurker-helper run with a disposable privileged create request on private stdin, then cancel the real pkexec dialog.",
+  "boundary": "Public helper executable, real trusted pkexec, native authorization dialog and independently observed disposable filesystem state on a separately authorized host.",
+  "real_components": [
+    "lurker-helper executable from the assigned source revision",
+    "Trusted system pkexec and sudo",
+    "Native authorization agent and actual broker process lifecycle"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No sandbox execution, privilege access or authorization-policy changes are proposed.",
+    "No PATH substitute, private hook, fabricated broker reply or automatic retry.",
+    "No claim about successful creation or general request idempotency."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reserve approximately 300 seconds in the intended native setup. In a private disposable directory dedicated to this variant, keep vault.luks absent and create keep.txt containing exactly keep-v1 followed by a newline. Record directory contents and a fresh public inventory of any test-owned storage resources. Prepare one JSON CommandAction with action=create, privilege_mode=privileged, target equal to the absolute private vault.luks path, size_gb=0.0625, force=false, source_kind=file, volume_type=luks, cipher=aes, filesystem=ext4 and keyfile=null. Supply passphrase only at runtime from credential_profile viewer over private stdin. Use the real lurker-helper run entry point without --as-root, as the ordinary user. Do not submit until the prerequisites are satisfied.",
+  "prerequisites": [
+    "A separately authorized disposable native host with an ordinary login user, a functioning real pkexec dialog, nonempty recognized display environment and trusted pkexec selected by the product; these capabilities are unavailable in the supplied sandbox.",
+    "A runtime credential profile named viewer supplies only disposable fixture credentials. No credential value may be stored in the test record or evidence.",
+    "Before binding, confirm that the concrete Linux privileged file-create request below passes the product's pre-delegation validation and reaches authorization on this host. The complete validation chain is not supplied; do not substitute an invented request or infer acceptance from the schema alone.",
+    "An independent observer must record broker executable identities, launch order, exit status including pkexec 126, and process completion without recording private stdin. This observer is not supplied.",
+    "Use an isolated authorization context with no cached or passwordless authorization that could execute the request before cancellation."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "pkexec-cancel",
+      "inputs": {
+        "credential_profile": "viewer"
+      },
+      "expected": {},
+      "setup": "Start with a fresh private directory, absent target, no test-owned storage resources and an uncached authorization context.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-before",
+      "action": "The operator and independent observer record the absent absolute target, keep.txt contents, test-owned resource inventory, helper identity and current authorization context. Start broker lifecycle observation before submitting the request.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-authorization",
+      "action": "Invoke the prepared public lurker-helper run request once over private stdin. Observe that the actual trusted pkexec dialog belongs to this helper invocation; do not authorize it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cancel-dialog",
+      "action": "Cancel that authorization dialog. Record the real pkexec exit status and retain the helper's stdout and stderr without private stdin. Wait for helper completion; if completion is not observed, leave subsequent completion-dependent checks unverified and record the outstanding process.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "cancel-envelope",
+          "observed": "Completed helper response JSON ok",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Complete stdout OperationResponse associated with the cancelled invocation, plus observer and completion time.",
+          "required": true,
+          "manual_by": "Assigned native integration reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "cancel-reported",
+          "observed": "Meaning of response error following observed pkexec status 126",
+          "comparison": "judgment",
+          "expected": "The error identifies authorization cancellation rather than success or an unrelated generic failure; independent broker evidence shows exit status 126.",
+          "evidence": "Response error text and independent pkexec exit-status evidence for the same invocation.",
+          "required": true,
+          "manual_by": "Assigned native integration reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-before-cleanup",
+      "action": "After helper completion and before any cleanup, close the broker observation interval, inspect remaining test-owned processes, freshly inspect the target and sentinel, and freshly read test-owned resource inventory. Do not retry the request.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-replay",
+          "observed": "Ordered broker launches attributable to this helper invocation from submission through completion",
+          "comparison": "eq",
+          "expected": [
+            "pkexec"
+          ],
+          "evidence": "Independent process lifecycle record covering the complete invocation, including any sudo or second pkexec launch and any surviving child before cleanup.",
+          "required": true,
+          "manual_by": "Assigned process observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "state-preserved",
+          "observed": "Fresh disposable target, sentinel and resource inventory compared with the before record",
+          "comparison": "judgment",
+          "expected": "vault.luks is still absent, keep.txt still contains exactly keep-v1 followed by a newline, and the fresh test-owned resource inventory equals the inventory recorded before submission.",
+          "evidence": "Both timestamped before-state and fresh after-state filesystem and inventory observations, taken before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native integration reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-disposable",
+      "action": "After preserving observations, use documented native recovery to stop any surviving test-owned process or release any unexpectedly created test-owned resource. Remove only the private directory and disposable authorization context; record recovery completion. Never rerun the create request as cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or interruption, preserve response, launch and state evidence before recovery. Release only positively identified test-owned processes/resources through documented native interfaces, remove the private directory, discard runtime credentials and record completion. Unavailable prerequisites leave this integration unverified."
+}
