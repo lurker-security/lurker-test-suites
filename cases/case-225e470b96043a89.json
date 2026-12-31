@@ -1,0 +1,243 @@
+{
+  "schema_version": 1,
+  "id": "case-225e470b96043a89",
+  "revision": 1,
+  "title": "Remove one credential and independently verify surviving access",
+  "suite_id": "remove-session-key-30aa9f45",
+  "obligation_ids": [
+    "obl_6570a6bd2a5cfce365e74d2ab22949d9"
+  ],
+  "guarantee": "After completed Remove Key on the selected disposable source, the selected credential cannot open that source, the separately verified retained credential can still read its marker, and an unrelated control source retains both credentials.",
+  "basis": "Assigned obligation obl_6570a6bd2a5cfce365e74d2ab22949d9 supplies the post-removal access expectation. lurker/crates/lurker-desktop/src/navigation.rs:112 names Remove Key; sessions/rows.rs:19-60 filters session actions by observed method and platform. logic.rs:581-593 constructs offered Key Slot fields with limits of 7 for luks1, 31 for luks2 and 1 for geli. These fragments do not establish the adapter-specific removal contract or slot-to-credential mapping.",
+  "risk": "The form converts the selected slot incorrectly or submits a different source, yet reports success. Using two working credentials on the target and the same two credentials on a distinguishable control makes incorrect revocation observable through independent reopening.",
+  "failure_check": "removed_refused",
+  "open_questions": [],
+  "actor": "Assigned desktop tester",
+  "operation": "Use the selected live session's Keys menu, choose Remove Key, inspect the applicable source and credential or Key Slot fields, and submit the real task.",
+  "boundary": "Native desktop form through the actual helper/native adapter, followed by fresh public Open operations and content reads. A success dialog, retained form or refreshed session row is not proof of changed access.",
+  "real_components": [
+    "lurker-desktop and its real session inventory and Remove Key submission",
+    "Applicable installed helper and supported native adapter",
+    "Public Open and close interfaces for independently authenticated reads"
+  ],
+  "replacements": [
+    "Only source data and credentials are synthetic and disposable; no helper or adapter is replaced."
+  ],
+  "exclusions": [
+    "No removal safeguards, last-key policy, unsupported method behavior or cryptographic strength is asserted.",
+    "No raw devices, existing user storage, shared installations or unrelated sessions may be used.",
+    "This case does not establish a backend busy-close or force-close guarantee."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each applicable supported configuration, start with a clean owned workspace. Use credential_profile viewer to provision remove-target and remove-control with the same two distinguishable runtime credentials, designated removed and retained. Put the literal marker REMOVE-TARGET-ONLY inside the target and REMOVE-CONTROL-ONLY inside the control. Independently verify both credentials against each source, closing test-owned sessions between attempts. Record source paths, observed methods, slot mapping when offered and initial owned mount/mapping/worker inventory without recording secrets. Open the target for its real Sessions row. Never proceed without a separately verified retained credential.",
+  "prerequisites": [
+    "An authorized native desktop and confirmed supported host/method configuration are required; native display, adapters and any required authorization are unavailable in the sandbox.",
+    "Before binding the steps, confirm the operation-specific removal contract, its public authorization fields and the mapping between each configured disposable credential and any offered slot. The supplied fragments do not establish this mapping. Do not infer it merely from the numeric field limits.",
+    "Identify the actual public Open, close and content-read route for this configuration. Each post-removal attempt must require fresh credential authentication rather than reuse an existing mapping or cached unlock.",
+    "The viewer fixture profile must provision two distinguishable working credentials, their verified slot mapping where applicable, and separately owned target/control sources. Supply credentials only at runtime; do not copy them into evidence.",
+    "An observer must be able to inspect test-owned mappings, mounts and workers before cleanup. Missing capabilities are unavailable prerequisites, not product refusals."
+  ],
+  "resources": [
+    "Estimated intended-setup execution time: 1500 seconds, excluding installation and prerequisite resolution.",
+    "A private disposable workspace containing two supported file-backed sources and test-owned mount destinations."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "durable-access",
+      "inputs": {
+        "control_marker": "REMOVE-CONTROL-ONLY",
+        "control_name": "remove-control",
+        "credential_profile": "viewer",
+        "target_marker": "REMOVE-TARGET-ONLY",
+        "target_name": "remove-target"
+      },
+      "expected": {},
+      "setup": "Run alone from newly provisioned sources. The runtime profile identifies the selected removed credential and its confirmed slot, if the actual form offers one. Do not reuse sources from a prior removal.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "verify-baseline",
+      "action": "Using the runtime viewer profile, independently open each source with each of its two credentials. Read its marker, then close only that test-owned session before the next attempt. Record both credential roles and source identities without secrets; finally open the target to obtain its observed Sessions row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "target_name",
+        "control_name",
+        "target_marker",
+        "control_marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline_access",
+          "observed": "Independent baseline opens and marker reads",
+          "comparison": "judgment",
+          "expected": "Both credential roles independently open both sources; each read returns the marker assigned to that source, and the sources have distinct recorded identities.",
+          "evidence": "Tester records all four authentication/read results, source identities, marker contents and intervening closure observations without credential values.",
+          "required": true,
+          "manual_by": "Assigned desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "select-removal",
+      "action": "On the target's observed Sessions row, choose Keys then Remove Key. Inspect the displayed source, method and all applicable credential or Key Slot fields. Enter the profile-designated removed credential or its confirmed slot according to the actual removal contract. Inspect the final form before submission; leave the control untouched.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected_removal",
+          "observed": "Remove Key target and selected credential or slot",
+          "comparison": "judgment",
+          "expected": "The displayed source and method match the baseline target, and the selected credential or slot maps to the removed role, not the retained role or control source.",
+          "evidence": "Redacted form evidence plus baseline source identity and confirmed credential-to-slot mapping; no secrets.",
+          "required": true,
+          "manual_by": "Assigned desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "submit-removal",
+      "action": "Submit the real Remove Key form and any applicable confirmation once. Record request acceptance separately from the terminal operation result and any inventory refresh. Continue access checks only after successful completion; record a refusal or execution error separately rather than treating it as success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "The desktop presents the terminal Remove Key operation result.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "completed",
+          "observed": "Terminal Remove Key result",
+          "comparison": "eq",
+          "expected": "success",
+          "evidence": "Tester records the completion result and its time; request acceptance or a refresh alone is insufficient.",
+          "required": true,
+          "manual_by": "Assigned desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-removed",
+      "action": "Close the target's test-owned session and independently establish that its mapping or mount cannot supply a reused unlock. Through the actual public Open interface, attempt fresh authentication of the recorded target using only the removed credential. Distinguish credential refusal from unavailable tools, permissions or another environment error. Do not use the retained credential in this attempt.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "The fresh Open attempt returns its terminal authentication result.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "removed_refused",
+          "observed": "Fresh target authentication with removed credential",
+          "comparison": "eq",
+          "expected": "credential refused",
+          "evidence": "Tester records the target identity, evidence of fresh authentication rather than session reuse, and the specific refusal result without secrets.",
+          "required": true,
+          "manual_by": "Assigned desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-retained",
+      "action": "Independently open the same recorded target using only the retained credential and read its marker. Do not rely on the earlier success dialog or an already-open session.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target_marker"
+      ],
+      "captures": [],
+      "after": "The fresh Open operation completes and its content is read.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retained_opens",
+          "observed": "Target marker read after fresh retained-credential authentication",
+          "comparison": "eq",
+          "expected": {
+            "$input": "target_marker"
+          },
+          "evidence": "Tester records fresh retained-role authentication, the source identity matching baseline and the exact marker read.",
+          "required": true,
+          "manual_by": "Assigned desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-control",
+      "action": "Close test-owned sessions between attempts and independently open the control with each original credential. Read its marker each time. Then record all surviving test-owned mappings, mounts and workers before cleanup can conceal them.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "control_marker"
+      ],
+      "captures": [],
+      "after": "Both fresh control authentication/read attempts have terminal results.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "control_unchanged",
+          "observed": "Control access after target removal",
+          "comparison": "judgment",
+          "expected": "Both original credential roles still independently open the original control source and read REMOVE-CONTROL-ONLY; neither credential has been revoked on the control.",
+          "evidence": "Tester records both fresh authentication results, control identity matching baseline, both marker reads and the pre-cleanup resource inventory.",
+          "required": true,
+          "manual_by": "Assigned desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "On success or failure, record remaining owned resources first, close only test-owned sessions using their supported public interface, and verify their release. Remove only the disposable sources and destinations after closure. If a source cannot be safely closed, retain the isolated workspace for the authorized operator rather than forcing or touching unrelated resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always inventory owned mounts, mappings and workers before cleanup, then close only owned resources and remove disposable data when safe. Record incomplete recovery and leave unrelated resources untouched. No secrets enter the record or evidence."
+}
