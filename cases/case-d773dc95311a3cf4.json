@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "id": "case-d773dc95311a3cf4",
+  "revision": 1,
+  "title": "Refuse incompatible file metadata readers",
+  "suite_id": "inspect-metadata-ce80928a",
+  "obligation_ids": [
+    "obl_0c5c150d8843444025736c591890f49e"
+  ],
+  "guarantee": "metadataDump refuses an explicit file-method mismatch and an ordinary unrecognized file, preserving the selected source bytes.",
+  "basis": "lurker/crates/lurker-core/src/actions/catalog.rs:68–69 defines metadataDump SOURCE with method/json and age, gnupg and openssl admission. file_crypto/operations.rs:110–118 validates the file method and :180–184 rejects a detection result unequal to the selected method with Unrecognized encrypted file. lurker/crates/lurker-cli/src/main.rs:12–15 prints application errors and exits with their nonzero error status. Assignment obl_0c5c150d8843444025736c591890f49e supplies both refusal rows.",
+  "risk": "The selected file reader treats incompatible or ordinary bytes as valid and reports successful metadata instead of refusing them.",
+  "failure_check": "refusal-status",
+  "open_questions": [
+    "Whether public CLI routing preserves the file reader's exact Unrecognized encrypted file diagnostic for both explicit-method rows is not shown. Bind the evidenced reader refusal to the public error surface before implementation; do not accept unrelated setup errors."
+  ],
+  "actor": "Unprivileged file user",
+  "operation": "Run the built lurker executable's public metadataDump action with one file operand and an explicit method.",
+  "boundary": "Real CLI process, core routing and file reader against isolated local files; no mocked reader or command output.",
+  "real_components": [
+    "/product/lurker or target-native executable from the authorized revision",
+    "Public metadataDump dispatch and real file format detection/readers",
+    "Independent filesystem reads"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Malformed-format fuzzing, decryption, authentication and cryptanalysis",
+    "Automatic detection semantics when method is omitted",
+    "Native volume inspection and privileged operations"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "source_kind",
+      "selected_method"
+    ],
+    "rows": [
+      {
+        "selected_method": "gnupg",
+        "source_kind": "valid-age-file"
+      },
+      {
+        "selected_method": "age",
+        "source_kind": "ordinary-file"
+      }
+    ]
+  },
+  "setup": "Create a private disposable directory containing only synthetic inputs. Supply a complete, independently valid age-encrypted file for the mismatch row, not a fabricated magic prefix. Use ordinary-file contents exactly 'Lurker ordinary metadata fixture 01\n'. Neither row uses shared storage, mounts or credentials in arguments. Run each row in a fresh directory. Estimate three minutes including setup, both commands, comparisons and cleanup on a host with prerequisites already available.",
+  "prerequisites": [
+    "The built executable /product/lurker and nonprivileged local process/file access; repeat on the six declared Linux distributions where target-native binaries are available.",
+    "Bind metadataDump, its single SOURCE operand and explicit method option using the public CLI help. The confirmed entry is cli::run(args: &[OsString]) at lurker/crates/lurker-cli/src/cli.rs:196; full dispatch and argument-order syntax are not supplied. Do not call the internal run_file method as a substitute.",
+    "An independently valid disposable age file and its preparation provenance. Its credential, if preparation requires one, is supplied at runtime by credential_profile viewer, never stored in the record.",
+    "Any optional native file-reader tools required by the bound route must be available with disposable tool state. Missing dependencies or parser rejection of the invocation do not count as the intended reader refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "explicit-method-mismatch",
+      "inputs": {
+        "selected_method": "gnupg",
+        "source_kind": "valid-age-file",
+        "source_name": "mismatch.age"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ordinary-file",
+      "inputs": {
+        "selected_method": "age",
+        "source_kind": "ordinary-file",
+        "source_name": "ordinary.txt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-source",
+      "action": "Materialize the row's input in its fresh private directory. Independently verify the age fixture's complete-format provenance, or write the exact ordinary bytes. Read and retain the selected file's complete bytes as source_bytes, without using product metadata inspection to establish the baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_kind",
+        "source_name"
+      ],
+      "captures": [
+        "source_bytes"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect",
+      "action": "Invoke public metadataDump on the prepared selected source with the explicit selected method and no json option. Wait for process termination. Record status and both output streams. A timeout is an execution failure, not a passing refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_method",
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refusal-status",
+          "observed": "Completed CLI process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Exact argument vector, process completion and exit status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "reader-refusal",
+          "observed": "Public refusal diagnostic",
+          "comparison": "contains",
+          "expected": "Unrecognized encrypted file.",
+          "evidence": "Captured stdout/stderr showing the file-recognition refusal rather than a missing-tool, missing-file or invocation error.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-source",
+      "action": "After process completion, reopen the selected input through an independent filesystem read and compare all bytes with prepare-source.source_bytes. A missing or replaced source fails the comparison.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Fresh complete selected-source bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-source.source_bytes"
+          },
+          "evidence": "Baseline and fresh reads, their sizes and byte-comparison result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "After collecting state evidence, terminate only an owned child still running after a failed timeout, record its termination, and remove the row's disposable directory and owned tool state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve process and byte-comparison evidence, stop only owned children if necessary and remove only disposable files/tool state. No mounts or devices are created."
+}

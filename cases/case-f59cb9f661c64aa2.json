@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "id": "case-f59cb9f661c64aa2",
+  "revision": 1,
+  "title": "Validate sidecars before reporting metadata",
+  "suite_id": "inspect-metadata-ce80928a",
+  "obligation_ids": [
+    "obl_fbb409432293977a081efc30728cd5a0"
+  ],
+  "guarantee": "Public nonprivileged inspection reports validated sidecar metadata, explicitly rejects validation-invalid sidecars, and preserves every source member in either admitted output format.",
+  "basis": "Assigned obligation obl_fbb409432293977a081efc30728cd5a0. lurker/crates/lurker-core/src/actions/metadata.rs:191–222 resolves fixed members, reads them, calls validate before returning a report, and serializes compact JSON for json or pretty JSON otherwise. lurker/crates/lurker-cli/src/main.rs:12–15 establishes the executable argument and error boundary; cli.rs:196–209 establishes public help discovery, not the missing inspection command spelling.",
+  "risk": "Inspection serializes unchecked metadata instead of invoking validation. A syntactically readable but validation-invalid sidecar then produces a successful report, exposed by the invalid rows of report_outcome.",
+  "failure_check": "report_outcome",
+  "open_questions": [],
+  "actor": "Volume owner through a nonprivileged CLI wrapper",
+  "operation": "Inspect synthetic sidecar metadata through the public MetadataDump action after binding its documented command spelling.",
+  "boundary": "Real built /product/lurker executable, public parser and dispatch, sidecar reader and validator, output formatting, and disposable local source files. The private Request::metadata branch is not an invocation interface.",
+  "real_components": [
+    "Built lurker CLI at the assigned revision",
+    "Public action parsing and routing",
+    "Real sidecar reads, validation and report serialization",
+    "Real disposable filesystem state"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Backup, restore, credential verification and cryptographic analysis",
+    "Native device inspection, privileged actions and private dispatch invocation"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "validity",
+      "format"
+    ],
+    "rows": [
+      {
+        "format": "text",
+        "validity": "valid"
+      },
+      {
+        "format": "json",
+        "validity": "valid"
+      },
+      {
+        "format": "text",
+        "validity": "validation-invalid"
+      },
+      {
+        "format": "json",
+        "validity": "validation-invalid"
+      }
+    ]
+  },
+  "setup": "For each variant independently, create a new disposable working directory with isolated product state. Use a synthetic source named sidecar-inspect-source and the documented fixed member names. Install the valid or validation-invalid member set selected by the row. Keep an independent contract-derived expected report outside the source tree. The invalid set must be readable and violate backend validation rather than merely use an invalid command. Repeat the family on Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo where this route is confirmed admitted; do not infer admission from worker availability. No shared source or external service is used.",
+  "prerequisites": [
+    "Missing: confirmed public inspection command, admitted sidecar method, operand mapping, and text/JSON selection syntax. Bind these using the public catalog and evidenced /product/lurker help and action-specific help interfaces; do not guess an action spelling or call a private branch.",
+    "Missing: the selected backend's documented sidecar member names, format, validation rules, and independent report schema. Supply a concrete valid fixture and expected report from that contract, plus a syntactically readable fixture violating one identified validation rule. The supplied excerpts do not provide those bytes or that rule.",
+    "Missing: confirmation that the selected route is nonprivileged and admitted on each Linux distribution used. Do not substitute an authorization refusal or unsupported route for an invalid-sidecar result.",
+    "Provide an independent fresh-process reader capable of comparing all source members with their baseline representations, including link targets if the documented member type requires them."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "valid_text",
+      "inputs": {
+        "format": "text",
+        "source_name": "sidecar-inspect-source",
+        "validity": "valid"
+      },
+      "expected": {
+        "exit_outcome": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "valid_json",
+      "inputs": {
+        "format": "json",
+        "source_name": "sidecar-inspect-source",
+        "validity": "valid"
+      },
+      "expected": {
+        "exit_outcome": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "invalid_text",
+      "inputs": {
+        "format": "text",
+        "source_name": "sidecar-inspect-source",
+        "validity": "validation-invalid"
+      },
+      "expected": {
+        "exit_outcome": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "invalid_json",
+      "inputs": {
+        "format": "json",
+        "source_name": "sidecar-inspect-source",
+        "validity": "validation-invalid"
+      },
+      "expected": {
+        "exit_outcome": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Before invocation, independently read every documented member of the selected source and capture a member-name-to-byte-representation baseline outside the source tree. Record the fixture's independently established validation classification and, for valid fixtures, its contract-derived expected report.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "member_baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect",
+      "action": "Invoke /product/lurker with the confirmed public inspection action, admitted sidecar method, source operand and row-selected format. Supply no backup or restore action. Record explicit argv, environment, stdout, stderr and exit status. Observe completion by process exit, not request acceptance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "validity",
+        "format"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "exit_outcome",
+          "observed": "process exit status equals zero",
+          "comparison": "eq",
+          "evidence": "Completed process exit status, explicit argv and selected row.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "report_outcome",
+          "observed": "The completed response satisfies the independently defined row contract: valid rows contain the fixture's expected validated metadata; invalid rows explicitly identify validation failure and do not present a successful metadata report.",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Complete stdout and stderr, fixture validation rule and independent expected report. A generic parser error, unavailable route or setup refusal cannot satisfy the invalid row.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "format_outcome",
+          "observed": "Valid reports use the selected serialization: pretty JSON for text and compact JSON for json, with equivalent contract-derived field values. Invalid rows contain no successful report; JSON-formatted error diagnostics are not assumed.",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Raw response bytes and independently decoded report for valid rows; full validation diagnostic for invalid rows.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread",
+      "action": "After process exit and before cleanup, use a separate fresh reader process to reread every source member into the same representation as member_baseline. Include the member-name inventory so removal or replacement cannot be hidden.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "members_unchanged",
+          "observed": "fresh source-member name and byte-representation map",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.member_baseline"
+          },
+          "evidence": "Baseline capture and independent post-inspection read, with reader exit status and complete member inventory.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup_owned",
+      "action": "After preserving all required observations, stop and reap only owned wrapper processes if necessary and remove this variant's disposable source, isolated state and baseline copies. Perform the same cleanup after failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve evidence before deletion. Reap owned processes and remove only the per-variant disposable directory and baseline copies on success or failure. Start every row from a newly provisioned source."
+}

@@ -1,0 +1,310 @@
+{
+  "schema_version": 1,
+  "id": "case-38dee157f2d3eac8",
+  "revision": 1,
+  "title": "Inspect native volume metadata without changing storage",
+  "suite_id": "inspect-metadata-ce80928a",
+  "obligation_ids": [
+    "obl_faff91c12724b931ca90dd3b8bf491c1"
+  ],
+  "guarantee": "On admitted backend/host combinations, metadataDump reports the selected disposable source in the requested format, without exposing credentials, changing source metadata or changing attachments.",
+  "basis": "actions/catalog.rs:68–69 names metadataDump with one SOURCE and method/json options. actions/apple.rs:41–49 selects diskutil info for APFS or hdiutil imageinfo for images; :91–99 defines Apple formatting. actions/freebsd.rs:113–119 returns GELI public header information. actions/veracrypt.rs:95–109 returns nonempty volume properties and its JSON wrapper. Paths are under lurker/crates/lurker-core/src/. Authorized assignment obl_faff91c12724b931ca90dd3b8bf491c1 supplies the read-only and selected-source expectations.",
+  "risk": "An adapter inspects a different, valid source and returns plausible backend information. Merely checking completion or JSON syntax would miss the error.",
+  "failure_check": "profile-matches",
+  "open_questions": [
+    "Complete admission restrictions and native tool versions are not supplied, particularly the full per-host VeraCrypt metadata route.",
+    "The complete public field schemas are missing. Which independently known distinguishing properties are exposed for each source profile? If none distinguish selected and decoy, source attribution remains unverified rather than being inferred from success."
+  ],
+  "actor": "Volume owner and assigned native-host observer",
+  "operation": "Invoke the public lurker metadataDump action with one selected SOURCE, the selected method and the requested json option.",
+  "boundary": "Public CLI through the real native adapter and native tools. No direct call to Request::run_native and no replacement native command output.",
+  "real_components": [
+    "Target-native lurker CLI and core metadata dispatch",
+    "diskutil/hdiutil for Apple, GELI public-header reader and native VeraCrypt console",
+    "Independent native metadata and attachment observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Credential maintenance, restore, repair, checksum checks and cryptographic hardness testing",
+    "Unsupported backend/host combinations and arbitrary devices",
+    "Closed-volume or empty-property VeraCrypt refusal; this case uses the required open state",
+    "No claim about a schema beyond the supplied wrappers and independently established public fields"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use dedicated disposable host accounts and owned synthetic storage only. For each backend prepare selected source inspect-selected and a distinct decoy inspect-decoy. Independently record source identities and native-reportable properties that distinguish them; choose differences actually exposed by that backend rather than requiring an invented field. Keep the decoy available while inspecting the selected source. Record source metadata and owned attachments with independent read-only native observations. Apple APFS must be a disposable volume backed by owned synthetic storage, never a system volume. Keep required sources open and quiescent, with no concurrent writers. Credentials come from {\"credential_profile\":\"viewer\"} at runtime and are not stored in this record. Plan approximately 90 minutes across preinstalled supported hosts for preparation, observations, resets and cleanup; provisioning missing hosts or tools needs a separate estimate.",
+  "prerequisites": [
+    "An assigned observer with Apple-silicon macOS, FreeBSD and the listed VeraCrypt hosts, real native tools and authority limited to disposable owned storage; these capabilities are unavailable in the sandbox.",
+    "Bind the confirmed public action metadataDump, SOURCE operand and method/json options to each target's public CLI help before running. cli::run(args: &[OsString]) is declared at lurker/crates/lurker-cli/src/cli.rs:196; the complete argument-dispatch implementation is not supplied.",
+    "Prepare and independently document valid Apple image, disposable APFS source, GELI provider and open VeraCrypt sources. Exact native provisioning and teardown invocations are not supplied.",
+    "Identify independent native read-only observations for source identity, distinguishable public profile properties, baseline metadata and attachment inventory. No private product probe is assumed.",
+    "Confirm action admission on each listed host before binding. An unavailable tool, host or required open state is a setup failure, not a product refusal result."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "apple-image-text",
+      "inputs": {
+        "hosts": [
+          "macos-arm64"
+        ],
+        "method": "apple",
+        "output_mode": "text",
+        "source_profile": "encrypted Apple disk image"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "apple-image-json",
+      "inputs": {
+        "hosts": [
+          "macos-arm64"
+        ],
+        "method": "apple",
+        "output_mode": "json",
+        "source_profile": "encrypted Apple disk image"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "apple-apfs-text",
+      "inputs": {
+        "hosts": [
+          "macos-arm64"
+        ],
+        "method": "apple",
+        "output_mode": "text",
+        "source_profile": "disposable APFS source"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "apple-apfs-json",
+      "inputs": {
+        "hosts": [
+          "macos-arm64"
+        ],
+        "method": "apple",
+        "output_mode": "json",
+        "source_profile": "disposable APFS source"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "geli-text",
+      "inputs": {
+        "hosts": [
+          "freebsd-x86_64"
+        ],
+        "method": "geli",
+        "output_mode": "text",
+        "source_profile": "disposable GELI provider"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "geli-json",
+      "inputs": {
+        "hosts": [
+          "freebsd-x86_64"
+        ],
+        "method": "geli",
+        "output_mode": "json",
+        "source_profile": "disposable GELI provider"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "veracrypt-text",
+      "inputs": {
+        "hosts": [
+          "archlinux-x86_64",
+          "debian-x86_64",
+          "ubuntu-x86_64",
+          "fedora-x86_64",
+          "opensuse-x86_64",
+          "gentoo-x86_64",
+          "macos-arm64",
+          "freebsd-x86_64",
+          "openbsd-x86_64"
+        ],
+        "method": "veracrypt",
+        "output_mode": "text",
+        "source_profile": "open disposable VeraCrypt volume"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "veracrypt-json",
+      "inputs": {
+        "hosts": [
+          "archlinux-x86_64",
+          "debian-x86_64",
+          "ubuntu-x86_64",
+          "fedora-x86_64",
+          "opensuse-x86_64",
+          "gentoo-x86_64",
+          "macos-arm64",
+          "freebsd-x86_64",
+          "openbsd-x86_64"
+        ],
+        "method": "veracrypt",
+        "output_mode": "json",
+        "source_profile": "open disposable VeraCrypt volume"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "For each listed admitted host, start an independent subrun with the selected profile and its distinct decoy. Record the selected source operand, native identity, public profile properties, metadata baseline, credential-sentinel identities and attachment inventory. Retain both baseline and later observations as evidence. Do not reuse mutable state from another variant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "source_profile",
+        "output_mode",
+        "hosts"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect",
+      "action": "Invoke the target-native public metadataDump action on inspect-selected with the selected method; request json only for the json row. Wait for process completion and record exact invocation, exit status, stdout and stderr. Apply every check separately to every host subrun.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "output_mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inspection-completed",
+          "observed": "CLI exit status after inspection completes",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Observer, host, timestamp, exact invocation and completed process status.",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "profile-matches",
+          "observed": "Reported backend information compared with the independently recorded selected and decoy profiles",
+          "comparison": "judgment",
+          "expected": "The report describes inspect-selected: every compared public identity/profile property equals its independently recorded selected-source value, including at least one property that differs from inspect-decoy. Generic success alone is insufficient.",
+          "evidence": "Complete report, independent baseline identities/properties for both sources, and an annotated field comparison.",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "format-correct",
+          "observed": "Completed response formatting",
+          "comparison": "judgment",
+          "expected": "For json, the response parses as JSON. Apple has method matching the selected method and a details string; VeraCrypt has method veracrypt and a nonempty properties string; GELI returns public-header information including method geli. Text follows the backend report form, which may itself be pretty-printed JSON for GELI. Do not require unprovided field names.",
+          "evidence": "Raw stdout and recorded parse/format review for the requested mode.",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "credentials-absent",
+          "observed": "stdout and stderr checked against runtime credential sentinels",
+          "comparison": "judgment",
+          "expected": "Neither stream contains any supplied disposable credential value or private credential material.",
+          "evidence": "Private observer comparison against runtime sentinels; retain a redacted result without recording credential values.",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-state",
+      "action": "Before closing or removing anything, independently reread selected-source metadata and enumerate owned attachments using the same native read-only observations used at baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "metadata-unchanged",
+          "observed": "Fresh selected-source metadata compared with baseline",
+          "comparison": "judgment",
+          "expected": "The source metadata after inspection equals the metadata recorded before inspection. No inspection-induced metadata changes are permitted.",
+          "evidence": "Before and fresh-after native observations with source identity and explicit comparison; include backing-file bytes where applicable and safe.",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "attachments-unchanged",
+          "observed": "Owned attachment inventory before cleanup compared with baseline",
+          "comparison": "judgment",
+          "expected": "The post-inspection inventory equals the baseline inventory: inspection adds, removes or replaces no attachment.",
+          "evidence": "Before and after native attachment inventories recorded before teardown.",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "After preserving observations, close only fixture-owned sessions through their established public/native interfaces. Confirm their release, then remove owned synthetic storage and disposable account state. Record cleanup completion or unresolved owned resources; never use indiscriminate termination or unmounts.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run fixture-owned teardown on success or failure, after the required pre-cleanup state observations. Preserve redacted evidence and report any incomplete release. Never touch unrelated devices, mounts or accounts."
+}
