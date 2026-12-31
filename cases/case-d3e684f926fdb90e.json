@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "id": "case-d3e684f926fdb90e",
+  "revision": 1,
+  "title": "Refresh open key details after Add Key",
+  "suite_id": "add-session-key-6a0bbd18",
+  "obligation_ids": [
+    "obl_aa3de8318386bd897324497ef11609af"
+  ],
+  "guarantee": "On an eligible live-session Add Key route, successful addition reloads already-open details for the same observed source and displays changed key information consistent with an independent fresh public metadata read.",
+  "basis": "Desktop sessions.rs:198-216 reloads when a successful session dialog is live, its group is Keys and details are open, then requests inventory refresh. rows.rs:37 and :46-50 filters AddKey by the observed backend; navigation.rs:109 names Add Key. Catalog.rs:54-55 includes luks2 and new-key-slot; logic.rs:581-592 supplies the LUKS2 slot range.",
+  "risk": "The success handler leaves the original slot report cached, or reloads details for another inventory row. A pre-change report containing only slot 0 must not pass a post-change check requiring slots 0 and 1 for the original source.",
+  "failure_check": "refreshed-slots",
+  "open_questions": [],
+  "actor": "Desktop user and assigned native desktop observer",
+  "operation": "Add a credential through a live session's Add Key dialog while its details remain open, then consume refreshed details.",
+  "boundary": "Real desktop session selection, Add Key submission, actual helper/backend, automatic details consumer and independent public metadata reader.",
+  "real_components": [
+    "Native desktop session dialog and details pane",
+    "Actual helper and LUKS2 adapter",
+    "Fresh public metadata reader",
+    "Public retained-credential verification"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "A promise that every backend reloads details",
+    "Private reload counters",
+    "Cryptographic strength assessment",
+    "Force-close guarantees or invented backend release deadlines"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Independently prepare an owned disposable LUKS2 file source with only slot 0 occupied and known synthetic content. Establish its live session through the supported public route. Record the canonical source identity and owned resource inventory. Open its details and keep that pane open. Use no shared sources or arbitrary devices. Estimated whole task in the intended native setup: 900 seconds. Reset to the initial disposable source for every run.",
+  "prerequisites": [
+    "An assigned observer, native desktop and a supported LUKS2 file-backed session environment with the required authorization and real adapter are needed; these are unavailable in the sandbox.",
+    "Confirm this route exposes a live session Add Key dialog in group Keys while details remain open. A non-live form does not exercise the evidenced reload condition.",
+    "Confirm that the route's public Information report exposes occupied key slots and source identity, and identify a separately issued public metadata read that does not manually refresh the original details pane. Exact reader invocation and report format are not supplied; do not invent a CLI flag or private observer.",
+    "The disposable source must initially have only slot 0 occupied, slot 1 available, and a separately verified retained credential. The fixture supplies distinct current and new disposable credentials at runtime through credential_profile viewer; no credential value belongs in evidence.",
+    "The observer must have a public Test Key or reopening route for verifying retained access, and independent visibility of owned mounts, mappings and workers before cleanup."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "open-details-consumer",
+      "inputs": {
+        "credential_profile": "viewer",
+        "final_slots": [
+          0,
+          1
+        ],
+        "initial_slots": [
+          0
+        ],
+        "method": "luks2",
+        "new_slot": "1",
+        "source_name": "owned-add-key-refresh.luks"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-open-details",
+      "action": "Record the selected live session's full observed source identity and open pre-change Information/details report. Decode occupied slot identifiers as a sorted integer array, without assuming exact report wording. The source comparison rule is exact agreement with the independently recorded disposable source identity, not merely its basename.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "source_name",
+        "initial_slots"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline-source",
+          "observed": "Pre-change details identify the independently recorded disposable source",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Source identity record, selected live row and pre-change report.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "baseline-slots",
+          "observed": "Pre-change occupied slot array",
+          "comparison": "eq",
+          "expected": {
+            "$input": "initial_slots"
+          },
+          "evidence": "Complete pre-change slot report and decoded array.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "add-credential",
+      "action": "From the same observed live session choose Add Key. Keep the original details pane open. Supply the fixture's retained current credential and distinct new credential using the active controls, set New Key Slot to new_slot, and submit through the real dialog. Record acceptance separately from the eventual completion result. Continue only after the product reports successful completion; unavailable authorization is a missing prerequisite, not a successful refusal test.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "new_slot"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "addition-success",
+          "observed": "Completed Add Key result reports success",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Submission and completed result evidence with all credentials redacted.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-auto-refresh",
+      "action": "After completed success, allow the automatically initiated details reload to finish. Do not manually reload or reopen the original pane first. Use the completed details report as the observation point; if completion cannot be identified, record the observation as unverified rather than treating the success dialog as proof. Compare source identity with the pre-change identity record and decode occupied slots.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "final_slots"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refreshed-source",
+          "observed": "Automatically refreshed details retain the exact source identity recorded before addition",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Pre-change and post-success source identity evidence.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refreshed-slots",
+          "observed": "Automatically refreshed occupied slot array",
+          "comparison": "eq",
+          "expected": {
+            "$input": "final_slots"
+          },
+          "evidence": "Original pane's completed post-success report showing both retained slot 0 and added slot 1. The timeout is an observation budget, not a product latency guarantee.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-independent-metadata",
+      "action": "Issue the separately identified public metadata read against the original disposable source. Do not reuse the original pane's cached report. Compare its source identity with the setup identity and decode its occupied slots independently.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "final_slots"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "fresh-read-source",
+          "observed": "Fresh public metadata identifies the original disposable source",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Fresh reader action and complete source identity evidence.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "fresh-read-slots",
+          "observed": "Independently read occupied slot array",
+          "comparison": "eq",
+          "expected": {
+            "$input": "final_slots"
+          },
+          "evidence": "Fresh public metadata report and independently decoded slot array.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-retained-access",
+      "action": "Use the supported public Test Key action or a separately completed reopening against the original source with the retained current credential. Do not infer access from an already-unlocked session.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retained-access",
+          "observed": "Fresh credential verification with the retained credential succeeds",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Public verification action and completed result, without credential contents.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-owned-release",
+      "action": "Request normal closure of only owned sessions through the public interface. Before deleting files or using recovery cleanup, independently inspect and record surviving owned mounts, mappings and workers. Distinguish close request acceptance from actual resource state; record any survivors for recovery rather than hiding them.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release-observed",
+          "observed": "Independent resource-state observation was recorded after close and before destructive cleanup",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Close result and timestamped independent inventory of owned resources, including any survivors. This check records observation, not an unsupported force-close or no-leak guarantee.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover-and-dispose",
+      "action": "On every exit cancel remaining dialogs and close only owned sessions. If resources survive, preserve the release evidence and use the intended environment's approved recovery for those exact owned resources before deleting the source. Remove disposable source, temporary metadata reports and runtime credential state only after release is established; record incomplete recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Observe release before recovery can conceal surviving resources. Recover only owned sessions, then remove disposable files and credentials. Never touch unrelated sessions."
+}

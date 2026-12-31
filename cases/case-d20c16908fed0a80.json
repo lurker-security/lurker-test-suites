@@ -1,0 +1,312 @@
+{
+  "schema_version": 1,
+  "id": "case-d20c16908fed0a80",
+  "revision": 1,
+  "title": "Bound Add Key slot editing",
+  "suite_id": "add-session-key-6a0bbd18",
+  "obligation_ids": [
+    "obl_6c7da88c2db4a3577071d73ef09dc79e"
+  ],
+  "guarantee": "The offered bounded New Key Slot editor permits omission and ASCII integers within its inclusive range, rejects invalid replacements and refuses stepping outside that range. Editing and cancellation do not modify the source.",
+  "basis": "lurker/crates/lurker-core/src/actions/catalog.rs:54-55 lists AddKey and new-key-slot for luks1, luks2 and geli. Desktop logic.rs:581-592 supplies maxima 7, 31 and 1 and hints starting at 0; :607-626 establishes bounded ASCII validation, i32 parsing and checked stepping. navigation.rs:109 names Add Key. This tests editor behavior, not final request admission.",
+  "risk": "A generic number editor accepts an out-of-range replacement or increments the maximum, allowing an invalid slot into preparation.",
+  "failure_check": "above-refused",
+  "open_questions": [],
+  "actor": "Desktop user and assigned native desktop observer",
+  "operation": "Open Add Key and edit New Key Slot without submitting.",
+  "boundary": "Real public desktop form, numeric editing controls and cancellation; no direct calls into logic.rs.",
+  "real_components": [
+    "Native lurker-desktop",
+    "Catalog-filtered Add Key form",
+    "Public New Key Slot editor"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Submitting Add Key",
+    "Unbounded decimal editors",
+    "Backend slot admission",
+    "Internal i32 delta injection unavailable through public controls"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 31,
+    "unit": "slot index"
+  },
+  "setup": "For each variant independently, prepare an owned disposable source appropriate to the supported route and record its complete baseline bytes. Open Add Key for the recorded source and method. Do not submit. The method parameter identifies the largest upper boundary; each variant supplies its complete distinct range. Estimate 420 seconds for each distinct bound/editor binding, including cancellation and comparison.",
+  "prerequisites": [
+    "An assigned observer and native graphical desktop are unavailable in the sandbox.",
+    "For each variant, confirm a catalog-supported host offers Add Key for that method and binds New Key Slot to the bounded numeric editor. Do not infer platform support from the available workers.",
+    "The excerpts provide upper bounds and the 0-based hints. Confirm the actual field minimum is 0 before binding these rows; a different bound is a contract uncertainty, not permission to silently change the test.",
+    "The writer must identify the actual visible replacement, increment, decrement and cancel controls. Their exact widget bindings are not supplied.",
+    "Use only an owned disposable regular-file source and a means of comparing its complete bytes before and after editing."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "luks1-slot",
+      "inputs": {
+        "above": "8",
+        "below": "-1",
+        "invalid_texts": [
+          "١",
+          "1.0",
+          "+1"
+        ],
+        "maximum": "7",
+        "method": "luks1",
+        "minimum": "0",
+        "overflow": "2147483648"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks2-slot",
+      "inputs": {
+        "above": "32",
+        "below": "-1",
+        "invalid_texts": [
+          "١",
+          "1.0",
+          "+1"
+        ],
+        "maximum": "31",
+        "method": "luks2",
+        "minimum": "0",
+        "overflow": "2147483648"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "geli-slot",
+      "inputs": {
+        "above": "2",
+        "below": "-1",
+        "invalid_texts": [
+          "١",
+          "1.0",
+          "+1"
+        ],
+        "maximum": "1",
+        "method": "geli",
+        "minimum": "0",
+        "overflow": "2147483648"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "edit-valid",
+      "action": "In the method's New Key Slot editor, replace the whole value with empty text and inspect it; then replace with minimum and inspect; then replace with maximum and inspect. Record each checkpoint immediately.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "minimum",
+        "maximum"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "omission-accepted",
+          "observed": "Editor value immediately after clearing",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Screenshot of the empty editor and recorded action.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "minimum-accepted",
+          "observed": "Editor value after entering minimum",
+          "comparison": "eq",
+          "expected": {
+            "$input": "minimum"
+          },
+          "evidence": "Screenshot of the lower-bound value.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "maximum-accepted",
+          "observed": "Editor value after entering maximum",
+          "comparison": "eq",
+          "expected": {
+            "$input": "maximum"
+          },
+          "evidence": "Screenshot of the upper-bound value.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "edit-invalid",
+      "action": "Before each attempt restore minimum and record it. Attempt a whole-value replacement with below, above, overflow, and each invalid_texts entry separately. Inspect immediately after each attempt. The comparison rule is that the invalid replacement is refused and the previous valid value is retained; record both observations, not merely an error indicator. Do not submit.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "minimum",
+        "below",
+        "above",
+        "overflow",
+        "invalid_texts"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "below-refused",
+          "observed": "Below-bound replacement preserves the prior valid value",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Before/after editor evidence and exact attempted text.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "above-refused",
+          "observed": "Above-bound replacement preserves the prior valid value",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Before/after editor evidence and exact attempted text.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "noninteger-refused",
+          "observed": "Every listed non-ASCII, decimal or signed replacement preserves the prior valid value",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Separate before/after evidence for every listed invalid text.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "overflow-refused",
+          "observed": "Unrepresentable i32 replacement preserves the prior valid value",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Before/after evidence for attempted 2147483648.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "step-boundaries",
+      "action": "Set minimum and invoke one decrement using the actual public step control; inspect immediately. Set maximum and invoke one increment; inspect immediately. Do not simulate private deltas.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "minimum",
+        "maximum"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "decrement-refused",
+          "observed": "Value after decrement at minimum",
+          "comparison": "eq",
+          "expected": {
+            "$input": "minimum"
+          },
+          "evidence": "Action record and editor screenshots before and after decrement.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "increment-refused",
+          "observed": "Value after increment at maximum",
+          "comparison": "eq",
+          "expected": {
+            "$input": "maximum"
+          },
+          "evidence": "Action record and editor screenshots before and after increment.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cancel-and-compare",
+      "action": "Cancel without submitting. Compare the complete disposable source bytes against the independently recorded baseline. Equality means every byte and length is unchanged.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Complete source byte equality before opening and after cancelling",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Evidence of both byte observations and the comparison result.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose-editor-state",
+      "action": "On every exit cancel any remaining dialog, close only owned handles and remove only the disposable source and evidence copies after comparisons are recorded.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Cancel without submitting, release owned handles, and remove disposable state on success or failure."
+}
