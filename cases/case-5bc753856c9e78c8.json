@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "id": "case-5bc753856c9e78c8",
+  "revision": 1,
+  "title": "Enforce the inclusive helper stdin byte limit",
+  "suite_id": "helper-run-0c40d190",
+  "obligation_ids": [
+    "obl_67523110b7df11e495045ea1a04f2e26"
+  ],
+  "guarantee": "Malformed payloads of 1,048,575 and 1,048,576 bytes reach decoding; 1,048,577 bytes produce the distinct oversized-request error. Every row returns a newline-terminated error envelope and process status zero without changing disposable sentinels.",
+  "basis": "Current behavior: lurker/crates/lurker-helper/src/main.rs:469-481 reads at most 1,048,577 bytes and rejects lengths greater than 1,048,576; :272-274 supplies the decoding error; :104-110 serializes a newline-terminated response and returns zero. OperationResponse fields are defined in lurker/crates/lurker-core/src/api.rs:346-352. Assigned stdin-length obligation requires distinguishing decoding from overflow.",
+  "risk": "Using >= instead of > for the overflow comparison would reject the exact 1,048,576-byte payload as oversized. The at_limit row must instead report the decoding error; checking only ok=false would miss this defect.",
+  "failure_check": "error_class",
+  "open_questions": [],
+  "actor": "Helper client represented by an isolated process test",
+  "operation": "Send an exact-length malformed byte sequence to /product/lurker-helper run.",
+  "boundary": "Real executable stdin size gate, subsequent decoder and serialized response. Payloads cannot form executable requests; no native slot, vault or authorization behavior is tested.",
+  "real_components": [
+    "Built lurker-helper executable",
+    "Operating-system process and pipe interfaces"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Valid request execution",
+    "Native backend limits",
+    "Transport streaming or memory-performance guarantees"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 1048576,
+    "unit": "bytes"
+  },
+  "setup": "Independently for each variant create a private temporary root with home/, config/, data/, cache/, runtime/, work/ and empty-bin/. Write work/sentinel.txt with exactly sentinel-v1 followed by LF. Set cwd to work/ and explicitly set HOME, the XDG directory variables and PATH to the corresponding owned directories, with PATH using empty-bin/. Do not inherit application-control, supervisor, display or credential variables. Invoke the absolute helper path with run only. Supply no credentials, services or backend fixtures. Recreate all disposable state for every row, regardless of execution order.",
+  "prerequisites": [
+    "Revision-matched helper executable and nonprivileged process runner with binary stdin/stdout support.",
+    "Linux workers use /product/lurker-helper. Repeat with revision-matched native helpers on the declared macOS arm64 and BSD x86_64 hosts when those executable and runner prerequisites are available."
+  ],
+  "resources": [
+    "One private temporary directory and approximately one MiB of payload storage per variant",
+    "Approximately 30 seconds for all three variants in an intended runnable environment"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "below_limit",
+      "inputs": {
+        "total_bytes": 1048575
+      },
+      "expected": {
+        "error_class": "Failed to decode helper request: invalid or unsupported fields."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "at_limit",
+      "inputs": {
+        "total_bytes": 1048576
+      },
+      "expected": {
+        "error_class": "Failed to decode helper request: invalid or unsupported fields."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "above_limit",
+      "inputs": {
+        "total_bytes": 1048577
+      },
+      "expected": {
+        "error_class": "Oversized helper request."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare_payload",
+      "action": "Construct stdin_bytes as one ASCII opening brace byte 0x7B followed by total_bytes minus one ASCII space bytes 0x20. Do not append a newline or closing brace. This is incomplete JSON at every size and remains incomplete under truncation. Retain the exact binary buffer as capture stdin_bytes for the submission step.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "total_bytes"
+      ],
+      "captures": [
+        "stdin_bytes"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "payload_length",
+          "observed": "Length in bytes of the constructed stdin_bytes buffer",
+          "comparison": "eq",
+          "expected": {
+            "$input": "total_bytes"
+          },
+          "evidence": "Constructed byte count and first-byte/padding description",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "submit",
+      "action": "Start the real helper with argument run. Write the stdin_bytes buffer captured by prepare_payload without text conversion, close stdin, and collect raw stdout, stderr and exit status. Await natural completion; a timeout or write failure is not a successful overflow observation. Parse stdout as exactly one JSON value with only trailing JSON whitespace allowed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "response_shape",
+          "observed": "Completed stdout parses as exactly one JSON object containing boolean ok, array logs and string error",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Raw stdout and independent parsing/type-validation result",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "operation_failed",
+          "observed": "Parsed response.ok",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Raw stdout and parsed response",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "error_class",
+          "observed": "Parsed response.error",
+          "comparison": "eq",
+          "evidence": "Raw stdout and exact parsed error string; do not collapse all refusals into one class",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "final_newline",
+          "observed": "Raw stdout ends with byte 0x0A",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Raw stdout bytes including final byte",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "process_status",
+          "observed": "Naturally completed helper exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Process status recorded independently of the response outcome",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect_state",
+      "action": "After helper completion and before removal, freshly open work/sentinel.txt and read all its bytes from the runner.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sentinels_unchanged",
+          "observed": "Freshly read sentinel bytes decoded as UTF-8",
+          "comparison": "eq",
+          "expected": "sentinel-v1\n",
+          "evidence": "Post-completion file read and disposable path",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Once completion and fresh-state evidence are recorded, remove the owned temporary root. If any step fails or times out, preserve its evidence, stop and reap only this variant's owned process group, then remove its disposable data.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always reap the launched process before removing its private files. Preserve payload length, response bytes, stderr, exit status and fresh-state evidence before cleanup; never retry a failed submission automatically."
+}

@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "id": "case-7ff3c7c91c142530",
+  "revision": 1,
+  "title": "Reject empty and malformed helper requests",
+  "suite_id": "helper-run-0c40d190",
+  "obligation_ids": [
+    "obl_20067dc156a542b6f3fe1e8ba57ab1e5"
+  ],
+  "guarantee": "Empty and syntactically malformed stdin produce a newline-terminated error OperationResponse while the helper run process exits zero; disposable sentinels remain unchanged.",
+  "basis": "Current behavior: lurker/crates/lurker-helper/src/main.rs:104-110 serializes the response, appends a newline and returns zero; :226-231 routes stdin errors into operation errors; :234-274 rejects undecodable JSON; :469-481 distinguishes empty input. OperationResponse fields are defined in lurker/crates/lurker-core/src/api.rs:346-352. Assigned decode-errors obligation supplies the error-envelope and unchanged-state expectations.",
+  "risk": "An implementation might treat an empty read as a successful no-op. With the empty variant, it would return ok=true instead of the required error outcome even if its process status and newline remained correct.",
+  "failure_check": "operation_failed",
+  "open_questions": [],
+  "actor": "Helper client represented by an isolated process test",
+  "operation": "Invoke /product/lurker-helper run with exact stdin bytes and close stdin.",
+  "boundary": "Real built helper executable, stdin reader, JSON decoding and stdout serialization. No backend, authorization broker, native storage or graphical interface is exercised.",
+  "real_components": [
+    "Built lurker-helper executable",
+    "Operating-system process and pipe interfaces"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Valid requests and native execution",
+    "Client/helper version compatibility guarantees",
+    "Cryptographic operations and privileged services"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "stdin_kind"
+    ],
+    "rows": [
+      {
+        "stdin_kind": "empty"
+      },
+      {
+        "stdin_kind": "malformed"
+      }
+    ]
+  },
+  "setup": "For each variant independently create a private temporary root containing home/, config/, data/, cache/, runtime/, work/ and work/sentinel.txt. Write exactly the UTF-8 bytes sentinel-v1 followed by LF to the sentinel. Use work/ as cwd. Supply an explicit environment with HOME and XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME and XDG_RUNTIME_DIR pointing to those owned directories; PATH points to a separate empty directory under the same root. Do not inherit application-control, display, credential or supervisor variables. Invoke only the helper by absolute path, without --as-root. No network, credential, mount or backend fixture is supplied. Restore this setup from scratch for each variant.",
+  "prerequisites": [
+    "A nonprivileged process runner able to invoke the revision-matched helper and capture stdout, stderr and exit status separately.",
+    "Linux workers use /product/lurker-helper. For macOS arm64 and the four declared BSD x86_64 hosts, use a revision-matched native helper at its documented installation path; those binaries and runners are environment prerequisites, not evidence of native integration success."
+  ],
+  "resources": [
+    "One private temporary directory per variant",
+    "Approximately 30 seconds for both variants in an intended runnable environment"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty",
+      "inputs": {
+        "stdin_kind": "empty",
+        "stdin_utf8": ""
+      },
+      "expected": {
+        "error_message": "Helper request was empty."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "malformed",
+      "inputs": {
+        "stdin_kind": "malformed",
+        "stdin_utf8": "{"
+      },
+      "expected": {
+        "error_message": "Failed to decode helper request: invalid or unsupported fields."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "submit",
+      "action": "Start the real helper with the single argument run. Encode stdin_utf8 as UTF-8 without adding a newline, deliver it through the child's stdin, then close stdin. Capture raw stdout, stderr and exit status independently. Await natural process completion; timeout is a failure, not an error-envelope substitute. Parse stdout as one complete JSON value with only trailing JSON whitespace allowed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "stdin_utf8"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "response_shape",
+          "observed": "Completed stdout parses as exactly one JSON object containing boolean ok, array logs and string error",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Raw stdout and JSON parsing/type-validation result",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "operation_failed",
+          "observed": "Parsed response.ok",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Raw stdout and parsed response",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "error_message",
+          "observed": "Parsed response.error",
+          "comparison": "eq",
+          "evidence": "Raw stdout and parsed response",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "final_newline",
+          "observed": "Raw stdout ends with byte 0x0A",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Raw stdout bytes including their final byte",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "process_status",
+          "observed": "Naturally completed helper exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Process runner exit-status record, separate from response.ok",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect_state",
+      "action": "After process completion and before cleanup, freshly open work/sentinel.txt from the runner and read its bytes. Do not reuse a pre-invocation file handle or cached content.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sentinels_unchanged",
+          "observed": "Freshly read sentinel bytes decoded as UTF-8",
+          "comparison": "eq",
+          "expected": "sentinel-v1\n",
+          "evidence": "Post-completion fresh file read and disposable path",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After recording completion and the fresh-state observation, remove the owned temporary root. On timeout or other failure, record that failure first, stop and reap only this test's owned process group, then remove its disposable files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always reap the launched process and remove only this variant's private temporary root. Preserve stdout, stderr, exit status and fresh-state evidence outside the disposable root before removal."
+}
