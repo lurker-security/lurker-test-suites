@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "id": "case-ab0b902dae82eb9f",
+  "revision": 1,
+  "title": "Step, clamp and reset desktop zoom",
+  "suite_id": "desktop-zoom-4ba8e22e",
+  "obligation_ids": [
+    "obl_8cc3d7ceb688859c8909b922c0d43697"
+  ],
+  "guarantee": "Public minus and plus controls step in tenths, stay within 0.8–2.5 inclusive, display the rounded percentage and reset to 1 through the middle control.",
+  "basis": "lurker/crates/lurker-desktop/ui/app-window.slint:250–255 define the three controls, their rendered dimensions, percentage rounding, tenth-step formula and inclusive clamp. :48 establishes the window minimum.",
+  "risk": "A plus implementation allows one extra increment past the upper clamp. After fifteen increments from reset the display reaches 250%, but the next click incorrectly produces 260%.",
+  "failure_check": "upper-sequence",
+  "open_questions": [
+    "Which desktop platform and display-backend combinations are supported?"
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Activate the visible minus, middle percentage and plus controls in a native lurker-desktop window.",
+  "boundary": "Production native zoom controls and rendered window; no direct Style.z access, automation hook or backend submission. The 0.1-scale input resolution exercises 0.9, 0.8 and an attempted 0.7 at the lower clamp, and 2.4, 2.5 and an attempted 2.6 at the upper clamp.",
+  "real_components": [
+    "Assigned-revision lurker-desktop executable",
+    "Native renderer and window manager"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Externally injected non-tenth zoom values",
+    "Storage operations",
+    "Inferring desktop support from availability of CLI workers"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 2.5,
+    "unit": "zoom scale factor at the upper clamp; the lower clamp of 0.8 is also exercised"
+  },
+  "setup": "Open the assigned-revision desktop executable in an isolated disposable desktop profile with no active operation or credentials. Record observer, timestamp, revision and backend. Use a supported client size at least 800×560, preferably large enough to keep all zoom controls visible at 250%. Click the middle percentage control to establish 100%. Record a screenshot and client-size calibration. Allow approximately 300 seconds for this family on each confirmed desktop configuration, excluding prerequisite provisioning.",
+  "prerequisites": [
+    "A confirmed desktop build/backend, native display and human observer; unavailable in the sandbox.",
+    "A client-size measurement facility calibrated to Slint logical pixels is needed for independent rendered-scale checks. Do not use the displayed percentage as the scale measurement."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {
+        "lower_labels": [
+          "90%",
+          "80%",
+          "80%"
+        ],
+        "upper_labels": [
+          "110%",
+          "120%",
+          "130%",
+          "140%",
+          "150%",
+          "160%",
+          "170%",
+          "180%",
+          "190%",
+          "200%",
+          "210%",
+          "220%",
+          "230%",
+          "240%",
+          "250%",
+          "250%"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "decrease",
+      "action": "Starting at 100%, click minus three times individually. After each click wait for settled rendering and record the displayed percentage before the next click. Measure the zoom-control rectangle height independently in calibrated logical pixels at 90%, 80% and after the extra endpoint click.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "lower_labels"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "lower-sequence",
+          "observed": "ordered percentage labels after the three minus clicks",
+          "comparison": "eq",
+          "expected": {
+            "$input": "lower_labels"
+          },
+          "evidence": "Observer/time and one labeled screenshot per click, including the extra minus at the endpoint.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "lower-scale",
+          "observed": "independently measured control height for each lower-end observation",
+          "comparison": "judgment",
+          "expected": "Control heights must be 27, 24 and 24 logical pixels respectively, allowing one logical pixel for measurement rounding; the extra minus must not shrink the layout.",
+          "evidence": "Observer/time and calibrated screenshot measurements for all three observations.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reset-for-ascent",
+      "action": "Click the middle percentage control once and wait for settled rendering.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reset-before-ascent",
+          "observed": "middle control percentage label",
+          "comparison": "eq",
+          "expected": "100%",
+          "evidence": "Observer/time/action and screenshot before any plus click.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "increase",
+      "action": "From reset, click plus sixteen times individually. Record the percentage after each settled click, including 240%, 250% and the extra plus. Independently measure the zoom-control rectangle height at those final three observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "upper_labels"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "upper-sequence",
+          "observed": "ordered percentage labels after the sixteen plus clicks",
+          "comparison": "eq",
+          "expected": {
+            "$input": "upper_labels"
+          },
+          "evidence": "Numbered observation ledger and screenshots identifying each click; do not infer intermediate results from the endpoint.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "upper-scale",
+          "observed": "independently measured control heights at 240%, 250% and after the extra plus",
+          "comparison": "judgment",
+          "expected": "Control heights must be 72, 75 and 75 logical pixels respectively, allowing one logical pixel for measurement rounding; the extra plus must not enlarge the layout.",
+          "evidence": "Observer/time and calibrated screenshot measurements for all three observations.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reset-final",
+      "action": "Click the middle percentage control at the upper endpoint. Wait for settled rendering and inspect both label and independently measured control height.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-reset",
+          "observed": "reset label and rendered scale",
+          "comparison": "judgment",
+          "expected": "The label must be 100% and the zoom-control rectangle height must be 30 logical pixels, allowing one logical pixel for measurement rounding.",
+          "evidence": "Observer/time/action and calibrated screenshot showing both observations.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "On success or failure, record the last visible label and any unreachable controls before changing the window. Restore a supported reachable size, click percentage reset if possible, close the application and remove only the disposable desktop profile. Record any incomplete restoration.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run restore on every exit. No storage files, credentials, mounts or sessions are created. Repeat independently on each confirmed desktop configuration."
+}

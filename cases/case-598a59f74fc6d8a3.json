@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "id": "case-598a59f74fc6d8a3",
+  "revision": 1,
+  "title": "Continue editing through zoom and resize",
+  "suite_id": "desktop-zoom-4ba8e22e",
+  "obligation_ids": [
+    "obl_6d3fac84b835379a381c24b5a7f13776"
+  ],
+  "guarantee": "An active synthetic form remains editable with values intact through public zoom changes, reachable resizing and restoration to 100%; navigation and footer controls remain reachable. Short layout applies strictly below 510 scaled pixels.",
+  "basis": "Assignment obligation obl_6d3fac84b835379a381c24b5a7f13776 supplies the continuity requirement and height sequence. lurker/crates/lurker-desktop/ui/app-window.slint:48 sets the minimum; :149–158 define responsive layout; :254–255 define public zoom; :304–307 provide form scrolling; :509–514 expose footer controls.",
+  "risk": "A zoom or resize rebuilds the form from stale initial values. A first edit survives temporarily but is lost after the final zoom reset while a later edited field still looks correct.",
+  "failure_check": "reset-continuity",
+  "open_questions": [
+    "Which public route prepares the required long form with details open and two independently editable non-secret fields?",
+    "Which desktop platform and display-backend combinations are supported?"
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Edit a long synthetic form, use the public zoom controls, resize the native client, scroll and continue editing without submission.",
+  "boundary": "Real native window and production active form, zoom controls, navigation and footer. Observe UI continuity only, not completed backend work.",
+  "real_components": [
+    "Assigned-revision lurker-desktop executable",
+    "Production field editors and scroll views",
+    "Native renderer and client sizing"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Submitting the form",
+    "Real credentials, user files, devices or mounts",
+    "Private property injection to force details or zoom state"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a disposable desktop profile and synthetic local paths only. For each variant independently, follow and record the documented public route to the long form in the assigned details state. At 100% and supported client size, record every active field's visible label, value, choice and unit in a human baseline ledger. Use distinct synthetic strings for editable text fields and documented valid literals for other field types. Identify two non-secret fields as A and B in that ledger. No secret values are needed. Record observer/time, build, backend, dimensions and pixel conversion. Allow approximately 600 seconds for both variants, excluding obtaining prerequisites.",
+  "prerequisites": [
+    "Native desktop, confirmed desktop build/backend and assigned observer; unavailable in the sandbox.",
+    "Document a real public route to a long form with at least two independently editable non-secret fields and to each assigned details state. The supplied source does not identify that route; if unavailable, leave the affected variant unverified rather than inventing a hook.",
+    "Measure actual client dimensions and calibrate physical-to-Slint-logical pixels. Heights 1274–1276 logical pixels require sufficient display capacity. An unreachable point is an unavailable prerequisite, not a refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "details-closed",
+      "inputs": {
+        "details_open": false,
+        "first_edit": "continuity-first-alpha",
+        "height_points": [
+          1274,
+          1275,
+          1276
+        ],
+        "second_edit": "continuity-second-beta"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "details-open",
+      "inputs": {
+        "details_open": true,
+        "first_edit": "continuity-first-alpha",
+        "height_points": [
+          1274,
+          1275,
+          1276
+        ],
+        "second_edit": "continuity-second-beta"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "edit-first",
+      "action": "Confirm the assigned details state and 100% zoom. Change field A to first_edit through its visible editor. Record the resulting field value and the unchanged values of all other fields in the ledger. This first edit must remain observable through the final checkpoint.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "details_open",
+        "first_edit"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "zoom-up",
+      "action": "Click plus fifteen times to reach 250%, waiting for each rendered change. Without selecting another action, open and scroll navigation, then dismiss the drawer if present. Scroll through the entire active form and to its footer. Focus controls without activating Submit or Reset.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "zoom-continuity",
+          "observed": "judgment: values and reachability after increasing to 250%",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Baseline and first-edit ledger plus screenshots and action log at 250%. Rule: A retains the first-edit literal, every other value remains unchanged, all active fields and footer controls can be reached by normal scrolling, and navigation can be opened and scrolled without changing the active task.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "resize-and-inspect",
+      "action": "Keep zoom at 250%. Choose and record a supported reachable width, keeping it constant for the height comparison. Visit client heights 1274, 1275 and 1276 logical pixels in that order where supported. After every settled resize, inspect all field values, exercise normal scrolling and focus footer controls without submitting. Record unreachable points explicitly; never force unsupported dimensions.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "height_points"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "height-continuity",
+          "observed": "judgment: active values and control reachability at each reachable height",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Per-height client measurements, screenshots and ledger comparison. Rule: A still equals the first-edit literal, all other values equal their baseline, and navigation, fields and footer controls remain reachable through ordinary public interactions.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "short-layout",
+          "observed": "judgment: short-layout selection at measured heights",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Calibrated client and header/footer measurements at each reachable point. Rule: 1274 is short; 1275 and 1276 are not. At 250%, short header/footer dimensions are 125/140 logical pixels; non-short dimensions are 150/195 when narrow or 180/195 when wide, allowing one logical pixel for measurement rounding. Unreachable points remain unverified.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "edit-second",
+      "action": "At the final reachable resized state, edit field B to second_edit using its public editor. Scroll away from and back to A and B, preserving A's first edit. Record both values and the remaining fields.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "first_edit",
+        "second_edit"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "continued-editing",
+          "observed": "judgment: two independent edits after layout transitions",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Screenshots and field-label ledger. Rule: B equals second_edit, A still equals first_edit, and every other field retains its baseline value. Merely focusing an editor does not count as successful continued editing.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reset-and-review",
+      "action": "Click the middle percentage control to return to 100%. Restore the initial supported client dimensions without resetting the form. Scroll through the complete form, reopen and dismiss navigation without choosing another action, and focus the footer controls. Compare against the ledger before any cleanup action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "first_edit",
+        "second_edit"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reset-continuity",
+          "observed": "judgment: final percentage, both independent edits, remaining values and reachability",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Initial ledger, first-edit evidence, second-edit evidence and final screenshots. Rule: zoom reads 100%; A equals first_edit and B equals second_edit; every other field retains its baseline value; all active fields, navigation and footer controls remain reachable. Both edits must be visible at this final checkpoint.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "On every exit, record any lost values or unreachable controls before restoration. Restore reachable supported dimensions and 100% zoom. Cancel the form if Cancel is present; otherwise discard the synthetic values through the visible Reset control. Close the application, remove only the disposable profile and synthetic files, and record restoration completion or any remaining obstruction.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run restore on success, failure or unavailable prerequisites. Prepare a fresh independent form for the next variant; do not reuse edited state."
+}

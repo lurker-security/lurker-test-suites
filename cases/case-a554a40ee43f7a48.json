@@ -1,0 +1,298 @@
+{
+  "schema_version": 1,
+  "id": "case-a554a40ee43f7a48",
+  "revision": 1,
+  "title": "Resize across desktop layout boundaries",
+  "suite_id": "desktop-zoom-4ba8e22e",
+  "obligation_ids": [
+    "obl_d3030b4107600db09bb4a0a0cb010bfc"
+  ],
+  "guarantee": "At reachable boundaries, narrow means width strictly below its details-dependent scaled threshold and short means height strictly below 510 times zoom. A change of narrow state closes the drawer. Resizing preserves active values and reachable controls.",
+  "basis": "lurker/crates/lurker-desktop/ui/app-window.slint:48 establishes the 800×560 minimum; :149-158 establish narrow, short, header/footer dimensions and drawer reset; :254-255 establish public zoom controls. The assignment requires a long synthetic form, both details states and zoom 1 and 2.5.",
+  "risk": "An implementation compares unscaled width or height, or omits the narrow-change drawer reset. At zoom 2.5, a drawer opened below the scaled width threshold would remain over the form after widening past that threshold.",
+  "failure_check": "drawer-reset",
+  "open_questions": [
+    "Which public navigation sequence prepares a long editable form with details open, without requiring real storage or privileged operations?",
+    "Which desktop platform and display-backend combinations are supported?"
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Resize the native lurker-desktop client after setting zoom with the visible minus, percentage-reset and plus controls.",
+  "boundary": "Real native window, production Slint layout, public zoom controls, navigation drawer and active form. At zoom 1 the strict narrow-width limits are 890 with details closed and 1028 with details open; the strict short-height limit is 510. Multiply these limits by zoom. Test one logical pixel below, equality and one above each reachable limit, with equality in the non-less branch. Respect the unscaled 800×560 minimum. No internal property injection or backend operation is used.",
+  "real_components": [
+    "lurker-desktop executable from the assigned revision",
+    "Native window manager and production renderer",
+    "Production form and navigation scroll views"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Submitting a form or exercising storage adapters",
+    "Forcing dimensions below the supported minimum",
+    "Treating unavailable display capacity as a product refusal"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": false,
+    "limit": 890,
+    "unit": "Slint logical client pixels at zoom 1"
+  },
+  "setup": "Use an isolated disposable desktop profile and only synthetic form content. Record build revision, backend, observer, time, display conversion and the documented public setup route. For each variant independently, prepare the long form in the assigned details state. Fill every applicable editable non-secret text/path field with a distinct recorded value such as zoom-boundary-alpha and a path under a disposable directory; use documented valid literals for numeric/choice fields. Record visible field labels and all values in a baseline ledger. Never submit. Use percentage reset followed by fifteen plus clicks for zoom 2.5, or percentage reset for zoom 1. Start at the variant's width threshold plus one and at its supplied test height. Budget approximately 900 seconds for the complete family, excluding obtaining prerequisites.",
+  "prerequisites": [
+    "A confirmed desktop build/backend, native display and assigned human observer; these are unavailable in the sandbox.",
+    "A public route to a long editable synthetic form and both details states must be documented before execution. The supplied app-window source exposes dynamic actions and detail state, but does not identify that navigation route. Do not manufacture a private hook; leave affected variants unverified if this prerequisite cannot be met.",
+    "A native window measurement facility must distinguish Slint logical client dimensions from physical pixels and window decorations. Record its conversion and the maximum reachable client dimensions."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "closed-100",
+      "inputs": {
+        "details_open": false,
+        "height_points": [
+          509,
+          510,
+          511
+        ],
+        "height_test_width": 891,
+        "short_reachable": false,
+        "width_points": [
+          889,
+          890,
+          891
+        ],
+        "width_test_height": 820,
+        "zoom_percent": 100
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "open-100",
+      "inputs": {
+        "details_open": true,
+        "height_points": [
+          509,
+          510,
+          511
+        ],
+        "height_test_width": 1029,
+        "short_reachable": false,
+        "width_points": [
+          1027,
+          1028,
+          1029
+        ],
+        "width_test_height": 820,
+        "zoom_percent": 100
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "closed-250",
+      "inputs": {
+        "details_open": false,
+        "height_points": [
+          1274,
+          1275,
+          1276
+        ],
+        "height_test_width": 2226,
+        "short_reachable": true,
+        "width_points": [
+          2224,
+          2225,
+          2226
+        ],
+        "width_test_height": 1400,
+        "zoom_percent": 250
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "open-250",
+      "inputs": {
+        "details_open": true,
+        "height_points": [
+          1274,
+          1275,
+          1276
+        ],
+        "height_test_width": 2571,
+        "short_reachable": true,
+        "width_points": [
+          2569,
+          2570,
+          2571
+        ],
+        "width_test_height": 1400,
+        "zoom_percent": 250
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Prepare the independent variant as described in setup. Verify the visible percentage, details state and measured client dimensions before observations. An unavailable setup route or unsupported display size is an unavailable prerequisite, not a refusal or passing result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "details_open",
+        "zoom_percent",
+        "width_test_height"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "width-boundary",
+      "action": "At the supplied test height, visit the three width points in ascending order. At each supported point, wait until resizing and rendering settle, record dimensions and a screenshot, and inspect rail versus Open navigation presentation. Perform the inspect-continuity observations at each point before proceeding. Do not force a point the native display cannot reach.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "width_points",
+        "width_test_height"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "width-layout",
+          "observed": "Narrow/wide presentation at each measured width",
+          "comparison": "judgment",
+          "expected": "Only the below-threshold point is narrow, with hidden persistent rail and Open navigation control; equality and above show the wide rail.",
+          "evidence": "Observer/time/action, measured logical client sizes and screenshots for all reachable points. Unreachable points remain unverified.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "drawer-transition",
+      "action": "Return to the below-threshold width. Activate Open navigation and record the open drawer and overlay. Resize to the equality point and record the result. Return below the threshold without opening navigation and confirm the drawer does not reappear. Open navigation again and resize directly to the above-threshold point. Wait for rendering after each action. Perform the inspect-continuity observations after each transition, without dismissing a lingering drawer until its failure evidence is recorded.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "width_points",
+        "width_test_height"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "drawer-reset",
+          "observed": "Drawer and overlay after each narrow-state transition",
+          "comparison": "judgment",
+          "expected": "The initially open drawer/overlay disappears on widening; returning to narrow does not resurrect it. Both equality and above-threshold widening satisfy this rule. The persistent wide rail is not an open drawer.",
+          "evidence": "Before/after screenshots with measured dimensions and recorded actions, including the open drawer before widening.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "height-boundary",
+      "action": "At the supplied width, visit each supported height point in ascending order, waiting for settled rendering. At zoom 1, explicitly record that all three points are below the 560 logical-pixel minimum and do not attempt them. At zoom 2.5, inspect the scaled header/footer at 1274, 1275 and 1276 logical client pixels if the display can reach them. Perform the inspect-continuity observations at each reachable point before proceeding.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "height_points",
+        "height_test_width",
+        "short_reachable"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "height-layout",
+          "observed": "Short-layout classification at reachable height points",
+          "comparison": "judgment",
+          "expected": "At zoom 2.5 only 1274 is short; 1275 and 1276 are not. With the wide layout used here, the header/footer are respectively 125/140 logical pixels in short layout and 180/195 in non-short layout, allowing one logical pixel for measurement rounding.",
+          "evidence": "Measured client and header/footer dimensions and settled screenshots. At zoom 1 record this rendered boundary check unverified because the minimum prevents all three points; exclusion is not a passing observation. Record display-capacity exclusions separately as well.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-continuity",
+      "action": "After every reachable width or height transition, record any lingering drawer failure first, then close an intentionally open drawer through its overlay or Escape. Scroll through the complete form and compare values with the setup ledger. Open navigation without selecting another action, scroll its list, then dismiss it. Scroll to and focus the form's footer controls without activating Submit or Reset. Assess the following checks against all recorded transition checkpoints.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "values-retained",
+          "observed": "Active values after each transition",
+          "comparison": "judgment",
+          "expected": "Every value and choice equals its recorded setup value; no field is cleared or replaced by resizing.",
+          "evidence": "Baseline ledger and post-transition field observations identified by label and checkpoint.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "controls-reachable",
+          "observed": "Navigation, all active fields and footer controls at each reachable point",
+          "comparison": "judgment",
+          "expected": "Normal public scrolling/navigation reaches every active field and footer control without changing zoom or exceeding supported dimensions; controls are not clipped beyond recovery.",
+          "evidence": "Observer records checkpoint-specific scroll and focus actions and screenshots.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "On success or failure, record any inaccessible control or persistent overlay before restoration. Restore a reachable supported window size, reset zoom to 100%, dismiss the drawer, cancel the form if it has Cancel or otherwise use the visible Reset control, and close the disposable desktop session. Remove only its synthetic files/profile and record restoration completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run restore on every exit. Keep failure screenshots and value observations before clearing the form. Reset state independently between variants; no variant relies on another variant's window or form."
+}
