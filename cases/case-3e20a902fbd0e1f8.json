@@ -1,0 +1,267 @@
+{
+  "schema_version": 1,
+  "id": "case-3e20a902fbd0e1f8",
+  "revision": 1,
+  "title": "Report OS privilege despite conflicting identity environment",
+  "suite_id": "system-readiness-65369d40",
+  "obligation_ids": [
+    "obl_3f57f4fa85575d2bd3ca7df20079c6b3"
+  ],
+  "guarantee": "For an ordinary effective OS identity, probe_system reports is_root=false before and after identity-related environment changes, without changing the effective identity.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/system.rs:714–716 constructs SystemProbe.is_root from effective_uid()? == 0; :836–838 obtains effective identity from the OS rather than environment variables or procfs. Assignment obl_3f57f4fa85575d2bd3ca7df20079c6b3 requires ordinary and conflicting-environment rows.",
+  "risk": "An implementation substitutes UID, EUID, USER or LOGNAME environment values for OS effective identity. Each conflicting row starts with a successful ordinary baseline, then changes only one value to claim root; environment-not-root would expose the incorrect true result.",
+  "failure_check": "environment-not-root",
+  "open_questions": [
+    "What existing crate-accessible import/build integration exposes this supplied function to a native runner?",
+    "Which native module and compilation gates expose the same effective-identity probe on each supported non-Linux host?"
+  ],
+  "actor": "SystemProbe consumer through a native automated runner",
+  "operation": "Call system::probe_system() with no arguments and inspect the returned AppResult<SystemProbe>, specifically SystemProbe.is_root.",
+  "boundary": "Real probe_system and OS effective identity; only process-local identity environment values are varied. No storage action, privilege transition or tool execution is requested.",
+  "real_components": [
+    "lurker-core source module system and its real probe_system implementation",
+    "Host OS effective identity"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Root execution and privilege transitions",
+    "Tool inventory accuracy and route readiness",
+    "Storage operations, networks and privileged services"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "env"
+    ],
+    "rows": [
+      {
+        "env": {}
+      },
+      {
+        "env": {
+          "UID": "0"
+        }
+      },
+      {
+        "env": {
+          "EUID": "0"
+        }
+      },
+      {
+        "env": {
+          "USER": "root"
+        }
+      },
+      {
+        "env": {
+          "LOGNAME": "root"
+        }
+      }
+    ]
+  },
+  "setup": "For every variant use a fresh, single-threaded, nonprivileged native runner process with disposable working state. Preserve the presence and values of UID, EUID, USER and LOGNAME, then unset those four variables for the baseline. Keep all other environment and execution state constant. Obtain effective identity directly from the OS get euid interface, independently of product functions. Never change user identity or invoke elevation. A root runner is an unavailable prerequisite, not a product refusal.",
+  "prerequisites": [
+    "An authorized native build exposing the supplied system::probe_system() -> AppResult<SystemProbe> entry point to the native runner. The supplied evidence does not confirm module visibility or the exact external import path; confirm existing build integration before implementation. If inaccessible, record the missing callable-build integration rather than inventing an export or private hook.",
+    "A nonprivileged process and independent OS effective-UID observation on each intended supported host.",
+    "Native callable builds for non-Linux hosts remain prerequisites; Linux binary availability alone does not provide a direct-call build."
+  ],
+  "resources": [
+    "Intended hosts: Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86_64; macOS arm64; FreeBSD, OpenBSD, NetBSD and DragonFly BSD x86_64.",
+    "Estimated execution and review budget: 600 seconds with callable builds already available; acquiring unavailable host builds is separate."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "ordinary",
+      "inputs": {
+        "env": {}
+      },
+      "expected": {},
+      "setup": "Apply no identity environment values after the cleared baseline.",
+      "required": true
+    },
+    {
+      "id": "uid-zero",
+      "inputs": {
+        "env": {
+          "UID": "0"
+        }
+      },
+      "expected": {},
+      "setup": "Set only UID to the synthetic root claim.",
+      "required": true
+    },
+    {
+      "id": "euid-zero",
+      "inputs": {
+        "env": {
+          "EUID": "0"
+        }
+      },
+      "expected": {},
+      "setup": "Set only EUID to the synthetic root claim.",
+      "required": true
+    },
+    {
+      "id": "user-root",
+      "inputs": {
+        "env": {
+          "USER": "root"
+        }
+      },
+      "expected": {},
+      "setup": "Set only USER to the synthetic root claim.",
+      "required": true
+    },
+    {
+      "id": "logname-root",
+      "inputs": {
+        "env": {
+          "LOGNAME": "root"
+        }
+      },
+      "expected": {},
+      "setup": "Set only LOGNAME to the synthetic root claim.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "identity-before",
+      "action": "Before calling the product, obtain effective UID directly from the OS in the runner and capture it as os_euid_before. If zero, stop this row as prerequisite unavailable.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "os_euid_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "ordinary-before",
+          "observed": "OS effective UID before the baseline probe",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Native runner records the independent OS effective UID.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "baseline-probe",
+      "action": "With UID, EUID, USER and LOGNAME unset, call the supplied system::probe_system() with no arguments. Require successful completion and inspect the returned SystemProbe.is_root immediately.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline-not-root",
+          "observed": "Successful baseline probe return, SystemProbe.is_root",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Record AppResult success and returned is_root; an error does not satisfy this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "apply-environment",
+      "action": "Set exactly the identity variables listed in env using process environment APIs, leaving the other cleared identity variables absent. Do not use a shell, which may impose special UID-variable behavior. Do not change any other state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "env"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "changed-probe",
+      "action": "Call the same system::probe_system() with no arguments and inspect the successful returned SystemProbe.is_root immediately, before restoring the environment.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "environment-not-root",
+          "observed": "Successful probe return after applying the row, SystemProbe.is_root",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Record the applied synthetic identity values, AppResult success and returned is_root; an error does not satisfy this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "identity-after",
+      "action": "Before cleanup, obtain effective UID directly from the OS again and compare it with the earlier os_euid_before capture.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "identity-unchanged",
+          "observed": "OS effective UID after the changed-environment probe",
+          "comparison": "eq",
+          "expected": {
+            "$output": "identity-before.os_euid_before"
+          },
+          "evidence": "Record both independent OS observations, establishing that environment changes did not change actual effective identity.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore-environment",
+      "action": "In a guaranteed finalization path, restore the original presence and values of the four identity variables and release runner-owned disposable state. Terminate the owned runner before another row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, assertion failure or probe error, restore the saved identity environment and release owned disposable state. Observe the final OS identity before restoration. No storage or persistent product state is created."
+}
