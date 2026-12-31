@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "id": "case-046a1d8d6956ce1f",
+  "revision": 1,
+  "title": "Map exact guardian verbs and acquire per-request correlation",
+  "suite_id": "guardian-state-2a745a98",
+  "obligation_ids": [
+    "obl_425f9e04794e6e33855f42260b3fa6d7"
+  ],
+  "guarantee": "The macOS caller maps exact query/close/retire labels, obtains a new nonce-source result for each accepted request, and returns 64 without transmission for an unknown action.",
+  "basis": "Assigned obligation obl_425f9e04794e6e33855f42260b3fa6d7; lurker/native/macos/guardian-client.h:10-18 defines static inline int lgc_request(const char *session_directory, const char *action, const uint8_t *component_sha256). Lines 46-57 initialize the request and call getentropy for request_nonce before lg_call; lines 59-66 use lgs_terminal_exchange for retire; lines 77-80 return zero after successful output.",
+  "risk": "A refactor caches the first request nonce. Two accepted calls in one variant then transmit the first scripted value twice instead of consuming and transmitting the second value.",
+  "failure_check": "nonce_fresh",
+  "open_questions": [],
+  "actor": "Native component test caller under an ordinary non-root identity",
+  "operation": "Call lgc_request with exact action strings and valid synthetic discovery context.",
+  "boundary": "Native macOS client function through request construction and its exchange dependencies; no real storage lifecycle.",
+  "real_components": [
+    "lgc_request action parsing and request initialization",
+    "Native discovery validation"
+  ],
+  "replacements": [
+    "Controlled nonce source returns two distinct fixed synthetic byte buffers on consecutive calls",
+    "Exchange neighbors capture the exact request and supply a successful correlated reply; terminal exchange is modeled only as a dependency used by this caller"
+  ],
+  "exclusions": [
+    "Entropy quality, unpredictability, collision probabilities and cryptanalysis",
+    "Guardian close/retire effects, terminal exit proofs and transport implementation correctness"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "actions"
+    ],
+    "rows": [
+      {
+        "actions": [
+          "query",
+          "query"
+        ]
+      },
+      {
+        "actions": [
+          "close",
+          "close"
+        ]
+      },
+      {
+        "actions": [
+          "retire",
+          "retire"
+        ]
+      },
+      {
+        "actions": [
+          "QUERY"
+        ]
+      }
+    ]
+  },
+  "setup": "Create a fresh isolated client context per variant and reset all logs and neighbor state. Keep one context alive across both calls of an accepted row so a cached nonce remains detectable. Configure nonce-source result one as 0x11 repeated to sizeof(request.request_nonce), and result two as 0x22 repeated to that width. These are non-secret functional markers, not entropy samples. Use a valid synthetic frame and caller-owned directory/status. Exchange replacements capture complete requests before returning success and valid output data. No native storage is present. Proposed focused execution budget is 20 seconds once the harness is available.",
+  "prerequisites": [
+    "A native macOS component harness that can call the evidenced static-inline lgc_request signature while retaining its real request-construction body; no importable export or native test binding is supplied.",
+    "Supported function-boundary observers/replacements for getentropy, lg_call and lgs_terminal_exchange, with the latter two capturing requests and returning valid successful correlated replies. The supplied header exposes no confirmed test-hook API; this capability must be provided before binding, not assumed present.",
+    "Resolve the native frame/context definitions and nonce field width. Prepare valid caller-owned discovery data satisfying all gates omitted from the partial excerpt, with matching boot and file identity. Use component_sha256=null, an ordinary non-root user with equal real/effective IDs, and writable captured stdout/stderr.",
+    "For retire, supply an owned disposable connected local socket and valid terminal-exchange behavior without starting a guardian, worker or storage session. Socket setup must not bypass the request-construction body."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "query-twice",
+      "inputs": {
+        "actions": [
+          "query",
+          "query"
+        ]
+      },
+      "expected": {
+        "action_mapping": [
+          "LFG_QUERY",
+          "LFG_QUERY"
+        ],
+        "nonce_calls": 2,
+        "result": [
+          0,
+          0
+        ],
+        "transmissions": 2
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "close-twice",
+      "inputs": {
+        "actions": [
+          "close",
+          "close"
+        ]
+      },
+      "expected": {
+        "action_mapping": [
+          "LFG_CLOSE",
+          "LFG_CLOSE"
+        ],
+        "nonce_calls": 2,
+        "result": [
+          0,
+          0
+        ],
+        "transmissions": 2
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "retire-twice",
+      "inputs": {
+        "actions": [
+          "retire",
+          "retire"
+        ]
+      },
+      "expected": {
+        "action_mapping": [
+          "LFG_RETIRE",
+          "LFG_RETIRE"
+        ],
+        "nonce_calls": 2,
+        "result": [
+          0,
+          0
+        ],
+        "transmissions": 2
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unknown-action",
+      "inputs": {
+        "actions": [
+          "QUERY"
+        ]
+      },
+      "expected": {
+        "action_mapping": [],
+        "nonce_calls": 0,
+        "result": [
+          64
+        ],
+        "transmissions": 0
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke_sequence",
+      "action": "Call lgc_request(prepared_directory, action, null) for every actions element in order, without resetting between calls. Capture every return, nonce-source invocation and complete request passed to either exchange neighbor. Preserve the first request snapshot after the second call so mutable-buffer reuse cannot hide reuse.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "actions"
+      ],
+      "captures": [
+        "calls"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "result",
+          "observed": "Ordered function return codes",
+          "comparison": "eq",
+          "evidence": "Per-call return trace",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "transmissions",
+          "observed": "Total requests passed to either exchange neighbor",
+          "comparison": "eq",
+          "evidence": "Complete ordered exchange call log, including absence of calls for QUERY",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "action_mapping",
+          "observed": "Ordered request kind values, rendered using the native LFG constant names",
+          "comparison": "eq",
+          "evidence": "Immutable captured requests and native constant definitions",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "nonce_calls",
+          "observed": "Total nonce-source invocations",
+          "comparison": "eq",
+          "evidence": "Controlled source call count and order relative to exchanges",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "nonce_fresh",
+          "observed": "Whether the request/source correspondence rule holds",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "For each accepted row require exactly two source acquisitions, each before its corresponding exchange; request one must contain the scripted all-0x11 buffer and request two the scripted all-0x22 buffer at the actual nonce width. For QUERY require no acquisition and no request. Record source outputs and both immutable request nonce snapshots; neither observed request supplies the expected value.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release_context",
+      "action": "After retaining request traces, release owned socket/file handles, restore replacement bindings and remove disposable metadata.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release all owned native handles, restore process/harness state on success or failure, and remove only disposable synthetic metadata before another variant."
+}

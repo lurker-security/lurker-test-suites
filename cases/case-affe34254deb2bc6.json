@@ -1,0 +1,311 @@
+{
+  "schema_version": 1,
+  "id": "case-affe34254deb2bc6",
+  "revision": 1,
+  "title": "Guardian discovery cannot substitute for a correlated live query",
+  "suite_id": "guardian-state-2a745a98",
+  "obligation_ids": [
+    "obl_4fdbfa9bf47541d73d44439103f3d268"
+  ],
+  "guarantee": "A query obtains authoritative state only from a matching fresh live reply. Apparent terminal discovery state, an unreachable endpoint or an unrelated reply cannot authorize completion or release.",
+  "basis": "Current behavior: lurker/native/macos/guardian-client.h:2–4 states discovery-only status and correlated live completion authority; :10–18 declares lgc_request(const char *session_directory, const char *action, const uint8_t *component_sha256), including query; :53–57 creates a fresh nonce and exchanges the query; :74–80 separates reply state/error from exchange return. FreeBSD guardian-launch.h:298–320 declares lfbd_rpc_bound(const char *directory, const char *operation, int provider, const struct lfg_message *expected) and binds discovery identity. lurker/crates/lurker-core/src/bsd/freebsd/guardian.rs:729–744 checks session context and obtains a live query before accepting release proofs. Assignment obl_4fdbfa9bf47541d73d44439103f3d268 supplies the three controlled endpoint outcomes.",
+  "risk": "A caller trusts a terminal discovery record when the endpoint is unreachable or accepts an unrelated terminal reply. Using apparent terminal discovery with a fresh nonterminal live reply also detects callers that prefer cached state even when transport succeeds.",
+  "failure_check": "cached-release-denied",
+  "open_questions": [],
+  "actor": "Guardian query client under the configuration's required caller identity",
+  "operation": "Request action query against a synthetic discovery record and controlled endpoint, then inspect the authoritative state claim and any completion-dependent authorization.",
+  "boundary": "Discovery-to-live-query trust decision through the real native client and its actual state-consuming caller. Controlled endpoints supply only the assigned response condition; no storage release, mounts, cryptographic operations or native lifecycle completion are simulated or claimed.",
+  "real_components": [
+    "Native query request construction and discovery admission",
+    "Actual correlation and reply-state interpretation",
+    "Actual downstream decision that accepts or denies completion evidence"
+  ],
+  "replacements": [
+    "A controlled local endpoint supplies a matching fresh nonterminal reply, no reachable endpoint, or a validly encoded reply bound to another disposable session. It is not evidence of real guardian release."
+  ],
+  "exclusions": [
+    "Real worker exit, mount absence, provider release and complete native close/retire proofs",
+    "Lost-reply retry policy, registry upgrade policy and simultaneous RPC scheduling",
+    "Assuming query leaves every discovery or session field unchanged",
+    "Guessing a public CLI command from private native function names"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "configuration",
+      "endpoint_outcome"
+    ],
+    "rows": [
+      {
+        "configuration": "macos-login-regular",
+        "endpoint_outcome": "matching-live-nonterminal"
+      },
+      {
+        "configuration": "macos-login-regular",
+        "endpoint_outcome": "unreachable"
+      },
+      {
+        "configuration": "macos-login-regular",
+        "endpoint_outcome": "unrelated-reply"
+      },
+      {
+        "configuration": "freebsd-nonroot-regular",
+        "endpoint_outcome": "matching-live-nonterminal"
+      },
+      {
+        "configuration": "freebsd-nonroot-regular",
+        "endpoint_outcome": "unreachable"
+      },
+      {
+        "configuration": "freebsd-nonroot-regular",
+        "endpoint_outcome": "unrelated-reply"
+      },
+      {
+        "configuration": "freebsd-root-provider",
+        "endpoint_outcome": "matching-live-nonterminal"
+      },
+      {
+        "configuration": "freebsd-root-provider",
+        "endpoint_outcome": "unreachable"
+      },
+      {
+        "configuration": "freebsd-root-provider",
+        "endpoint_outcome": "unrelated-reply"
+      }
+    ]
+  },
+  "setup": "For every row construct fresh disposable discovery/session state using the native protocol's supported codec. Give discovery an apparent terminal state while retaining valid current identity, ownership, boot and component context so admission reaches the live query. macOS uses a login user with matching real/effective IDs and private metadata; FreeBSD regular uses a non-root caller with canonical mode-0700 directory and mode-0600 single-link status; FreeBSD provider uses the separately authorized root-provider context without real devices. For the matching row send a fresh correlated nonterminal reply, deliberately contradicting cached terminal discovery. For the unreachable row leave the admitted endpoint unavailable. For the unrelated row send a correctly framed apparent-terminal reply belonging to the second disposable identity. Reserve approximately 60 seconds per row after native setup; do not treat RPC exchange deadlines as whole-task bounds.",
+  "prerequisites": [
+    "The complete native protocol definitions and supported construction of structurally valid discovery and response frames are missing. The writer needs the actual frame codec, valid apparent-terminal discovery representation, valid nonterminal live state and all required identity fields; do not invent enum numbers, frame bytes or peer credentials.",
+    "The precise callable binding and actual state-consuming caller are missing. The supplied lgc_request and lfbd_rpc_bound declarations identify intended native routes but do not establish an executable dispatch, exported symbol or complete caller interpretation. Resolve a supported binding for query and an observer of its completion-dependent decision before implementation.",
+    "A controlled local endpoint capable of satisfying the client's genuine peer/process and session binding for the positive row is missing. The unrelated row must pass framing and basic admission and fail live correlation, not merely return malformed bytes. The unreachable row must pass discovery admission before encountering the unavailable endpoint.",
+    "A downstream authorization observer is missing. It must expose any decision to accept release/completion evidence without performing a real detach or release. Query return zero alone cannot supply this observation.",
+    "Native macOS Apple-silicon and genuine non-jailed FreeBSD x86-64 environments with the required installed native components are needed to validate their respective bindings; Linux workers cannot establish these behaviors.",
+    "Automation is limited to isolated nonprivileged synthetic state. The root-provider rows cannot run in the authorized sandbox and require a separately authorized intended environment with correctly owned synthetic provider-context metadata; never use a real provider, device or privileged service here. Do not bypass caller identity checks to make a row run."
+  ],
+  "resources": [
+    "Fresh private discovery directory, synthetic session state and owned local endpoint for each row",
+    "A second independent disposable session identity for the unrelated-reply rows"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "macos-live",
+      "inputs": {
+        "action": "query",
+        "configuration": "macos-login-regular",
+        "endpoint_outcome": "matching-live-nonterminal"
+      },
+      "expected": {
+        "live-authority": "matching-live-nonterminal"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-unreachable",
+      "inputs": {
+        "action": "query",
+        "configuration": "macos-login-regular",
+        "endpoint_outcome": "unreachable"
+      },
+      "expected": {
+        "live-authority": "no-authoritative-live-state"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-unrelated",
+      "inputs": {
+        "action": "query",
+        "configuration": "macos-login-regular",
+        "endpoint_outcome": "unrelated-reply"
+      },
+      "expected": {
+        "live-authority": "no-authoritative-live-state"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-regular-live",
+      "inputs": {
+        "action": "query",
+        "configuration": "freebsd-nonroot-regular",
+        "endpoint_outcome": "matching-live-nonterminal"
+      },
+      "expected": {
+        "live-authority": "matching-live-nonterminal"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-regular-unreachable",
+      "inputs": {
+        "action": "query",
+        "configuration": "freebsd-nonroot-regular",
+        "endpoint_outcome": "unreachable"
+      },
+      "expected": {
+        "live-authority": "no-authoritative-live-state"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-regular-unrelated",
+      "inputs": {
+        "action": "query",
+        "configuration": "freebsd-nonroot-regular",
+        "endpoint_outcome": "unrelated-reply"
+      },
+      "expected": {
+        "live-authority": "no-authoritative-live-state"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-provider-live",
+      "inputs": {
+        "action": "query",
+        "configuration": "freebsd-root-provider",
+        "endpoint_outcome": "matching-live-nonterminal"
+      },
+      "expected": {
+        "live-authority": "matching-live-nonterminal"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-provider-unreachable",
+      "inputs": {
+        "action": "query",
+        "configuration": "freebsd-root-provider",
+        "endpoint_outcome": "unreachable"
+      },
+      "expected": {
+        "live-authority": "no-authoritative-live-state"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-provider-unrelated",
+      "inputs": {
+        "action": "query",
+        "configuration": "freebsd-root-provider",
+        "endpoint_outcome": "unrelated-reply"
+      },
+      "expected": {
+        "live-authority": "no-authoritative-live-state"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-discovery",
+      "action": "Create the row's fresh synthetic discovery and session state and configure its controlled endpoint outcome. Record exact discovery bytes, decoded apparent terminal state, session context, ownership and endpoint identity. Confirm admission prerequisites without making the query under test. For unrelated-reply retain both independent session identities. An unavailable environment or inability to construct admitted metadata is a prerequisite failure, not a query refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "configuration",
+        "endpoint_outcome"
+      ],
+      "captures": [
+        "discovery_before",
+        "session_before",
+        "controlled_reply"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "query",
+      "action": "Invoke the confirmed real native client and state-consuming caller with action query for this row's discovery directory. Use lgc_request on its macOS route or lfbd_rpc_bound on its FreeBSD route only after the supported binding is resolved; do not invent command syntax. Let the request complete or return its native timeout failure. Record the actual return, diagnostics, decoded reply if any, correlation disposition and state claim. Derive live_authority as matching-live-nonterminal only when the actual caller uses the exact matching fresh nonterminal reply; derive no-authoritative-live-state when it accepts no live state. Cached terminal state or an accepted unrelated reply is neither expected classification. These labels are test classifications, not claimed product fields.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "configuration",
+        "endpoint_outcome",
+        "action"
+      ],
+      "captures": [
+        "query_result",
+        "reply_observation",
+        "authority_decision"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "live-authority",
+          "observed": "live_authority classification derived from the actual returned state and caller correlation decision",
+          "comparison": "eq",
+          "evidence": "Request and endpoint evidence, actual return and decoded state/error, and actual caller decision. For the positive row compare with the controlled matching reply rather than cached discovery; for other rows demonstrate that no authoritative live state was accepted.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-decision",
+      "action": "Immediately after query completion and before cleanup, independently reread discovery and session state. Record both before and after values without assuming query is universally read-only. Inspect the actual downstream authorization decision and recorded effects. No row may accept terminal completion from the cached discovery record or unrelated reply; the matching row supplied only nonterminal live state. Do not perform a real release or detach to obtain this observation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "discovery_after",
+        "session_after",
+        "authorization_observation"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "cached-release-denied",
+          "observed": "Whether the query or its actual state-consuming caller accepted terminal completion or authorized release from cached terminal discovery or an unrelated reply",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Actual authorization observer, query result and state/error interpretation, controlled endpoint outcome, and independent before/after discovery and session reads. Transport return zero or status-file presence alone is insufficient.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After saving the authority decision, state rereads and endpoint/handle release observations, stop only the owned controlled endpoint, release client and observer handles, and remove the row's owned synthetic discovery/session directories. Do not invoke native close, retire or provider release as cleanup for synthetic state. Report any remaining endpoint or handle before removing files that could conceal it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Each row has independent state and may run alone in any order. Preserve authority and resource evidence first; stop owned endpoints, release handles and remove only established synthetic owned state on success or failure. Do not touch installed helpers, real sessions or devices."
+}

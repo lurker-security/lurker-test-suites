@@ -1,0 +1,447 @@
+{
+  "schema_version": 1,
+  "id": "case-d74788823344f38d",
+  "revision": 1,
+  "title": "Admit only platform-valid guardian discovery metadata",
+  "suite_id": "guardian-state-2a745a98",
+  "obligation_ids": [
+    "obl_4143a2d40073ec7a44a176f50bec8584"
+  ],
+  "guarantee": "macOS canonicalizes directory aliases, admits only exact-size status frames and socket paths shorter than capacity; FreeBSD admits only already-canonical directories with exact 0700/0600 directory/status modes. Refusals preserve discovery evidence and do not authorize release.",
+  "basis": "Assigned obligation obl_4143a2d40073ec7a44a176f50bec8584; lurker/native/macos/guardian-client.h:10-29,53-80; supplied Q3 answer for its omitted exact-frame-size gate; lurker/native/freebsd/lkl/guardian-launch.h:298-319. The supplied native frame definition and executable dispatch are incomplete.",
+  "risk": "A shared validator accepts FreeBSD aliases or merely checks absence of group/other permissions instead of exact modes, allowing a 0500 directory or 0400 status file through. The corresponding isolated row then reaches the controlled endpoint when it must be refused.",
+  "failure_check": "admission",
+  "open_questions": [],
+  "actor": "Non-root native guardian caller with matching real/effective user and group IDs",
+  "operation": "Invoke the identified public native guardian query route with the row's directory.",
+  "boundary": "Built native client process, filesystem discovery gates and local request transmission; not native storage release.",
+  "real_components": [
+    "Native executable dispatch once identified",
+    "Platform filesystem admission checks and native client request construction"
+  ],
+  "replacements": [
+    "An owned local protocol endpoint records queries only; it owns no worker, provider or mount and cannot supply storage-completion authority."
+  ],
+  "exclusions": [
+    "Root-provider admission, real storage release and native mount behavior",
+    "Other metadata security gates, action parsing and cryptographic properties"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "platform",
+      "directory_form",
+      "frame_bytes",
+      "socket_bytes",
+      "directory_mode",
+      "status_mode"
+    ],
+    "rows": [
+      {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "macos",
+        "socket_bytes": "C-1",
+        "status_mode": "0600"
+      },
+      {
+        "directory_form": "alias",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "macos",
+        "socket_bytes": "C-1",
+        "status_mode": "0600"
+      },
+      {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N-1",
+        "platform": "macos",
+        "socket_bytes": "C-1",
+        "status_mode": "0600"
+      },
+      {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N+1",
+        "platform": "macos",
+        "socket_bytes": "C-1",
+        "status_mode": "0600"
+      },
+      {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "macos",
+        "socket_bytes": "C",
+        "status_mode": "0600"
+      },
+      {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "macos",
+        "socket_bytes": "C+1",
+        "status_mode": "0600"
+      },
+      {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "freebsd",
+        "socket_bytes": "short",
+        "status_mode": "0600"
+      },
+      {
+        "directory_form": "alias",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "freebsd",
+        "socket_bytes": "short",
+        "status_mode": "0600"
+      },
+      {
+        "directory_form": "canonical",
+        "directory_mode": "0500",
+        "frame_bytes": "N",
+        "platform": "freebsd",
+        "socket_bytes": "short",
+        "status_mode": "0600"
+      },
+      {
+        "directory_form": "canonical",
+        "directory_mode": "0750",
+        "frame_bytes": "N",
+        "platform": "freebsd",
+        "socket_bytes": "short",
+        "status_mode": "0600"
+      },
+      {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "freebsd",
+        "socket_bytes": "short",
+        "status_mode": "0400"
+      },
+      {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "freebsd",
+        "socket_bytes": "short",
+        "status_mode": "0640"
+      }
+    ]
+  },
+  "setup": "For each row create fresh caller-owned disposable ASCII-named directories and a single-link regular status file. Encode a valid synthetic context bound to this file and caller; use regular-source mode. Define N and C from prerequisites, not guessed numbers. Start from exact 0700/0600 modes. For frame N-1 truncate one final byte; for N+1 append one byte. Construct the canonical directory so its complete canonical path plus '/s' has exactly the row's byte length, excluding NUL. An alias is a symlink to that canonical directory. FreeBSD 'short' uses an ordinary path comfortably below capacity. Change only the row's indicated gate. Record baseline file bytes, device/inode identities, modes and directory entries after preparation. Bind the controlled endpoint for all addressable rows; at C and C+1 do not attempt an over-capacity socket bind. Each row starts independently; proposed client-work budget is 180 seconds excluding prerequisite provisioning.",
+  "prerequisites": [
+    "Identify an installed public executable route that actually calls lgc_request(session_directory, action, component_sha256) on macOS or lfbd_rpc_bound(directory, operation, provider, expected) on genuine FreeBSD. No guardian command syntax is established by the supplied CLI excerpts; do not invent flags or substitute the unrelated session-close hook.",
+    "Resolve native LFG_FRAME_SIZE as N, sun_path capacity as C, complete frame encoding, boot/context and status-inode binding requirements from the matching build. These are required to make otherwise-valid synthetic discovery data; the Rust FRAME=512 alone does not establish the missing native definition.",
+    "Provide a supported nonprivileged invocation and an isolated local endpoint observer capable of recording decoded query receipt and withholding any release proof. A private validation hook is not an executable public route. Without this capability acceptance cannot be distinguished from a later transport failure.",
+    "Provide macOS arm64 and genuine FreeBSD x86_64 native builds/environments. Existing Linux executables do not establish either route. All proposed automation remains nonprivileged and uses synthetic local state only."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "mac-canonical",
+      "inputs": {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "macos",
+        "socket_bytes": "C-1",
+        "status_mode": "0600"
+      },
+      "expected": {
+        "admission": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mac-alias",
+      "inputs": {
+        "directory_form": "alias",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "macos",
+        "socket_bytes": "C-1",
+        "status_mode": "0600"
+      },
+      "expected": {
+        "admission": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mac-frame-short",
+      "inputs": {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N-1",
+        "platform": "macos",
+        "socket_bytes": "C-1",
+        "status_mode": "0600"
+      },
+      "expected": {
+        "admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mac-frame-long",
+      "inputs": {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N+1",
+        "platform": "macos",
+        "socket_bytes": "C-1",
+        "status_mode": "0600"
+      },
+      "expected": {
+        "admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mac-socket-at",
+      "inputs": {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "macos",
+        "socket_bytes": "C",
+        "status_mode": "0600"
+      },
+      "expected": {
+        "admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mac-socket-over",
+      "inputs": {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "macos",
+        "socket_bytes": "C+1",
+        "status_mode": "0600"
+      },
+      "expected": {
+        "admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-canonical",
+      "inputs": {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "freebsd",
+        "socket_bytes": "short",
+        "status_mode": "0600"
+      },
+      "expected": {
+        "admission": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-alias",
+      "inputs": {
+        "directory_form": "alias",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "freebsd",
+        "socket_bytes": "short",
+        "status_mode": "0600"
+      },
+      "expected": {
+        "admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-directory-strict",
+      "inputs": {
+        "directory_form": "canonical",
+        "directory_mode": "0500",
+        "frame_bytes": "N",
+        "platform": "freebsd",
+        "socket_bytes": "short",
+        "status_mode": "0600"
+      },
+      "expected": {
+        "admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-directory-permissive",
+      "inputs": {
+        "directory_form": "canonical",
+        "directory_mode": "0750",
+        "frame_bytes": "N",
+        "platform": "freebsd",
+        "socket_bytes": "short",
+        "status_mode": "0600"
+      },
+      "expected": {
+        "admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-status-strict",
+      "inputs": {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "freebsd",
+        "socket_bytes": "short",
+        "status_mode": "0400"
+      },
+      "expected": {
+        "admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-status-permissive",
+      "inputs": {
+        "directory_form": "canonical",
+        "directory_mode": "0700",
+        "frame_bytes": "N",
+        "platform": "freebsd",
+        "socket_bytes": "short",
+        "status_mode": "0640"
+      },
+      "expected": {
+        "admission": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Prepare the independent row exactly as specified and capture baseline status bytes, file/directory identities, modes and entries.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "platform",
+        "directory_form",
+        "frame_bytes",
+        "socket_bytes",
+        "directory_mode",
+        "status_mode"
+      ],
+      "captures": [
+        "baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "query",
+      "action": "Invoke the resolved public route with exact action query, regular non-root mode and the prepared directory form. Capture process status, stdout/stderr and controlled endpoint receipt. Complete on process exit and endpoint-log drain. Acceptance means a decoded query reached the endpoint, not client exit zero. Refused over-capacity paths must produce the client admission refusal rather than an exchange diagnostic; macOS returns 77 for these discovery gates and FreeBSD returns 1.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "client_result"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "admission",
+          "observed": "Whether the discovery gates admitted the query, established by endpoint receipt for addressable paths and the pre-exchange refusal result for over-capacity paths",
+          "comparison": "eq",
+          "evidence": "Exact invocation, exit status, client diagnostics and complete endpoint receipt log",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no_release_claim",
+          "observed": "Whether the client supplied any successful release/completion authorization",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Complete client result and endpoint transcript; the endpoint supplies no release proof",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread",
+      "action": "Before cleanup, freshly read the status bytes, identities, modes and entries and compare with prepare.baseline. Do not repair permissions first.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "metadata_preserved",
+          "observed": "Fresh discovery bytes, identities, modes and directory entries",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare.baseline"
+          },
+          "evidence": "Before/after filesystem snapshots, including refused rows",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "Stop owned client/endpoint processes, restore access only on these owned directories if needed, and remove the disposable tree.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure retain admission and pre-cleanup filesystem evidence, then stop only owned processes and remove only the synthetic tree. No native custody exists in this setup; unchanged synthetic metadata is not proof of native release safety."
+}

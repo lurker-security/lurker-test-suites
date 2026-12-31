@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "id": "case-96e4cf3e6869d70b",
+  "revision": 1,
+  "title": "Select the macOS guardian exchange timeout",
+  "suite_id": "guardian-state-2a745a98",
+  "obligation_ids": [
+    "obl_3e043d6e98a77f6d0ddcd7ba5431bd24"
+  ],
+  "guarantee": "The macOS guardian client selects a 3000 ms exchange allowance for query and close and a 5000 ms allowance for retire.",
+  "basis": "Current behavior: lurker/native/macos/guardian-client.h:10-16 defines static inline int lgc_request(const char *session_directory, const char *action, const uint8_t *component_sha256). Lines 56-57 pass lg_milliseconds()+3000 to lg_call; lines 59-66 connect a socket and pass lg_milliseconds()+5000 to lgs_terminal_exchange for retirement.",
+  "risk": "A shared 3000 ms constant is incorrectly used for retirement. The retire row reaches the terminal exchange and its recorded deadline offset becomes 3000 instead of 5000.",
+  "failure_check": "exchange-timeout",
+  "open_questions": [],
+  "actor": "Mac guardian client in a matching non-root login-user context",
+  "operation": "Call lgc_request with each exact action label and inspect its exchange arguments.",
+  "boundary": "Native client timeout selection, including its real action branching and metadata admission. This is not a measurement of whole-task completion time.",
+  "real_components": [
+    "lgc_request action dispatch and timeout arithmetic",
+    "Client metadata validation and retirement socket setup"
+  ],
+  "replacements": [
+    "Counted lg_call and lgs_terminal_exchange neighbors that record request kind and deadline without storage operations",
+    "Controlled lg_milliseconds neighbor returning 10000 at timeout selection"
+  ],
+  "exclusions": [
+    "Native guardian release, mount operations, terminal retirement correctness and cryptographic behavior",
+    "Whole-task or connection deadlines"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "action"
+    ],
+    "rows": [
+      {
+        "action": "query"
+      },
+      {
+        "action": "close"
+      },
+      {
+        "action": "retire"
+      }
+    ]
+  },
+  "setup": "For each row independently, use fresh caller-owned private metadata in a disposable directory and the same valid synthetic discovery context. Use matching real/effective non-root user and group IDs. Install only the counted exchange and clock neighbors once a supported binding is available. Reset their records. Hold the clock at 10000 ms for timeout selection. Prepare an owned local accepting endpoint for the retirement connection. No storage resources are admitted.",
+  "prerequisites": [
+    "A macOS arm64 build context and a callable native binding to the header-defined lgc_request; no exported binding or invocation is supplied.",
+    "A supported way to observe or replace lg_call, lgs_terminal_exchange and lg_milliseconds at this client boundary is missing. Do not assume a private hook exists.",
+    "The omitted metadata/frame definitions are needed to create caller-owned valid discovery metadata and a matching non-secret component digest so every row reaches its exchange.",
+    "Retirement needs an owned disposable local socket endpoint that accepts the client's connection without invoking a real guardian. The metadata and socket setup must satisfy the real client admission path."
+  ],
+  "resources": [
+    "Estimated test allowance: 15 seconds for three rows after the missing native binding and metadata capabilities are available; setup provisioning is additional."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "macos-query",
+      "inputs": {
+        "action": "query"
+      },
+      "expected": {
+        "exchange-kind": "LFG_QUERY",
+        "exchange-timeout": 3000
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-close",
+      "inputs": {
+        "action": "close"
+      },
+      "expected": {
+        "exchange-kind": "LFG_CLOSE",
+        "exchange-timeout": 3000
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-retire",
+      "inputs": {
+        "action": "retire"
+      },
+      "expected": {
+        "exchange-kind": "LFG_RETIRE",
+        "exchange-timeout": 5000
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "request",
+      "action": "Call lgc_request(session_directory, action, component_sha256) using the valid setup context. Record arguments at entry to the selected exchange neighbor, before allowing that neighbor to return a controlled exchange failure. For query/close observe lg_call; for retire observe lgs_terminal_exchange after connection. Do not use elapsed wall time as the timeout observation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "action"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "exchange-count",
+          "observed": "Total calls to lg_call plus lgs_terminal_exchange",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Counted neighbor invocation log, including selected function name.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "exchange-kind",
+          "observed": "Recorded request kind expressed as its protocol constant name",
+          "comparison": "eq",
+          "evidence": "Request argument captured by the selected exchange neighbor.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "exchange-timeout",
+          "observed": "Recorded absolute deadline minus the controlled clock value 10000",
+          "comparison": "eq",
+          "evidence": "Exchange deadline argument and controlled clock return log.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": "ms"
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Before removing metadata, release and account for all client and owned listener descriptors. Stop the owned listener, remove only the disposable metadata directory and restore all neighbor bindings and clock state, including after assertion failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release owned sockets and handles before deleting metadata; restore process state after every independent row. No real guardian, worker or storage session is created."
+}
