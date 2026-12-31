@@ -1,0 +1,267 @@
+{
+  "schema_version": 1,
+  "id": "case-fa78870d9f676396",
+  "revision": 1,
+  "title": "Close-all refuses incompatible helpers",
+  "suite_id": "desktop-close-fa0dee0e",
+  "obligation_ids": [
+    "obl_573e7f8d202e677edbb856e726162540"
+  ],
+  "guarantee": "Both desktop close-all actions refuse session mutation unless helper protocol 3 and session protocol 1 are negotiated. Compatible controls demonstrate that the selected public action reaches the configured peer.",
+  "basis": "Assigned compatibility contract; desktop helper lookup and negotiation evidence lurker/crates/lurker-desktop/src/helper.rs:11,25,32,338,349; captured-session callback sessions.rs:219-244; bulk entry point sessions/bulk.rs:116-117, with ordinary close at 42-45.",
+  "risk": "The desktop ignores a failed negotiation and sends close requests anyway. Each incompatible row starts with an actionable observed session, so a bypass produces a recorded mutation rather than passing vacuously on empty inventory.",
+  "failure_check": "mutation-observed",
+  "open_questions": [],
+  "actor": "Assigned desktop observer and test writer",
+  "operation": "Invoke the public ordinary or forced close-all action using an explicitly configured helper peer.",
+  "boundary": "Real desktop process, real public close-all activation and real helper discovery/negotiation; only the configured helper is replaced by a nonprivileged local protocol-recording peer.",
+  "real_components": [
+    "Desktop rendering, inventory installation, captured-session selection, helper invocation and protocol gating"
+  ],
+  "replacements": [
+    "Helper peer supplies synthetic inventory and protocol replies, records every request and maintains disposable synthetic session state; it never calls native storage tools."
+  ],
+  "exclusions": [
+    "Native close interoperability, privileges, mounts, batching and nested-session ordering",
+    "No helper-only invocation substitutes for the desktop action."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "force",
+      "helper_protocol",
+      "session_protocol"
+    ],
+    "rows": [
+      {
+        "force": false,
+        "helper_protocol": 2,
+        "session_protocol": 1
+      },
+      {
+        "force": false,
+        "helper_protocol": 3,
+        "session_protocol": 0
+      },
+      {
+        "force": false,
+        "helper_protocol": 3,
+        "session_protocol": 1
+      },
+      {
+        "force": true,
+        "helper_protocol": 2,
+        "session_protocol": 1
+      },
+      {
+        "force": true,
+        "helper_protocol": 3,
+        "session_protocol": 0
+      },
+      {
+        "force": true,
+        "helper_protocol": 3,
+        "session_protocol": 1
+      }
+    ]
+  },
+  "setup": "For each row launch a fresh isolated desktop profile using the documented helper override. Use one synthetic observed session named airstrike-close-A with a synthetic source and mountpoint beneath a disposable directory, and a second synthetic draft that is not an observed session. No actual mounts, devices, credentials or privileged services exist. The peer starts with airstrike-close-A open. Record its baseline state and the desktop's observed row. Keep discovery replies compatible, then configure the mutation negotiation values for the row. Establish that the peer's compatible mutation handler changes only airstrike-close-A to closed. Reset desktop and peer state between rows.",
+  "prerequisites": [
+    "Native graphical display and an assigned observer; unavailable in the sandbox.",
+    "Exact documented explicit helper-override syntax, negotiation request/reply encoding and inventory/session request encoding are absent from the supplied fragments. The writer must obtain these before binding the peer; do not invent a flag or protocol.",
+    "Resolve the visible ordinary and forced close-all controls and any confirmation sequence to the evidenced MainWindow close_all(force) binding. No public automation interface or exact visible labels are supplied.",
+    "The peer must expose independently readable state and a complete local request transcript, and must support compatible inventory discovery plus the selected negotiation reply at mutation time. If negotiation also gates inventory, establish the synthetic observed inventory through a compatible discovery phase before presenting the row's mutation negotiation reply.",
+    "The peer must distinguish read-only inventory/status requests from all mutation requests, including forced Unmount requests, and implement compatible synthetic completion replies.",
+    "Estimated observer time: 1200 seconds for the six rows on a prepared desktop, excluding missing-interface resolution and peer preparation."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "ordinary-helper-mismatch",
+      "inputs": {
+        "force": false,
+        "helper_protocol": 2,
+        "session_protocol": 1
+      },
+      "expected": {
+        "compatibility-result": "A visible compatibility refusal is shown; no completed-close success is reported.",
+        "fresh-state": "Fresh independent peer state equals the recorded open-session baseline, including the draft.",
+        "mutation-observed": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ordinary-session-mismatch",
+      "inputs": {
+        "force": false,
+        "helper_protocol": 3,
+        "session_protocol": 0
+      },
+      "expected": {
+        "compatibility-result": "A visible compatibility refusal is shown; no completed-close success is reported.",
+        "fresh-state": "Fresh independent peer state equals the recorded open-session baseline, including the draft.",
+        "mutation-observed": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ordinary-compatible",
+      "inputs": {
+        "force": false,
+        "helper_protocol": 3,
+        "session_protocol": 1
+      },
+      "expected": {
+        "compatibility-result": "The public action proceeds through compatible negotiation and receives the peer's synthetic completion reply rather than a compatibility refusal.",
+        "fresh-state": "Fresh peer state shows airstrike-close-A closed and the draft unchanged.",
+        "mutation-observed": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "forced-helper-mismatch",
+      "inputs": {
+        "force": true,
+        "helper_protocol": 2,
+        "session_protocol": 1
+      },
+      "expected": {
+        "compatibility-result": "A visible compatibility refusal is shown; no completed-close success is reported.",
+        "fresh-state": "Fresh independent peer state equals the recorded open-session baseline, including the draft.",
+        "mutation-observed": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "forced-session-mismatch",
+      "inputs": {
+        "force": true,
+        "helper_protocol": 3,
+        "session_protocol": 0
+      },
+      "expected": {
+        "compatibility-result": "A visible compatibility refusal is shown; no completed-close success is reported.",
+        "fresh-state": "Fresh independent peer state equals the recorded open-session baseline, including the draft.",
+        "mutation-observed": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "forced-compatible",
+      "inputs": {
+        "force": true,
+        "helper_protocol": 3,
+        "session_protocol": 1
+      },
+      "expected": {
+        "compatibility-result": "The public action proceeds through compatible negotiation and receives the peer's synthetic completion reply rather than a compatibility refusal.",
+        "fresh-state": "Fresh peer state shows airstrike-close-A closed and the draft unchanged.",
+        "mutation-observed": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-row",
+      "action": "Record desktop inventory, peer baseline and empty mutation transcript. Configure the peer's mutation negotiation reply using helper_protocol and session_protocol without changing the captured observed session.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "helper_protocol",
+        "session_protocol"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-close-all",
+      "action": "Through the actual public desktop control invoke ordinary close-all when force is false, or forced close-all when true, including its normal confirmation. Wait for the visible terminal result and peer request completion; do not equate initial action acceptance with completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "force"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "compatibility-result",
+          "observed": "Desktop terminal result and corresponding negotiation transcript",
+          "comparison": "judgment",
+          "evidence": "Timestamped screenshot, action identity and full negotiation transcript; distinguish refusal from successful synthetic completion.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-peer",
+      "action": "Before teardown inspect the entire request transcript, then freshly read the peer's independent session-state store rather than relying on the desktop's cached rows.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mutation-observed",
+          "observed": "Whether any session mutation request was sent after row negotiation",
+          "comparison": "eq",
+          "evidence": "Complete transcript from negotiation through terminal action result, including ordinary Session close or forced Unmount requests.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "fresh-state",
+          "observed": "Fresh synthetic session and draft state compared with baseline",
+          "comparison": "judgment",
+          "evidence": "Baseline and fresh independent peer-state records, obtained before process shutdown or state reset.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "teardown",
+      "action": "Close the desktop and peer, record their termination, and remove only this row's disposable profile, transcript copies after preservation, and synthetic state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve screenshots, transcript and fresh state before stopping the desktop and peer. Confirm both processes have terminated, then remove their disposable directories. No native resource cleanup is involved."
+}

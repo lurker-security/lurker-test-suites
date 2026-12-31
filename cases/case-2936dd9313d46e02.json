@@ -1,0 +1,318 @@
+{
+  "schema_version": 1,
+  "id": "case-2936dd9313d46e02",
+  "revision": 1,
+  "title": "Gate ordinary and forced close-all on helper compatibility",
+  "suite_id": "desktop-close-fa0dee0e",
+  "obligation_ids": [
+    "obl_1bcc63b628c3ff368eb254623521066b"
+  ],
+  "guarantee": "For both close-all modes, absence of required protocol version 3 or session protocol 1 refuses mutation before any mutation request reaches the helper. A compatible control reaches mutation acceptance only; it does not establish actual closure.",
+  "basis": "Assignment obl_1bcc63b628c3ff368eb254623521066b and supplied desktop Q12 answer establish protocol 3/session protocol 1 negotiation at helper.rs:338–349 and explicit helper override lookup at helper.rs:11–32. sessions.rs:219–244 installs on_close_all over captured nonempty observed inventory. bulk.rs:42–50 distinguishes ordinary operate(SessionOperation::Close) from forced inventory validation and storage unmount. Confirmed declarations are install(w: &MainWindow, live: Vec<ActiveVolume>) and run(rows: &[ActiveVolume], force: bool) -> Result<(), String>; neither is a substitute public UI entry point.",
+  "risk": "The desktop could ignore a missing capability and send a close mutation anyway. A peer that marks its synthetic state on every mutation would expose this even if the desktop subsequently displayed an error or refreshed inventory.",
+  "failure_check": "mutation-count",
+  "open_questions": [],
+  "actor": "Assigned desktop observer",
+  "operation": "Use the actual desktop ordinary or forced close-all action with one captured synthetic observed session.",
+  "boundary": "Real desktop consumer, helper path resolution, compatibility negotiation and outgoing mutation requests. The helper/native mutation neighbor is replaced by an isolated recording peer; no real storage backend is used.",
+  "real_components": [
+    "Lurker desktop executable, rendering and public controls",
+    "Captured inventory selection and ordinary/forced close-all dispatch",
+    "Desktop helper lookup, negotiation and request serialization"
+  ],
+  "replacements": [
+    "An isolated recording helper peer supplied through the evidenced explicit helper override replaces the helper and all native side effects.",
+    "Peer inventory and state are synthetic; the peer never invokes product helper binaries, native tools, mounts or devices."
+  ],
+  "exclusions": [
+    "No actual closure, native authorization, backend addressing correctness, nested-session ordering or release guarantee is established.",
+    "Do not directly invoke install, bulk::run or a private UI callback as a runnable public interface.",
+    "No production helper or privileged service is contacted."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "close_mode",
+      "protocol_version",
+      "session_protocol"
+    ],
+    "rows": [
+      {
+        "close_mode": "ordinary",
+        "protocol_version": "absent",
+        "session_protocol": 1
+      },
+      {
+        "close_mode": "ordinary",
+        "protocol_version": 3,
+        "session_protocol": "absent"
+      },
+      {
+        "close_mode": "ordinary",
+        "protocol_version": 3,
+        "session_protocol": 1
+      },
+      {
+        "close_mode": "forced",
+        "protocol_version": "absent",
+        "session_protocol": 1
+      },
+      {
+        "close_mode": "forced",
+        "protocol_version": 3,
+        "session_protocol": "absent"
+      },
+      {
+        "close_mode": "forced",
+        "protocol_version": 3,
+        "session_protocol": 1
+      }
+    ]
+  },
+  "setup": "For every row start a fresh desktop process with private settings and a fresh isolated recording peer. Never permit fallback to a real helper: resolve this prerequisite before the test. Supply exactly one validation-compliant synthetic observed session with source and mountpoint names under the owned case directory, and a peer state marker open. Any mapper address required by the wire schema is synthetic text only and must never be accessed as a device. Keep all row identity fields stable during forced fresh-inventory validation. Load the inventory through the real desktop refresh and verify one live observed row; reset transcript counters after this preparation. Arm the selected capability reply immediately before invoking close-all, leaving other fields valid and unchanged. On any mutation request, the peer records the request, changes only its private marker to mutation-accepted and returns a valid acceptance response. It does not close anything. Inventory and all non-marker synthetic state remain stable. Reserve about 1200 seconds for six rows in this preconfigured manual setup, excluding creation of the peer and environment provisioning.",
+  "prerequisites": [
+    "A native graphical desktop and assigned observer; the supplied sandbox has no native display.",
+    "Supply the exact explicit helper override name and supported launch configuration from helper lookup. No override variable or flag spelling is provided in this evidence.",
+    "Supply the exact negotiation request/reply format, inventory serialization, ordinary session-mutation and forced storage-mutation formats, and successful response envelopes. The isolated peer must follow these existing formats, not introduce a product hook.",
+    "Confirm the visible public controls and any confirmations that activate on_close_all(false) and on_close_all(true). Their labels and UI binding are not supplied.",
+    "Provide a validation-compliant synthetic ActiveVolume, including supported backend/method and explicit authority, whose ordinary and forced routes reach helper negotiation. api.rs:303–322 supplies field names but not all validation constraints or enum spellings.",
+    "Provide a supported way to load nonempty synthetic inventory before switching the peer's advertised mutation capabilities. If initial inventory also requires compatibility negotiation, preload with compatible replies, then arm the selected reply row only for the action under test. Do not inject desktop internals.",
+    "The recording peer must expose observer-readable append-only requests and a separate synthetic-state read. It must count all mutating endpoints, persist the acceptance marker on receipt, and remain available through the desktop's post-operation inventory refresh."
+  ],
+  "resources": [
+    "Private disposable desktop settings/runtime and peer directory per variant",
+    "One synthetic observed session; no real mapping or mount",
+    "Observer-readable peer transcript, independent state file and capability control"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "ordinary-missing-protocol",
+      "inputs": {
+        "close_mode": "ordinary",
+        "expected_gate": "refused",
+        "expected_marker": "open",
+        "expected_mutations": 0,
+        "protocol_version": "absent",
+        "session_protocol": 1
+      },
+      "expected": {},
+      "setup": "Fresh state. Omit the general protocol advertisement; retain session protocol 1.",
+      "required": true
+    },
+    {
+      "id": "ordinary-missing-session",
+      "inputs": {
+        "close_mode": "ordinary",
+        "expected_gate": "refused",
+        "expected_marker": "open",
+        "expected_mutations": 0,
+        "protocol_version": 3,
+        "session_protocol": "absent"
+      },
+      "expected": {},
+      "setup": "Fresh state. Advertise protocol 3; omit the session-protocol advertisement.",
+      "required": true
+    },
+    {
+      "id": "ordinary-compatible",
+      "inputs": {
+        "close_mode": "ordinary",
+        "expected_gate": "accepted",
+        "expected_marker": "mutation-accepted",
+        "expected_mutations": 1,
+        "protocol_version": 3,
+        "session_protocol": 1
+      },
+      "expected": {},
+      "setup": "Fresh state with both required advertisements.",
+      "required": true
+    },
+    {
+      "id": "forced-missing-protocol",
+      "inputs": {
+        "close_mode": "forced",
+        "expected_gate": "refused",
+        "expected_marker": "open",
+        "expected_mutations": 0,
+        "protocol_version": "absent",
+        "session_protocol": 1
+      },
+      "expected": {},
+      "setup": "Fresh state. Omit the general protocol advertisement; retain session protocol 1.",
+      "required": true
+    },
+    {
+      "id": "forced-missing-session",
+      "inputs": {
+        "close_mode": "forced",
+        "expected_gate": "refused",
+        "expected_marker": "open",
+        "expected_mutations": 0,
+        "protocol_version": 3,
+        "session_protocol": "absent"
+      },
+      "expected": {},
+      "setup": "Fresh state. Advertise protocol 3; omit the session-protocol advertisement.",
+      "required": true
+    },
+    {
+      "id": "forced-compatible",
+      "inputs": {
+        "close_mode": "forced",
+        "expected_gate": "accepted",
+        "expected_marker": "mutation-accepted",
+        "expected_mutations": 1,
+        "protocol_version": 3,
+        "session_protocol": 1
+      },
+      "expected": {},
+      "setup": "Fresh state with both required advertisements.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-observed-inventory",
+      "action": "Launch the real desktop against only the isolated peer. Load its single live synthetic row through public inventory refresh. Record the displayed row, independent baseline state and peer identity. Reset action counters, arm the row's capability advertisements and record their exact reply representation. The input string absent means omit that advertised field according to the confirmed wire format, not send a literal string or null.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "protocol_version",
+        "session_protocol"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "observed-row-ready",
+          "observed": "number of captured live synthetic sessions before activation",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Screenshot of the live observed row and matching peer inventory response. A draft or empty inventory does not satisfy this setup check.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "activate-close-all",
+      "action": "Use the confirmed visible ordinary or forced close-all control selected by close_mode and complete its public confirmation if present. Record the action time, UI feedback and peer transcript. Do not invoke an internal callback.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "close_mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "observe-negotiation-outcome",
+      "action": "Wait for the desktop operation result and ensuing inventory refresh to settle, with the recording peer still active. Inspect the capability exchange and every outgoing helper request. Classify gate-result as refused only for an explicit compatibility refusal without mutation, or accepted only when compatible negotiation reaches the peer's mutation acceptance. Then independently read the private synthetic state rather than relying on UI success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "expected_gate",
+        "expected_mutations",
+        "expected_marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "gate-result",
+          "observed": "compatibility gate outcome",
+          "comparison": "eq",
+          "expected": {
+            "$input": "expected_gate"
+          },
+          "evidence": "Timestamped UI result and complete peer transcript, including the capability reply and refresh completion. Accepted means peer mutation acceptance only, not actual closure. An unrelated refusal is not the required compatibility refusal. Timeout is an observation budget; an unsettled run is unverified, not evidence of closure.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "mutation-count",
+          "observed": "number of all mutation requests received after activation and through completed refresh",
+          "comparison": "eq",
+          "expected": {
+            "$input": "expected_mutations"
+          },
+          "evidence": "Observer counts all session and storage mutation endpoints from the complete peer transcript. Exclude negotiation and inventory reads. Negative rows require zero; the one-session compatible controls require one.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "state-marker",
+          "observed": "fresh independent synthetic-state acceptance marker",
+          "comparison": "eq",
+          "expected": {
+            "$input": "expected_marker"
+          },
+          "evidence": "Timestamped direct read of peer state after the operation, compared with the baseline open marker. This evidence is independent of rendered desktop feedback.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "other-state-unchanged",
+          "observed": "remaining synthetic session state",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Retain baseline and fresh complete synthetic-state observations. All session identity, authority, addressing and inventory fields must equal baseline. Only the acceptance marker may differ, exactly as checked separately. Refusal rows must preserve the entire synthetic state.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "record-release-observation",
+      "action": "Before stopping the desktop or peer, record remaining case-owned processes and files and confirm that the peer performed no native operation. Preserve the transcript and state evidence even after a failed check.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cleanup-isolated-desktop",
+      "action": "Exit the isolated desktop, stop only the owned peer process, and remove private settings, peer state and synthetic files after preserving evidence. Record completion and any surviving owned processes. Do not issue real session close or unmount operations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "After every independent row, preserve transcript, baseline/final state and pre-cleanup process observations, then stop the owned desktop and peer and delete their private disposable state. Do the same on failure or timeout. Never redirect cleanup to a real helper."
+}
