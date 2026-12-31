@@ -1,0 +1,267 @@
+{
+  "schema_version": 1,
+  "id": "case-7ad514582ac21fd6",
+  "revision": 1,
+  "title": "Retain editable path identities across layout thresholds",
+  "suite_id": "session-paths-c338df1f",
+  "obligation_ids": [
+    "obl_4ab18800b841da7560aec6a712256502"
+  ],
+  "guarantee": "Immediately below, at and above the 420 and 658 available-width thresholds, editable rows retain kind, source and point identities; permitted edit, Browse and Clear controls remain reachable and an edit reaches only its originating field and row.",
+  "basis": "sessions.slint:176-179 computes available width and uses strict available < 658*z for compact and < 420*z for stacked. :181-183 determines path widths; :109-110 and :132-146 position paths. :45-60 provides editing/Browse/Clear and :238/:274 forwards row edits. Assigned obligation requires both threshold neighborhoods at z=1. The method parameter names the stacked threshold; variants also explicitly cover the separate compact threshold at 658.",
+  "risk": "Reflow reuses field state by position rather than row/field identity, so the source edit after stacking updates point or the neighboring row; alternatively a path control is clipped and unreachable.",
+  "failure_check": "edit-recipient",
+  "open_questions": [],
+  "actor": "Desktop session user with an assigned native-desktop observer",
+  "operation": "Resize the real session list to each specified computed width, inspect paths and controls, and perform a source-only edit.",
+  "boundary": "Native desktop responsive SessionList and its real controller. Width means computed available width, not outer window width. No component replacement or private invocation is proposed.",
+  "real_components": [
+    "Real native desktop session page and controller",
+    "SessionList responsive layout and RowPath controls"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Minimum supported window sizes, other zoom levels, appearance qualification and details-pane thresholds",
+    "Picker completion, Clear behavior and consumer handoff, which have separate assigned cases",
+    "Devices, mounts, elevation, networks and real user data"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": false,
+    "limit": 420,
+    "unit": "logical pixels of SessionList.available at z=1"
+  },
+  "setup": "Estimated intended duration: 600 seconds for six variants including resets and cleanup, after desktop and exact-width observation provisioning. Before each independent variant require /tmp/lurker-layout-review to be absent and create an owned tree containing Source A !, Point B !, Source Edited !, Neighbor C ! and Neighbor D ! directories. Establish target Directory row with source /tmp/lurker-layout-review/Source A ! and point /tmp/lurker-layout-review/Point B !, and a neighboring Directory row with Neighbor C !/Neighbor D ! under the same root. Record full paths, kinds and order. At z=1, details dismissed, begin at computed available width 700 logical pixels, with neither path focused and no work pending. Record the baseline layout and values. Reset this full initial state for every variant; do not chain variants.",
+  "prerequisites": [
+    "Authorized isolated native desktop with real controller and editable Directory drafts; the supplied sandbox has no native display.",
+    "A reachable z=1 presentation and a non-mutating way to establish and record the exact computed SessionList.available value are required. No such observation interface or public zoom route is supplied; writer must resolve these before binding. Outer-window size alone is not evidence.",
+    "The environment must permit available widths 419, 420, 421, 657, 658 and 659 logical pixels. If a window constraint prevents one, report that prerequisite as unavailable, not a product refusal or an unsupported-size finding.",
+    "Resolve the public draft setup route and keep details dismissed so SessionPage single-pane inspection does not hide the list. No private setters or invented flags are assumed.",
+    "Assigned human observer records time, dimensions, scale, actions and before/after screenshots/text. Do not infer exact widths from apparent wrapping."
+  ],
+  "resources": [
+    "Two owned editable non-live, unmounted, unsuspended Directory drafts",
+    "Owned synthetic directory tree"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "below-420",
+      "inputs": {
+        "source": "/tmp/lurker-layout-review/Source Edited !",
+        "threshold": 420,
+        "width": 419
+      },
+      "expected": {
+        "layout-branch": "compact=true, stacked=true: kind/actions above paths; point below source",
+        "width-confirmed": 419
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "at-420",
+      "inputs": {
+        "source": "/tmp/lurker-layout-review/Source Edited !",
+        "threshold": 420,
+        "width": 420
+      },
+      "expected": {
+        "layout-branch": "compact=true, stacked=false: kind/actions above paths; source and point side by side",
+        "width-confirmed": 420
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "above-420",
+      "inputs": {
+        "source": "/tmp/lurker-layout-review/Source Edited !",
+        "threshold": 420,
+        "width": 421
+      },
+      "expected": {
+        "layout-branch": "compact=true, stacked=false: kind/actions above paths; source and point side by side",
+        "width-confirmed": 421
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "below-658",
+      "inputs": {
+        "source": "/tmp/lurker-layout-review/Source Edited !",
+        "threshold": 658,
+        "width": 657
+      },
+      "expected": {
+        "layout-branch": "compact=true, stacked=false: kind/actions above paths; source and point side by side",
+        "width-confirmed": 657
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "at-658",
+      "inputs": {
+        "source": "/tmp/lurker-layout-review/Source Edited !",
+        "threshold": 658,
+        "width": 658
+      },
+      "expected": {
+        "layout-branch": "compact=false, stacked=false: kind and paths share the top row; source and point side by side",
+        "width-confirmed": 658
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "above-658",
+      "inputs": {
+        "source": "/tmp/lurker-layout-review/Source Edited !",
+        "threshold": 658,
+        "width": 659
+      },
+      "expected": {
+        "layout-branch": "compact=false, stacked=false: kind and paths share the top row; source and point side by side",
+        "width-confirmed": 659
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "resize",
+      "action": "From the recorded 700-pixel baseline resize through the real window interface until computed available equals width, at z=1. Keep row order and paths unchanged. Wait until layout has settled and record the available-width observation, scale and rendered row arrangement.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "width",
+        "threshold"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "width-confirmed",
+          "observed": "Computed SessionList.available in logical pixels at z=1",
+          "comparison": "eq",
+          "evidence": "Exact-width observation identifying SessionList.available, scale and time, not merely outer window size",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "layout-branch",
+          "observed": "Rendered compact/stacked arrangement at the target width",
+          "comparison": "judgment",
+          "evidence": "Settled screenshot showing kind/actions and relative source/point positions, interpreted using the variant branch description",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-values",
+      "action": "At the target width inspect both unfocused path previews and then focus each path separately to read complete text without editing. Inspect the neighbor too, scrolling vertically if required while retaining the target width.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retained-values",
+          "observed": "Both rows' kinds, source/point texts and previews after reflow",
+          "comparison": "judgment",
+          "expected": "Target remains Directory with source /tmp/lurker-layout-review/Source A ! and point /tmp/lurker-layout-review/Point B !. Neighbor remains Directory with Neighbor C ! and Neighbor D ! under the same root. Full texts equal baseline and each preview identifies its own resource; row order is unchanged.",
+          "evidence": "Baseline and post-reflow full texts and previews for both rows",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-controls",
+      "action": "Without opening a picker or clearing data, use normal pointer/keyboard navigation to reach Source, Mount Point, Browse Source, Browse Mount Point, Clear Source and Clear Mount Point on each row. Record visibility, focus/accessibility labels and operable hit areas; do not activate Browse or Clear in this case.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "controls-reachable",
+          "observed": "Permitted path controls at target width",
+          "comparison": "judgment",
+          "expected": "Both rows allow text focus/editing and have reachable Browse and Clear controls for each nonempty path, with no required control clipped or obscured by reflow. Vertical scrolling is permitted; horizontal scrolling is not required.",
+          "evidence": "Screenshots and navigation observations identifying each row, field and control",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "edit-source",
+      "action": "At the same width replace only the target Source text with source. Do not resubmit point. Blur to inspect the updated preview, then refocus to read full text and inspect both rows after the rendered update.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "edit-recipient",
+          "observed": "Target and neighbor state after source-only edit at the boundary",
+          "comparison": "judgment",
+          "expected": "Only target source changes to the source input and its preview identifies that resource. Target point remains /tmp/lurker-layout-review/Point B !, both kinds remain Directory, neighbor paths remain their baseline values, and row order is unchanged.",
+          "evidence": "Before-edit and after-edit complete path observations for both rows plus updated source preview",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "discard-owned",
+      "action": "Preserve all boundary and path evidence. Restore a usable window size, clear only the owned rows using their path Clear controls and remove them with Remove empty row. Delete only the owned tree and record recovery completion. Apply the same recovery on failure; do not disturb other rows.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "After success, failure or a blocked width prerequisite, preserve observations, restore the original window/zoom presentation, discard owned drafts and delete only the owned synthetic tree. Record any control that prevented cleanup rather than guessing at an alternate private interface."
+}

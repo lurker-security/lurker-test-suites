@@ -1,0 +1,290 @@
+{
+  "schema_version": 1,
+  "id": "case-709b38d0a05d986d",
+  "revision": 1,
+  "title": "Edit, preview, consume and clear session paths",
+  "suite_id": "session-paths-c338df1f",
+  "obligation_ids": [
+    "obl_0cabec3c10907bb417684df844754c13"
+  ],
+  "guarantee": "Kind selection, typed source/point values and separate Clear actions affect only the originating row and field. Focused text, previews and a nondestructive public consumer agree on resource identity.",
+  "basis": "sessions.slint:121 offers Device, Vault File and Directory; :137 and :145 forward source and point edits; :238 and :274 forward row index, field and value. :39-48 switches between preview and full editable text; :58-60 sends an empty string for Clear. Assigned obligation defines the public edit-to-consumer journey; controller validation and kind-change defaults are not supplied.",
+  "risk": "The row shows locally edited source text, but the controller retains the old source or changes another row. Appearance checks pass while the next public consumer targets stale state.",
+  "failure_check": "consumer-identity",
+  "open_questions": [],
+  "actor": "Desktop session user with an assigned native-desktop observer",
+  "operation": "Choose a kind, type Source and Mount Point, inspect blur/refocus behavior, inspect a nondestructive public consumer, and clear fields separately.",
+  "boundary": "Real desktop SessionPage and application controller through visible kind selector, Source, Mount Point, Clear Source and Clear Mount Point controls, followed by the public consumer.",
+  "real_components": [
+    "SessionPage and real row model/controller",
+    "RowPath text, preview and Clear controls",
+    "Identified nondestructive public consumer"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Browse/picker behavior, fixed/live states, durable persistence and unspecified validation",
+    "Real devices, mounts, storage actions, elevation, networks and real credentials"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Estimated intended duration: 720 seconds for all three variants, including resets and cleanup, after environment provisioning. Each variant runs independently in an empty disposable desktop profile. Require /tmp/lurker-edit-review to be absent before creating the owned tree. Create directories old-source, old-point, neighbor-source, neighbor-point, Source A !, Point B !; create ordinary placeholder files Device A !.placeholder and Vault A !.placeholder. Never create a device node or claim these are valid encrypted volumes. Establish a target Directory draft with old-source/old-point and a neighboring Directory draft with neighbor-source/neighbor-point, all absolute under the root. Record both rows, full paths and order. Keep row order fixed. Kind-change defaults are not assumed: record the target point immediately after choosing kind as the baseline for the source-only edit. Rebuild setup before every variant.",
+  "prerequisites": [
+    "Authorized isolated native desktop and real controller; native display and controller bindings are unavailable in the supplied setup.",
+    "Writer must resolve the public route for establishing editable drafts. The evidenced visible field labels and kind choices are the entry points; no controller export is assumed.",
+    "Identify a nondestructive public consumer that exposes kind, row, source and point without attempting storage access, device probing or elevation. Its exact name and invocation are missing.",
+    "Each listed kind must expose the tested editable state. If a controller rejects synthetic Device text, record the refusal and unavailable prerequisite; do not attach a device or infer a validation guarantee.",
+    "Assigned human observer records time, action and both before/after evidence; unavailable checks remain unverified."
+  ],
+  "resources": [
+    "Two owned editable, non-live, unmounted, unsuspended drafts per independent variant",
+    "Synthetic directories and regular placeholder files only"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "directory",
+      "inputs": {
+        "kind": "Directory",
+        "point": "/tmp/lurker-edit-review/Point B !",
+        "source": "/tmp/lurker-edit-review/Source A !"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "device",
+      "inputs": {
+        "kind": "Device",
+        "point": "/tmp/lurker-edit-review/Point B !",
+        "source": "/tmp/lurker-edit-review/Device A !.placeholder"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "vault-file",
+      "inputs": {
+        "kind": "Vault File",
+        "point": "/tmp/lurker-edit-review/Point B !",
+        "source": "/tmp/lurker-edit-review/Vault A !.placeholder"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "choose-kind",
+      "action": "Choose kind on the target row using the visible selector. Record any target defaults and the full point text after the update. Do not start any session action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "kind"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "kind-recipient",
+          "observed": "Selected kind and neighbor state after kind selection",
+          "comparison": "judgment",
+          "expected": "Target displays the kind input. Neighbor kind/source/point and row order equal setup observations. No specific target path defaults are required.",
+          "evidence": "Kind selection and both rows before/after; target point baseline for next step",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "type-source",
+      "action": "Focus target Source and replace all text with source. Wait for rendered update and record both rows. Leave target Mount Point untouched.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-edit",
+          "observed": "State after source-only typing",
+          "comparison": "judgment",
+          "expected": "Target source equals the source input, kind equals the kind input, point equals its recorded post-kind baseline, and neighbor kind/source/point and row order equal setup.",
+          "evidence": "Focused source text and both rows, including point baseline from choose-kind",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "type-point",
+      "action": "Replace all target Mount Point text with point without resubmitting source. Wait for rendered update and record both rows.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "point"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "point-edit",
+          "observed": "State after point-only typing",
+          "comparison": "judgment",
+          "expected": "Target point equals the point input, source equals the source input, kind equals the kind input, and neighbor kind/source/point and row order equal setup.",
+          "evidence": "Both full target paths and neighbor compared with earlier source and setup evidence",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-paths",
+      "action": "Move focus away from the two path fields to inspect their previews, then refocus Source and Mount Point separately. Record the preview and complete text, navigating within a long field if needed without editing.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "preview-identity",
+          "observed": "Unfocused source and point previews",
+          "comparison": "judgment",
+          "expected": "Each preview identifies its corresponding input resource, not the other field or neighbor. Abbreviation is permissible only if it does not identify a different resource.",
+          "evidence": "Both previews and corresponding known input paths",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "full-text",
+          "observed": "Focused path texts and row identities after refocusing",
+          "comparison": "judgment",
+          "expected": "Complete source and point text equal their inputs, target kind equals kind input, and neighbor kind/source/point and order remain as recorded at setup.",
+          "evidence": "Focused complete text for both fields and both rows",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-consumer",
+      "action": "Invoke the identified nondestructive public consumer for the target row. Inspect its recipient, kind and paths, then return without committing storage work or changing the draft.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "consumer-identity",
+          "observed": "Consumer target after typed edits",
+          "comparison": "judgment",
+          "expected": "Consumer identifies the original target row, kind input, source input and point input together; none refer to the old paths or neighboring row.",
+          "evidence": "Public consumer target/kind/path evidence alongside recorded inputs and target row",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "clear-source",
+      "action": "Activate Clear Source only on the target row. Wait for rendered update; inspect empty text and unfocused placeholder, target point and neighbor.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-cleared",
+          "observed": "State after Clear Source",
+          "comparison": "judgment",
+          "expected": "Target source is the empty string and no source resource preview remains; point still equals point input, kind still equals kind input, and neighbor kind/source/point and order equal setup.",
+          "evidence": "Empty source text/placeholder, retained point and both rows before/after clear",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "clear-point",
+      "action": "Activate Clear Mount Point only on the target row. Wait for rendered update and inspect both fields and neighbor before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "point-cleared",
+          "observed": "State after Clear Mount Point",
+          "comparison": "judgment",
+          "expected": "Target source and point are both empty strings with no resource previews; kind remains kind input and neighbor kind/source/point and order equal setup.",
+          "evidence": "Both empty target fields and neighbor, retaining evidence from clear-source",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "discard-owned",
+      "action": "Preserve evidence. Remove the now-empty owned target with Remove empty row. Clear the owned neighbor paths and remove its empty row. On earlier failure clear only owned draft fields before removal. Delete only the owned synthetic tree and record recovery completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Return from any consumer without committing work, discard only owned drafts and delete only the owned temporary tree after preserving evidence. Never access the synthetic Device path as a device. If unexpected storage work begins, stop and report rather than attempt privileged recovery."
+}
