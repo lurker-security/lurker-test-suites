@@ -1,0 +1,254 @@
+{
+  "schema_version": 1,
+  "id": "case-6f747c57cf032f9e",
+  "revision": 1,
+  "title": "Authenticate files rather than merely recognize formats",
+  "suite_id": "check-file-a84a12f3",
+  "obligation_ids": [
+    "obl_e60fd4ca66ef8a4be8fa5d46c62e504f"
+  ],
+  "guarantee": "For each supported age, GnuPG, and CMS file route, Check succeeds with correct credentials, refuses syntactically valid incorrect credentials, and leaves the encrypted input byte-for-byte unchanged.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/file_crypto/operations.rs:110 declares Request::run_file(&self, backend: FileBackend, secrets: &Secrets) -> AppResult<String>; lines 122–124 select the file branch when input is present, and line 173 returns File authenticated. FileBackend::parse in lurker/crates/lurker-core/src/file_crypto/mod.rs:19–25 recognizes age, gnupg, and openssl. Assignment obl_e60fd4ca66ef8a4be8fa5d46c62e504f requires correct/incorrect credential results and fresh input comparisons.",
+  "risk": "Check recognizes a valid encrypted envelope and reports authentication without successfully decrypting it. The incorrect-credential rows use valid ciphertext with a wrong, well-formed credential, so recognition still succeeds but the required credential-outcome check must fail for that implementation.",
+  "failure_check": "credential-outcome",
+  "open_questions": [],
+  "actor": "File user",
+  "operation": "Run the public file Check operation with correct or incorrect disposable credentials.",
+  "boundary": "Built public executable and real supported age, GnuPG, or OpenSSL CMS backend; observe completed process results and fresh reads of encrypted inputs.",
+  "real_components": [
+    "Public lurker executable; prefer /product/lurker on available Linux workers.",
+    "Real age, GnuPG, and OpenSSL CMS file backends where supported."
+  ],
+  "replacements": [
+    "Synthetic files and runtime-generated disposable credential profiles replace user files and credentials; no cryptographic backend or authentication result is mocked."
+  ],
+  "exclusions": [
+    "No-input key checking, malformed ciphertext, secret guessing, cryptanalysis, error-path resource guarantees, system mounts, or privileged actions.",
+    "Temporary-directory cleanup is covered separately and is not inferred from these authentication results."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "backend",
+      "credential_profile"
+    ],
+    "rows": [
+      {
+        "backend": "age",
+        "credential_profile": "age-correct"
+      },
+      {
+        "backend": "age",
+        "credential_profile": "age-incorrect"
+      },
+      {
+        "backend": "gnupg",
+        "credential_profile": "gnupg-correct"
+      },
+      {
+        "backend": "gnupg",
+        "credential_profile": "gnupg-incorrect"
+      },
+      {
+        "backend": "openssl",
+        "credential_profile": "cms-correct"
+      },
+      {
+        "backend": "openssl",
+        "credential_profile": "cms-incorrect"
+      }
+    ]
+  },
+  "setup": "Reset all directories and credential state for each variant. Create a regular source file containing ASCII LURKER-AUTH-CHECK-2051 followed by a newline. For the selected backend, use its correct runtime credential profile and the confirmed public encryption operation to create valid ciphertext. Correct and incorrect profiles supply different nonempty, syntactically valid disposable passwords at runtime; neither value is stored in the record or command arguments. Check receives only the encrypted input, not the source plaintext. Use the applicable supported secure credential channel. Keep evidence free of credential contents. Reserve approximately 900 seconds for all six rows including preparation and cleanup.",
+  "prerequisites": [
+    "Confirm the exact public file Check grammar and supported credential-input channel before binding. /product/lurker help and action-specific help are evidenced by lurker/crates/lurker-cli/src/cli.rs:196–208, but the supplied excerpts omit Check spelling and argument registration. Do not invent command flags or invoke the internal method instead.",
+    "Confirm the public encryption invocation used to prepare each backend's valid disposable file, and its supported password mode. Use the same valid-file preparation for both credential rows of a backend.",
+    "Provide the real supported backend tools and isolated credential stores on the intended host. Backend absence or an unavailable credential-input channel is an unmet prerequisite, not evidence that incorrect credentials were correctly refused.",
+    "Confirm backend/host support from the applicable catalog before scheduling a row on that host; the complete matrix is not supplied. Do not infer unsupported status from worker availability."
+  ],
+  "resources": [
+    "Independent nonprivileged working, credential-home, and output directories per variant."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "age-correct",
+      "inputs": {
+        "backend": "age",
+        "credential_profile": "age-correct"
+      },
+      "expected": {
+        "authentication-report": true,
+        "credential-outcome": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-incorrect",
+      "inputs": {
+        "backend": "age",
+        "credential_profile": "age-incorrect"
+      },
+      "expected": {
+        "authentication-report": false,
+        "credential-outcome": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-correct",
+      "inputs": {
+        "backend": "gnupg",
+        "credential_profile": "gnupg-correct"
+      },
+      "expected": {
+        "authentication-report": true,
+        "credential-outcome": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-incorrect",
+      "inputs": {
+        "backend": "gnupg",
+        "credential_profile": "gnupg-incorrect"
+      },
+      "expected": {
+        "authentication-report": false,
+        "credential-outcome": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-correct",
+      "inputs": {
+        "backend": "openssl",
+        "credential_profile": "cms-correct"
+      },
+      "expected": {
+        "authentication-report": true,
+        "credential-outcome": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-incorrect",
+      "inputs": {
+        "backend": "openssl",
+        "credential_profile": "cms-incorrect"
+      },
+      "expected": {
+        "authentication-report": false,
+        "credential-outcome": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-input",
+      "action": "Create the valid encrypted input through the confirmed public operation using the selected backend's correct runtime profile, regardless of which profile Check will receive. Confirm successful encryption, then capture the complete ciphertext bytes as ciphertext_before using an independent file read. Clear or isolate any credential cache that could supply the correct password to an incorrect row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend"
+      ],
+      "captures": [
+        "ciphertext_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-check",
+      "action": "Invoke the confirmed public file Check operation with the selected backend, prepared encrypted input, and this row's runtime credential profile. Capture stdout, stderr, and exit status; await actual process completion. For incorrect rows require refusal attributable to credential authentication, not missing tools, invalid syntax, or unavailable input transport. Preserve the diagnostic for review without requiring an unevidenced exact error string.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 300000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "credential-outcome",
+          "observed": "Completed Check process exit status.success",
+          "comparison": "eq",
+          "evidence": "Process exit status together with stdout/stderr and evidence that the real backend and supplied credential channel were reached. A timeout is not a refusal result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "authentication-report",
+          "observed": "Whether completed stdout or stderr contains File authenticated.",
+          "comparison": "eq",
+          "evidence": "Complete captured output, not format-detection output or a pre-completion message.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-input",
+      "action": "After Check completes, freshly read the encrypted input from disk; do not compare a retained reader buffer. Compare all bytes to prepare-input.ciphertext_before, including after refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "input-unchanged",
+          "observed": "Fresh encrypted-input bytes after Check",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-input.ciphertext_before"
+          },
+          "evidence": "Independent before and after byte reads; record file length and a byte-comparison result without credential material.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "Record remaining owned processes and disposable artifacts before cleanup. Stop only this run's owned processes and remove its working, output, temporary, and credential-home directories on both success and failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "After required observations, stop owned processes and remove only the variant's disposable data and credential stores. Reset fully between variants; each row runs independently and in any order."
+}

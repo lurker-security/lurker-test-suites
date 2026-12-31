@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "id": "case-efc2aed81148d3df",
+  "revision": 1,
+  "title": "Release plaintext after successful file Check",
+  "suite_id": "check-file-a84a12f3",
+  "obligation_ids": [
+    "obl_a7925e58db862f5677da31779e28508f"
+  ],
+  "guarantee": "A successful file Check authenticates the disposable encrypted input, closes its owned temporary directory, and leaves no lasting plaintext output.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/file_crypto/operations.rs:110 declares Request::run_file(&self, backend: FileBackend, secrets: &Secrets) -> AppResult<String>; lines 122–124 distinguish file Check from no-input key checking; lines 169–173 close temporary storage before returning File authenticated. Assignment obl_a7925e58db862f5677da31779e28508f requires observation before fixture cleanup.",
+  "risk": "Check returns authentication success without closing its temporary directory, leaving the decrypted marker on disk. Inspecting only the success report, or cleaning the fixture before inspection, would miss this failure.",
+  "failure_check": "no-lasting-plaintext",
+  "open_questions": [],
+  "actor": "File user",
+  "operation": "Run the public executable's Check operation on an encrypted file using correct disposable credentials.",
+  "boundary": "Built public executable, real supported file backend, and actual temporary/output filesystem locations used by that process.",
+  "real_components": [
+    "Public lurker executable; prefer /product/lurker on the available Linux workers.",
+    "Real age file backend and product temporary-directory handling."
+  ],
+  "replacements": [
+    "Synthetic marker files and runtime disposable credentials replace user data; neither the backend nor temporary-storage behavior is replaced."
+  ],
+  "exclusions": [
+    "No-input key Check, error-path cleanup, crash durability, cryptanalysis, privileged operations, and system mounts.",
+    "No claim that a public synchronization point or private test hook exists."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each run allocate independent working, output, temporary, and credential-home directories. Place a regular plaintext file containing ASCII marker LURKER-CHECK-CLEANUP-ONLY-1047 followed by a newline in a fixture-source directory outside the locations inspected for unintended plaintext. Have credential_profile check-valid supply disposable credentials at runtime, without placing secrets in arguments or evidence. Through the confirmed public encryption operation create a valid age-encrypted copy. Keep the source plaintext outside Check's output and temporary roots. Start those roots empty and record their baseline entries. Reserve approximately 600 seconds including preparation, observation, and cleanup.",
+  "prerequisites": [
+    "Confirm the public file Check argument grammar and credential-input mechanism from the actual interface/parser before binding. The supplied CLI excerpt establishes /product/lurker help and action-specific help, but not the Check action spelling or flags.",
+    "Confirm an age file Check route on the intended host and a supported public operation for preparing the encrypted input. Do not substitute Request::run_file or a private hook for the public command.",
+    "Confirm a supported environment mechanism that confines the actual Check temporary storage to the disposable temporary root; no environment-variable name is established by the supplied evidence.",
+    "Provide a nonprivileged filesystem observer capable of recording the Check-owned temporary directory/artifacts during their lifetime and inspecting their absence after process completion, including short-lived artifacts. The supplied product interface provides no such observer. Do not infer ownership solely from filename patterns or claim lifetime coverage without this capability."
+  ],
+  "resources": [
+    "Unique disposable working, output, temporary, and credential-home directories; all writable without privilege."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "successful-cleanup",
+      "inputs": {
+        "backend": "age",
+        "credential_profile": "check-valid",
+        "plaintext_marker": "LURKER-CHECK-CLEANUP-ONLY-1047\n"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Prepare the encrypted input using the confirmed public operation and runtime credential profile. Confirm that the temporary and output roots are empty after preparation. Start the independent lifetime observer before Check; retain its event record and ownership evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "credential_profile",
+        "plaintext_marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "run-check",
+      "action": "Invoke the confirmed public file Check command against the prepared ciphertext with the correct runtime credentials and isolated environment. Record stdout, stderr, exit status, and the observer's Check-owned temporary paths. Await process completion, not merely appearance of a success message.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 300000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "check-completed",
+          "observed": "Check process exit status.success",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Complete command result with secrets redacted; timeout or launch failure is not successful completion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "authenticated",
+          "observed": "Check stdout authentication report",
+          "comparison": "contains",
+          "expected": "File authenticated.",
+          "evidence": "Captured stdout after process exit.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-release",
+      "action": "Immediately after Check exits, and before any fixture cleanup, freshly inspect every observed Check-owned temporary path, the actual temporary root, output root, and disposable working directory. Exclude only the declared source plaintext and credential fixture locations. Compare filesystem state to the pre-Check baseline and inspect surviving regular files for the exact synthetic marker. Retain the lifetime event record even when no artifacts survive.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "plaintext_marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "temporary-release",
+          "observed": "List of surviving Check-owned temporary directories and artifacts",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Observer ownership/lifetime record plus fresh post-exit path inspection, taken before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-lasting-plaintext",
+          "observed": "List of unintended surviving files containing the synthetic plaintext marker across the inspected temporary, output, and working locations",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Fresh post-exit directory listings and marker-content inspection, excluding only the original declared fixture and credential locations. Record any survivor before deletion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After recording release observations, stop any still-running owned process and observer, preserve failure evidence without credential contents, and remove only this run's disposable directories. On timeout or failure, inspect leftovers before removal whenever safe.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, record owned-process and filesystem state before removing disposable data; stop owned processes and the observer, then remove this run's directories. Never clean shared temporary storage."
+}
