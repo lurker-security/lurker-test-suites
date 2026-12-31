@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "id": "case-4fa3e6ef8fd8ee87",
+  "revision": 1,
+  "title": "Discover common BSD native tools",
+  "suite_id": "readiness-59fbebbf",
+  "obligation_ids": [
+    "obl_9cbf39ca0e4c5c276d95c6a7af61226d"
+  ],
+  "guarantee": "On each supported BSD host, the exported probe returns the host-specific native inventory followed by newfs, mount and umount, with each common tool path reflecting whether its evidenced absolute location is a regular file.",
+  "basis": "Assigned exported interface lurker_core::probe_system(); lurker/crates/lurker-core/src/bsd.rs:1949–1970 selects host tools, appends /sbin/newfs, /sbin/mount and /sbin/umount, and sets paths using is_file(). api.rs:290–300 defines ToolStatus and SystemProbe. bsd.rs:1972–1994 appends additional DragonFly entries separately.",
+  "risk": "An implementation returns only host-specific tools and any later adapter entries, omitting the common tools. The independent installation snapshot precedes the probe, and the positional common-name check at return fails even if other entries and their paths appear valid.",
+  "failure_check": "common-tools",
+  "open_questions": [],
+  "actor": "BSD readiness consumer using a native Rust test runner",
+  "operation": "Call lurker_core::probe_system() with no arguments and inspect its AppResult<SystemProbe> return.",
+  "boundary": "Public core interface through the real BSD platform implementation and read-only native filesystem metadata lookup; no private bsd module access.",
+  "real_components": [
+    "lurker_core public probe_system interface",
+    "BSD tool inventory construction",
+    "Native filesystem metadata"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No mount, filesystem creation, tool execution or privileged operation.",
+    "No claims about adapter usability, required flags, root status, optional adapter semantics or complete readiness.",
+    "Additional entries after the native/common prefix are retained in evidence but are not treated as common native tools."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a disposable, nonprivileged account and a fresh runner process on the matching native BSD build. Qualify the lookup locations in advance as readable and stable for the observation interval. Do not install, remove, replace or execute native tools. Independently record regular-file status at each common absolute path immediately before the public probe. Reset runner state between variants. Estimated execution on four prepared native environments: 240 seconds total; provisioning is a prerequisite, not part of that estimate.",
+  "prerequisites": [
+    "An importable lurker_core build from source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165 on each assigned BSD target, exposing the assigned public probe_system() entry point.",
+    "Native FreeBSD, NetBSD, OpenBSD and DragonFly environments with qualified read-only lookup locations; these are unavailable in the supplied Linux sandbox.",
+    "Independent installation qualification must establish regular-file status, following symlinks, at the three common paths without permission errors or concurrent installation changes. An unavailable qualification is a prerequisite failure, not a product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd",
+      "inputs": {
+        "common_targets": [
+          "/sbin/newfs",
+          "/sbin/mount",
+          "/sbin/umount"
+        ],
+        "host": "freebsd",
+        "native_names": [
+          "mdconfig",
+          "geli",
+          "geom"
+        ]
+      },
+      "expected": {},
+      "setup": "Run alone on the assigned FreeBSD 15.2-RELEASE amd64 native build.",
+      "required": true
+    },
+    {
+      "id": "netbsd",
+      "inputs": {
+        "common_targets": [
+          "/sbin/newfs",
+          "/sbin/mount",
+          "/sbin/umount"
+        ],
+        "host": "netbsd",
+        "native_names": [
+          "vndconfig",
+          "cgdconfig"
+        ]
+      },
+      "expected": {},
+      "setup": "Run alone on the assigned NetBSD 11.1 amd64 native build.",
+      "required": true
+    },
+    {
+      "id": "openbsd",
+      "inputs": {
+        "common_targets": [
+          "/sbin/newfs",
+          "/sbin/mount",
+          "/sbin/umount"
+        ],
+        "host": "openbsd",
+        "native_names": [
+          "vnconfig",
+          "bioctl",
+          "disklabel"
+        ]
+      },
+      "expected": {},
+      "setup": "Run alone on the assigned OpenBSD 8.0 amd64 native build.",
+      "required": true
+    },
+    {
+      "id": "dragonfly",
+      "inputs": {
+        "common_targets": [
+          "/sbin/newfs",
+          "/sbin/mount",
+          "/sbin/umount"
+        ],
+        "host": "dragonfly",
+        "native_names": [
+          "vnconfig",
+          "cryptsetup",
+          "dmsetup"
+        ]
+      },
+      "expected": {},
+      "setup": "Run alone on the assigned DragonFly 6.4-RELEASE x86_64 native build. Keep appended DragonFly and directory-adapter entries separate from the native/common prefix.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-installation",
+      "action": "Confirm the runner's native compile target matches host. Using independent read-only OS metadata inspection, record regular-file status for each common_targets path in input order, following symlinks. Capture expected_common_paths as the ordered array containing the literal absolute path for each regular file and null otherwise. Retain the metadata evidence and qualification time. Do not call product discovery code to construct this expectation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "common_targets"
+      ],
+      "captures": [
+        "expected_common_paths"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "probe",
+      "action": "Directly call lurker_core::probe_system() with zero arguments in the native runner. Record the complete returned result. On Ok(SystemProbe), use native_names.length as the common prefix offset: inspect the first native_names.length entries as host tools and the next three entries as common tools. Preserve all remaining entries separately. Attach all checks to this synchronous return; an Err cannot satisfy the inventory checks.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "native_names"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "probe-return",
+          "observed": "Whether the public call returned Ok(SystemProbe)",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Complete public return value or error, host identity and build revision.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "host-tools",
+          "observed": "Ordered names of the first native_names.length returned tool entries",
+          "comparison": "eq",
+          "expected": {
+            "$input": "native_names"
+          },
+          "evidence": "Full returned tools vector and the host-prefix projection.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "common-tools",
+          "observed": "Ordered names of the three tool entries immediately after the host prefix",
+          "comparison": "eq",
+          "expected": [
+            "newfs",
+            "mount",
+            "umount"
+          ],
+          "evidence": "Full returned tools vector with common-entry indices identified; missing entries remain failures.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "common-paths",
+          "observed": "Ordered paths of the same three common entries, represented as absolute strings or null",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-installation.expected_common_paths"
+          },
+          "evidence": "Returned common paths and the independently recorded pre-call metadata evidence. Preserve null rather than converting it to an empty string.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-runner",
+      "action": "After preserving return and installation evidence, release runner-owned values and terminate the disposable runner process on success or failure. Remove only runner-created temporary output after retaining the evidence. Do not alter native tools or system configuration.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "No product state is created. Release runner-owned resources and disposable output on success or failure; leave native installations unchanged."
+}
