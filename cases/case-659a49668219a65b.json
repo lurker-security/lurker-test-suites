@@ -1,0 +1,347 @@
+{
+  "schema_version": 1,
+  "id": "case-659a49668219a65b",
+  "revision": 1,
+  "title": "Enforce open-only and mountpoint consistency",
+  "suite_id": "vault-access-6c1a3aad",
+  "obligation_ids": [
+    "obl_8ab175215f685891c8e5caa7fa964137"
+  ],
+  "guarantee": "Open-only requires an empty mountpoint and a nondirectory source; mounted access requires a nonempty mountpoint. Refused shapes leave source contents, sessions and storage exposure unchanged. Valid file controls must actually complete their requested access mode.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/lib.rs:308–314 rejects inconsistent open_only/mountpoint values and directory open-only. Public run_observed signature is :77; MountCommand is defined at lurker/crates/lurker-core/src/api.rs:205–225.",
+  "risk": "A validator checks only whether a mountpoint is supplied, ignoring open_only or directory sources. The true/nonempty, false/empty and directory/true/empty rows each expose a distinct missing condition; checking refusal preservation prevents an error returned after storage exposure from passing.",
+  "failure_check": "shape-result",
+  "open_questions": [],
+  "actor": "Vault API consumer through an external Rust harness",
+  "operation": "Submit a MountCommand to lurker_core::run_observed and inspect its result and independently read state.",
+  "boundary": "Exported core API with real source metadata and actual admitted adapter for successful controls. No replacement storage backend or private validator hook.",
+  "real_components": [
+    "lurker_core::run_observed and list_active_volumes",
+    "Real filesystem metadata, source files and qualified userspace adapter"
+  ],
+  "replacements": [
+    "Caller observer and buffered diagnostics record outputs only."
+  ],
+  "exclusions": [
+    "Legacy readonly parsing, keyfiles and identity checks are not varied.",
+    "No root execution, real devices, system mounts or backend call-count assertion."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "source_kind",
+      "open_only",
+      "mountpoint"
+    ],
+    "rows": [
+      {
+        "mountpoint": "",
+        "open_only": true,
+        "source_kind": "file"
+      },
+      {
+        "mountpoint": "mount",
+        "open_only": false,
+        "source_kind": "file"
+      },
+      {
+        "mountpoint": "mount",
+        "open_only": true,
+        "source_kind": "file"
+      },
+      {
+        "mountpoint": "",
+        "open_only": false,
+        "source_kind": "file"
+      },
+      {
+        "mountpoint": "",
+        "open_only": true,
+        "source_kind": "directory"
+      }
+    ]
+  },
+  "setup": "Allow about 120 seconds for the family after provisioning. Give every row a fresh private root and supported isolated product state. File rows use vault.bin; the directory row uses source-dir containing marker.txt with bytes directory-shape-marker-v1 followed by a newline. Create an empty candidate directory mount for every row, even when the request passes an empty PathBuf. Record source bytes/tree, metadata, fresh public inventory and independent storage exposure before the request. No fixture is shared between rows.",
+  "prerequisites": [
+    "External harness linked to the authorized lurker-core build; no exported test-only entry point is assumed.",
+    "Qualify VolumeType::Veracrypt, PrivilegeMode::Unprivileged on the selected Linux build for both file open-only and mounted controls. Supply a fresh disposable compatible vault containing shape-marker.txt with bytes airstrike-shape-marker-v1 followed by a newline, and runtime credentials through credential_profile viewer. The supplied evidence does not establish this adapter or fixture as available.",
+    "The directory refusal uses VolumeType::Gocryptfs and an ordinary disposable directory. Its public platform admission must reach the shape check; an earlier unsupported-platform or configuration failure is not evidence of this refusal.",
+    "A qualified isolated nonprivileged environment is necessary for successful storage controls; unavailable linked builds, admission or mount facilities are reported separately as blocked prerequisites."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "file-open-only",
+      "inputs": {
+        "credential_profile": "viewer",
+        "mountpoint": "",
+        "open_only": true,
+        "refused": false,
+        "source_kind": "file",
+        "source_name": "vault.bin",
+        "volume_type": "Veracrypt"
+      },
+      "expected": {
+        "shape-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-mounted",
+      "inputs": {
+        "credential_profile": "viewer",
+        "mountpoint": "mount",
+        "open_only": false,
+        "refused": false,
+        "source_kind": "file",
+        "source_name": "vault.bin",
+        "volume_type": "Veracrypt"
+      },
+      "expected": {
+        "shape-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-open-with-point",
+      "inputs": {
+        "credential_profile": "viewer",
+        "mountpoint": "mount",
+        "open_only": true,
+        "refused": true,
+        "source_kind": "file",
+        "source_name": "vault.bin",
+        "volume_type": "Veracrypt"
+      },
+      "expected": {
+        "shape-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-mount-without-point",
+      "inputs": {
+        "credential_profile": "viewer",
+        "mountpoint": "",
+        "open_only": false,
+        "refused": true,
+        "source_kind": "file",
+        "source_name": "vault.bin",
+        "volume_type": "Veracrypt"
+      },
+      "expected": {
+        "shape-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-open-only",
+      "inputs": {
+        "credential_profile": "viewer",
+        "mountpoint": "",
+        "open_only": true,
+        "refused": true,
+        "source_kind": "directory",
+        "source_name": "source-dir",
+        "volume_type": "Gocryptfs"
+      },
+      "expected": {
+        "shape-result": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "snapshot-state",
+      "action": "Read the complete disposable source bytes or directory tree and metadata, call lurker_core::list_active_volumes(), and independently inspect the private candidate mount directory and owned adapter resources. Require no preexisting session for this source and no exposed storage. Capture these independent baseline observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_kind",
+        "source_name"
+      ],
+      "captures": [
+        "source-before",
+        "inventory-before",
+        "exposure-before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit-shape",
+      "action": "Call lurker_core::run_observed with CommandAction::Mount(MountCommand { file_identity: None, open_only: input bool, privilege_mode: PrivilegeMode::Unprivileged, source: absolute source_name PathBuf, mountpoint: PathBuf::new() for the empty input or absolute private mount PathBuf otherwise, tag: None, volume_type: the named public VolumeType variant, passphrase: runtime disposable credential as Option<String>, keyfile: None, readonly: false }), Output from Output::buffered(), and a recording FnOnce(SessionUpdate) observer. Preserve PathBuf::new() as genuinely empty rather than converting it to the root or current directory. Record the synchronous return and any update; callback delivery is not the access oracle.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "open_only",
+        "mountpoint",
+        "volume_type",
+        "credential_profile"
+      ],
+      "captures": [
+        "result",
+        "updates"
+      ],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "shape-result",
+          "observed": "Returned AppResult::is_ok",
+          "comparison": "eq",
+          "evidence": "Actual public call result for the declared request row.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-refusal",
+      "action": "Execute this step's checks only for refused=true rows, immediately after return and before cleanup. Inspect the error message, reread source bytes/tree, obtain fresh list_active_volumes(), and inspect the candidate mount directory and owned resources independently. Compare against snapshot-state captures; do not infer preservation from an error or an empty callback list.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "refused",
+        "source_kind",
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "shape-error",
+          "observed": "Returned AppError.message",
+          "comparison": "eq",
+          "expected": "Supply a mountpoint unless opening a vault with --no-mount.",
+          "evidence": "Public error distinguishes the intended rule from an earlier unrelated admission failure.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "source-preserved",
+          "observed": "Fresh source content and directory tree equal snapshot-state.source-before",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Both baseline and fresh byte/tree observations, including directory marker content; ignore access-time changes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sessions-preserved",
+          "observed": "Fresh public inventory equals snapshot-state.inventory-before",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Both inventory snapshots in the isolated namespace, normalized only for record ordering.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-exposure",
+          "observed": "No new owned mount, backing session or exposed storage exists",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh independent mount/resource inspection and comparison with snapshot-state.exposure-before, before teardown.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-control",
+      "action": "Execute this step's checks only for refused=false rows after successful completion. Read public inventory afresh. For open-only require one owned source session with mountpoint null and no storage exposed at the candidate mount directory. For mounted access require one owned source session at the requested absolute mountpoint and freshly read mount/shape-marker.txt. Evaluate access evidence against the requested mode, never against callback presence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "refused",
+        "open_only",
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "control-inventory",
+          "observed": "Owned source has exactly one unprivileged inventory row with the requested mounted or open-only state",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh public inventory, source path and request mode; null is required for the open-only mountpoint.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "control-access",
+          "observed": "Mode-specific independent access observation satisfies the request",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Open-only: candidate mount directory remains unexposed. Mounted: marker bytes equal the independent literal airstrike-shape-marker-v1 followed by a newline.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-shape-fixture",
+      "action": "On success or failure, close any fixture-owned session via lurker_core::run(CommandAction::Unmount(UnmountCommand { assert_file_vault: true, force: false, privilege_mode: PrivilegeMode::Unprivileged, target: fixture file path, tag: None, volume_type: VolumeType::Veracrypt }), Output::buffered().0). For an unexpected directory session, use its qualified public directory-close operation without a file-vault assertion. Observe fresh inventory and independent resource/mount absence before deleting anything. If no session was created, still verify absence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "shape-released",
+          "observed": "No fixture-owned session, mount or live adapter resource remains",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh public inventory and independent resource observations before removal of the private fixture root.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "Run the finalizer after every row, including failures. Delete only owned disposable files after confirmed release. If a resource cannot be released, retain the fixture and record the leak rather than hiding it by deleting the source. Restore isolated process state before the next row."
+}

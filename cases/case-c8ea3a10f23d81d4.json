@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "id": "case-c8ea3a10f23d81d4",
+  "revision": 1,
+  "title": "Observe normal opening versus tracked mounting",
+  "suite_id": "vault-access-6c1a3aad",
+  "obligation_ids": [
+    "obl_5dd3c7f196bb07c393a1bdcfd4bcbe43",
+    "obl_805d27726dc35d4afe5acd9e36c1d41a"
+  ],
+  "guarantee": "A successful normal dispatch that produces Opened delivers that update before run_observed returns. A matching tracked-session mount succeeds without delivering the normal-dispatch Opened update; both routes must expose usable storage.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/lib.rs:77–116 calls the observer after normal successful dispatch and before return, while :83–98 returns early after tracked-session mounting. MountCommand fields are supplied at lurker/crates/lurker-core/src/api.rs:205–225. Public inventory is list_active_volumes at lib.rs:417.",
+  "risk": "An implementation moves observer delivery outside normal completion, or incorrectly sends the normal Opened notification on tracked reuse. Recording the callback and return in one ordered trace exposes either mistake without inferring private backend call counts.",
+  "failure_check": "observer-trace",
+  "open_questions": [],
+  "actor": "Vault API consumer through an external Rust harness",
+  "operation": "Call lurker_core::run_observed(CommandAction::Mount(MountCommand), Output, observer) for a normal mount or a matching tracked-session mount.",
+  "boundary": "Real exported core API, real admitted Linux login-user adapter, real disposable storage and public inventory. The harness controls only its observer, output buffer and fixtures.",
+  "real_components": [
+    "lurker_core::run, run_observed and list_active_volumes",
+    "Qualified userspace adapter and its actual storage/session lifecycle"
+  ],
+  "replacements": [
+    "Caller-supplied observer records updates only; it must not apply updates or stand in for the adapter.",
+    "Output::buffered captures diagnostics without substituting for storage observations."
+  ],
+  "exclusions": [
+    "No elevated operations, system mounts, unrelated installations or real user storage.",
+    "No backend invocation-count, race, retry or exactly-once claim.",
+    "Other operating-system adapters are outside this branch-specific assignment."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "route"
+    ],
+    "rows": [
+      {
+        "route": "previously-unopened"
+      },
+      {
+        "route": "tracked-open-only"
+      }
+    ]
+  },
+  "setup": "Reserve about 300 seconds for the complete two-variant family, excluding build and adapter provisioning. Each variant receives a fresh private temporary root, vault.bin, empty mount directory mount, and private product configuration/runtime state using the product's supported configuration mechanism. Do not invent an environment override. Capture the original public inventory and independently establish that this source is unopened. Reset all owned state between variants. Use only synthetic files and runtime disposable credentials.",
+  "prerequisites": [
+    "An external harness linked against lurker-core at the authorized revision; the supplied executables alone do not establish that this linked build is available.",
+    "Qualify an actual admitted nonprivileged Linux file adapter for successful mounted access, public open-only followed by tracked mounting, and normal dispatch that produces Opened. The proposed concrete fixture configuration is VolumeType::Veracrypt with PrivilegeMode::Unprivileged; these capabilities must be established, not inferred from enum presence or worker availability. If qualification fails, report the prerequisite unavailable rather than a request refusal or test failure.",
+    "Provision a fresh disposable compatible file vault for each variant, containing observer-marker.txt with exactly airstrike-observer-marker-v1 followed by a newline. Supply its disposable credentials at runtime through credential_profile viewer. No supplied evidence establishes availability of this fixture or adapter.",
+    "Run only in an isolated nonprivileged environment permitting the qualified adapter's storage exposure. The sandbox's unavailable mount facilities are an execution limitation, not a changed expectation."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "normal-open-update",
+      "inputs": {
+        "credential_profile": "viewer",
+        "mount_name": "mount",
+        "route": "previously-unopened",
+        "source_name": "vault.bin"
+      },
+      "expected": {
+        "observer-trace": [
+          "Opened",
+          "return"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "tracked-mount-update",
+      "inputs": {
+        "credential_profile": "viewer",
+        "mount_name": "mount",
+        "route": "tracked-open-only",
+        "source_name": "vault.bin"
+      },
+      "expected": {
+        "observer-trace": [
+          "return"
+        ]
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-route",
+      "action": "Resolve source_name beneath the private root. For previously-unopened leave it unopened. For tracked-open-only call lurker_core::run with CommandAction::Mount(MountCommand { file_identity: None, open_only: true, privilege_mode: PrivilegeMode::Unprivileged, source: absolute vault path as PathBuf, mountpoint: PathBuf::new(), tag: None, volume_type: VolumeType::Veracrypt, passphrase: runtime fixture credential as Option<String>, keyfile: None, readonly: false }) and Output from Output::buffered(). Require successful setup and a fresh public inventory row for this source with no mountpoint. Capture the baseline inventory and, for the tracked route, its mapper_name, mapper_path, method and privilege_mode. An unsuccessful setup is a prerequisite failure, not the tested mount result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "route",
+        "source_name",
+        "credential_profile"
+      ],
+      "captures": [
+        "before-inventory",
+        "prepared-session"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "observed-mount",
+      "action": "Create an empty trace. Call lurker_core::run_observed with CommandAction::Mount(MountCommand { file_identity: None, open_only: false, privilege_mode: PrivilegeMode::Unprivileged, source: absolute source_name PathBuf, mountpoint: absolute mount_name PathBuf, tag: None, volume_type: VolumeType::Veracrypt, passphrase: runtime fixture credential as Option<String>, keyfile: None, readonly: false }), Output from Output::buffered(), and a closure implementing FnOnce(SessionUpdate). The observer records the received update and appends its variant name to the trace, without applying it. Immediately after the synchronous call returns append return and capture the AppResult. Complete this observation before cleanup or any later operation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "mount_name",
+        "credential_profile"
+      ],
+      "captures": [
+        "received-update",
+        "completion-trace",
+        "mount-result"
+      ],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mount-result",
+          "observed": "AppResult::is_ok at return",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Returned result and redacted diagnostics; callback presence alone is not a success signal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "observer-trace",
+          "observed": "Ordered callback-variant and return trace",
+          "comparison": "eq",
+          "evidence": "Single harness trace written by the callback and immediately after function return; retain the update payload separately.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-mounted-state",
+      "action": "After return, call lurker_core::list_active_volumes() afresh and inspect this fixture's source only. Read mount_name/observer-marker.txt. For the normal route compare the captured Opened payload with the fixture's actual source, mountpoint, authority and the fresh inventory row; compare row identity fields present in both observations. For the tracked route compare mapper_name, mapper_path, method and authority with prepare-route.prepared-session and require exactly one owned source row at the requested mountpoint. Absence of a callback on the tracked route is not grounds to skip these observations. Execute opened-payload and normal-inventory only for normal-open-update; execute reused-inventory only for tracked-mount-update.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "route",
+        "source_name",
+        "mount_name"
+      ],
+      "captures": [
+        "after-inventory"
+      ],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "opened-payload",
+          "observed": "Normal-route Opened payload matches requested fixture and independently read session row",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Captured update, request paths and fresh public inventory row, including all corresponding identity fields.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "mounted-file",
+          "observed": "Bytes freshly read from mount/observer-marker.txt",
+          "comparison": "eq",
+          "expected": "airstrike-observer-marker-v1\n",
+          "evidence": "Actual file read through the mounted view, not a log or callback payload.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "normal-inventory",
+          "observed": "Normal route has exactly one owned source row with the requested mountpoint and unprivileged authority",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh list_active_volumes result filtered to the disposable source and compared with independent request values.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "reused-inventory",
+          "observed": "Tracked route retains the prepared session identity and has exactly one owned source row at the requested mountpoint",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Both prepare-route.prepared-session and the fresh post-mount inventory; compare mapper name/path, method, authority and requested mountpoint.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-owned-session",
+      "action": "On success or failure, close only the fixture's owned source through lurker_core::run(CommandAction::Unmount(UnmountCommand { assert_file_vault: true, force: false, privilege_mode: PrivilegeMode::Unprivileged, target: absolute vault path, tag: None, volume_type: VolumeType::Veracrypt }), Output::buffered().0). Before deleting anything, obtain fresh public inventory and independently inspect the owned mountpoint and adapter resource state. Record incomplete release and retain the fixture if teardown is unresolved.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "released",
+          "observed": "Owned source absent from fresh inventory and no owned storage exposure or live adapter resource remains",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Public inventory plus independent mount/resource observation before deleting the source.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "Use the release-owned-session finalizer even after assertions fail. Never force-close unrelated sessions. Delete only the private fixture root after release has been observed; otherwise retain it with redacted diagnostic evidence. Release checks do not substitute for required behavior checks."
+}

@@ -1,0 +1,330 @@
+{
+  "schema_version": 1,
+  "id": "case-436334a7394bb116",
+  "revision": 1,
+  "title": "Reject a changed selected vault identity",
+  "suite_id": "vault-access-6c1a3aad",
+  "obligation_ids": [
+    "obl_aebfbd0f563ba4204bdf538f8fa44d5a"
+  ],
+  "guarantee": "A supplied device/inode identity permits access only to the matching regular file. Wrong device, wrong inode, a fixed same-path replacement and a directory are refused without changing source contents, sessions or storage exposure.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/api.rs:208–209 represents file_identity as Option<(u64,u64)>; :229–234 requires a regular file with matching metadata.dev()/ino(). lurker/crates/lurker-core/src/lib.rs:308–310 invokes this check through public dispatch. Exported run at :73–75 applies updates through the normal public path.",
+  "risk": "An implementation ignores the supplied identity, checks only one tuple member, or accepts any matching metadata tuple without requiring a regular file. In the replacement row the old inode remains live under a retained name, making the changed selected object deterministic rather than a race experiment.",
+  "failure_check": "identity-result",
+  "open_questions": [],
+  "actor": "Vault API consumer through an external Rust harness",
+  "operation": "Call lurker_core::run(CommandAction::Mount(MountCommand), Output) with a supplied selected-file identity.",
+  "boundary": "Exported core run interface with actual Unix metadata, real disposable paths, public inventory and a qualified adapter for the admitted control. No private identity-check function or substituted backend.",
+  "real_components": [
+    "lurker_core::run and list_active_volumes",
+    "Real filesystem stat, rename and regular-file classification",
+    "Qualified nonprivileged storage adapter"
+  ],
+  "replacements": [
+    "Buffered diagnostic sink only; filesystem identity and storage remain real."
+  ],
+  "exclusions": [
+    "No race scheduling, symlink attack, cryptanalysis, helper authorization claim or external storage.",
+    "This Linux direct-call family does not establish other adapters' qualification."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "identity_case"
+    ],
+    "rows": [
+      {
+        "identity_case": "matching"
+      },
+      {
+        "identity_case": "wrong-device"
+      },
+      {
+        "identity_case": "wrong-inode"
+      },
+      {
+        "identity_case": "same-path-replacement"
+      },
+      {
+        "identity_case": "nonregular"
+      }
+    ]
+  },
+  "setup": "Allow about 120 seconds for the family after fixture provisioning. Each row starts independently with a fresh private root, selected.bin and an empty mount directory, no tracked source session, and product state isolated through supported configuration. For the replacement row provide two separate compatible disposable vault files with the same runtime credential so that ignoring identity can genuinely open the replacement; retain both inodes until cleanup. For the nonregular row use an ordinary source directory with a synthetic marker, not a device or FIFO. Never reuse a prior row's session.",
+  "prerequisites": [
+    "External Rust harness linked to the authorized core library, using std::os::unix::fs::MetadataExt to measure dev and ino.",
+    "Qualify an admitted Linux nonprivileged VolumeType::Veracrypt mounted-file configuration. Provision fresh disposable compatible vault files containing identity-marker.txt with exact bytes airstrike-identity-marker-v1 followed by a newline. Runtime credentials come from credential_profile viewer. Admission, linked build and fixture availability are not established by the supplied evidence.",
+    "Use an isolated nonprivileged environment supporting the qualified adapter's actual storage exposure. Unavailable mounts or adapter prerequisites block execution rather than proving identity refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "matching-identity",
+      "inputs": {
+        "credential_profile": "viewer",
+        "identity_case": "matching",
+        "refused": false,
+        "source_name": "selected.bin"
+      },
+      "expected": {
+        "identity-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-device",
+      "inputs": {
+        "credential_profile": "viewer",
+        "identity_case": "wrong-device",
+        "refused": true,
+        "source_name": "selected.bin"
+      },
+      "expected": {
+        "identity-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-inode",
+      "inputs": {
+        "credential_profile": "viewer",
+        "identity_case": "wrong-inode",
+        "refused": true,
+        "source_name": "selected.bin"
+      },
+      "expected": {
+        "identity-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "replaced-source",
+      "inputs": {
+        "credential_profile": "viewer",
+        "identity_case": "same-path-replacement",
+        "refused": true,
+        "source_name": "selected.bin"
+      },
+      "expected": {
+        "identity-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonregular-source",
+      "inputs": {
+        "credential_profile": "viewer",
+        "identity_case": "nonregular",
+        "refused": true,
+        "source_name": "selected.bin"
+      },
+      "expected": {
+        "identity-result": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-identity",
+      "action": "For ordinary file rows stat selected.bin and record (dev,ino) as the selected identity. Matching supplies that exact tuple. Wrong-device supplies (dev XOR 1,ino); wrong-inode supplies (dev,ino XOR 1), both u64 tuples guaranteed different in the selected component. For same-path-replacement first record the original tuple, rename selected.bin to retained-original.bin, then rename the separately allocated compatible replacement to selected.bin; independently require its tuple differs while retaining the original file. Supply the original tuple. For nonregular create a directory named selected.bin and supply its actual tuple, isolating the regular-file condition from tuple mismatch. Capture selected identity, actual pre-call metadata and the supplied tuple. Do not perform further replacements during the request.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "identity_case",
+        "source_name"
+      ],
+      "captures": [
+        "selected-identity",
+        "actual-identity",
+        "supplied-identity"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "snapshot-identity-state",
+      "action": "After intentional fixture preparation, snapshot complete bytes of every disposable regular source, retained original and replacement, or the directory tree for the nonregular row. Capture a fresh lurker_core::list_active_volumes result and independent mount/resource observations. Require no session or exposed storage for these sources. This post-substitution snapshot is the preservation baseline, not the earlier original path contents.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "sources-before",
+        "inventory-before",
+        "exposure-before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-identity-access",
+      "action": "Call lurker_core::run with CommandAction::Mount(MountCommand { file_identity: Some(prepare-identity.supplied-identity), open_only: false, privilege_mode: PrivilegeMode::Unprivileged, source: absolute source_name PathBuf, mountpoint: absolute private mount PathBuf, tag: None, volume_type: VolumeType::Veracrypt, passphrase: runtime disposable credential as Option<String>, keyfile: None, readonly: false }) and Output from Output::buffered(). Preserve the actual AppResult and redacted diagnostics. Use the recorded earlier tuple, not a new stat result, when constructing the identity constraint.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "credential_profile"
+      ],
+      "captures": [
+        "result"
+      ],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "identity-result",
+          "observed": "Returned AppResult::is_ok",
+          "comparison": "eq",
+          "evidence": "Result of public run for the fixed prepared source and supplied tuple.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-identity-refusal",
+      "action": "For refused=true rows only, immediately inspect the public error, reread every protected source and retained file, obtain fresh public inventory and inspect owned mount/resource state before cleanup. Compare with snapshot-identity-state. Do not count an unrelated unsupported-adapter error as the intended identity refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "refused"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "identity-error",
+          "observed": "Returned AppError.message",
+          "comparison": "eq",
+          "expected": "The selected vault file changed before unlock.",
+          "evidence": "Actual public error for wrong-device, wrong-inode, replacement and nonregular rows.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "identity-source-preserved",
+          "observed": "Fresh bytes/tree of all protected sources equal snapshot-identity-state.sources-before",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Both complete byte/tree observations, including retained-original.bin in the replacement row; access times are excluded.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "identity-sessions-preserved",
+          "observed": "Fresh public inventory equals snapshot-identity-state.inventory-before",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Before and after inventory snapshots normalized only for ordering.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "identity-no-exposure",
+          "observed": "No new owned session, mount or exposed storage exists",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent mount/resource observations compared with the baseline, collected before any teardown.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-matching-access",
+      "action": "For refused=false only, after return read list_active_volumes() afresh and read mount/identity-marker.txt through the actual mounted view. Require the session to identify the selected regular-file fixture and requested mountpoint, rather than treating request acceptance as completed usable access.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "refused",
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "matching-inventory",
+          "observed": "Exactly one owned inventory row identifies the selected fixture, requested mountpoint and unprivileged authority",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh inventory compared with request paths and independently captured selected metadata.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "matching-access",
+          "observed": "Fresh bytes read from mount/identity-marker.txt",
+          "comparison": "eq",
+          "expected": "airstrike-identity-marker-v1\n",
+          "evidence": "Actual file read through mounted storage.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-identity-fixture",
+      "action": "On success or failure, close any fixture-owned session through lurker_core::run(CommandAction::Unmount(UnmountCommand { assert_file_vault: true, force: false, privilege_mode: PrivilegeMode::Unprivileged, target: absolute selected source path, tag: None, volume_type: VolumeType::Veracrypt }), Output::buffered().0). Independently confirm release before deleting selected.bin, retained-original.bin or any other fixture. Do not attempt an arbitrary device close if the nonregular refusal fails.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "identity-released",
+          "observed": "No owned session, mount or live adapter resource remains",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh public inventory and independent resource observations before source deletion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "Always finalize owned sessions, including unexpectedly accepted refusal rows. Keep the original and replacement alive until release is confirmed. Remove only the private fixture root after recording release; retain unresolved resources and redacted evidence rather than concealing a leak. Restore process state between rows."
+}

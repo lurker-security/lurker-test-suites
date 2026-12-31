@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "id": "case-82588bc9fb8eaa14",
+  "revision": 1,
+  "title": "Decode legacy mount requests and preserve defaults",
+  "suite_id": "vault-access-6c1a3aad",
+  "obligation_ids": [
+    "obl_b338f17bb5767fac65d44c455d9592e6"
+  ],
+  "guarantee": "MountCommand decoding defaults omitted open_only to false and omitted file_identity and keyfile to None. Omitted readonly and readonly=false are accepted; readonly=true is rejected. Reserializing an accepted request never emits readonly.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/api.rs:203–225 derives public serde implementations and declares defaults and skip_serializing; api.rs:238–244 rejects legacy readonly=true with a specific explanation. lib.rs:46–49 and 55–57 export MountCommand and VolumeType.",
+  "risk": "A compatibility implementation may treat readonly as an ordinary defaulted boolean, accepting readonly=true and silently changing an old request's meaning. The true row reaches the same decoder after only the readonly condition changes and must fail decode-accepted.",
+  "failure_check": "decode-accepted",
+  "open_questions": [],
+  "actor": "Vault API consumer using an external Rust harness",
+  "operation": "Deserialize and serialize the exported MountCommand type",
+  "boundary": "Public lurker_core::MountCommand serde Deserialize and Serialize implementations; no run, run_buffered, credential validation or storage adapter invocation.",
+  "real_components": [
+    "Exported MountCommand serde implementations",
+    "Exported VolumeType serialization"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "CLI parsing and removed CLI readonly options",
+    "Backend admission, unlock, mounting and credentials",
+    "Other request validation and file identity enforcement"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "readonly"
+    ],
+    "rows": [
+      {
+        "readonly": "omitted"
+      },
+      {
+        "readonly": false
+      },
+      {
+        "readonly": true
+      }
+    ]
+  },
+  "setup": "Use fresh in-memory JSON and result state for every variant, independently of order. Construct the baseline JSON object with source and mountpoint from inputs, tag:null, volume_type:serde_json::to_value(VolumeType::Auto), and passphrase:null. Omit privilege_mode, open_only, file_identity, keyfile and readonly. For a boolean readonly input, insert that literal boolean; for the string omitted leave the field absent. The source and mountpoint are synthetic lexical paths only: create no files and perform no filesystem access. No credential values are supplied. Estimated total intended execution budget: 90 seconds for all rows with an available harness.",
+  "prerequisites": [
+    "An external Rust harness linked to the authorized lurker-core build with serde_json available. Import lurker_core::{MountCommand, VolumeType}; use serde_json::from_value::<MountCommand>(Value) and serde_json::to_value(&MountCommand). No private parser or test hook is required."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "readonly-absent",
+      "inputs": {
+        "mountpoint": "/lurker-disposable/mount",
+        "readonly": "omitted",
+        "source": "/lurker-disposable/compat.vault"
+      },
+      "expected": {
+        "decode-accepted": true,
+        "decoded-defaults": {
+          "file_identity": null,
+          "keyfile": null,
+          "open_only": false,
+          "readonly": false
+        },
+        "legacy-refusal": false,
+        "readonly-omitted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "readonly-false",
+      "inputs": {
+        "mountpoint": "/lurker-disposable/mount",
+        "readonly": false,
+        "source": "/lurker-disposable/compat.vault"
+      },
+      "expected": {
+        "decode-accepted": true,
+        "decoded-defaults": {
+          "file_identity": null,
+          "keyfile": null,
+          "open_only": false,
+          "readonly": false
+        },
+        "legacy-refusal": false,
+        "readonly-omitted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "readonly-true",
+      "inputs": {
+        "mountpoint": "/lurker-disposable/mount",
+        "readonly": true,
+        "source": "/lurker-disposable/compat.vault"
+      },
+      "expected": {
+        "decode-accepted": false,
+        "decoded-defaults": null,
+        "legacy-refusal": true,
+        "readonly-omitted": null
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "decode",
+      "action": "Construct the exact baseline and readonly variation described in setup. Call serde_json::from_value::<MountCommand> once and retain its Result as decode_result. Record the synthetic payload and the returned success or error without calling any storage API.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "mountpoint",
+        "readonly"
+      ],
+      "captures": [
+        "decode_result"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "decode-accepted",
+          "observed": "decode_result.is_ok()",
+          "comparison": "eq",
+          "evidence": "Record the input JSON and whether deserialization returned Ok or Err.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "legacy-refusal",
+          "observed": "Whether decode_result is Err and its displayed error contains the literal Read-only mode has been removed. Mount access follows filesystem/driver capability.",
+          "comparison": "eq",
+          "evidence": "Record the returned error text, or the absence of an error for accepted rows.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-defaults",
+      "action": "For an Ok decode_result inspect the public open_only, file_identity, keyfile and readonly fields and form an object with those four names, representing None as JSON null. For an Err result record null; do not fabricate a decoded value.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "decoded-defaults",
+          "observed": "Decoded four-field object, or null when deserialization was refused",
+          "comparison": "eq",
+          "evidence": "Record each inspected typed field, or the decoder refusal that prevented field inspection.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "serialize",
+      "action": "For an Ok decode_result call serde_json::to_value on its MountCommand; a serialization error fails this step. Inspect the resulting object's contains_key(\"readonly\"). For an Err decode_result do not attempt serialization and record null for the observation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "readonly-omitted",
+          "observed": "Serialized object contains_key(\"readonly\"), or null after refused decoding",
+          "comparison": "eq",
+          "evidence": "Record the complete credential-free serialized JSON for accepted rows; record serialization not attempted after refusal for the true row.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "Pure serialization test: no external cleanup is required. Drop JSON, decoded requests and errors after each variant, including failure exits; release harness resources before another row."
+}
