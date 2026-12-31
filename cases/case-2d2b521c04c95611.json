@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "id": "case-2d2b521c04c95611",
+  "revision": 1,
+  "title": "Inspect key-tool ownership and read-only slot facts",
+  "suite_id": "session-tools-99a15781",
+  "obligation_ids": [
+    "obl_328b76f8b8bf5554edc1f774a1108347"
+  ],
+  "guarantee": "Session details represents exactly the selected entry's supplied key actions as buttons; empty key lists produce none, and slot facts remain selectable read-only information rather than tools.",
+  "basis": "Assigned presentation-only obligation; lurker/crates/lurker-desktop/ui/session-details.slint:110–115 renders entry.keys separately from slots. Lines 14–32 define selectable read-only Fact text, lines 35–48 define action buttons, and lines 89–92 expose source/session facts. Callback mutation effects are outside this assignment.",
+  "risk": "Changing the selected entry retains the previous entry's key buttons. Each variant opens A, then a distinguishable B with the opposite key-list condition, then A again, so a stale list cannot satisfy the selected-entry comparison.",
+  "failure_check": "switched-tools",
+  "open_questions": [
+    "Supply the actual public details route and supported entry-preparation route with independent caller inventories. Their absence blocks execution, not the source-supported presentation expectations."
+  ],
+  "actor": "Assigned native desktop observer",
+  "operation": "Open public session details, inspect key buttons and slot facts, switch entries and reopen",
+  "boundary": "Actual session list and Session details presentation through real application bindings; no private component harness, callback injection or key invocation.",
+  "real_components": [
+    "Native desktop renderer and input",
+    "Public session list and details bindings",
+    "Actual SessionDetails key buttons and Fact text"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Forwarding callback internals and downstream dispatch",
+    "Invoking unknown, nonmutating or mutating key actions",
+    "Permission, confirmation and cryptographic behavior"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "keys",
+      "slots"
+    ],
+    "rows": [
+      {
+        "keys": "empty",
+        "slots": "absent"
+      },
+      {
+        "keys": "empty",
+        "slots": "present"
+      },
+      {
+        "keys": "nonempty",
+        "slots": "absent"
+      },
+      {
+        "keys": "nonempty",
+        "slots": "present"
+      }
+    ]
+  },
+  "setup": "For every row start independently with a clean owned desktop profile and owner-prepared A/B entries. Use distinct synthetic sources such as /private/tmp/lurker-ui-qualification/entry-a and /private/tmp/lurker-ui-qualification/entry-b where the supported preparation route permits them. Record both entries' identities, original key lists and slots before opening details; these are the independent comparison baseline, not captures of the UI under test. Do not create mounts or modify key material for this test. Allow approximately 180 seconds for presentation checks after prerequisites and entry preparation are available.",
+  "prerequisites": [
+    "Qualified native desktop and revision-matched artifact, with the actual public route from the session list to Session details documented for the observer. This route is not supplied in the excerpts.",
+    "Owner-prepared disposable entries A and B exposed through supported product interfaces, with independently documented entry identity/source, supplied key labels and slot labels/values. Preparation and caller definitions are missing; obtain them before execution. Do not manufacture internal state or invent key-operation labels.",
+    "For A, prepare the row's empty/nonempty keys and absent/present slots. B must have the opposite key condition and a distinct synthetic source. Every nonempty key list must have independently inventoried original labels; present slots must contain non-secret synthetic selectable text. No real keys or credentials.",
+    "The observer must distinguish key-tool buttons from unrelated metadata actions using the independently supplied inventories. No key action will be invoked."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty-no-slots",
+      "inputs": {
+        "keys": "empty",
+        "slots": "absent"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-with-slots",
+      "inputs": {
+        "keys": "empty",
+        "slots": "present"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "keys-no-slots",
+      "inputs": {
+        "keys": "nonempty",
+        "slots": "absent"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "keys-with-slots",
+      "inputs": {
+        "keys": "nonempty",
+        "slots": "present"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-a",
+      "action": "Using the prerequisite public session-list route, select entry A and open its Session details. Verify its Source against the independently recorded A identity, scroll through all key tools, and compare buttons with A's original supplied key list. Do not activate buttons.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "keys",
+        "slots"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "entry-tools",
+          "observed": "Selected source and complete key-tool button labels",
+          "comparison": "judgment",
+          "expected": "The Source identifies A. Every supplied A key label appears unchanged as a button and no other key-tool buttons appear; an empty supplied list produces zero key-tool buttons. Compare label multiplicity as well as text against the setup inventory.",
+          "evidence": "Setup inventory and screenshots covering selected source and the entire key-tool area; observer and time. Do not count metadata actions as key tools.",
+          "required": true,
+          "manual_by": "native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-slots",
+      "action": "Inspect A's slot area. If slots are present, select their synthetic text using ordinary text selection and attempt harmless typing into the selected fact, then inspect it again. Do not activate key buttons. If absent, inspect the complete area for absence of slot facts.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "slots"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "slot-facts",
+          "observed": "Slot labels/values, text selection, edit response and control roles",
+          "comparison": "judgment",
+          "expected": "Present slot facts match A's independent inventory, permit text selection, remain unchanged after typing and are read-only text rather than actionable key tools. Absent slots produce no slot facts. Ordinary text selection must not open a key-action screen or change entry state.",
+          "evidence": "Independent slot inventory, before/after screenshots, selection evidence, typed synthetic text and native control-role/read-only inspection where available; do not infer nonactionability merely from lack of a button border.",
+          "required": true,
+          "manual_by": "native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "switch-b",
+      "action": "Dismiss details using Close session details, select B through the public session list, and open B's Session details. Inspect Source, the complete key-tool list and slot area before any invocation. B's opposite key condition makes stale A buttons observable.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "switched-tools",
+          "observed": "B source, key-tool buttons and slot facts after switching",
+          "comparison": "judgment",
+          "expected": "The selected source is B and the key buttons and slot facts exactly match B's independently recorded inventories, not A's. An empty B key list has no key-tool buttons; a nonempty list has every original label with its original multiplicity. No stale A-only button or slot fact remains.",
+          "evidence": "Setup inventories for both entries, A observation and full B source/tool/slot screenshots in action order.",
+          "required": true,
+          "manual_by": "native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-a",
+      "action": "Dismiss B details, reopen A through the session list and inspect its identity, complete key-tool list and slot facts again without invoking any action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reopened-tools",
+          "observed": "A identity, key tools and slot facts after reopening",
+          "comparison": "judgment",
+          "expected": "The reopened source identifies the same A recorded at setup, and its buttons and slots exactly match A's original independent inventory. No B-only information remains and the presentation-only interactions have changed neither entry's offered tools nor slot values.",
+          "evidence": "Setup inventories and initial A, B and reopened A screenshots, including identity and all relevant controls. Use the explicit inventory-equality rule rather than treating the reopened UI as its own expectation.",
+          "required": true,
+          "manual_by": "native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Dismiss details with Close session details, close the owned desktop and record process release before removing the disposable profile. Have the entry owner release only the prepared disposable entries using their supported nonmutating preparation/release route. On failure preserve observations first and do not invoke a key operation as recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve all identity/tool/slot evidence on every exit. Dismiss details and release only the owned desktop/profile and prepared entries; observe owned process termination before deleting state. No key modification or unrelated session closure is permitted."
+}

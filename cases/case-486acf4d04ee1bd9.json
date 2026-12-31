@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "id": "case-486acf4d04ee1bd9",
+  "revision": 1,
+  "title": "Session tools at the grid-width threshold",
+  "suite_id": "session-tools-99a15781",
+  "obligation_ids": [
+    "obl_6548f62f5d41e1098c551c7f04efd389"
+  ],
+  "guarantee": "The actual session key-action grid uses two columns below 520 × zoom pixels and four columns at equality and above, retaining every supplied action label.",
+  "basis": "Current source behavior: lurker/crates/lurker-desktop/ui/session-details.slint:35-47 defines Actions, including the inclusive threshold at line 40; lines 110-115 place entry.keys in that grid and display slots separately. Assignment obl_6548f62f5d41e1098c551c7f04efd389 limits this case to resizing without invocation.",
+  "risk": "An implementation using a strict greater-than comparison would retain two columns at exactly 520 × zoom pixels. With at least eight supplied actions, the equality variant visibly distinguishes that implementation from the required four-column layout.",
+  "failure_check": "grid-columns",
+  "open_questions": [
+    "What public navigation and supported synthetic-session preparation expose at least eight known key actions?",
+    "Which native desktop/windowing environments and zoom settings are supported, and what non-invasive measurement establishes exact action-grid width?"
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Resize the key-action grid on the real Session details screen without activating an action.",
+  "boundary": "Real lurker-desktop Session details rendering, native resize behavior and independently measured Actions width; neither outer-window width nor a private component harness is the boundary.",
+  "real_components": [
+    "Native desktop renderer and window resize handling",
+    "SessionDetails and its entry.keys Actions grid"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No key action is invoked; dispatch, eligibility and cryptographic effects are outside this case.",
+    "No caption-clipping requirement or button-width-cap assertion is introduced.",
+    "Slot facts are not counted as action buttons."
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 520,
+    "unit": "action-grid width in pixels divided by the independently established zoom factor"
+  },
+  "setup": "Use only an isolated owned application instance and disposable synthetic session data, with no real devices, mounts, credentials or network. Obtain the documented public route and fixture manifest before execution. Fix a supported zoom factor z and record it independently. Select a fixture with at least eight distinct, known action labels so both column counts produce multiple rows. Record the panel measurement method and its resolution. Reset to the same session and zoom before every variant; variants are independent. Budget approximately 180 seconds for the three boundary observations after prerequisite provisioning.",
+  "prerequisites": [
+    "A qualified native desktop and a product artifact from the authorized revision. Native display is unavailable in the supplied sandbox; this is a manual description, not an executable sandbox test.",
+    "A documented public route to the actual Session details screen and a supported way to expose an owned disposable session with at least eight known synthetic key-action labels. Neither route nor preparation mechanism is supplied. Do not replace them with property injection or a private callback hook.",
+    "An independent fixture manifest listing every offered key-action label, plus a non-invasive way to measure the actual action-grid bounds and product zoom. Do not infer the bounds from outer-window dimensions.",
+    "The supported resize range and measurement precision must permit width 520 × zoom and the adjacent normalized widths. If not, record the affected variants as unavailable rather than treating unavailable setup as a product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "grid-below",
+      "inputs": {
+        "normalized_width": 519
+      },
+      "expected": {
+        "grid-columns": 2
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "grid-at",
+      "inputs": {
+        "normalized_width": 520
+      },
+      "expected": {
+        "grid-columns": 4
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "grid-above",
+      "inputs": {
+        "normalized_width": 521
+      },
+      "expected": {
+        "grid-columns": 4
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-session-tools",
+      "action": "Through the prerequisite documented public route, open the owned synthetic session's Session details screen. Locate the key-action grid under KEYS or KEY SLOTS. Record the fixture manifest, session identity, zoom and starting screen; do not activate any action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "resize-grid",
+      "action": "Resize through the native public window or panel interaction until the independently measured action-grid width equals normalized_width × z pixels. Use the adjacent representable widths around 520 × z; the listed 519 and 521 rows require one normalized pixel of measurement resolution. Record actual grid bounds and zoom, not outer-window width. Wait until resizing ends and the rendered layout is stationary before inspection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "normalized_width"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "grid-columns",
+          "observed": "Number of action-button columns in the settled key-action grid",
+          "comparison": "eq",
+          "evidence": "Observer identity and time; screenshot showing the complete grid; independent width and zoom measurements establishing the requested side of the threshold.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "grid-labels",
+          "observed": "Rendered key-action labels compared with the independent fixture manifest",
+          "comparison": "judgment",
+          "expected": "Every supplied key-action label is represented by a button; count slots separately and do not require any unevidenced clipping behavior.",
+          "evidence": "Fixture manifest and screenshots of the entire grid, scrolling the details viewport if necessary without invoking actions.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-owned-view",
+      "action": "After recording the layout evidence, dismiss Session details using Close session details. Close only the owned application instance. Record completion or any inability to dismiss it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve observations before dismissal, close only the owned view/application and remove only its disposable fixture state through the documented safe fixture teardown. Do not invoke key operations or touch system storage to clean up. Report incomplete cleanup explicitly."
+}
