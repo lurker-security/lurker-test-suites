@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "id": "case-23912c6099ec6f08",
+  "revision": 1,
+  "title": "Keep pointer cancellation within the nested modal layer",
+  "suite_id": "cancel-session-0af5721b",
+  "obligation_ids": [
+    "obl_b0a33a2973010226480912994d752fdc"
+  ],
+  "guarantee": "With a nested message or device picker above an eligible session draft, a pointer click at the underlying Cancel location does not cancel or submit that draft. Dismissing the nested layer leaves the draft and existing sessions unchanged.",
+  "basis": "Assigned obligation obl_b0a33a2973010226480912994d752fdc requires wrong-layer refusal. lurker/crates/lurker-desktop/ui/app-window.slint:509-512 enables local Cancel based only on busy; :581-590 provides the nested modal focus scope and pointer-catching overlay; :584-585 dismisses the nested layer on Escape. :72 declares cancel-dialog. Callback implementations are not supplied.",
+  "risk": "A missing or incorrectly layered pointer-catching overlay could let a click reach the still-enabled underlying Cancel handler. After the nested layer is dismissed, the changed draft would be gone; draft-preserved would fail.",
+  "failure_check": "draft-preserved",
+  "open_questions": [
+    "Which supported desktop and observer will supply the documented public nested-modal triggers and disposable session recipe?",
+    "Is a nonempty synthetic-only device picker publicly reachable without accessing real devices?",
+    "Temporary-resource ownership, release guarantees and exact focus restoration are unspecified; record observations without asserting those contracts."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Attempt the underlying session Cancel through a nested modal",
+  "boundary": "Real pointer delivery through the native desktop to the nested modal overlay above the public session dialog. Only visible draft and session outcomes are asserted.",
+  "real_components": [
+    "Lurker desktop application",
+    "Native pointer delivery",
+    "Real nested modal and session form",
+    "Public session view"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Selecting or operating on a real device",
+    "Approving an operation or submitting the session draft",
+    "Private callback calls, model injection and assertions about unobserved temporary-secret release"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "nested_layer"
+    ],
+    "rows": [
+      {
+        "nested_layer": "message"
+      },
+      {
+        "nested_layer": "device-picker"
+      }
+    ]
+  },
+  "setup": "Reserve approximately 240 seconds after prerequisite setup. Use only owned synthetic session fixtures A and B and their disposable file/directory backing state under one temporary root. Record all initial visible session rows, identities, values and selection, plus fresh readings of any owned backing state exposed by the documented fixture recipe. Open the eligible, nonbusy session dialog through its public control, change its named non-secret field to overlay-draft-marker, and record the entire draft and underlying Cancel location. No nested confirmation may have an automatic destructive countdown. Recreate this baseline independently for each variant.",
+  "prerequisites": [
+    "A qualified supported native-desktop build, assigned observer and isolated disposable profile are required; none is available in the supplied sandbox.",
+    "The owner must supply a documented public recipe to provision disposable synthetic session rows, open a session draft, edit a named non-secret field, and open each nested modal without submitting the draft or changing that field.",
+    "The device-picker row requires a safe public route to a nonempty picker containing only authorized synthetic inventory. No such route is established by the excerpt. Do not attach real devices, inject device-names or invent a fixture hook; leave the row unverified if this prerequisite is unavailable.",
+    "The chosen window layout must put the recorded underlying Cancel location beneath an inert part of the nested overlay, not beneath a device-choice or approval control. Record the layout; if a safe location cannot be obtained through ordinary window sizing, do not perform the click."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "message-overlay",
+      "inputs": {
+        "draft_marker": "overlay-draft-marker",
+        "nested_layer": "message"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "device-overlay",
+      "inputs": {
+        "draft_marker": "overlay-draft-marker",
+        "nested_layer": "device-picker"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Using the prerequisite public recipe, record the initial session view and owned backing-state reads, then open and edit the disposable session draft to draft_marker. Photograph its fields, row identity and Cancel position. Record busy as false. These are manual baseline evidence, not programmatic captures.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "draft_marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "open-nested",
+      "action": "Use the prerequisite public trigger to open this nested layer without committing or cancelling the draft. Record its title, controls and the pointer location corresponding to the underlying Cancel. Confirm that location is now inert overlay rather than an actionable nested control. Record the draft's pre-overlay values and any documented changes caused by opening the modal; the trigger must not change the draft for this case.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "nested_layer"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "attempt-underlying-cancel",
+      "action": "Make exactly one ordinary pointer click at the recorded underlying Cancel location. Record video spanning the click and the next settled rendered state; do not choose a device, approve work or click again.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "underlying-stays-open",
+          "observed": "Session draft layer after the covered Cancel-location click",
+          "comparison": "judgment",
+          "expected": "The underlying session dialog remains open; only the applicable nested modal may dismiss. No underlying submission/result transition occurs.",
+          "evidence": "Before/after frames and pointer position. If the overlay hides the underlying dialog, resolve its continued presence at the following explicit nested dismissal rather than guessing from an unchanged overlay.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dismiss-nested-and-inspect",
+      "action": "If the nested layer remains, dismiss only it using Escape, whose nested handler is shown in the supplied source. If the pointer already dismissed that layer, do not press Escape again. Inspect the revealed session draft before any other action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "draft-preserved",
+          "observed": "Revealed session dialog identity and editable draft values",
+          "comparison": "judgment",
+          "expected": "The same session draft remains open, and every recorded draft value, including overlay-draft-marker, equals its pre-overlay value. The pointer attempt neither cancelled nor submitted it.",
+          "evidence": "Paired baseline and revealed-draft screenshots, including row identity and changed field, plus the continuous interaction recording.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-before-recovery",
+      "action": "Before deliberately cancelling the underlying draft, record visible session rows and any independently observable owned pending work or temporary resources. Identify ownership and distinguish observation from a release guarantee. Do not delete state to conceal a possible leak.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "recover-and-read-sessions",
+      "action": "Record the attempt's evidence first. Then deliberately cancel the still-open underlying draft using its eligible Cancel button. Reopen the session view through the documented public navigation for a fresh rendered read and independently reread the fixture's owned backing state. Distinguish this intentional recovery cancellation from the earlier blocked pointer attempt.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sessions-preserved",
+          "observed": "Fresh session inventory, values and owned backing-state readings",
+          "comparison": "judgment",
+          "expected": "Session membership, identities and persisted values equal the recorded baseline, and owned backing-state readings show no submitted draft effect. No additional session or mutation results from the attempted pointer cancellation.",
+          "evidence": "Baseline and fresh session-view evidence, baseline and fresh backing-state readings where the fixture exposes them, and a log separating the attempted click from recovery.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On every exit, preserve evidence and note any still-open layer or owned work. Dismiss nested layers without approval, cancel the disposable draft when eligible, and release only owned fixture sessions through their documented safe public lifecycle. Inspect release before removing the temporary root and disposable profile. Record cleanup completion; leave uncertain resources intact for the fixture owner rather than affecting unrelated sessions.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Never select devices or approve work. Observe pending owned state before recovery and deletion. Use the fixture's documented public release route, retain evidence and remove only owned disposable files/profile on success or failure."
+}

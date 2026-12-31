@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "id": "case-1ea56550f6aab21d",
+  "revision": 1,
+  "title": "Cancel pending session edits by button or Escape",
+  "suite_id": "cancel-session-0af5721b",
+  "obligation_ids": [
+    "obl_640bdfa62b55e67ac7608a991a866cd0"
+  ],
+  "guarantee": "Eligible Cancel and Escape close a pending session dialog without submitting its changed draft or changing existing sessions, verified through the public session view and fresh owned-state observations.",
+  "basis": "Assigned obligation obl_640bdfa62b55e67ac7608a991a866cd0 supplies the visible cancellation and nonmutation expectation. lurker/crates/lurker-desktop/ui/app-window.slint:292-295 forwards Escape only with session-dialog true, busy false, no message and no device picker; :509-512 provides eligible Cancel; :72 declares cancel-dialog. :202 gives form focus when a session dialog opens. Controller cleanup and focus-restoration contracts are not supplied.",
+  "risk": "A cancellation handler could submit the edited draft instead of abandoning it. The changed marker could then appear in a fresh session read or affect its owned target. draft-not-submitted compares against the pre-edit persisted baseline, not against the edited form, and would fail.",
+  "failure_check": "draft-not-submitted",
+  "open_questions": [
+    "Which confirmed desktop, observer, public session-dialog recipe and distinguishable draft field will be used?",
+    "What ownership and release contract applies to draft-owned resources and host-owned pending work? The source does not establish it.",
+    "Exact focus and selection restoration are unspecified; collect their observed outcomes without imposing a new requirement."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Cancel a publicly opened session-action draft and inspect the next consumer's fresh state",
+  "boundary": "Native Cancel button or Escape delivery to the real session dialog, followed by a fresh public session view and independent reads of owned disposable backing state. No private callback or internal-state assertion.",
+  "real_components": [
+    "Lurker desktop application",
+    "Native keyboard and pointer handling",
+    "Public session dialog and session view",
+    "Owned synthetic session backing files or directories"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Busy cancellation and nested-modal interception, which are outside this case",
+    "Real devices, shared sessions and privileged effects",
+    "Assuming dialog disappearance proves resource release",
+    "Asserting an unspecified exact focus or selection-restoration policy"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reserve approximately 360 seconds after the shared native fixture is ready. For each variant independently provision owned synthetic sessions A and B using the documented safe recipe, with backing state under one temporary root and no other sessions in the disposable profile. Record session identities, all displayed row values, initial selection, relevant backing-file contents and inventory before opening the dialog. Use a draft field whose change to cancel-draft-marker would have a distinguishable persisted effect if submitted. Establish no busy work, nested message, picker or confirmation. Record rather than assume any pending-resource ownership. Reset to this baseline between variants.",
+  "prerequisites": [
+    "A confirmed supported native-desktop build, assigned observer and isolated disposable profile. Native display is unavailable in the supplied sandbox.",
+    "The fixture owner must provide documented public controls and a safe recipe for creating synthetic sessions A and B, opening the intended session action dialog, and editing a named non-secret draft field without committing it. The supplied source does not name this public navigation or field.",
+    "The recipe must identify the independent public/file-manager observation of any persisted effect that submission of this particular changed draft would cause, including a fresh reread path. If submission has no distinguishable public effect, draft-not-submitted cannot be verified with this fixture; request a suitable public fixture rather than instrumenting callbacks.",
+    "Identify any host-owned pending work and temporary resources, their ownership and documented safe recovery before starting. No real credentials or devices may be used. A missing safe provisioning or recovery recipe leaves the variant unverified, not refused."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "cancel-button",
+      "inputs": {
+        "cancel_route": "Cancel button",
+        "draft_marker": "cancel-draft-marker"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "escape-key",
+      "inputs": {
+        "cancel_route": "Escape key",
+        "draft_marker": "cancel-draft-marker"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-initial-state",
+      "action": "Open the public session view through the prerequisite navigation recipe. Record A and B's identities, values, selection and all relevant owned persisted state through fresh reads. Record the exact fixture paths and applicable pending-work observations. Keep this as manual baseline evidence; do not replace it with the later edited draft.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "open-and-edit-draft",
+      "action": "Use the named public session action control from the recipe to open the intended disposable session dialog. Change only the designated non-secret draft field to draft_marker. Record the original value, edited value, session identity, current selection and dialog controls. Establish cancellation eligibility: not busy, no message, no device picker. For the keyboard route, leave focus in the ordinary editable form field, with no native chooser or menu open.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "draft_marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cancel-draft",
+      "action": "Perform exactly the selected route: click the session dialog's Cancel button, or press Escape once with keyboard focus in the form. Do not press the primary button or approve anything. Record the action through the next settled rendered state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "cancel_route"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "dialog-cancelled",
+          "observed": "Session dialog visibility following eligible cancellation",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Timestamped before/action/after recording identifying the dialog and cancellation route. Inspect after the next settled rendered state; if no settled result is observed, leave completion unverified rather than treating input delivery as completed cancellation.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release-before-cleanup",
+      "action": "Before reopening or cleaning up, record focus, selection, visible rows, host-owned pending work and independently observable draft-owned resources. Separate a still-running operation from a closed dialog. Record ownership and any documented release signal, but do not assert an unspecified resource lifetime or exact focus destination.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "fresh-session-read",
+      "action": "Navigate away from and reopen the public session view using the documented controls to obtain a fresh rendered read. Inspect A and B and any additional rows. Independently reopen/read the owned backing files or directories identified at baseline; do not rely solely on a success message or cached form. Record the selected row without asserting an unspecified restoration policy.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "existing-sessions-unchanged",
+          "observed": "Fresh existing-session membership, identities and persisted values",
+          "comparison": "judgment",
+          "expected": "Every existing session's identity and persisted values equal the pre-edit baseline. Cancellation did not mutate either the intended session or the other session.",
+          "evidence": "Paired pre-edit and fresh session-view records and independent owned backing-state readings; the observer explicitly compares A and B, not only the currently selected row.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "draft-not-submitted",
+          "observed": "Fresh session inventory and independently visible persisted effect of the changed draft",
+          "comparison": "judgment",
+          "expected": "No additional session or persisted draft effect exists, and persisted state equals the pre-edit baseline rather than the edited cancel-draft-marker state. Apply the fixture recipe's documented submission-effect discriminator.",
+          "evidence": "Pre-edit baseline, edited draft screenshot and fresh post-cancellation readings of the recipe's submission-effect discriminator. Absence of a result popup alone is insufficient evidence.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On success or failure retain all evidence and record any remaining owned work before altering it. Dismiss unapproved nested prompts if unexpectedly present, cancel any remaining disposable draft when eligible, and release owned fixture sessions using the documented safe public lifecycle. Verify its documented release observations before deleting backing files. Remove only the temporary root and disposable profile. If safe release is unavailable, stop cleanup and report the owned resources requiring recovery; do not force-close unrelated sessions.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Reset fixtures independently between routes. Observe pending work and release before deletion could conceal a leak. Use only documented safe public recovery for owned sessions and record cleanup completion or outstanding owned resources on every exit."
+}
