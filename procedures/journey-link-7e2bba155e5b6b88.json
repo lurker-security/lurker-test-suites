@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "journey-link-7e2bba155e5b6b88",
+  "revision": 1,
+  "title": "Preserve a competing key-file publication through a retry",
+  "interface": "Public /product/lurker generateKeyFile CLI and independent filesystem reads",
+  "outcome": "Competing requests produce one successful publication and one refusal, leaving a complete 32-byte file without staging remnants. A subsequent retry refuses and preserves the published bytes.",
+  "replacements": [],
+  "setup": "Use a fresh private Linux scratch root with an empty output directory and separate HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME and TMPDIR directories. Set LC_ALL=C, exclude inherited credential-related settings, and use empty stdin. Confirm key.bin is absent with lstat. Both publishers and the subsequent retry use /product/lurker from the authorized revision, the same output cwd and isolated environment. Retain credential bytes only in runtime memory. Allow approximately 75 seconds.",
+  "cleanup": "Preserve completion, directory and comparison evidence before cleanup. Terminate and reap only surviving owned children, close readers, discard the runtime byte baseline and remove only the shared scratch root, including isolated user and temporary state. Perform cleanup after failure as well as success.",
+  "steps": [
+    {
+      "case_id": "case-9c58832a711dfb8b",
+      "revision": 1,
+      "variant_id": "ordinary-concurrency",
+      "step_id": "launch-publishers",
+      "before": "The isolated output directory is empty and key.bin is absent.",
+      "after": "Both owned generation processes have been launched against key.bin without awaiting either first.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-9c58832a711dfb8b",
+      "revision": 1,
+      "variant_id": "ordinary-concurrency",
+      "step_id": "collect-completions",
+      "before": "Both owned generation processes have been launched against key.bin without awaiting either first.",
+      "after": "Both processes have completed; their recorded results show one success and one publication refusal.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-9c58832a711dfb8b",
+      "revision": 1,
+      "variant_id": "ordinary-concurrency",
+      "step_id": "inspect-publication",
+      "before": "Both processes have completed; their recorded results show one success and one publication refusal.",
+      "after": "A fresh reader has verified a regular 32-byte key.bin, and the output inventory contains no .lurker-key- staging entries.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-bc45a83fb35ad4b2",
+      "revision": 1,
+      "variant_id": "new-name-and-replay",
+      "step_id": "read-first-publication",
+      "before": "A fresh reader has verified a regular 32-byte key.bin, and the output inventory contains no .lurker-key- staging entries.",
+      "after": "The completed winning publication has been freshly read into the runtime-only key_bytes baseline and its regular type and 32-byte length verified.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-bc45a83fb35ad4b2",
+      "revision": 1,
+      "variant_id": "new-name-and-replay",
+      "step_id": "repeat-generation",
+      "before": "The completed winning publication has been freshly read into the runtime-only key_bytes baseline and its regular type and 32-byte length verified.",
+      "after": "The identical generation request has completed unsuccessfully with the occupied-destination diagnostic; the runtime byte baseline remains available.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-bc45a83fb35ad4b2",
+      "revision": 1,
+      "variant_id": "new-name-and-replay",
+      "step_id": "reread-saved-file",
+      "before": "The identical generation request has completed unsuccessfully with the occupied-destination diagnostic; the runtime byte baseline remains available.",
+      "after": "A fresh post-refusal read has been compared byte-for-byte with key_bytes, confirming preservation before cleanup.",
+      "bindings": {}
+    }
+  ]
+}
