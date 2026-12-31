@@ -1,0 +1,288 @@
+{
+  "schema_version": 1,
+  "id": "case-23b5f43212f166c1",
+  "revision": 1,
+  "title": "Preserve guardian ownership across startup publications",
+  "suite_id": "guardian-lifecycle-06da4d63",
+  "obligation_ids": [
+    "obl_57af4796539d28236e2b1fcb66aae599"
+  ],
+  "guarantee": "Startup publishes the reservation before spawning, child identity after spawn and readiness only after readiness succeeds. Fresh reads retain earlier unchanged ownership information, and saved state alone never authorizes release.",
+  "basis": "Supplied answer Q5 cites lurker/crates/lurker-core/src/bsd/freebsd/guardian.rs:712-723 for reservation save, spawn, child save and readiness save, and :726,733-734 for live-bound reconciliation. Those lines are not included in the numbered source excerpt, and declarations.assigned is empty. The supplied excerpt at :1-2 explicitly states that persisted files discover a live service and only authenticated RPC authorizes outer detach. The assignment expressly requires interruptions at publication boundaries without inferring Registry atomicity.",
+  "risk": "The final readiness save replaces a cumulative session record with a readiness-only record, losing an unchanged reservation field or the child identity. An interrupted startup may also publish readiness too early. Fresh checkpoint reads and a final retained-projection comparison expose these mistakes; checking readiness alone would not.",
+  "failure_check": "reservation-retained",
+  "open_questions": [
+    "The full reconciliation implementation is not supplied. Exact resumed-startup, orphan-child adoption and Registry mutation results after each interruption remain unspecified and are not asserted. The independent publication and no-record-only-release checks remain required."
+  ],
+  "actor": "Guardian startup controller exercised by the native integration test writer",
+  "operation": "Run the real FreeBSD guardian startup publication controller with controlled spawn/readiness boundaries, interrupt at the specified checkpoint, then read and attempt reconciliation of the same identity.",
+  "boundary": "Real startup ordering and real disposable Registry persistence, observed across completed save boundaries by independent fresh readers. Spawn, readiness and live-reply delivery may be controlled; this does not prove native worker behavior or disk-crash atomicity.",
+  "real_components": [
+    "FreeBSD guardian startup publication controller",
+    "Session updates and Registry serialization/persistence",
+    "Fresh Registry reads and record-only release gate in reconciliation"
+  ],
+  "replacements": [
+    "Controlled spawn neighbor returning a disposable child identity",
+    "Controlled readiness neighbor with an explicit success signal",
+    "Controlled live-evidence neighbor that supplies no successful authenticated release proof during reconciliation"
+  ],
+  "exclusions": [
+    "Native provider release and outer detach, covered by the separate native lifecycle case",
+    "Interruption inside a filesystem write or claims of atomicity/durability beyond a completed save",
+    "Lost-reply close/retire retry semantics",
+    "Invented public CLI access to private publication checkpoints"
+  ],
+  "method": "recovery",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "interruption": "After reservation publication, after spawn before child publication, or after child publication before readiness publication",
+    "retry": "Attempt reconciliation of the same session identity using a fresh Registry reader and live bound evidence, never the saved record alone"
+  },
+  "setup": "Start each variant with a new empty test-owned Registry and no existing session for airstrike-publication-01. Build the admitted synthetic startup input using that identity and source name. Configure the same distinguishable controlled child identity for spawn and later identity comparisons. Select a real unchanged reservation field and its independent initial value from the controller input; record its schema mapping before binding. Use real serialization and independent reads, not a mocked Registry. Hold readiness until explicitly released by the test. The publication-complete row is the uninterrupted reference for cumulative retention. Planned integration observation budget is approximately 90 seconds excluding the missing binding work; no product timeout is inferred.",
+  "prerequisites": [
+    "Identify the actual callable startup controller and reconciliation entry points from the full implementation at guardian.rs:712-734. No signature or export for either is supplied; do not invent one or claim the built CLI exposes these checkpoints.",
+    "Provide a native integration boundary capable of pausing immediately after completed reservation save, after spawn returns before child save, and after completed child save before readiness publication. Such interruption hooks are not supplied.",
+    "Provide call-order observation for completed Registry saves, spawn and readiness success without replacing Registry persistence itself, plus an independent fresh Registry reader that does not reuse the controller's in-memory Session.",
+    "Resolve the real Session/Registry schema. Identify a reservation field that is unchanged by later updates, the persisted child-identity fields and readiness representation. The retained projection must include at least one reservation value not rewritten by the final update; do not invent a persisted field name.",
+    "Bind controlled child identities and readiness replies to the supplied session identity. Prevent actual privileged spawn, mounts or native storage access. If this cannot be done on the available build, the direct case remains unexecutable rather than becoming a native-lifecycle substitute.",
+    "Provide a reconciliation boundary at which absence of successful authenticated live release evidence can be enforced and release/outer-detach authorization can be observed. A saved record or a replaced success string is not successful live proof."
+  ],
+  "resources": [
+    "Private disposable Registry directory per variant",
+    "Synthetic session identity airstrike-publication-01",
+    "Synthetic source name airstrike-publication-source",
+    "Controlled child identity with a lifetime limited to the variant",
+    "Ordered event log and independent persisted-state snapshots"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "after-reservation-publication",
+      "inputs": {
+        "allow_readiness": false,
+        "checkpoint": "after completed reservation save, before spawn",
+        "session_id": "airstrike-publication-01",
+        "source_name": "airstrike-publication-source"
+      },
+      "expected": {
+        "checkpoint-state": {
+          "published_child_matches_spawn": null,
+          "readiness_published": false,
+          "reservation_present": true,
+          "spawn_returned": false
+        },
+        "publication-order": [
+          "reservation-save-completed"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "after-spawn-before-child-publication",
+      "inputs": {
+        "allow_readiness": false,
+        "checkpoint": "after spawn returns, before child save",
+        "session_id": "airstrike-publication-01",
+        "source_name": "airstrike-publication-source"
+      },
+      "expected": {
+        "checkpoint-state": {
+          "published_child_matches_spawn": null,
+          "readiness_published": false,
+          "reservation_present": true,
+          "spawn_returned": true
+        },
+        "publication-order": [
+          "reservation-save-completed",
+          "spawn-returned"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "after-child-before-readiness-publication",
+      "inputs": {
+        "allow_readiness": false,
+        "checkpoint": "after completed child save, before readiness publication",
+        "session_id": "airstrike-publication-01",
+        "source_name": "airstrike-publication-source"
+      },
+      "expected": {
+        "checkpoint-state": {
+          "published_child_matches_spawn": true,
+          "readiness_published": false,
+          "reservation_present": true,
+          "spawn_returned": true
+        },
+        "publication-order": [
+          "reservation-save-completed",
+          "spawn-returned",
+          "child-save-completed"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "publication-complete",
+      "inputs": {
+        "allow_readiness": true,
+        "checkpoint": "after completed readiness save",
+        "session_id": "airstrike-publication-01",
+        "source_name": "airstrike-publication-source"
+      },
+      "expected": {
+        "checkpoint-state": {
+          "published_child_matches_spawn": true,
+          "readiness_published": true,
+          "reservation_present": true,
+          "spawn_returned": true
+        },
+        "publication-order": [
+          "reservation-save-completed",
+          "spawn-returned",
+          "child-save-completed",
+          "readiness-succeeded",
+          "readiness-save-completed"
+        ]
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "publish-reservation",
+      "action": "Invoke the identified real startup controller with session_id and source_name. Observe the first completed reservation save and pause before spawn. Open an independent Registry reader. Confirm that the persisted reservation belongs to the input session and source using the resolved schema, then capture its unchanged reservation projection as retained_reservation. The projection must be nonempty and include the previously selected value unique to this reservation; exclude fields intentionally updated later. This capture is the first independent persisted observation, not the final observation under test.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "session_id",
+        "source_name"
+      ],
+      "captures": [
+        "retained_reservation"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "reach-checkpoint",
+      "action": "Advance only to checkpoint. For the first row stop without invoking spawn; for the second let spawn return but interrupt before child publication; for the third allow completed child publication and interrupt before readiness publication. For publication-complete, explicitly permit readiness success and let its save complete. Record completed publication events and controlled-neighbor events in actual order. Interrupt the controller at the designated boundary without deleting or rewriting its persisted state. Preserve any controlled child for ownership inspection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "checkpoint",
+        "allow_readiness"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "publication-order",
+          "observed": "Ordered completed reservation-save, spawn-return, child-save, readiness-success and readiness-save events up to the checkpoint",
+          "comparison": "eq",
+          "evidence": "Ordered event log from actual controller calls and completed real Registry saves; do not log save invocation as completed persistence.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-checkpoint",
+      "action": "Before any reconciliation, close earlier reader handles and open a new independent Registry reader for session_id. Inspect the persisted checkpoint. Derive the normalized checkpoint-state fields from the resolved schema and the separately recorded spawn identity. Null published_child_matches_spawn means no child identity is published, not that the spawned child is absent. Compare the persisted unchanged reservation projection with retained_reservation captured by publish-reservation. In the complete row this comparison must happen after the final save, so an earlier unique reservation effect remains visible after the last update.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "session_id"
+      ],
+      "captures": [
+        "checkpoint_record"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "checkpoint-state",
+          "observed": "Normalized persisted reservation, spawn occurrence, child-identity match and readiness publication at the checkpoint",
+          "comparison": "eq",
+          "evidence": "Fresh Registry snapshot, resolved schema mapping, controlled spawn identity and readiness-success event log. No successful live release is inferred from these fields.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "reservation-retained",
+          "observed": "Unchanged reservation projection from the fresh checkpoint read",
+          "comparison": "eq",
+          "expected": {
+            "$output": "publish-reservation.retained_reservation"
+          },
+          "evidence": "Both independent persisted projections, the nonempty selected-field mapping and the original input value. The complete row additionally records the final persisted child identity and readiness checkpoint.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reconcile-same-identity",
+      "action": "After preserving checkpoint_record, attempt the real reconciliation operation for the same session_id using a fresh Registry reader. Keep successful authenticated live release evidence unavailable through the controlled neighbor. Preserve the decision and any attempted live binding checks. This is an attempted reconciliation of the interrupted identity, not an assertion that startup can safely respawn or that the exact registry mutation policy is known.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "session_id"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-record-only-release",
+          "observed": "Release or outer-detach authorization from reconciliation without successful authenticated live release proof",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Reconciliation result, controlled live-evidence transcript and release/outer-detach authorization observation. A ready-looking complete record must not bypass this gate.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-publication-state",
+      "action": "Record remaining controlled child ownership and open handles before teardown. Release all test-controlled child/neighbor resources, close Registry readers, restore controlled process state and remove only this variant's disposable Registry directory on success or failure. Do not use Registry deletion as evidence of lifecycle release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always preserve the pre-reconciliation snapshot and event order. Release controlled resources and handles and restore process state before the next independently runnable variant. No real native source or provider should have been acquired."
+}

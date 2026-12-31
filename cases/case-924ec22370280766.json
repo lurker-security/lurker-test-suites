@@ -1,0 +1,345 @@
+{
+  "schema_version": 1,
+  "id": "case-924ec22370280766",
+  "revision": 1,
+  "title": "Close and retire a live native guardian session",
+  "suite_id": "guardian-lifecycle-06da4d63",
+  "obligation_ids": [
+    "obl_a2c7a32ff4eabf07e5a1d31eb73beca3",
+    "obl_a8574934476139f8b69404db28eb5647",
+    "obl_ce43ad779554cbf1ccd38e12f01520fd"
+  ],
+  "guarantee": "Closure is accepted as release only with fresh identity-bound evidence and completed native worker/source checks. Required outer cleanup follows release, retirement follows that cleanup, and retirement respects replayable versus terminal lifetime semantics.",
+  "basis": "Current behavior: lurker/native/macos/guardian-client.h:2-4,10-16 defines query/close/retire and live completion authority; guardian-service.h:569-570 requires valid wait and drain. lurker/native/freebsd/lkl/guardian-launch.h:298-316 distinguishes regular and provider callers. lurker/crates/lurker-core/src/bsd/freebsd/guardian.rs:653-665 validates reply identity; :668-697 requires release state 6 and retirement state 7 with flags 127, checks 1023, wait_kind 1 and wait_value 0. lurker/native/freebsd/lkl/guardian-service.h:403-407 distinguishes replayable default retirement from terminal bootstrap. Assigned lifecycle obligations require independent native observations and outer-cleanup ordering.",
+  "risk": "A close implementation treats progress EOF or cached mount absence as completion and permits outer storage detach before the owned worker has exited or held source/provider checks have finished. Checking release evidence and independently observing native completion before outer cleanup exposes this ordering error even when the client exits zero.",
+  "failure_check": "native-release",
+  "open_questions": [
+    "Which provider/native-mount and terminal-bootstrap paths are admitted public configurations in the shipped installation? This determines whether those rows can be bound as supported behavior.",
+    "The exact required outer-cleanup sequence and supported metadata-removal policy are not supplied. Confirm them for each admitted configuration before binding the corresponding handoff; no deletion policy is asserted here."
+  ],
+  "actor": "Authorized login-user session owner, or existing administrator provider controller as specified by the variant",
+  "operation": "Query, close, independently verify release, perform required outer cleanup, and retire the same bound session.",
+  "boundary": "Actual installed guardian client, real native service and worker, source/provider custody, native mount state, outer-storage interface and service retirement. Discovery files are not completion authority.",
+  "real_components": [
+    "Installed public guardian/session caller",
+    "Identity-bound native guardian and owned worker",
+    "Native source/provider and mount lifecycle",
+    "Configured outer-storage cleanup and service lifetime"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Linux sandbox execution of native lifecycle behavior",
+    "Private worker flags as a claimed public launch interface",
+    "Lost-reply retries, simultaneous-RPC scheduling and injected ambiguous-close failures",
+    "Unrelated storage, arbitrary devices and shared installations"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Each variant starts independently with one admitted, live session using only disposable synthetic content labelled airstrike-guardian-lifecycle. Record session identity, caller IDs, guardian and worker identities, source identity, mount identity, endpoint, journal and ownership of every outer resource. macOS uses a non-root caller with matching real/effective user and group IDs and caller-owned private metadata. FreeBSD regular rows use a non-root caller; provider rows retain root controller custody while the worker belongs to its caller. Use canonical FreeBSD discovery paths with directory mode 0700 and status mode 0600. Retain the live endpoint and custody throughout the close checkpoint. Intended procedure estimates are 1800 seconds per provider row and 1200 seconds per regular/macOS row, excluding installation and provisioning; these are planning estimates, not product deadlines.",
+  "prerequisites": [
+    "Separately authorized disposable Apple-silicon macOS or genuine FreeBSD x86-64 host, installed guardian/worker artifacts, assigned native observer and synthetic storage. FreeBSD native inventory must be unjailed.",
+    "Resolve the shipped public launch/admission and query/close/retire invocation for each configuration before binding. The evidenced macOS interface is lgc_request(const char *session_directory, const char *action, const uint8_t *component_sha256); FreeBSD supplies lfbd_rpc_bound(directory, operation, provider, expected). These signatures do not establish executable syntax or public provider/native-mount admission.",
+    "Provider/native-mount rows require confirmed public admission, existing administrator authority and an explicitly test-owned synthetic provider satisfying the supplied native source requirements. A regular file must not be substituted for a native-mount provider.",
+    "Confirm a supported terminal bootstrap selection before binding either FreeBSD terminal row; do not invent a flag. Default rows use the evidenced replayable service lifetime.",
+    "An observer must obtain fresh correlated replies and independent evidence of progress drain, actual owned-child wait, held-source checks and provider release where applicable. The supplied material does not identify a complete public observer for all these internal facts. If unavailable, keep those checks unverified; mount absence alone cannot replace them.",
+    "Resolve the required outer-storage cleanup operation for the admitted configuration and an independent observer of its completion. Exact executable dispatch and complete outer-detach sequencing are not supplied; do not invent an outer-detach command or skip this handoff.",
+    "A native process supervisor or equivalent authorized observer must retain the guardian's actual terminal exit status; disappearance of a process or metadata is insufficient."
+  ],
+  "resources": [
+    "One private synthetic session per variant",
+    "Test-owned source, mount target, endpoint and journal",
+    "For provider rows, a test-owned synthetic provider and its outer-storage resource",
+    "Redacted live replies and timestamped native lifecycle evidence"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd-provider-native",
+      "inputs": {
+        "credential_profile": "viewer",
+        "lifetime": "replayable",
+        "platform": "FreeBSD x86-64",
+        "session_mode": "root provider with admitted native mount"
+      },
+      "expected": {
+        "release-proof": {
+          "checks": 1023,
+          "flags": 127,
+          "state": 6,
+          "wait_kind": 1,
+          "wait_value": 0
+        },
+        "retirement": {
+          "checks": 1023,
+          "flags": 127,
+          "service_lifetime": "live and replayable",
+          "state": 7,
+          "wait_kind": 1,
+          "wait_value": 0
+        }
+      },
+      "setup": "Use an admitted synthetic provider/native-mount session and existing administrator controller authority. Require independent provider/source release evidence before outer detach.",
+      "required": true
+    },
+    {
+      "id": "freebsd-provider-native-terminal",
+      "inputs": {
+        "credential_profile": "viewer",
+        "lifetime": "terminal",
+        "platform": "FreeBSD x86-64",
+        "session_mode": "root provider with admitted native mount"
+      },
+      "expected": {
+        "release-proof": {
+          "checks": 1023,
+          "flags": 127,
+          "state": 6,
+          "wait_kind": 1,
+          "wait_value": 0
+        },
+        "retirement": {
+          "checks": 1023,
+          "flags": 127,
+          "native_exit": 0,
+          "service_lifetime": "terminal",
+          "state": 7,
+          "wait_kind": 1,
+          "wait_value": 0
+        }
+      },
+      "setup": "Use the same provider/native-mount configuration in a separate fresh session, with confirmed supported terminal bootstrap selection.",
+      "required": true
+    },
+    {
+      "id": "freebsd-regular-user",
+      "inputs": {
+        "credential_profile": "viewer",
+        "lifetime": "replayable",
+        "platform": "FreeBSD x86-64",
+        "session_mode": "non-root regular source"
+      },
+      "expected": {
+        "release-proof": {
+          "checks": 1023,
+          "flags": 127,
+          "state": 6,
+          "wait_kind": 1,
+          "wait_value": 0
+        },
+        "retirement": {
+          "checks": 1023,
+          "flags": 127,
+          "service_lifetime": "live and replayable",
+          "state": 7,
+          "wait_kind": 1,
+          "wait_value": 0
+        }
+      },
+      "setup": "Use a private regular synthetic source and the admitted non-root path. Do not require process exit after default retirement.",
+      "required": true
+    },
+    {
+      "id": "freebsd-regular-user-terminal",
+      "inputs": {
+        "credential_profile": "viewer",
+        "lifetime": "terminal",
+        "platform": "FreeBSD x86-64",
+        "session_mode": "non-root regular source"
+      },
+      "expected": {
+        "release-proof": {
+          "checks": 1023,
+          "flags": 127,
+          "state": 6,
+          "wait_kind": 1,
+          "wait_value": 0
+        },
+        "retirement": {
+          "checks": 1023,
+          "flags": 127,
+          "native_exit": 0,
+          "service_lifetime": "terminal",
+          "state": 7,
+          "wait_kind": 1,
+          "wait_value": 0
+        }
+      },
+      "setup": "Use a separate fresh non-root regular-source session with confirmed supported terminal bootstrap selection.",
+      "required": true
+    },
+    {
+      "id": "macos-regular-source",
+      "inputs": {
+        "credential_profile": "viewer",
+        "lifetime": "terminal",
+        "platform": "Apple-silicon macOS",
+        "session_mode": "login-user regular source"
+      },
+      "expected": {
+        "release-proof": "A fresh correlated close/release result for this session reports successful completion with no current or latched error, backed by valid owned wait, drained worker and source checks.",
+        "retirement": "After storage completion and required outer cleanup, the final correlated retirement exchange succeeds without a current or latched error and the native guardian exits zero."
+      },
+      "setup": "Use the installed user-only native service and regular-source worker. Retain actual native exit observation through terminal retirement.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "query-live",
+      "action": "Use the resolved public operation query against the recorded session directory/context. Preserve the reply and compare its session, caller, process and native-source identity with the setup evidence. Record status/discovery metadata separately; it is not completion evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "platform",
+        "session_mode",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "live-query",
+          "observed": "Fresh live correlated query reply and session identity",
+          "comparison": "judgment",
+          "expected": "The reply belongs to the recorded live session and authorized caller, is freshly correlated rather than replayed discovery data, and exposes state plus current/latched errors. FreeBSD core-bound replies also satisfy verified=true, error=0 and the recorded UID, guardian/worker and native-fsid context checks.",
+          "evidence": "Observer identity, request/reply evidence, caller IDs and both setup and live identity observations.",
+          "required": true,
+          "manual_by": "Authorized native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-session",
+      "action": "Request close for the same bound session. Record acceptance separately from completed release. Observe until the product reports a completed release or a retained/error result. Preserve close and fresh live query evidence before any outer cleanup. A retained/error result is not release permission. Do not infer a whole-task deadline from FreeBSD's 45-second polling loop or the individual RPC budgets.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "platform",
+        "session_mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release-proof",
+          "observed": "Completed release proof from the bound live service, corroborated by a fresh query",
+          "comparison": "judgment",
+          "evidence": "Close acceptance, completion reply, fresh query, identity correlation and all proof/error fields. For FreeBSD compare the exact five-field proof to the variant expectation; for macOS apply the variant's successful release rule.",
+          "required": true,
+          "manual_by": "Authorized native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-native-release",
+      "action": "Before allowing any outer detach, independently inspect the recorded worker, native mount and held source/provider. Obtain completion evidence for queued-progress drain and the actual owned-child wait, not EOF alone. Compare the independent observations with the close result. Preserve the full pre-cleanup checkpoint.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "platform",
+        "session_mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "native-release",
+          "observed": "Independent worker completion, source/provider release and native mount state before outer cleanup",
+          "comparison": "judgment",
+          "expected": "At the point release is reported, queued progress has been drained, the recorded owned worker has valid successful completion, source validation and release checks have completed, and the recorded native mount is released. Provider rows additionally have successful checked provider release. Outer storage is still attached until these prerequisites have been established. EOF, cached absence, client exit zero or vanished metadata alone cannot satisfy the rule.",
+          "evidence": "Timestamped completion and native-state evidence tied to the setup worker/source identities, close/query replies and observation that outer detach has not yet occurred.",
+          "required": true,
+          "manual_by": "Authorized native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "complete-outer-cleanup",
+      "action": "Only after successful release-proof and native-release checks, perform the admitted configuration's required outer-storage cleanup through its resolved real interface. Record its completion before retirement. If release is uncertain, do not execute this action or retirement; retain custody and report the earlier failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "platform",
+        "session_mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "outer-cleanup",
+          "observed": "Ordering and completion of required outer-storage cleanup",
+          "comparison": "judgment",
+          "expected": "Required outer cleanup completes after verified native release and before retire. If the confirmed configuration has no outer resource, the setup inventory and admitted configuration explicitly establish that no outer detach is required.",
+          "evidence": "Release checkpoint, outer-resource ownership, actual cleanup action/result and fresh native outer-resource inventory, or explicit no-outer-resource setup evidence.",
+          "required": true,
+          "manual_by": "Authorized native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "retire-service",
+      "action": "Request retire for the same session only after required outer cleanup. Validate the final live exchange, then observe the configured service lifetime. For replayable FreeBSD rows, issue a fresh query through the still-live endpoint and retain the retired proof. For terminal rows, retain final exchange evidence and observe actual native exit zero. Record endpoint, journal and discovery metadata state before any manual deletion; their disappearance is not release proof.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "platform",
+        "lifetime"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retirement",
+          "observed": "Final retirement proof and configured native service lifetime",
+          "comparison": "judgment",
+          "evidence": "Retire request and final exchange, fresh retired query for replayable mode, actual owned native exit status for terminal mode, and pre-cleanup metadata inventory. Compare with the complete variant expectation.",
+          "required": true,
+          "manual_by": "Authorized native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "Preserve all lifecycle evidence first. For terminal sessions, verify exit before removing only test-owned residual metadata and synthetic storage. For replayable sessions, do not delete the live endpoint to simulate terminal retirement: use the installation's documented authorized shutdown/recovery procedure, then record service exit and resource release. On uncertain closure retain custody and hand the disposable environment to its authorized operator; never force outer detach or retry an ambiguous source close.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release observations precede cleanup. Remove only identified test-owned resources after their verified safe lifecycle completion. For every exit path record residual process, mount, source/provider, endpoint and journal state and the responsible operator. Never reopen an ambiguously closed source pathname or treat missing metadata as completion."
+}
