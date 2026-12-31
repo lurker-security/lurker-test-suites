@@ -1,0 +1,238 @@
+{
+  "schema_version": 1,
+  "id": "case-2a4d82044c99c75c",
+  "revision": 1,
+  "title": "Invalid session mount requests preserve native state",
+  "suite_id": "session-mount-16848a11",
+  "obligation_ids": [
+    "obl_73ac7fc911537c1abba3ea66b479431d"
+  ],
+  "guarantee": "Each individually invalid Mount request returns its validation refusal without changing the selected disposable session, native mounts, source contents or destination contents.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/session.rs:107-125 defines authorization routing and the five validation refusals; :129-132 calls validation before fresh inventory or mutation. SessionCommand and SessionOperation are publicly re-exported at lurker/crates/lurker-core/src/lib.rs:35; run(&self, output: Output) -> AppResult<()> is the submission interface, not validate alone.",
+  "risk": "An implementation dispatches the mount before validating, creates a mount at the requested destination, and then returns the expected validation error. Refusal alone would pass; the independent native mount comparison would fail.",
+  "failure_check": "mount-inventory-preserved",
+  "open_questions": [],
+  "actor": "Assigned native-platform observer acting as the disposable session owner",
+  "operation": "Submit SessionCommand { session: selected_row, operation: SessionOperation::Mount(destination) }.run(output) through a small separate caller linked to lurker-core.",
+  "boundary": "Real exported SessionCommand::run, real native session enumeration and independently observed native mount state. The caller only constructs the command and displays its returned result and output.",
+  "real_components": [
+    "SessionCommand validation and run",
+    "Real native session inventory and mount adapter",
+    "Disposable file-backed source and destinations"
+  ],
+  "replacements": [
+    "No product dependency replacements. A separate caller supplies deliberately invalid selected snapshots through the exported interface."
+  ],
+  "exclusions": [
+    "No pure validate-only substitute for the native preservation checks.",
+    "No shared storage, arbitrary devices, concurrent users or sandbox privileged execution.",
+    "No assertion of successful valid mounting, caller authorization enforcement, or backend ownership revalidation."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "invalid_condition"
+    ],
+    "rows": [
+      {
+        "invalid_condition": "unknown-owner"
+      },
+      {
+        "invalid_condition": "relative-source"
+      },
+      {
+        "invalid_condition": "directory-session"
+      },
+      {
+        "invalid_condition": "already-mounted"
+      },
+      {
+        "invalid_condition": "relative-mountpoint"
+      }
+    ]
+  },
+  "setup": "For every variant use fresh state under a unique absolute /tmp/lurker-session-invalid-<run> directory. Use only disposable file-backed sources and a credential_profile named viewer supplying disposable credentials at runtime. Prepare a known-owner, absolute-source, opened unmounted non-directory row as a construction control; do not submit a valid mount in this case. The source contains a small text marker 'invalid-row-source-v1'. Provide an empty absolute request destination and an empty relative destination named relative-mount under the caller's disposable working directory. For already-mounted, provide an actual mounted disposable row and a separate empty request destination. Quiesce all writers. Record the actual source identity, source byte/content manifest, selected native session inventory, independently observed mount inventory, and both destination manifests, including absence of mounts. Keep an offline disposable reference copy where useful. Comparisons must concern actual backing state, not the intentionally altered submitted snapshot. Reset all resources between variants. Planned observation budget: approximately 900 seconds in a prepared native configuration, excluding provisioning unavailable hosts.",
+  "prerequisites": [
+    "An assigned observer with an isolated native host and authority restricted to disposable file-backed sessions. Native mounts and elevated operations are unavailable in the supplied sandbox; leave these checks unverified there.",
+    "A separate caller linked to this product revision that can retain or edit an ActiveVolume snapshot, submit SessionCommand::run, and display AppResult plus Output::buffered().entries(). This caller is not supplied; no private hook is required.",
+    "An independent native mount/session observer capable of recording identities and mount locations before and after the call. Bind the host's actual inspection interface before execution; none is supplied in the excerpts.",
+    "Disposable native sessions, including an opened unmounted non-directory session, a mounted non-directory session, and a directory session with a backend for which directory_method() is Some. Obtain the directory backend spelling from an actual qualified row rather than inventing a token.",
+    "Apply independently to declared Linux x86_64 hosts, macOS arm64 and the four declared BSD x86_64 hosts. Exercise Linux privileged and unprivileged configurations where qualified; do not infer an unsupported provider from this generic validation contract."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "unknown-owner",
+      "inputs": {
+        "invalid_condition": "unknown-owner"
+      },
+      "expected": {
+        "refused": "Cannot verify the session owner or source."
+      },
+      "setup": "Clone the known-owner opened row and change only privilege_mode to Unknown. Keep source absolute, directory_method() None, mountpoint None, and destination absolute.",
+      "required": true
+    },
+    {
+      "id": "relative-source",
+      "inputs": {
+        "invalid_condition": "relative-source"
+      },
+      "expected": {
+        "refused": "Cannot verify the session owner or source."
+      },
+      "setup": "Clone the opened row and change source_path to the relative path source.img, leaving mapper_path and all other fields unchanged. In the caller's disposable working directory, source.img identifies the disposable backing file. Confirm source() resolves to this relative field. Keep known ownership, no directory backend, mountpoint None and absolute destination.",
+      "required": true
+    },
+    {
+      "id": "directory-session",
+      "inputs": {
+        "invalid_condition": "directory-session"
+      },
+      "expected": {
+        "refused": "Open an encrypted directory from its source."
+      },
+      "setup": "Clone the opened non-directory construction control and change only backend to the evidenced backend value of the qualified disposable directory session. Confirm directory_method() is Some. Keep known ownership, absolute source, mountpoint None and absolute destination. Preserve and observe both disposable sources.",
+      "required": true
+    },
+    {
+      "id": "already-mounted",
+      "inputs": {
+        "invalid_condition": "already-mounted"
+      },
+      "expected": {
+        "refused": "Session is already mounted."
+      },
+      "setup": "Use an actual known-owner, absolute-source, mounted non-directory row without altering it. Request a different empty absolute destination. Preserve the original mount and its marker during observation.",
+      "required": true
+    },
+    {
+      "id": "relative-mountpoint",
+      "inputs": {
+        "invalid_condition": "relative-mountpoint"
+      },
+      "expected": {
+        "refused": "Use an absolute mountpoint."
+      },
+      "setup": "Use the unchanged known-owner opened non-directory row with mountpoint None, and supply PathBuf relative-mount as the destination. Record the caller's disposable current directory and the absolute directory corresponding to that relative path.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Prepare the variant's single invalid condition and record the submitted row and destination. Independently record the actual session and mount inventories and source/destination manifests immediately before submission. Identify the observer, host, time and disposable resource identities.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "invalid_condition"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit-invalid",
+      "action": "Using the separate caller, submit the prepared SessionCommand::Mount through run with Output::buffered(). Display the returned AppResult and buffered entries. At return, inspect the error; do not substitute a call to validate.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "Returned AppResult is Err with this AppError message",
+          "comparison": "eq",
+          "evidence": "Caller transcript containing submitted row, destination, Err result and error message.",
+          "required": true,
+          "manual_by": "Assigned native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-preservation",
+      "action": "Immediately after run returns, before any teardown or refresh-driven mutation, obtain fresh product inventory and independent native mount observations. Inspect actual backing sources, logical marker contents and destinations against the recorded baseline. Include the original mount for already-mounted and both sources for directory-session.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "session-preserved",
+          "observed": "Fresh native session identities and state compared with the pre-request inventory",
+          "comparison": "judgment",
+          "expected": "The selected actual session and every disposable control session have the same identity, ownership, open/mounted state and mountpoint as before submission.",
+          "evidence": "Paired before/after product and native inventory records, with resource identities and timestamps.",
+          "required": true,
+          "manual_by": "Assigned native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "mount-inventory-preserved",
+          "observed": "Independent native mount inventory before and after the refused request",
+          "comparison": "judgment",
+          "expected": "No disposable mount is added, removed, moved or rebound; in particular the request destination acquires no new mount and any original mount remains unchanged.",
+          "evidence": "Paired native mount inventory records obtained before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "source-preserved",
+          "observed": "Actual disposable source contents and marker compared with baseline",
+          "comparison": "judgment",
+          "expected": "The quiescent source byte/content manifests and logical marker contents equal their recorded pre-request values; no source is replaced or deleted.",
+          "evidence": "Paired source identity and content manifests and marker observations; inspect the real backing source rather than the synthetic row's representation.",
+          "required": true,
+          "manual_by": "Assigned native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "destination-preserved",
+          "observed": "Absolute and relative destination contents compared with baseline",
+          "comparison": "judgment",
+          "expected": "Each destination retains its pre-request contents and identity; no request artifacts or hidden mounted content replace the original view.",
+          "evidence": "Paired destination manifests plus native mount observations, including the resolved relative destination.",
+          "required": true,
+          "manual_by": "Assigned native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-disposable-state",
+      "action": "After preserving all before/after evidence, use the normal qualified native teardown for only these disposable sessions. Verify native mounts and session handles are released, then remove disposable files and directories. If release fails, retain the isolated resources and record the incomplete recovery instead of deleting mounted paths.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve state evidence before teardown. Release only identified disposable sessions through normal lifecycle interfaces, observe release independently, and remove temporary files only after no disposable mount remains. Record incomplete recovery and retain isolated resources if safe release is unavailable."
+}

@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "id": "case-cbf89b607cf8ad8c",
+  "revision": 1,
+  "title": "Session mount authorization predicate by target and privilege",
+  "suite_id": "session-mount-16848a11",
+  "obligation_ids": [
+    "obl_22010625906a22561f7248e1d2e91b78"
+  ],
+  "guarantee": "requires_authorization returns true exactly when the compiled target is not macOS and the selected session privilege mode is Privileged.",
+  "basis": "lurker/crates/lurker-core/src/session.rs:107-108 implements pub fn requires_authorization(&self) -> bool as !cfg!(target_os = macos) && session.privilege_mode == PrivilegeMode::Privileged. Public SessionCommand and SessionOperation exports are at lib.rs:35; ActiveVolume and PrivilegeMode exports are at lib.rs:46-57. The complete ActiveVolume field construction is evidenced at lib.rs:484-495.",
+  "risk": "The predicate returns false for a non-macOS privileged row, allowing a consumer to miss the authorization-routing signal.",
+  "failure_check": "authorization-required",
+  "open_questions": [],
+  "actor": "External native test caller linked to lurker-core",
+  "operation": "Construct SessionCommand with SessionOperation::Mount(PathBuf) and call requires_authorization(&self).",
+  "boundary": "Public predicate return on an actual product build for the target OS. No mount, helper, credentials or authorization service is invoked.",
+  "real_components": [
+    "Exported SessionCommand::requires_authorization",
+    "Compile-time target_os selection",
+    "ActiveVolume and PrivilegeMode"
+  ],
+  "replacements": [
+    "Synthetic ActiveVolume data; no dependency mocks and no replacement of cfg target selection."
+  ],
+  "exclusions": [
+    "A false result is not a permission grant.",
+    "No claim about caller enforcement, native authorization, ownership rechecking, validation success or mount success.",
+    "Do not emulate macOS by changing a runtime OS string on a Linux build."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "target_family",
+      "privilege_mode"
+    ],
+    "rows": [
+      {
+        "privilege_mode": "Privileged",
+        "target_family": "non-macOS"
+      },
+      {
+        "privilege_mode": "Unprivileged",
+        "target_family": "non-macOS"
+      },
+      {
+        "privilege_mode": "Unknown",
+        "target_family": "non-macOS"
+      },
+      {
+        "privilege_mode": "Privileged",
+        "target_family": "macOS"
+      },
+      {
+        "privilege_mode": "Unprivileged",
+        "target_family": "macOS"
+      },
+      {
+        "privilege_mode": "Unknown",
+        "target_family": "macOS"
+      }
+    ]
+  },
+  "setup": "Create fresh in-memory state for each row. Construct ActiveVolume with method synthetic-auth, suspended false, backend None, source_path Some(/tmp/lurker-auth/source.img), readonly false, mapper_name synthetic-auth, mapper_path /tmp/lurker-auth/mapper, mountpoint None and filesystem_type None; set privilege_mode from the variant. Construct SessionCommand with this row and SessionOperation::Mount(/tmp/lurker-auth/mount). These paths are inert values: create no files and invoke no I/O operation. Record the actual compiled target for the invocation. Planned native test budget is approximately 120 seconds once matching builds are available.",
+  "prerequisites": [
+    "A separate native test repository linked to the authorized lurker-core revision, able to construct the exported types and invoke the predicate.",
+    "A native macOS arm64 build and runner are missing from the supplied sandbox. Native BSD builds/runners are also missing. Record these rows as unavailable on those hosts rather than treating a Linux result as their execution.",
+    "Execute non-macOS rows on each declared supported Linux x86_64 and BSD x86_64 target build, and macOS rows on the declared macOS arm64 target. No privileged service or native display is needed."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "nonmac-privileged",
+      "inputs": {
+        "privilege_mode": "Privileged",
+        "target_family": "non-macOS"
+      },
+      "expected": {
+        "authorization-required": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonmac-unprivileged",
+      "inputs": {
+        "privilege_mode": "Unprivileged",
+        "target_family": "non-macOS"
+      },
+      "expected": {
+        "authorization-required": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonmac-unknown",
+      "inputs": {
+        "privilege_mode": "Unknown",
+        "target_family": "non-macOS"
+      },
+      "expected": {
+        "authorization-required": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mac-privileged",
+      "inputs": {
+        "privilege_mode": "Privileged",
+        "target_family": "macOS"
+      },
+      "expected": {
+        "authorization-required": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mac-unprivileged",
+      "inputs": {
+        "privilege_mode": "Unprivileged",
+        "target_family": "macOS"
+      },
+      "expected": {
+        "authorization-required": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mac-unknown",
+      "inputs": {
+        "privilege_mode": "Unknown",
+        "target_family": "macOS"
+      },
+      "expected": {
+        "authorization-required": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "construct-command",
+      "action": "On the matching actual compiled target, construct the fresh synthetic ActiveVolume and Mount command described in setup with the variant's PrivilegeMode. Record target identity and mode. A missing matching build is an unavailable prerequisite, not a false return.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target_family",
+        "privilege_mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-authorization",
+      "action": "Call the constructed command's public requires_authorization() exactly once and record its boolean return.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "authorization-required",
+          "observed": "SessionCommand::requires_authorization return value",
+          "comparison": "eq",
+          "evidence": "Native test assertion record containing compiled target, privilege mode and returned boolean.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "No cleanup is required for this pure predicate; drop the fresh in-memory command after each row. No filesystem or process state is changed."
+}

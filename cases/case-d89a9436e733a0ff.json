@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "id": "case-d89a9436e733a0ff",
+  "revision": 1,
+  "title": "Validate mount selections before backend work",
+  "suite_id": "session-mount-16848a11",
+  "obligation_ids": [
+    "obl_a6f072fed7b5e0d84d519b877289f97b"
+  ],
+  "guarantee": "SessionCommand::validate rejects each independently invalid mount selection with the specified error and accepts a known-owner, absolute-source, unmounted, non-directory selection with an absolute destination.",
+  "basis": "lurker-core/src/lib.rs:35 publicly exports SessionCommand and SessionOperation; lib.rs:46-58 exports ActiveVolume, PrivilegeMode and AppResult. session.rs:17-19 exposes the session and operation fields, :11 defines Mount(PathBuf), :39-40 defines source resolution, and :111-125 supplies the validation conditions and exact messages. This case covers only assignment obl_a6f072fed7b5e0d84d519b877289f97b, not SessionCommand::run.",
+  "risk": "Validation omits the unknown-owner guard and admits an otherwise valid row with PrivilegeMode::Unknown. The unknown-owner row changes only ownership from the valid control; validation-result must fail if that invalid row returns Ok.",
+  "failure_check": "validation-result",
+  "open_questions": [],
+  "actor": "Programmatic session caller",
+  "operation": "Construct lurker_core::SessionCommand { session: row, operation: SessionOperation::Mount(destination) } and call its public validate(&self) -> AppResult<()> method.",
+  "boundary": "Direct call to the real exported lurker_core::SessionCommand::validate method in a separate test repository linked to this product revision. Use synthetic ActiveVolume values without listing sessions, opening devices, mounting storage or calling run.",
+  "real_components": [
+    "Public SessionCommand and SessionOperation types",
+    "ActiveVolume::source and directory_method",
+    "Real SessionCommand::validate and AppError"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Do not call SessionCommand::run, list_active_volumes or a storage backend.",
+    "Validation success does not establish OS authority, inventory freshness, backend mutation safety or mounting success.",
+    "Authorization, stale-list races and platform adapter dispatch are outside the assigned validation obligation."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "owner",
+      "source_form",
+      "directory",
+      "mounted",
+      "destination_form"
+    ],
+    "rows": [
+      {
+        "destination_form": "absolute",
+        "directory": false,
+        "mounted": false,
+        "owner": "unknown",
+        "source_form": "absolute"
+      },
+      {
+        "destination_form": "absolute",
+        "directory": false,
+        "mounted": false,
+        "owner": "unprivileged",
+        "source_form": "relative"
+      },
+      {
+        "destination_form": "absolute",
+        "directory": true,
+        "mounted": false,
+        "owner": "unprivileged",
+        "source_form": "absolute"
+      },
+      {
+        "destination_form": "absolute",
+        "directory": false,
+        "mounted": true,
+        "owner": "unprivileged",
+        "source_form": "absolute"
+      },
+      {
+        "destination_form": "relative",
+        "directory": false,
+        "mounted": false,
+        "owner": "unprivileged",
+        "source_form": "absolute"
+      },
+      {
+        "destination_form": "absolute",
+        "directory": false,
+        "mounted": false,
+        "owner": "unprivileged",
+        "source_form": "absolute"
+      }
+    ]
+  },
+  "setup": "Use a fresh in-memory ActiveVolume and command for each row. Let root be an absolute synthetic path under an owned disposable test directory, not a device path. The control has PrivilegeMode::Unprivileged, source_path=Some(root/source.bin), mapper_path=root/mapper, backend=None, mountpoint=None, and operation Mount(root/destination). No source contents, mapper or mounted filesystem are needed: validation inspects path forms and row fields only. For the relative-source row set source_path=Some(PathBuf::from(source.bin)) while keeping mapper_path absolute; this ensures the source_path override, not the fallback mapper path, is tested. For the directory row set backend to the confirmed directory spelling. For the mounted row set mountpoint=Some(root/existing-mount). All other fields remain identical to the control. Verify the constructed input values in harness evidence before calling validate; do not derive expected results from validate itself.",
+  "prerequisites": [
+    "Obtain the complete public ActiveVolume construction fields and field types from the product interface before binding the harness. The supplied excerpt establishes source_path, mapper_path, backend, mountpoint and privilege_mode behavior but does not provide the complete struct declaration. Populate remaining fields with fixed synthetic values identically in every row.",
+    "Identify one public backend spelling for which VolumeType::parse returns a directory method, and confirm its availability on the selected build. Use it only as the directory-session row's backend value. The exact spelling is not supplied; do not invent a variant or private constructor.",
+    "A native test build linked to lurker-core at source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165 is required. Native builds/runners for macOS and BSD are not available in the supplied sandbox. Validation itself requires no mount privilege or live session."
+  ],
+  "resources": [
+    "Approximately 120 seconds per native build for all six rows, excluding prerequisite resolution."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "unknown-owner",
+      "inputs": {
+        "destination_form": "absolute",
+        "directory": false,
+        "mounted": false,
+        "owner": "unknown",
+        "source_form": "absolute"
+      },
+      "expected": {
+        "validation-error": "Cannot verify the session owner or source.",
+        "validation-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "relative-source",
+      "inputs": {
+        "destination_form": "absolute",
+        "directory": false,
+        "mounted": false,
+        "owner": "unprivileged",
+        "source_form": "relative"
+      },
+      "expected": {
+        "validation-error": "Cannot verify the session owner or source.",
+        "validation-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-session",
+      "inputs": {
+        "destination_form": "absolute",
+        "directory": true,
+        "mounted": false,
+        "owner": "unprivileged",
+        "source_form": "absolute"
+      },
+      "expected": {
+        "validation-error": "Open an encrypted directory from its source.",
+        "validation-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "already-mounted",
+      "inputs": {
+        "destination_form": "absolute",
+        "directory": false,
+        "mounted": true,
+        "owner": "unprivileged",
+        "source_form": "absolute"
+      },
+      "expected": {
+        "validation-error": "Session is already mounted.",
+        "validation-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "relative-mountpoint",
+      "inputs": {
+        "destination_form": "relative",
+        "directory": false,
+        "mounted": false,
+        "owner": "unprivileged",
+        "source_form": "absolute"
+      },
+      "expected": {
+        "validation-error": "Use an absolute mountpoint.",
+        "validation-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "valid-control",
+      "inputs": {
+        "destination_form": "absolute",
+        "directory": false,
+        "mounted": false,
+        "owner": "unprivileged",
+        "source_form": "absolute"
+      },
+      "expected": {
+        "validation-error": null,
+        "validation-result": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "construct",
+      "action": "Build the fresh control described in setup, changing only the indicated row condition. Map owner to PrivilegeMode::Unknown or PrivilegeMode::Unprivileged. Use source.bin as the relative source; use destination as the relative destination. Set operation to SessionOperation::Mount with the resulting PathBuf. Record the concrete public fields and operation, including the resolved directory backend spelling. Do not discover or operate on a real session.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "owner",
+        "source_form",
+        "directory",
+        "mounted",
+        "destination_form"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "validate",
+      "action": "Call the constructed command's public validate method exactly once. Immediately inspect the returned AppResult: record is_ok and, for Err, AppError.message. Represent the absence of an error on Ok as null. A panic or inability to construct the public input is not a normal validation refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "validation-result",
+          "observed": "AppResult::is_ok()",
+          "comparison": "eq",
+          "evidence": "Native test result with the complete constructed row and returned Ok or Err.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "validation-error",
+          "observed": "AppError.message for Err, otherwise null",
+          "comparison": "eq",
+          "evidence": "Exact returned message independently compared with the literal expected for this variant; preserve null for the valid control.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Drop command and row values and remove any owned temporary directory used to provide an absolute root. Restore any harness-owned process state before another variant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "The validation call is an in-memory check with no backend handles or mount cleanup. Drop all synthetic values after either result. If the harness allocated a temporary root, remove only that root on success or failure; do not attempt unmounting or session closure."
+}

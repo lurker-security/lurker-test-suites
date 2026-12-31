@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "id": "case-5b62eb41271e92af",
+  "revision": 1,
+  "title": "Refuse a session selection changed before mount submission",
+  "suite_id": "session-mount-16848a11",
+  "obligation_ids": [
+    "obl_0154e1e74e599cd42f3e1ac6ba874864"
+  ],
+  "guarantee": "A previously valid selected row that is changed or removed before run obtains fresh inventory is refused without creating a mount at the stale request destination or changing the competitor's resulting state.",
+  "basis": "lurker/crates/lurker-core/src/session.rs:1 states that a selected row is a snapshot, not authority. :129-135 validates then requires the selected row to be contained in a fresh list_active_volumes result, otherwise returning 'The session changed. Refresh the list and try again.' Mount and Close are public operations at :10-19 and dispatch at :137-150. Public exports are at lib.rs:35 and fresh enumeration at lib.rs:417-441.",
+  "risk": "The implementation mounts from a retained snapshot without checking fresh inventory, potentially moving the competitor's mount to the stale destination or acting after the selected session has been closed.",
+  "failure_check": "no-new-mount",
+  "open_questions": [],
+  "actor": "Assigned session owner using two isolated caller interfaces and an independent native observer",
+  "operation": "Retain an opened-session snapshot in the first interface, complete a mount or close in the second, then submit Mount with the original snapshot in the first.",
+  "boundary": "Sequential public session operations and fresh native inventory, with the competing action fully completed before the stale run starts. No race barrier or internal hook is involved.",
+  "real_components": [
+    "Exported SessionCommand::run and SessionOperation",
+    "Real native session enumeration",
+    "Real native mount or close operation on disposable file-backed state"
+  ],
+  "replacements": [
+    "No dependency replacements. A separate caller may serve as the first interface if it demonstrably preserves and submits the selected ActiveVolume unchanged."
+  ],
+  "exclusions": [
+    "No claim about atomicity or competing changes after the fresh-list comparison.",
+    "No failed-close retention or retry contract is inferred.",
+    "No automatic reselection or reconstruction of the first snapshot immediately before its mount submission.",
+    "No use of shared devices, real user data or privileged sandbox execution."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently create a unique absolute /tmp/lurker-session-stale-<run> tree, a disposable file-backed session containing marker 'stale-session-source-v1', and two distinct empty absolute mount directories named competitor-mount and stale-mount. Credentials are supplied at runtime by credential_profile viewer; store no credential material in evidence. Begin with a known-owner, absolute-source, non-directory row with mountpoint None, not suspended, and no concurrent background actors. Use fresh state for either variant in any order. Record initial source identity and marker, product inventory, independent native inventory and destination manifests. Budget approximately 600 seconds for the complete prepared native workflow, excluding provisioning missing hosts.",
+  "prerequisites": [
+    "Two authorized interfaces to the same disposable native session. The first must preserve and submit the exact selected snapshot; this frontend behavior is not established by the excerpts. A separate caller using exported SessionCommand::run can supply that capability, but is not provided.",
+    "An isolated native host with qualified disposable file-backed session support, required authority, and an assigned observer. Native mounts and elevated actions are unavailable in the supplied sandbox.",
+    "An independent native mount/session inspection interface and a product inventory view. Resolve their actual host bindings before execution; no native observer command syntax is supplied.",
+    "The competing operation must complete and its resulting inventory must be independently established before submitting the stale request. An unavailable or unsuccessful competing action does not count as a stale-selection refusal.",
+    "Apply on qualified configurations of declared Linux x86_64 hosts, macOS arm64 and BSD x86_64 hosts. Keep Linux privileged and unprivileged adapters separate where both are qualified; do not assume the generic operation establishes provider support."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "changed-before-comparison",
+      "inputs": {
+        "competing_action": "mount"
+      },
+      "expected": {},
+      "setup": "The second interface will mount the selected disposable session at competitor-mount and leave it mounted throughout stale-request observation.",
+      "required": true
+    },
+    {
+      "id": "removed-before-comparison",
+      "inputs": {
+        "competing_action": "close"
+      },
+      "expected": {},
+      "setup": "The second interface will close the selected disposable session completely and leave it closed throughout stale-request observation. Do not open a replacement or recreate the selection.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "retain-selection",
+      "action": "In the first interface obtain and retain the valid opened unmounted ActiveVolume snapshot. Record its complete fields and intended stale-mount destination. Do not refresh or edit that snapshot during subsequent actions.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "complete-competing-change",
+      "action": "In the second interface use a current row. For mount, submit SessionOperation::Mount with the absolute competitor-mount path through SessionCommand::run. For close, submit SessionOperation::Close through run. Wait for the call to return, inspect the reported result, and independently confirm the session is now mounted at competitor-mount or completely absent, respectively. Before proceeding, take the post-competition baseline: fresh product inventory, independent native mount/session inventory, source identity and contents, and both destination manifests. Confirm the original retained row is absent from fresh inventory. If the transition is not established, leave the stale-request checks unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "competing_action"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit-retained-selection",
+      "action": "Only after the competing action and its observation are complete, submit the original retained row from the first interface with SessionOperation::Mount pointing to the absolute stale-mount directory. Use run with Output::buffered(), display the returned AppResult and output, and do not reacquire the selected row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "stale-refused",
+          "observed": "Returned AppResult is Err with this AppError message",
+          "comparison": "eq",
+          "expected": "The session changed. Refresh the list and try again.",
+          "evidence": "Transcript identifying the original row, completed competing operation, stale submission order, return value and exact error.",
+          "required": true,
+          "manual_by": "Assigned native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-stale-effects",
+      "action": "Immediately after the stale request returns and before cleanup, refresh product inventory and independently inspect native sessions and mounts. Compare with the post-competition baseline, not the initial opened state. Inspect stale-mount and the competitor's resulting source and mount state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-new-mount",
+          "observed": "Native mount inventory and stale-mount after the stale request",
+          "comparison": "judgment",
+          "expected": "No new mount exists at stale-mount or elsewhere as a consequence of the stale request; the post-competition mount inventory is unchanged.",
+          "evidence": "Paired post-competition and post-stale native mount records with source identities and destination paths.",
+          "required": true,
+          "manual_by": "Assigned native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "competitor-state-preserved",
+          "observed": "Fresh session state, source identity and contents after stale submission",
+          "comparison": "judgment",
+          "expected": "The post-competition state remains unchanged: the changed variant stays mounted at competitor-mount with the same source and marker; the removed variant stays absent with its closed disposable source intact. No session is reopened, replaced or moved.",
+          "evidence": "Paired product/native session inventories and source observations. Include marker contents for the mounted variant and closed-source content manifest for the removed variant.",
+          "required": true,
+          "manual_by": "Assigned native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "stale-destination-preserved",
+          "observed": "stale-mount contents and identity after stale submission",
+          "comparison": "judgment",
+          "expected": "stale-mount retains its post-competition empty contents and directory identity, with no new artifacts or overlying mount.",
+          "evidence": "Paired destination manifests and native mount observations before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-disposable-state",
+      "action": "Preserve the comparison evidence first. Close only disposable sessions still present using fresh selections and the normal qualified teardown path. Independently verify their mounts and handles are released before deleting the disposable tree. If release fails, retain the isolated state and document recovery needed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, record resulting native state before teardown can hide a new or moved mount. Use fresh inventory to release only these disposable resources, verify release independently, then remove temporary files. Do not delete mounted paths or force-close unrelated sessions; record incomplete cleanup if safe release is unavailable."
+}
