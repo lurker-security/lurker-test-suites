@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "id": "case-ea12b891de363be0",
+  "revision": 1,
+  "title": "Identify the compiled CLI with either version spelling",
+  "suite_id": "cli-version-321a9c04",
+  "obligation_ids": [
+    "obl_89c917679397d39a7a7dcb5724060e56"
+  ],
+  "guarantee": "Both version spellings print lurker 0.1.0 and complete successfully without prompting or ordinary action output; a supported color option does not change the result.",
+  "basis": "lurker/Cargo.toml:11 declares 0.1.0. lurker/crates/lurker-cli/src/cli.rs:196-205 filters --color= arguments and handles --version and -V before Request::parse at line 212. Line 204 specifies the exact output format. The assigned obligation requires the four spelling/color combinations.",
+  "risk": "A refactor recognizes only --version, or fails to remove the color argument before matching, causing -V or a color-bearing request to enter ordinary parsing instead of identifying the build. Each variant supplies only a version request, so dispatch produces an error, prompt, timeout or unexpected output rather than the required version line.",
+  "failure_check": "version_text",
+  "open_questions": [],
+  "actor": "CLI user",
+  "operation": "Request the compiled package version through the actual executable.",
+  "boundary": "Real executable, argument processing and process output. No parser replacement, backend invocation, authentication or storage operation is part of the test.",
+  "real_components": [
+    "Identified lurker CLI executable built from source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Output alone does not establish that no storage was accessed or that no internal dispatch function was entered.",
+    "Version identity is not provider readiness, installation compatibility or authentication verification."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently, create a fresh disposable working directory and HOME. Run with an explicit non-secret environment and no credential variables. Place test evidence outside these directories. Keep stdin as an empty, open pipe until the process exits or times out, without sending credentials; capture stdout and stderr separately. Use a harness-owned process group so timeout cleanup affects only this invocation. HOME isolation is not claimed to isolate account-home-based backend state.",
+  "prerequisites": [
+    "Record the artifact-to-source-revision association and independently supplied build version before invoking the product; the expected version for this workspace is 0.1.0. Do not derive the expectation from version output.",
+    "Use /product/lurker on the available Linux workers. On macOS arm64 and the four supported BSD x86-64 hosts, obtain the corresponding identified native artifact and substitute its absolute path for /product/lurker in the same invocations. Missing native artifacts or hosts are unavailable prerequisites, not product refusals.",
+    "Use only an isolated nonprivileged environment with no real credentials, devices or user data. Budget approximately 60 seconds for all four variants on each intended host."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "long",
+      "inputs": {
+        "argv": [
+          "--version"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "short",
+      "inputs": {
+        "argv": [
+          "-V"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "long-color",
+      "inputs": {
+        "argv": [
+          "--version",
+          "--color=always"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "short-color",
+      "inputs": {
+        "argv": [
+          "-V",
+          "--color=always"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "request",
+      "action": "Invoke /product/lurker with the variant argv as separate arguments, without a shell, from the disposable working directory and environment. On other supported hosts use the identified native CLI artifact. The explicit command forms are /product/lurker --version, /product/lurker -V, /product/lurker --version --color=always and /product/lurker -V --color=always. Wait for process completion for at most 10000 ms and retain raw output and status. Do not answer a prompt.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "completed",
+          "observed": "Process completed before the deadline without input",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Process start/completion timestamps and stdin transport record; retain partial output on timeout.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "exit_status",
+          "observed": "Process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Recorded child-process exit status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "version_text",
+          "observed": "Complete stdout decoded as UTF-8, without trimming or removing ANSI escapes",
+          "comparison": "eq",
+          "expected": "lurker 0.1.0\n",
+          "evidence": "Raw stdout compared with the independent workspace/build-version record. Exact equality also rejects prompt text, action output and color escapes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "diagnostics",
+          "observed": "Complete stderr decoded as UTF-8",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Raw stderr; any authentication prompt, dispatch error or other diagnostic is retained.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After preserving completion and output evidence, close the harness pipe. If the invocation timed out, stop only its owned process group and record that cleanup was necessary. Remove this variant's disposable HOME and working directory, on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always close harness descriptors, stop any surviving owned children and remove only the disposable variant directories after retaining evidence. Never run a storage action to clean up a version query."
+}
