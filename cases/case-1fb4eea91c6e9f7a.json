@@ -1,0 +1,407 @@
+{
+  "schema_version": 1,
+  "id": "case-1fb4eea91c6e9f7a",
+  "revision": 1,
+  "title": "Refuse unsupported Cryptomator mount options",
+  "suite_id": "folder-access-34e69bc2",
+  "obligation_ids": [
+    "obl_32d95e1b068a0c0ede820c399d9fa874"
+  ],
+  "guarantee": "Packaged backend mount invocations refuse duplicate or unknown shared options, wrong-platform fencing and managed-close options, and extra native DragonFly mount options without mounting or modifying the supplied paths.",
+  "basis": "Assigned obligation obl_32d95e1b068a0c0ede820c399d9fa874. Main.java:58-76 validates mount arity and options before readPassword at :77; readonly and fencing duplicates fall through to refusal, managed close is accepted only once on FreeBSD, and fencing only on macOS. DragonFlyMain.java:20-22 requires exactly mount plus two paths before reading a password. The macOS packaged launcher forwards arguments unchanged at cryptomator-launcher.c:44-46.",
+  "risk": "An option parser silently ignores an invalid safety option and proceeds as though the invocation were valid. The corresponding required refusal-status checkpoint fails even if a later provider error also prevents a mount; diagnostic and state checks are retained independently.",
+  "failure_check": "refused-output",
+  "open_questions": [],
+  "actor": "Isolated nonprivileged process test wrapper",
+  "operation": "Invoke the confirmed supported packaged Cryptomator backend with mount VAULT MOUNTPOINT followed by the selected invalid option tail.",
+  "boundary": "Packaged executable process, its status/output, native mount inventory and disposable filesystem state. No direct Java method invocation, OS-name spoofing or replacement provider.",
+  "real_components": [
+    "Supported packaged Cryptomator backend command",
+    "macOS native launcher for macOS rows",
+    "Real process and native mount inventory interfaces"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Successful mounting and native close interoperability",
+    "Credential conversion, empty paths and mountpoint validation",
+    "Top-level lurker --readonly behavior; these are backend options, not proposed CLI flags"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "backend",
+      "host",
+      "option_tail"
+    ],
+    "rows": [
+      {
+        "backend": "shared",
+        "host": "Linux",
+        "option_tail": [
+          "--readonly",
+          "--readonly"
+        ]
+      },
+      {
+        "backend": "shared",
+        "host": "macOS",
+        "option_tail": [
+          "--fenced-mountpoint",
+          "--fenced-mountpoint"
+        ]
+      },
+      {
+        "backend": "shared",
+        "host": "FreeBSD",
+        "option_tail": [
+          "--managed-close",
+          "CLOSE",
+          "--managed-close",
+          "CLOSE"
+        ]
+      },
+      {
+        "backend": "shared",
+        "host": "Linux",
+        "option_tail": [
+          "--airstrike-unknown"
+        ]
+      },
+      {
+        "backend": "shared",
+        "host": "Linux",
+        "option_tail": [
+          "--fenced-mountpoint"
+        ]
+      },
+      {
+        "backend": "shared",
+        "host": "FreeBSD",
+        "option_tail": [
+          "--managed-close",
+          "CLOSE",
+          "--fenced-mountpoint"
+        ]
+      },
+      {
+        "backend": "shared",
+        "host": "Linux",
+        "option_tail": [
+          "--managed-close",
+          "CLOSE"
+        ]
+      },
+      {
+        "backend": "shared",
+        "host": "macOS",
+        "option_tail": [
+          "--managed-close",
+          "CLOSE"
+        ]
+      },
+      {
+        "backend": "native DragonFly",
+        "host": "DragonFlyBSD",
+        "option_tail": [
+          "--readonly"
+        ]
+      },
+      {
+        "backend": "native DragonFly",
+        "host": "DragonFlyBSD",
+        "option_tail": [
+          "--fenced-mountpoint"
+        ]
+      },
+      {
+        "backend": "native DragonFly",
+        "host": "DragonFlyBSD",
+        "option_tail": [
+          "--managed-close",
+          "CLOSE"
+        ]
+      }
+    ]
+  },
+  "setup": "For each variant independently allocate a fresh isolated temporary root containing VAULT, MOUNTPOINT and CLOSE directories. Place sentinel.txt with bytes unchanged\n outside the vault's format-managed files, and retain the complete baseline recursive contents, file types and stable metadata of all supplied paths. Use valid synthetic initialized vault data if the package requires it. Bind symbolic CLOSE to this variant's absolute managed-close directory in argument arrays; it is a data placeholder, not a literal product option. Confirm the target has no mount. Run with isolated configuration/environment, no privilege escalation and no network. Supply no password; keep stdin open without sending bytes during the bounded invocation so password-read progress cannot masquerade as immediate argument rejection.",
+  "prerequisites": [
+    "Supply the supported packaged backend executable and invocation for each row. No public backend command path or supported direct invocation is established by the supplied Java declarations; do not substitute a private Java entry point or invented export.",
+    "Provide native unprivileged process environments for the selected packaged Linux, macOS, FreeBSD and DragonFly backends. The Linux binaries listed in the assignment do not establish a callable Cryptomator backend command. Non-Linux packages/runners are unavailable here.",
+    "Bind an independent read-only native mount-inventory observer for the disposable target. No mount or elevated action may be automated.",
+    "Confirm the shared parser's packaged rejection diagnostic classification and nonzero status mapping, which are truncated after Main.java:91. The writer must distinguish argument refusal from credential, runtime or provider failure; a generic nonzero exit alone is insufficient.",
+    "Provide valid disposable initialized vault data if needed by packaging, with no real credentials or user files. Parsing must reject before reading credentials."
+  ],
+  "resources": [
+    "New temporary vault, empty target and CLOSE directory per variant",
+    "Prepared native process-family estimate: 240 seconds"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "duplicate-readonly",
+      "inputs": {
+        "backend": "shared",
+        "host": "Linux",
+        "option_tail": [
+          "--readonly",
+          "--readonly"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "duplicate-fence",
+      "inputs": {
+        "backend": "shared",
+        "host": "macOS",
+        "option_tail": [
+          "--fenced-mountpoint",
+          "--fenced-mountpoint"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "duplicate-managed",
+      "inputs": {
+        "backend": "shared",
+        "host": "FreeBSD",
+        "option_tail": [
+          "--managed-close",
+          "CLOSE",
+          "--managed-close",
+          "CLOSE"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unknown-option",
+      "inputs": {
+        "backend": "shared",
+        "host": "Linux",
+        "option_tail": [
+          "--airstrike-unknown"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fence-on-linux",
+      "inputs": {
+        "backend": "shared",
+        "host": "Linux",
+        "option_tail": [
+          "--fenced-mountpoint"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fence-on-freebsd",
+      "inputs": {
+        "backend": "shared",
+        "host": "FreeBSD",
+        "option_tail": [
+          "--managed-close",
+          "CLOSE",
+          "--fenced-mountpoint"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "managed-on-linux",
+      "inputs": {
+        "backend": "shared",
+        "host": "Linux",
+        "option_tail": [
+          "--managed-close",
+          "CLOSE"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "managed-on-macos",
+      "inputs": {
+        "backend": "shared",
+        "host": "macOS",
+        "option_tail": [
+          "--managed-close",
+          "CLOSE"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-readonly",
+      "inputs": {
+        "backend": "native DragonFly",
+        "host": "DragonFlyBSD",
+        "option_tail": [
+          "--readonly"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-fence",
+      "inputs": {
+        "backend": "native DragonFly",
+        "host": "DragonFlyBSD",
+        "option_tail": [
+          "--fenced-mountpoint"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-managed",
+      "inputs": {
+        "backend": "native DragonFly",
+        "host": "DragonFlyBSD",
+        "option_tail": [
+          "--managed-close",
+          "CLOSE"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Capture the recursive contents, file types and stable metadata of VAULT, MOUNTPOINT and CLOSE as snapshot, excluding access-time changes caused by observation. Confirm no native mount occupies the owned target. Preserve this baseline independently of command output.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "snapshot"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit-options",
+      "action": "On the actual selected native host, invoke the confirmed packaged command with argv mount, absolute VAULT, absolute MOUNTPOINT, and option_tail after binding CLOSE. Capture stdout, stderr and status. Keep stdin open and empty until completion or the observation timeout. Do not elevate. A timeout is a failed refusal observation, not an expected password prompt. Record actual completion time; the timeout is only a harness bound, not a product performance contract.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "host",
+        "option_tail"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused-status",
+          "observed": "Completed process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Actual status from process completion before the harness timeout; distinguish timeout from a returned status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refused-output",
+          "observed": "Diagnostic classification from captured output",
+          "comparison": "eq",
+          "expected": "argument-refusal",
+          "evidence": "Raw stdout/stderr and the confirmed packaged diagnostic mapping showing invalid mount arguments, not a later password/runtime/provider failure. DragonFly's evidenced exception is Expected native init/mount; shared parsing throws Invalid backend arguments before credential reading.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-state",
+      "action": "After process completion, obtain a fresh independent native mount observation and a new recursive snapshot of VAULT, MOUNTPOINT and CLOSE, using the same stable fields as baseline.snapshot. Inspect state even when the rejection checks fail, before removing anything.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-mounted-state",
+          "observed": "Native mounts at or below the disposable target",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Fresh native mount inventory filtered by the owned absolute target, not inferred from process exit.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "paths-unchanged",
+          "observed": "Fresh supplied-path snapshot",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.snapshot"
+          },
+          "evidence": "Baseline and fresh snapshots, including sentinel bytes and any added or removed entries; omit volatile access times consistently.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "Close the wrapper-owned stdin and reap any remaining owned invocation after recording the bounded refusal failure and confirming it has not mounted anything. Remove only the disposable root after checking mount absence. If an unexpected mount or uncertain owner exists, stop automated teardown and preserve identities for authorized normal recovery; do not unmount or delete through a live mount.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run on every exit: collect state before teardown, close owned pipes and reap non-mounting owned child processes. Delete only the isolated root after mount absence is established. Unexpected live mounts require separately authorized recovery, never automated privileged cleanup."
+}

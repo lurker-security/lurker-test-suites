@@ -1,0 +1,258 @@
+{
+  "schema_version": 1,
+  "id": "case-f552376cdb3b214f",
+  "revision": 1,
+  "title": "Read a Cryptomator vault without permitting mutations",
+  "suite_id": "folder-access-34e69bc2",
+  "obligation_ids": [
+    "obl_45355fbe979181f340b6c898313194c7"
+  ],
+  "guarantee": "An identified supported shared Cryptomator readonly mount reads existing synthetic content but refuses create, in-place write and rename without changing the original content or namespace. Owned mount release is established before disposal.",
+  "basis": "Assigned obligation obl_45355fbe979181f340b6c898313194c7 defines the three readonly refusals. DIRECTIVES/SPECS/CATALOGS/README.md:21-22 defines RO for existing volumes; :58,67 identifies shared Cryptomator platform categories. lurker/native/folder/cryptomator/src/main/java/org/lurker/cryptomator/Main.java:51,59,68,83-84 advertises readonly and dispatches mount VAULT MOUNTPOINT [--readonly], optionally through managed close. This is a private backend protocol, not proof of a public readonly route. FreeBsdMountControl.java:8 defines release; FreeBsdUnmountWorker.java:21-28 rejects readonly owned requests, leaving FreeBSD readonly-close compatibility unresolved. DragonFlyMain.java:18 advertises no readonly support.",
+  "risk": "The readonly option is accepted but the selected provider mounts writable; create, overwrite and rename then succeed despite readable baseline content.",
+  "failure_check": "create-refused",
+  "open_questions": [
+    "Which public control or operation selects readonly in this revision, and which shared provider/host combinations support it? Resolve the exact public binding and qualification matrix without inventing a flag or inferring it from advertised backend capability.",
+    "FreeBSD managed-close compatibility with readonly is unresolved: its supplied worker rejects readonly owned requests. Do not interpret this as an expected readonly write result or substitute forced close; retain the independent read/refusal checks and resolve the release contract before native qualification there."
+  ],
+  "actor": "Authorized native folder-vault observer",
+  "operation": "Public readonly open of an existing Cryptomator vault, native filesystem read and mutation attempts, then supported normal close",
+  "boundary": "Real public client route to shared Cryptomator and the identified actual native provider, mounted namespace and owned native mount lifecycle. Excludes DragonFly's writable-only backend.",
+  "real_components": [
+    "Revision-matched public Lurker client and shared Cryptomator backend",
+    "Actual supported native Cryptomator mount provider and runtime",
+    "Disposable populated vault and private mount directory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No direct Java private-protocol invocation substituted for public qualification",
+    "No DragonFly readonly expectation",
+    "No invented CLI --readonly option; supplied product answer says that CLI flag was removed",
+    "No arbitrary devices, existing user vaults, force-unmount or unrelated processes"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use an independently disposable populated vault with original.txt containing exactly LURKER-ORIGINAL followed by LF and neighbor.txt containing exactly LURKER-NEIGHBOR followed by LF; attempted-new.txt and renamed.txt must not exist. Record this complete synthetic namespace and content baseline outside the vault. Ensure the observer can write in the disposable host parent directory so host permissions alone do not explain the refusals. Record public session inventory, native mount inventory and relevant owner/process identities. Select the confirmed supported shared readonly provider through the resolved public route. Reset the vault copy between independent qualifications. Estimate 600 seconds per identified provider/host configuration after provisioning; the missing matrix prevents a total qualification estimate.",
+  "prerequisites": [
+    "A separately authorized disposable native environment with an identified shared provider confirmed to support readonly and safe normal release; native mounts and graphical access are unavailable in the sandbox.",
+    "Confirm and bind the real public readonly operation and its credential interface before implementation. Public CLI open with method cryptomator is evidenced, but no public readonly selector is supplied. The private Main grammar mount VAULT MOUNTPOINT [--readonly] does not resolve that missing public capability.",
+    "Qualified populated Cryptomator vault using runtime credential_profile viewer, suitable empty mount directory and the actual provider/runtime. Do not store credentials in evidence.",
+    "A normal public close route and independent native mount/process/owner observations. macOS requires the packaged launcher/runtime arrangement; FreeBSD requires managed close. Neither prerequisite may be simulated to claim interoperability."
+  ],
+  "resources": [
+    "Fresh copy of a populated synthetic vault and private empty mount directory",
+    "Runtime credential profile viewer",
+    "External literal content manifest and non-secret native ownership evidence"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "shared-readonly",
+      "inputs": {
+        "access": "readonly",
+        "credential_profile": "viewer"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-readonly",
+      "action": "Use the resolved real public readonly operation for the existing Cryptomator vault, supplying runtime credentials. Record the selected provider, client result and independently bound native mount identity. Observe completed mounting, not only request acceptance. Do not substitute direct Main invocation or an unevidenced client flag.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "access",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "readonly-mounted",
+          "observed": "Completed readonly public mount and bound native identity",
+          "comparison": "judgment",
+          "expected": "The supported public readonly operation completes and exposes the intended vault through the identified shared provider at the disposable mount directory. Session and native mount identities agree; no replacement target is used.",
+          "evidence": "Observer, timestamp, sanitized public action/result, provider attribution, session record and native mount identity",
+          "required": true,
+          "manual_by": "Authorized native folder-vault observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-baseline",
+      "action": "Using fresh reader handles through the mounted namespace, read original.txt and neighbor.txt fully and list the four named paths. Close reader handles.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline-readable",
+          "observed": "Initial mounted bytes and namespace",
+          "comparison": "judgment",
+          "expected": "original.txt equals LURKER-ORIGINAL followed by LF; neighbor.txt equals LURKER-NEIGHBOR followed by LF. Both attempted-new.txt and renamed.txt are absent.",
+          "evidence": "Full read comparisons, sizes and directory listing against setup literals",
+          "required": true,
+          "manual_by": "Authorized native folder-vault observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attempt-create",
+      "action": "Through the readonly mount, attempt exclusive creation of attempted-new.txt containing exactly LURKER-NEW followed by LF. Record the operation result and independently inspect whether the path exists; do not remove an unexpectedly created file before later observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "create-refused",
+          "observed": "Create result and attempted-new.txt existence",
+          "comparison": "judgment",
+          "expected": "Creation is refused and attempted-new.txt remains absent; no successful create is reported.",
+          "evidence": "Filesystem operation result and fresh path/directory observation",
+          "required": true,
+          "manual_by": "Authorized native folder-vault observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attempt-write",
+      "action": "Attempt an in-place overwrite of the first byte of existing original.txt with ASCII X using a non-truncating write operation. Record open/write results, close any acquired handle and freshly reread original.txt. Do not repair unexpected changes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "write-refused",
+          "observed": "In-place write result and fresh original.txt bytes",
+          "comparison": "judgment",
+          "expected": "The write is refused, either at writable open or write; no byte is accepted and original.txt remains exactly LURKER-ORIGINAL followed by LF.",
+          "evidence": "Open/write result and full independent reread including file size",
+          "required": true,
+          "manual_by": "Authorized native folder-vault observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attempt-rename",
+      "action": "Attempt to rename original.txt to the initially absent renamed.txt within the same readonly mount. Record the result and freshly inspect both names. Keep unexpected results intact for the final comparison.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "rename-refused",
+          "observed": "Rename result and source/destination existence",
+          "comparison": "judgment",
+          "expected": "Rename is refused; original.txt still exists and renamed.txt remains absent.",
+          "evidence": "Rename operation result and independent source/destination listing",
+          "required": true,
+          "manual_by": "Authorized native folder-vault observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-originals",
+      "action": "After all three attempts, independently reopen and fully read original.txt and neighbor.txt and inspect the complete synthetic namespace. Compare against the setup literals and names, not against post-attempt observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "original-preserved",
+          "observed": "Final complete synthetic content and namespace before close",
+          "comparison": "judgment",
+          "expected": "Only original.txt and neighbor.txt exist among the four named paths. Their complete contents and sizes equal the setup literals; attempted-new.txt and renamed.txt are absent. Evidence of any earlier accepted mutation remains a failure even if a later observation appears unchanged.",
+          "evidence": "Final full-file read comparisons and directory listing, alongside the three recorded operation results",
+          "required": true,
+          "manual_by": "Authorized native folder-vault observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "normal-close",
+      "action": "Close all reader handles and request the supported normal public close of the recorded owned session. Retain the vault and mount directory. At completed close, independently inspect native mount identity absence and provider/process ownership before cleanup; a timeout or uncertain close is not proof of release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owned-release",
+          "observed": "Public closure and native release of the bound mount and owners",
+          "comparison": "judgment",
+          "expected": "Normal close completes; the bound owned mount is absent and its provider owners are released, with unrelated baseline mounts/processes unchanged. FreeBSD qualification additionally needs the declared natural-loop completion boundary; do not assume its unresolved readonly-close compatibility.",
+          "evidence": "Public close result, setup and final native ownership inventories and supported completion evidence",
+          "required": true,
+          "manual_by": "Authorized native folder-vault observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "After preserving refusal/content evidence and proving release, remove only the disposable vault copy and private mount directory. On failure close application handles and use only supported normal close for the identified owned session. If release is uncertain or unsupported, retain resources for authorized recovery, record remaining ownership and do not force-unmount, kill unrelated processes or delete live backing data. Record recovery completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Reset with a fresh populated copy for every independent provider qualification. Success and failure both require evidence retention and release observation before deletion; unresolved ownership remains explicitly unverified."
+}

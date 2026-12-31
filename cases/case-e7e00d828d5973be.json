@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "id": "case-e7e00d828d5973be",
+  "revision": 1,
+  "title": "Observe DragonFly normal mount and close publication order",
+  "suite_id": "folder-access-34e69bc2",
+  "obligation_ids": [
+    "obl_340dd8b2cf348bbc5fd4f8ff740a1f8f"
+  ],
+  "guarantee": "For an owned DragonFly Cryptomator mount, mounted follows successful mount establishment; closed follows natural FUSE-loop completion and completion of CryptoFS close. Test data is not removed until owner release has been independently established.",
+  "basis": "Current behavior: lurker/native/folder/cryptomator/dragonfly/DragonFlyMain.java:28-44 selects the native DragonFly provider, calls mount before publishing mounted, waits through Callable.call(), closes CryptoFS and then publishes closed. Lines 45-51 retain owners on guarded errors. DragonFlyMountControl.java:4-6 names loop and normal-close interfaces, but does not supply a public observation route. Assignment obl_340dd8b2cf348bbc5fd4f8ff740a1f8f requires independent lifecycle evidence.",
+  "risk": "The backend publishes closed immediately after an unmount request or before CryptoFS.close completes. A final directory listing could look correct while an owner is still live; the chronological closed-order check must compare the terminal publication with both actual loop completion and completed CryptoFS close.",
+  "failure_check": "closed-order",
+  "open_questions": [],
+  "actor": "Assigned DragonFly native lifecycle observer acting as folder supervisor",
+  "operation": "Mount a disposable writable Cryptomator vault through the actual DragonFly backend, request normal close through its supported native route and review lifecycle publication ordering.",
+  "boundary": "Real DragonFly Cryptomator process, actual DragonFlyFuseMountProvider, writable FUSE mount and its owned native identity. No memory control, mocked provider, forced process termination or fabricated private hook establishes the result.",
+  "real_components": [
+    "DragonFlyMain.main(String[] arguments)",
+    "Actual native DragonFly JVM and DragonFlyFuseMountProvider",
+    "Real CryptoFS and natural FUSE loop",
+    "Supported normal-unmount route and native mount identity observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Readonly behavior, fault injection, replay and uncertainty recovery are not assigned here.",
+    "Mount disappearance or process exit alone does not prove the internal CryptoFS-close ordering.",
+    "No automation in the supplied nonprivileged Linux sandbox is proposed."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "The assigned native observer creates a fresh owned disposable root. Under it, reserve df-vault for a new synthetic vault and df-mount as an empty mountpoint; neither may be shared or already mounted. Prepare output collection and the independent lifecycle observations before mounting so early publication cannot be missed. Initialize only this vault using the evidenced init DIRECTORY operation and runtime credentials; establish successful initialization before proceeding. Keep all credentials out of retained evidence. Reset to a newly initialized root for any repeat.",
+  "prerequisites": [
+    "Provide an authorized disposable DragonFly x86-64 native environment with the actual provider, writable FUSE prerequisites and necessary authority. No access to an existing installation, device or user vault is assumed.",
+    "Supply the supported packaged invocation bound to DragonFlyMain.main. The evidenced backend arguments are init DIRECTORY and mount VAULT MOUNTPOINT; DragonFly accepts no readonly or managed-close flags.",
+    "Supply the supported runtime stdin password framing for init and mount, using credential_profile=viewer to obtain disposable credentials. Do not put credentials in argv, environment, this record or evidence.",
+    "Identify the supported normal-close/unmount action for this owned mount before binding. No public close command syntax is supplied.",
+    "Provide independent, order-resolving observations of mount establishment, natural FUSE-loop completion and completed CryptoFS.close, correlated with unbuffered mounted/closed publication. The excerpts supply no supported observer for the two internal completion events; the full ordering check is not runnable without that capability. Do not invent an export, probe or hook.",
+    "Provide an independent native mount identity and test-owned process/resource observer sufficient to establish release before cleanup; record the observer and its limitations."
+  ],
+  "resources": [
+    "Owned empty disposable root with separate df-vault and df-mount directories",
+    "Runtime disposable credential profile viewer",
+    "Estimated complete manual workflow: 420 seconds in a prepared native environment"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "dragonfly-close-order",
+      "inputs": {
+        "credential_profile": "viewer",
+        "mountpoint_name": "df-mount",
+        "vault_name": "df-vault"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "mount",
+      "action": "The assigned observer starts the real packaged DragonFly backend using mount VAULT MOUNTPOINT, with VAULT and MOUNTPOINT resolving to the two owned directories and the password delivered by the supported stdin mechanism. Record native mount establishment and its full identity independently, and record the backend protocol stream from startup. At mounted publication, compare the event order; do not infer establishment from the publication itself.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "vault_name",
+        "mountpoint_name",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mounted-record",
+          "observed": "Mounted publication in the backend protocol stream",
+          "comparison": "eq",
+          "expected": {
+            "protocol": 1,
+            "status": "mounted"
+          },
+          "evidence": "Raw backend protocol line and observation time, associated with the owned process and mount.",
+          "required": true,
+          "manual_by": "Assigned DragonFly native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "mounted-order",
+          "observed": "Order of independent mount establishment and mounted publication",
+          "comparison": "judgment",
+          "expected": "Independent evidence must show successful establishment of the owned mount before mounted publication; publication alone is insufficient.",
+          "evidence": "Both establishment and publication observations on an order-resolving timeline, including the mount identity.",
+          "required": true,
+          "manual_by": "Assigned DragonFly native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "normal-close",
+      "action": "With the owned mount still active and its recorded identity available, the observer requests normal close using the confirmed supported native route. Record request acceptance separately from actual unmount and completion. Continue collecting the real FUSE-loop and CryptoFS completion observations and raw backend output until closed is published or the observation budget expires. Review the entire interval, including any early closed publication; do not merely inspect the final state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 180000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "closed-record",
+          "observed": "Terminal closed publication in the backend protocol stream",
+          "comparison": "eq",
+          "expected": {
+            "protocol": 1,
+            "status": "closed"
+          },
+          "evidence": "Raw terminal protocol line, its order/time, and preceding normal-close request evidence. A timeout leaves completion unverified.",
+          "required": true,
+          "manual_by": "Assigned DragonFly native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "closed-order",
+          "observed": "Closed publication relative to natural loop completion and completed CryptoFS close",
+          "comparison": "judgment",
+          "expected": "Natural FUSE-loop completion must precede completed CryptoFS.close, and both must precede closed publication. No closed publication may occur earlier in the captured interval.",
+          "evidence": "Independent loop-completion and completed-CryptoFS-close observations plus the complete publication timeline. Neither unmount acceptance nor mount absence substitutes for either internal completion observation.",
+          "required": true,
+          "manual_by": "Assigned DragonFly native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Before deleting any directory, the observer obtains a fresh native mount/process/resource observation for the previously recorded owned identity and backend. Compare it with the identity recorded at mount establishment. Confirm owner release independently rather than using successful directory deletion as the test.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owners-released",
+          "observed": "Owned mount and backend resource release before cleanup",
+          "comparison": "judgment",
+          "expected": "The identity recorded at mount establishment must be absent, the backend must have completed, and the independent owner observation must show no live test-owned filesystem/provider owners. Evidence must include the original identity and fresh release observations.",
+          "evidence": "Original native identity, fresh native mount inventory, backend completion and the supported owner-release observations, all retained before cleanup.",
+          "required": true,
+          "manual_by": "Assigned DragonFly native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After release is established, remove only the owned vault, empty mountpoint and root. If closure is uncertain or any owner remains live, preserve those directories and the session, record the condition, and hand recovery to the assigned native operator using the supported normal-close route. Do not force-kill owners or remove live backing data to finish the test. Record recovery and cleanup completion when release is eventually proven.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply the same release-first cleanup on success or failure. Retain evidence before recovery; an unmet internal-observation prerequisite remains unverified even if visible mount and protocol checks can be recorded independently."
+}

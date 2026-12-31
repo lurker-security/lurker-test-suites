@@ -1,0 +1,237 @@
+{
+  "schema_version": 1,
+  "id": "case-9a23a671f972accd",
+  "revision": 1,
+  "title": "Report packaged Cryptomator mount capabilities",
+  "suite_id": "folder-access-34e69bc2",
+  "obligation_ids": [
+    "obl_f2dc9da273ce85a1130bb9020d56270e"
+  ],
+  "guarantee": "The actual packaged backend completes --capabilities successfully and reports its own feature set: shared Main advertises readonly, macOS alone advertises fencing, FreeBSD alone advertises managed close, and DragonFly advertises none of those three features.",
+  "basis": "Current behavior: lurker/native/folder/cryptomator/src/main/java/org/lurker/cryptomator/Main.java:48-52 emits the shared capability object; lurker/native/folder/cryptomator/dragonfly/DragonFlyMain.java:13-18 requires native DragonFly and emits its distinct object. lurker/native/macos/cryptomator-launcher.c:33-46 forwards arguments to the packaged Resources backend. Assignment obl_f2dc9da273ce85a1130bb9020d56270e requires the actual packaged query, not option rejection or helper capability output.",
+  "risk": "Packaging selects shared Main on DragonFly, so the client receives readonly=true even though the intended DragonFly backend is writable-only. Comparing the complete DragonFly capability object exposes this at the query result.",
+  "failure_check": "capability-features",
+  "open_questions": [],
+  "actor": "Backend caller",
+  "operation": "Invoke the selected packaged Cryptomator backend with the single argument --capabilities.",
+  "boundary": "Actual packaged backend process on its intended native host, including the real macOS launcher where applicable. This is not /product/lurker-helper capabilities and not a direct invocation of an invented Java launcher.",
+  "real_components": [
+    "Packaged Cryptomator backend and its real runtime",
+    "macOS Helpers-to-Resources launcher layout for the macOS row",
+    "Native DragonFly JVM for the DragonFly row"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Mounting, password handling, option acceptance and actual filesystem interoperability are outside this capability-query case.",
+    "OpenBSD and NetBSD engine-to-package routes are not established by the supplied evidence; no support combination is inferred from the general host catalog.",
+    "No native mount, elevation, network or real user data is needed for the query."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "backend",
+      "hosts"
+    ],
+    "rows": [
+      {
+        "backend": "shared",
+        "hosts": [
+          "archlinux",
+          "debian",
+          "fedora",
+          "gentoo",
+          "opensuse",
+          "ubuntu"
+        ]
+      },
+      {
+        "backend": "shared",
+        "hosts": [
+          "macos"
+        ]
+      },
+      {
+        "backend": "shared",
+        "hosts": [
+          "freebsd"
+        ]
+      },
+      {
+        "backend": "dragonfly",
+        "hosts": [
+          "dragonflybsd"
+        ]
+      }
+    ]
+  },
+  "setup": "For each variant and each host listed in its inputs, start independently with a fresh empty owned working directory and isolated user-data locations. Select the real packaged backend for that host. Use no vault, credentials or mountpoint. Close stdin without supplying secret material. Do not reuse a result from another host.",
+  "prerequisites": [
+    "Supply the actual packaged Cryptomator artifact and supported executable invocation for each listed host at the authorized revision. The available /product/lurker, /product/lurker-helper and /product/lurker-desktop paths do not establish that backend invocation.",
+    "Confirm the shared backend package route on the six listed Linux distributions before binding those host runs; do not substitute a source-only launcher for a missing packaged artifact.",
+    "Provide native macOS, FreeBSD and DragonFly runners with process/output collection; these are not available in the stated Linux sandbox. Preserve the real macOS package layout and native DragonFly os.name rather than spoofing either.",
+    "Resolve only the executable path and supported package invocation before binding; the query argument and expected objects below are already defined."
+  ],
+  "resources": [
+    "Fresh disposable working directory and isolated environment per host run",
+    "Estimated total observation/execution budget: 180 seconds in prepared intended environments; artifact provisioning is a prerequisite"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "shared-linux",
+      "inputs": {
+        "backend": "shared",
+        "hosts": [
+          "archlinux",
+          "debian",
+          "fedora",
+          "gentoo",
+          "opensuse",
+          "ubuntu"
+        ],
+        "query": "--capabilities"
+      },
+      "expected": {
+        "capability-features": {
+          "fenced_mountpoint_protocol": 0,
+          "init": true,
+          "managed_close_protocol": 0,
+          "mount": true,
+          "password_stdin": true,
+          "protocol": 1,
+          "readonly": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "shared-macos",
+      "inputs": {
+        "backend": "shared",
+        "hosts": [
+          "macos"
+        ],
+        "query": "--capabilities"
+      },
+      "expected": {
+        "capability-features": {
+          "fenced_mountpoint_protocol": 1,
+          "init": true,
+          "managed_close_protocol": 0,
+          "mount": true,
+          "password_stdin": true,
+          "protocol": 1,
+          "readonly": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "shared-freebsd",
+      "inputs": {
+        "backend": "shared",
+        "hosts": [
+          "freebsd"
+        ],
+        "query": "--capabilities"
+      },
+      "expected": {
+        "capability-features": {
+          "fenced_mountpoint_protocol": 0,
+          "init": true,
+          "managed_close_protocol": 1,
+          "mount": true,
+          "password_stdin": true,
+          "protocol": 1,
+          "readonly": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-capabilities",
+      "inputs": {
+        "backend": "dragonfly",
+        "hosts": [
+          "dragonflybsd"
+        ],
+        "query": "--capabilities"
+      },
+      "expected": {
+        "capability-features": {
+          "fenced_mountpoint_protocol": 0,
+          "init": true,
+          "managed_close_protocol": 0,
+          "mount": true,
+          "password_stdin": true,
+          "protocol": 1,
+          "readonly": false
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "query",
+      "action": "On each listed native host, propose launching its selected packaged backend with exactly the query argument. Wait for process completion and retain raw stdout, stderr and exit status separately. Parse stdout as the capability JSON object without replacing it with helper output or filtering away unexpected fields. An unavailable package or host is an unmet prerequisite, not a backend refusal or a passing result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "hosts",
+        "query"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "query-exit",
+          "observed": "Completed packaged query process exit status on each host",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Host identity, package/executable identity, argument vector, raw stdout/stderr and completed process status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "capability-features",
+          "observed": "Parsed complete stdout capability object on each host",
+          "comparison": "eq",
+          "evidence": "Raw stdout and independently parsed JSON, associated with that host and package; expected values come from the variant, not from the observation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After recording process completion, stop only a still-running query child owned by this test if the observation budget expired; retain the timeout as incomplete evidence. Remove only its disposable working directory and isolated data locations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, retain query evidence before stopping owned children and deleting disposable data. Never terminate unrelated processes or modify the package."
+}

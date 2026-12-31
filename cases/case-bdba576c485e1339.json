@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "id": "case-bdba576c485e1339",
+  "revision": 1,
+  "title": "Observe the FreeBSD managed normal-close boundary",
+  "suite_id": "folder-access-34e69bc2",
+  "obligation_ids": [
+    "obl_dc9231782a471f04aec7eaef214797c6"
+  ],
+  "guarantee": "Managed normal close is not reported complete until normal native unmount has occurred, the bound mount identity is absent and the natural loop has completed. Owner release is checked before test data is removed.",
+  "basis": "Declared current boundary: lurker/native/folder/cryptomator/freebsd/FreeBsdMountControl.java:7-9 defines closeNormally() throws IOException, TimeoutException and requires normal native unmount, bound identity absence and natural loop completion. Shared Main.java:71-84 requires --managed-close DIRECTORY on FreeBSD and dispatches mountManaged. FreeBsdUnmountWorker.java:124-134 is a private bound-stdin worker entry point, not an independent public close action; its partial execute excerpt at lines 92-99 describes an unmount reply, not proof of the entire boundary. Assignment obl_dc9231782a471f04aec7eaef214797c6 supplies the required terminal-boundary comparison; the production managed-close implementation is not provided.",
+  "risk": "The supervisor treats a successful normal-unmount worker reply as complete closure before identity absence and loop completion are proven. A final absent-mount observation could conceal that early acknowledgement, so close-boundary compares the first completion report against the independently collected timeline.",
+  "failure_check": "close-boundary",
+  "open_questions": [],
+  "actor": "Assigned FreeBSD native lifecycle observer acting as folder supervisor",
+  "operation": "Establish an owned managed Cryptomator mount, request its normal close through the supported supervisor route and compare completion with the declared release boundary.",
+  "boundary": "Actual FreeBSD provider, FUSE3, production managed-close integration, owned synthetic vault and the mount identity bound by that integration. A direct worker invocation, mocked control or unmount return code alone cannot establish this result.",
+  "real_components": [
+    "Shared org.lurker.cryptomator.Main.main(String[] args) FreeBSD mountManaged route",
+    "Actual FreeBSD native provider and FUSE3 runtime",
+    "Production managed-close supervisor and its bound native identity",
+    "Natural native loop and real owner resources"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Worker protocol validation, forced unmount, retries, cancellation and stale-identity attacks are not assigned.",
+    "A successful unmount request is not a terminal completion observation.",
+    "This native workflow cannot be automated in the supplied nonprivileged Linux sandbox."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "The assigned observer prepares a fresh owned root containing a new synthetic vault location fb-vault, an empty fb-mount mountpoint and a separate empty fb-managed directory. Ensure none is shared, mounted or reused from another run. Initialize only fb-vault through the supported packaged init DIRECTORY operation with runtime credentials, and establish successful initialization before mounting. Start raw supervisor/backend output collection and independent native lifecycle observations before the mount. Use a newly initialized root for every repeat.",
+  "prerequisites": [
+    "Provide an authorized disposable FreeBSD x86-64 environment with the actual packaged provider, FUSE3, managed-close integration and required authority; no existing user vault or installation may be used.",
+    "Supply the actual supported packaged backend invocation. The confirmed mount argument shape is mount VAULT MOUNTPOINT --managed-close DIRECTORY, without --readonly for this writable fixture.",
+    "Supply the supported password-stdin framing and runtime disposable credentials from credential_profile=viewer; retain no passwords, keys or tokens in this record or evidence.",
+    "Identify the supported supervisor normal-close action, the actual terminal completion record and its observation channel before binding. The supplied excerpts do not trace the production close implementation or give public close syntax. Do not invoke FreeBsdUnmountWorker.main directly or invent a control file or protocol message.",
+    "Provide independent observations of the mount identity actually bound by managed close, normal native unmount, absence of that exact identity and natural loop completion, correlated with the first terminal completion report. No supported internal loop-completion observer is supplied; mount absence alone is insufficient.",
+    "Provide a supported owner-release observation for the real integration and a native operator responsible for recovery when completion is uncertain."
+  ],
+  "resources": [
+    "Owned disposable root with fb-vault, fb-mount and fb-managed directories",
+    "Runtime disposable credential profile viewer",
+    "Estimated complete manual workflow: 420 seconds in a prepared native environment"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd-close-boundary",
+      "inputs": {
+        "credential_profile": "viewer",
+        "managed_directory_name": "fb-managed",
+        "mountpoint_name": "fb-mount",
+        "vault_name": "fb-vault"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "mount-managed",
+      "action": "The observer starts the packaged shared backend using mount VAULT MOUNTPOINT --managed-close DIRECTORY, resolving all three paths beneath the owned root and delivering credentials through the supported stdin mechanism. Wait for actual mount establishment, not merely request acceptance. Record the full native identity bound by managed close and independently verify that it identifies this test's mount.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "vault_name",
+        "mountpoint_name",
+        "managed_directory_name",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "bound-mount-established",
+          "observed": "Established native mount and identity bound by managed close",
+          "comparison": "judgment",
+          "expected": "The mount must be established at the owned fb-mount path, and the managed-close bound identity must identify that same owned native mount. Preserve the identity for the later absence comparison.",
+          "evidence": "Independent native mount inventory and supported managed-close identity observation, with establishment time and test ownership.",
+          "required": true,
+          "manual_by": "Assigned FreeBSD native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "normal-close",
+      "action": "While the identified owned mount is active, the observer requests normal close through the confirmed supported supervisor interface. Record request acceptance and any native unmount reply separately from terminal completion. Continue the independent native observations and capture all completion reports from request through termination. At the first report of completed closure, compare the recorded timeline with normal unmount, absence of the bound identity and natural loop completion. Do not wait until final cleanup to make this comparison.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 180000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "close-boundary",
+          "observed": "First terminal normal-close completion report relative to the declared boundary",
+          "comparison": "judgment",
+          "expected": "A terminal completed-close report must be observed, and it must not precede successful normal native unmount, independent proof that the exact identity recorded at mount establishment is absent, or natural loop completion. An unmount worker reply or accepted request alone must not be reported as completed closure.",
+          "evidence": "Complete supervisor/backend timeline, actual completion record, native unmount observation, original bound identity, fresh identity-absence observation and independent natural-loop-completion observation. Record time/order resolution; an observation timeout leaves completion unverified.",
+          "required": true,
+          "manual_by": "Assigned FreeBSD native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Before removing the managed-close directory or any vault data, the observer obtains fresh native mount, process and owner observations. Compare against the bound identity recorded at mount establishment. Preserve evidence before any recovery or deletion can conceal a retained owner.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owners-released",
+          "observed": "Release of the owned mount and managed-close resources before cleanup",
+          "comparison": "judgment",
+          "expected": "The bound mount identity recorded at establishment must remain absent, the natural loop must be complete, and supported owner observations must show no remaining live test-owned provider or managed-close resources. Require both the original identity evidence and fresh release evidence.",
+          "evidence": "Fresh native inventory and supported process/owner release observations, correlated with the original bound identity and completion timeline.",
+          "required": true,
+          "manual_by": "Assigned FreeBSD native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Only after release is independently established, remove the owned synthetic vault, empty mountpoint, managed-close directory and root. On refusal, timeout or uncertain ownership, preserve those directories and session state, retain diagnostics, and hand recovery to the assigned FreeBSD operator through the supported normal-close route. Do not force-unmount, kill uncertain owners or delete live backing data to make cleanup appear successful. Record eventual recovery and cleanup completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Use release-first cleanup for every exit. Missing production bindings or independent observers are unmet prerequisites, not successful closure. Keep separately available visible observations even when the internal boundary remains unverified."
+}

@@ -1,0 +1,300 @@
+{
+  "schema_version": 1,
+  "id": "case-aa50500a5d3c5954",
+  "revision": 1,
+  "title": "Use and normally close a writable Cryptomator vault",
+  "suite_id": "folder-access-34e69bc2",
+  "obligation_ids": [
+    "obl_34928f38304cf34267c3609d08013196"
+  ],
+  "guarantee": "A supported writable native mount exposes the selected synthetic vault for create, read and rename operations. Mount acceptance, usable access and completed normal close are observed separately; cleanup never assumes an uncertain owner has been released.",
+  "basis": "Assigned obligation obl_34928f38304cf34267c3609d08013196. Main.java:65-84 defaults to writable and dispatches fencing or managed close. DragonFlyMain.java:28-44 mounts, publishes mounted, waits for loop completion, closes CryptoFS and then publishes closed. FreeBsdMountControl.java:7-9 defines normal unmount, bound-identity absence and natural loop completion. session_close.rs:123-134 distinguishes completed close from timeout. macos/cryptomator-launcher.c:33-46 forwards arguments through the packaged layout.",
+  "risk": "A dispatcher reports acceptance without establishing a usable writable mount. With a new empty vault, the subsequent create/read checkpoint fails even if acceptance looked successful.",
+  "failure_check": "usable-write",
+  "open_questions": [
+    "Which shared-provider engine/host combinations are supported at this revision? This determines repetitions of shared-writable.",
+    "The supplied shared mount implementation does not establish its exact terminal record format or complete close-owner semantics. Confirm the public terminal signal and externally observable release boundary before interpreting those checks."
+  ],
+  "actor": "Folder owner, assisted by an authorized native-platform observer",
+  "operation": "Mount the disposable Cryptomator vault through the product's supported public route, use it, and request normal close.",
+  "boundary": "Real public client to packaged Cryptomator provider and native filesystem; real mount identity and externally observable provider owners. No substitute mount service or direct private Java invocation.",
+  "real_components": [
+    "Public Lurker client and folder supervisor",
+    "Packaged Cryptomator backend and actual native provider/runtime",
+    "Native filesystem and public mount/process observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Readonly behavior, timeout/retry behavior and injected close failures",
+    "Private Java object reachability, which cannot be inferred from process disappearance",
+    "Unsupported engine/host combinations and installation transitions"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently, create a new observer-owned disposable root with an initialized empty vault, an empty mountpoint, and any required managed-close directory. Record their absolute paths, native identities and initial absence from the mount table. Record the baseline public session and owner inventory. Use only synthetic data. The public initialization route and supported package must be supplied; do not initialize by invoking an assumed private export. Reset all resources between variants. Record the observer, host, provider version and timestamps.",
+  "prerequisites": [
+    "A separately permitted native environment with disposable storage, the actual provider/runtime, and any required authority; none is available in the sandbox.",
+    "Supply the documented public mount and normal-close route, its complete arguments or visible controls, credential input channel and public completion observation before binding steps. Main.main(String[]) and DragonFlyMain.main(String[]) identify backend dispatch, not a confirmed public caller.",
+    "Supply the supported Cryptomator engine/host matrix. Apply the shared row only to confirmed applicable shared-provider configurations; do not infer support for OpenBSD or NetBSD from the host catalog.",
+    "Provide an independent native mount-identity observer and externally observable owner/session records sufficient to compare the selected vault, owned target and release. Do not invent a private owner hook.",
+    "For macOS, use the actual packaged Helpers/Resources layout, macOS 26 or later and the required enabled FUSE-T FSKit extension. For FreeBSD provide the product's managed-close directory binding. For DragonFly provide native writable FUSE and its native JVM/provider.",
+    "A disposable credential profile named viewer supplies credentials at runtime through the supported channel, never through stored test arguments or evidence."
+  ],
+  "resources": [
+    "One new isolated vault, empty mountpoint and isolated session/configuration state per variant",
+    "Prepared intended-environment family estimate: 1800 seconds"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "shared-writable",
+      "inputs": {
+        "configuration": "confirmed applicable shared native provider; repeat independently for each supported configuration",
+        "content": "Lurker disposable writable check\n",
+        "filename": "created.txt",
+        "mount_options": [],
+        "renamed_filename": "renamed.txt"
+      },
+      "expected": {},
+      "setup": "Use shared Main's default writable path, excluding the separately covered macOS, FreeBSD and native DragonFly configurations.",
+      "required": true
+    },
+    {
+      "id": "macos-fenced",
+      "inputs": {
+        "configuration": "Apple-silicon macOS packaged Cryptomator launcher with fencing",
+        "content": "Lurker disposable writable check\n",
+        "filename": "created.txt",
+        "mount_options": [
+          "--fenced-mountpoint"
+        ],
+        "renamed_filename": "renamed.txt"
+      },
+      "expected": {},
+      "setup": "Use the real packaged launcher and the supported public route that supplies fencing; retain the bound mountpoint identity.",
+      "required": true
+    },
+    {
+      "id": "freebsd-managed",
+      "inputs": {
+        "configuration": "FreeBSD x86-64 Cryptomator FUSE3 with managed close",
+        "content": "Lurker disposable writable check\n",
+        "filename": "created.txt",
+        "mount_options": [
+          "--managed-close",
+          "disposable managed-close directory"
+        ],
+        "renamed_filename": "renamed.txt"
+      },
+      "expected": {},
+      "setup": "Bind the owned managed-close directory through the supported client. Do not invoke FreeBsdUnmountWorker directly.",
+      "required": true
+    },
+    {
+      "id": "dragonfly-writable",
+      "inputs": {
+        "configuration": "DragonFly x86-64 native Cryptomator writable FUSE",
+        "content": "Lurker disposable writable check\n",
+        "filename": "created.txt",
+        "mount_options": [],
+        "renamed_filename": "renamed.txt"
+      },
+      "expected": {},
+      "setup": "Use the native DragonFly provider. The evidenced backend form is mount VAULT MOUNTPOINT, with no additional options; public caller binding is still required.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "mount",
+      "action": "Through the confirmed public route, request the variant's writable mount using the disposable vault and mountpoint. Record the request, acceptance output and timestamp separately from filesystem usability. Do not treat acceptance as completed close.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "configuration",
+        "mount_options"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "accepted",
+          "observed": "Public mount acceptance",
+          "comparison": "judgment",
+          "expected": "The supported writable request is accepted for the selected configuration; evidence identifies the requested vault and mountpoint.",
+          "evidence": "Observer-labelled request and acceptance output, with credentials omitted.",
+          "required": true,
+          "manual_by": "Authorized native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "identify",
+      "action": "Before writing, inspect the independent native mount inventory and public session/owner inventory. Compare the live mount against both identities recorded at setup. Stop filesystem operations if the target is absent, replaced or cannot be identified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owned-mount",
+          "observed": "Native mount identity and public session binding",
+          "comparison": "judgment",
+          "expected": "The mounted target is the owned mountpoint recorded at setup and belongs to the selected disposable vault/session; it is not a replacement or unrelated target.",
+          "evidence": "Both setup identities and current mount/session observations, with timestamps.",
+          "required": true,
+          "manual_by": "Authorized native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "use",
+      "action": "At the identified mount, create filename with exactly content, close the file, and read it back through a new file handle. Record any refusal or I/O error without treating it as a missing prerequisite after an accepted supported mount.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "filename",
+        "content"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "usable-write",
+          "observed": "New-handle read of the created file",
+          "comparison": "eq",
+          "expected": {
+            "$input": "content"
+          },
+          "evidence": "Creation result and exact readback bytes from the identified mounted filesystem.",
+          "required": true,
+          "manual_by": "Authorized native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "rename",
+      "action": "Rename filename to renamed_filename in the mount. Close handles, enumerate the directory again, and read renamed_filename using a new handle.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "filename",
+        "renamed_filename",
+        "content"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "rename-visible",
+          "observed": "Fresh directory listing and renamed-file readback",
+          "comparison": "judgment",
+          "expected": "created.txt is absent, renamed.txt is present, and its bytes equal the literal Lurker disposable writable check followed by one newline.",
+          "evidence": "Rename result, fresh listing and exact renamed-file readback.",
+          "required": true,
+          "manual_by": "Authorized native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "not-yet-closed",
+          "observed": "Session status while the usable owned mount remains active",
+          "comparison": "judgment",
+          "expected": "No completed-close result is reported while this owned mount remains live.",
+          "evidence": "Contemporaneous public status and independent native mount observation before requesting close.",
+          "required": true,
+          "manual_by": "Authorized native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "normal-close",
+      "action": "Close test file handles and request normal close through the confirmed public client. Record request acceptance separately. Observe until the documented terminal completion signal or the client's configured close deadline. If no terminal completion is observed, record that outcome and inspect survivors; do not equate timeout or worker exit alone with release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "terminal-close",
+          "observed": "Public normal-close terminal result",
+          "comparison": "judgment",
+          "expected": "Normal close reaches its documented completed state, not merely request acceptance. DragonFly reports closed only after its natural loop completion and CryptoFS close; FreeBSD completion respects its declared normal-close boundary.",
+          "evidence": "Timestamped close request, acceptance and terminal output, including any deadline or uncertainty diagnostic.",
+          "required": true,
+          "manual_by": "Authorized native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-release",
+      "action": "Before any teardown, take a fresh native mount inventory and public session/owner observations. Inspect the originally bound mount identity and all externally observable owned survivors. Record uncertainty explicitly; absence of an acknowledgement is not proof of absence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release-observed",
+          "observed": "Owned mount absence and externally observable release",
+          "comparison": "judgment",
+          "expected": "Completed normal close agrees with absence of the originally owned mount identity and the documented external release boundary. No uncertain live owner is silently discarded or recorded as released.",
+          "evidence": "Fresh mount and owner/session inventory compared with setup and active-mount observations, collected before cleanup.",
+          "required": true,
+          "manual_by": "Authorized native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After release has been established, remove only this variant's disposable vault, mountpoint, managed-close directory and session/configuration state. On failure, retain uncertain live state and give its identities and observations to the authorized environment owner for documented normal recovery; never force unmount or kill owners as test cleanup. Record recovery and removal completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure inspect release before deleting anything. Remove only owned disposable resources after confirmed normal release. If identity or release is uncertain, preserve state for authorized documented recovery and record that cleanup remains pending."
+}
