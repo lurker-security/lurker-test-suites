@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "id": "case-fd345963f9c8b31b",
+  "revision": 1,
+  "title": "Vault planning uses a strict UTF-8 byte limit",
+  "suite_id": "vault-plan-926995e2",
+  "obligation_ids": [
+    "obl_d7484f273860d443d5e15aacdea08afd"
+  ],
+  "guarantee": "A valid, response-generating Preflight argument of 2047 UTF-8 bytes reaches planning. Arguments of 2048 or 2049 bytes are refused with exit 64 and no stdout, for both ASCII and multibyte JSON. Passing the length gate alone is not treated as evidence of valid planning.",
+  "basis": "lurker/crates/lurker-helper/src/main.rs:18-35: normal vault-plan requires one payload, v.len() < 2048, successful Preflight decoding, then query.response(); successful response prints reply and exits 0, response failure exits 1, and argument/decode rejection exits 64. Q3 explicitly identifies the strict UTF-8 byte boundary. Preflight schema and a known successful response fixture are not supplied.",
+  "risk": "The helper counts Unicode characters rather than UTF-8 bytes. A valid multibyte argument of 2048 bytes with fewer than 2048 characters then reaches planning and exits 0 instead of 64; plan-exit exposes the mistake.",
+  "failure_check": "plan-exit",
+  "open_questions": [],
+  "actor": "Unprivileged helper client",
+  "operation": "Invoke /product/lurker-helper vault-plan with exactly one independently sized JSON argument and without --as-root.",
+  "boundary": "Real built helper process, OS argument transport, UTF-8 byte gate, Preflight decoder and delegated read-only planning response. No private length-gate hook or mocked helper is used.",
+  "real_components": [
+    "Built lurker-helper executable from the authorized revision",
+    "Real Preflight decoding and planning response implementation",
+    "OS process arguments and captured stdout/stderr/status"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No elevated invocation, native resource creation, mounts, devices or networks.",
+    "No assertion about plan contents, supported vault methods or successful resource creation.",
+    "Missing/extra arguments, malformed JSON and --as-root behavior are not assigned here."
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": false,
+    "limit": 2048,
+    "unit": "UTF-8 bytes"
+  },
+  "setup": "Use a new private working/data directory for each independently runnable variant. Resolve query_profile to the prerequisite's confirmed exact valid JSON. Serialize ASCII or literal multibyte UTF-8 as specified and append ASCII spaces after the JSON value until the encoded length is exactly payload_bytes. For multibyte rows confirm the Unicode character count is strictly less than the UTF-8 byte count and below 2048, including padding. Keep stdin closed, pass the payload as one argument without a shell, and use no elevation or supervisory environment variables. No secret data is involved.",
+  "prerequisites": [
+    "Supply the confirmed Preflight schema and two disposable valid query profiles, ascii-plan and multibyte-plan, each serialized below 2047 UTF-8 bytes and known to yield a nonempty successful response without privileges, resource creation or network access. A malformed or merely assumed-valid query cannot replace them.",
+    "ascii-plan must serialize entirely as ASCII. multibyte-plan must use confirmed schema-permitted synthetic Unicode data, serialized as literal multibyte UTF-8 rather than JSON Unicode escapes, and must still yield a successful response. Do not invent a field for this purpose.",
+    "Bind the two profile names to their exact reviewed JSON once the missing definitions are supplied. Append only JSON whitespace to reach each target length. All three lengths for a profile must preserve exactly the same decoded query. If the schema cannot represent a safe valid multibyte query, record that uncertainty rather than substituting invalid JSON.",
+    "Provide the built executable, isolated nonprivileged process environment, independent UTF-8 length measurement and output capture. Available Linux targets can use their matching built executable; other catalog hosts require matching native helper builds. Estimated intended execution budget is 30 seconds across rows, excluding fixture confirmation."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "ascii-2047",
+      "inputs": {
+        "encoding_profile": "ascii",
+        "payload_bytes": 2047,
+        "query_profile": "ascii-plan"
+      },
+      "expected": {
+        "plan-exit": 0,
+        "plan-output": "[\\s\\S]+"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ascii-2048",
+      "inputs": {
+        "encoding_profile": "ascii",
+        "payload_bytes": 2048,
+        "query_profile": "ascii-plan"
+      },
+      "expected": {
+        "plan-exit": 64,
+        "plan-output": "^$"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ascii-2049",
+      "inputs": {
+        "encoding_profile": "ascii",
+        "payload_bytes": 2049,
+        "query_profile": "ascii-plan"
+      },
+      "expected": {
+        "plan-exit": 64,
+        "plan-output": "^$"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "multibyte-2047",
+      "inputs": {
+        "encoding_profile": "literal-multibyte-utf8",
+        "payload_bytes": 2047,
+        "query_profile": "multibyte-plan"
+      },
+      "expected": {
+        "plan-exit": 0,
+        "plan-output": "[\\s\\S]+"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "multibyte-2048",
+      "inputs": {
+        "encoding_profile": "literal-multibyte-utf8",
+        "payload_bytes": 2048,
+        "query_profile": "multibyte-plan"
+      },
+      "expected": {
+        "plan-exit": 64,
+        "plan-output": "^$"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "multibyte-2049",
+      "inputs": {
+        "encoding_profile": "literal-multibyte-utf8",
+        "payload_bytes": 2049,
+        "query_profile": "multibyte-plan"
+      },
+      "expected": {
+        "plan-exit": 64,
+        "plan-output": "^$"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-argument",
+      "action": "Construct the one payload from query_profile using encoding_profile and JSON-whitespace padding to payload_bytes. Independently count its encoded bytes, validate JSON syntax and equality of the decoded value to the confirmed profile, and verify the encoding constraints. Stop as an unmet prerequisite if a confirmed profile is missing or these construction conditions cannot be satisfied. Capture the exact prepared payload for the next step.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "query_profile",
+        "encoding_profile",
+        "payload_bytes"
+      ],
+      "captures": [
+        "payload"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "encoded-length",
+          "observed": "Independent length of the exact payload encoded as UTF-8",
+          "comparison": "eq",
+          "expected": {
+            "$input": "payload_bytes"
+          },
+          "evidence": "Exact synthetic argument, independently computed UTF-8 byte count, Unicode character count and construction validation results.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": "bytes"
+        }
+      ]
+    },
+    {
+      "id": "invoke-plan",
+      "action": "Invoke /product/lurker-helper with argument vector consisting of vault-plan and prepare-argument.payload as exactly one argument. Do not add --as-root. Await process completion and retain status and both output streams. A timeout is not a length rejection or planning result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "plan-exit",
+          "observed": "Completed helper exit status",
+          "comparison": "eq",
+          "evidence": "Exact argument byte length, process completion and numeric exit status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "plan-output",
+          "observed": "Completed helper stdout",
+          "comparison": "matches",
+          "evidence": "Full stdout and stderr. The 2047-byte row requires output from the confirmed successful planning query; rejection rows require empty stdout. Do not interpret this check as validating plan semantics.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-plan-state",
+      "action": "Record completion or surviving owned processes before cleanup. Terminate and reap only owned children on timeout, then remove the private working/data directory and synthetic payload evidence not retained with the test result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Reap owned processes and remove only this variant's disposable working/data directory after recording outputs and any unexpected surviving activity. No resource creation is expected or claimed."
+}
