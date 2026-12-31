@@ -1,0 +1,250 @@
+{
+  "schema_version": 1,
+  "id": "case-8ed56e650b36a188",
+  "revision": 1,
+  "title": "Close the observed session without following draft edits",
+  "suite_id": "session-close-3be10a67",
+  "obligation_ids": [
+    "obl_3478636dcac306ed35084ac08565b31c"
+  ],
+  "guarantee": "Ordinary desktop Close uses the observed target identity and tracked authority. Completion is established by fresh inventory and independent native release observations, while a distinct sentinel survives.",
+  "basis": "Assigned obligation obl_3478636dcac306ed35084ac08565b31c. sessions.rs:1-2 distinguishes observed authority from drafts; :12-18 passes an ActiveVolume to SessionCommand; :26-49 refreshes inventory after the operation; :85-97 restricts editable fields. sessions/rows.rs:19-28 offers Close for observed sessions. helper.rs:333-342 validates and gates session submission. core/session.rs:51-75 derives the close target and retains privilege_mode with force false. ActiveVolume::state at session.rs:30-35 distinguishes mounted/opened and suspended states.",
+  "risk": "The close handler rebuilds its target from an edited draft instead of the observed snapshot. Pointing that draft at the live sentinel exposes this error: the target remains open or the sentinel is closed. Separately, treating helper acceptance as completed release could leave target resources behind.",
+  "failure_check": "target_released",
+  "open_questions": [],
+  "actor": "Assigned native-desktop tester with an independent native-resource observer",
+  "operation": "Ordinary Close of one observed session after editing a separate draft",
+  "boundary": "Real native desktop action, compatible helper, authorization where required, and actual native backend lifecycle; no fake backend substitutes for release observations.",
+  "real_components": [
+    "Desktop Sessions row action and draft editing",
+    "Compatible helper and session command validation",
+    "Native close backend and authorization",
+    "Fresh desktop inventory and independent native observers"
+  ],
+  "replacements": [
+    "Only user content and credentials are replaced by disposable synthetic fixtures; use credential_profile viewer if credentials are required. No credentials are stored in this record."
+  ],
+  "exclusions": [
+    "No busy resources, force-close, timeout, retry or post-validation concurrency guarantee is inferred.",
+    "Do not edit the observed target's source through a private property or test hook; that source is not publicly editable."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reset completely between variants. In a private disposable directory, provision target A and sentinel B with distinct absolute source paths, distinguishable synthetic content and independent resource identities. Keep both idle, with no consumer holding a mount busy. Set A to the variant state; keep B available and distinguishable. Record both sessions' native identities, authority, mounts, mappings and associated workers. Open the actual desktop using its compatible helper and obtain a fresh Sessions inventory. Include a separate editable, non-live draft row. Budget 1800 seconds for the state rows in a prepared native setup; platform provisioning and authorization readiness are prerequisites.",
+  "prerequisites": [
+    "An authorized isolated native desktop, compatible helper and native tools, disposable sessions, and resource inspection are required; the supplied sandbox cannot provide these facilities.",
+    "Provision each state only through a supported reachable backend in the intended host setup. Establish safe native creation, suspension, observation and recovery procedures before the case. An unreachable state is an unavailable prerequisite, not a refusal or a pass.",
+    "Record the backend and tracked authority used for every run. Repeat on distinct supported adapter/authority routes where available; a login-user route is necessary to assess silent escalation of an ordinary login-user Close.",
+    "Identify the setup's native authority observer and mount/mapping/worker inspection interfaces in advance. They must distinguish the target from the sentinel and must not rely solely on desktop success messages."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "mounted",
+      "inputs": {
+        "mountpoint_present": true,
+        "suspended": false,
+        "target_state": "Mounted"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unlocked",
+      "inputs": {
+        "mountpoint_present": false,
+        "suspended": false,
+        "target_state": "Opened"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mounted_suspended",
+      "inputs": {
+        "mountpoint_present": true,
+        "suspended": true,
+        "target_state": "Mounted (Suspended)"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unlocked_suspended",
+      "inputs": {
+        "mountpoint_present": false,
+        "suspended": true,
+        "target_state": "Opened (Suspended)"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record",
+      "action": "Record the fresh observed A and B rows and the independent native baseline. Confirm A's state against this variant and that both identities and authorities are known. Retain screenshots and native reports for later manual comparisons.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target_state",
+        "mountpoint_present",
+        "suspended"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline",
+          "observed": "Observed target state",
+          "comparison": "eq",
+          "expected": {
+            "$input": "target_state"
+          },
+          "evidence": "Fresh desktop inventory screenshot and corresponding native baseline showing A's mountpoint presence and suspension state, plus the recorded A and B identities and authorities.",
+          "required": true,
+          "manual_by": "Native-desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "edit_draft",
+      "action": "In the separate non-live draft row, edit its source to B's recorded absolute source path and its destination to a new disposable directory distinct from A's and B's observed mountpoints. Leave the draft unsubmitted. Return selection to the recorded observed A row. Preserve the edited draft as a competing target through the Close action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "draft_isolated",
+          "observed": "Edited draft and selected observed target before Close",
+          "comparison": "judgment",
+          "expected": "The draft names sentinel B and the distinct draft destination, while selected observed A retains the same identity, authority and state recorded at baseline.",
+          "evidence": "Screenshots identifying the edited non-live draft and the separately selected observed A, compared with the baseline evidence.",
+          "required": true,
+          "manual_by": "Native-desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "action": "From A's observed session action menu choose Close once. Do not choose Close All or any force action. Record any request-acceptance indication separately from the eventual result. For a tracked privileged session supply only its already-required authorization; for a tracked login-user session do not grant newly requested elevation. Record actual authority using the setup's native authority observer.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "ordinary_authority",
+          "observed": "Ordinary Close authority and chosen action",
+          "comparison": "judgment",
+          "expected": "The action is an ordinary single-session Close using A's recorded authority. A login-user Close neither requests nor uses elevated authority; required authorization for an already-privileged session is not treated as escalation.",
+          "evidence": "Observer action record, any authorization-dialog evidence, and the native authority observation compared with baseline; do not infer execution authority merely from absence of a dialog.",
+          "required": true,
+          "manual_by": "Native-desktop tester and native authority observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "complete",
+      "action": "Wait for the Close operation and its automatic inventory attempt to finish and the desktop to return idle. Record the completed result independently of any earlier acceptance indication. Then request an explicit fresh inventory and wait for its completion. Do not repair or clean up either session before native release inspection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "completion",
+          "observed": "Completed ordinary Close result and fresh inventory outcome",
+          "comparison": "judgment",
+          "expected": "Ordinary Close completes successfully and a fresh inventory read succeeds. A request-accepted indication alone, stale row display, inventory error or unavailable backend does not establish completion.",
+          "evidence": "Chronological observer record of acceptance if displayed, completed result, idle state and explicit fresh inventory, with screenshots and timestamps.",
+          "required": true,
+          "manual_by": "Native-desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "Before cleanup, independently inspect A's and B's recorded native mounts, mappings and associated workers. Compare the fresh desktop inventory and native reports with the retained baseline. If inventory retains a non-live draft for A, distinguish that draft from an active observed session.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "target_released",
+          "observed": "Fresh observed inventory and independent native target resources",
+          "comparison": "judgment",
+          "expected": "No active observed session with A's recorded identity remains, and A's previously recorded mounts, mappings and associated session workers are released. For an initially unmounted target, absence of a mount alone is insufficient: its mapping and associated worker release must also be established.",
+          "evidence": "Baseline and post-completion native reports keyed to A's recorded identity, plus the explicit fresh inventory; collect before cleanup can hide a leak.",
+          "required": true,
+          "manual_by": "Independent native-resource observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel_preserved",
+          "observed": "Fresh observed inventory and independent native sentinel resources",
+          "comparison": "judgment",
+          "expected": "B retains the baseline identity, authority, availability and native resources. The edited draft has not redirected Close to B.",
+          "evidence": "Baseline and post-completion native reports keyed to B, fresh inventory showing its observed row, and a safe read of its known synthetic content when its baseline state permits one.",
+          "required": true,
+          "manual_by": "Independent native-resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "Preserve all release and sentinel observations first. Exit the desktop and recover any remaining recorded disposable resources using the authorized setup's recovery procedure. Release B, remove the unsubmitted draft and dispose of the private profile and synthetic files only after resource recovery is confirmed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, inspect and record surviving resources before attempting recovery. Recover only the identified disposable target and sentinel, using the prepared native procedure; do not force-close unrelated resources. Preserve evidence and report any unrecovered identity. Reset sessions, drafts and private profile before another variant."
+}

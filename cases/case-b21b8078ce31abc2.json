@@ -1,0 +1,191 @@
+{
+  "schema_version": 1,
+  "id": "case-b21b8078ce31abc2",
+  "revision": 1,
+  "title": "Refuse desktop close with incompatible helper",
+  "suite_id": "session-close-3be10a67",
+  "obligation_ids": [
+    "obl_84c40aa8b1fc0c1b3579f420b5b76e21"
+  ],
+  "guarantee": "Desktop Close refuses either independently missing required helper capability before submitting a session request, preserving the target and sentinel sessions.",
+  "basis": "Assigned obligation obl_84c40aa8b1fc0c1b3579f420b5b76e21. lurker/crates/lurker-desktop/src/helper.rs:333-342 validates the command, resolves the helper, probes capabilities, requires protocol_version 3 and session_protocol 1, and only then submits. sessions.rs:12-18 consumes this result; sessions/rows.rs:14,19-28 exposes Close for observed sessions.",
+  "risk": "A gate checks only one capability, so the row missing the other capability reaches helper run despite being incompatible.",
+  "failure_check": "no_submission",
+  "open_questions": [],
+  "actor": "Assigned native-desktop tester with an independent native-resource observer",
+  "operation": "Select Close from the observed target session's action menu",
+  "boundary": "Real desktop session action through public helper executable resolution and capability negotiation. Native resource observations remain independent of desktop inventory.",
+  "real_components": [
+    "lurker-desktop native session UI",
+    "helper resolution and change_session capability gate",
+    "desktop inventory refresh",
+    "native resource observers"
+  ],
+  "replacements": [
+    "Only the explicitly selected helper executable is replaced by the authorized capability fixture. Its invocation log observes whether the desktop attempts submission; it does not establish backend close behavior."
+  ],
+  "exclusions": [
+    "No installed helper is replaced or modified.",
+    "No successful-close, busy-close, force-close or timeout guarantee is tested."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "protocol_version_present",
+      "session_protocol_present"
+    ],
+    "rows": [
+      {
+        "protocol_version_present": false,
+        "session_protocol_present": true
+      },
+      {
+        "protocol_version_present": true,
+        "session_protocol_present": false
+      }
+    ]
+  },
+  "setup": "For each variant independently, use a fresh disposable profile and synthetic target and sentinel sessions with distinct absolute source paths. Record both observed identities, authority, state, mountpoints, mappings and associated workers. Confirm both sessions appear in a fresh desktop inventory while a compatible helper is selected. Exit the desktop. Start the desktop in the same disposable profile with LURKER_HELPER_PATH naming the authorized fixture, using the variant's known capability reply. Clear the fixture invocation log immediately before the Close action, not before inventory setup. Do not change either session between baseline recording and the action. Budget 600 seconds for the two rows in a prepared intended setup; provisioning and restoration are prerequisites.",
+  "prerequisites": [
+    "An isolated native desktop with disposable target and sentinel sessions, compatible native tools, and authorized native-resource inspection is required; these facilities are unavailable in the supplied sandbox.",
+    "An authorized executable helper fixture must be supplied. It must expose an auditable invocation log, return the selected successful capabilities reply, support any required read-only inventory interfaces, and safely reject rather than execute any accidental run request. Do not substitute a helper-only call for the desktop action.",
+    "The fixture's known baseline capability reply must permit the setup's inventory path. Change only the selected missing field; preserve other baseline fields and set trusted_privileged_tools to true so an authorization gate does not mask either protocol gate.",
+    "The native observer must identify the setup-specific mount, mapping and worker observations before testing. No portable native inspection command is established by the supplied excerpts."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "missing_protocol",
+      "inputs": {
+        "capability_patch": {
+          "omit": [
+            "protocol_version"
+          ],
+          "set": {
+            "session_protocol": 1,
+            "trusted_privileged_tools": true
+          }
+        },
+        "protocol_version_present": false,
+        "session_protocol_present": true
+      },
+      "expected": {},
+      "setup": "Apply the patch to the supplied known inventory-compatible baseline capability reply; capability probing must exit successfully.",
+      "required": true
+    },
+    {
+      "id": "missing_session_protocol",
+      "inputs": {
+        "capability_patch": {
+          "omit": [
+            "session_protocol"
+          ],
+          "set": {
+            "protocol_version": 3,
+            "trusted_privileged_tools": true
+          }
+        },
+        "protocol_version_present": true,
+        "session_protocol_present": false
+      },
+      "expected": {},
+      "setup": "Apply the patch to the supplied known inventory-compatible baseline capability reply; capability probing must exit successfully.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "close",
+      "action": "With the selected fixture active, select the recorded observed target row, open its session action menu and choose Close once. Do not invoke Close All or a force action. Record the visible result and fixture invocation log when the refusal appears and the desktop returns to an idle state. An absent fixture, failed probe or unavailable target is an unmet prerequisite, not a passing compatibility refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "capability_patch"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "Visible desktop error text",
+          "comparison": "contains",
+          "expected": "Update lurker-helper to manage sessions.",
+          "evidence": "Screenshot of the selected target and the completed refusal, with observer and timestamp; retain the fixture's successful capability-probe reply.",
+          "required": true,
+          "manual_by": "Native-desktop tester",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no_submission",
+          "observed": "Number of fixture invocations with first argument run since the pre-action log reset",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Complete timestamped fixture invocation log through the completed refusal, including the capability probe and any inventory invocations.",
+          "required": true,
+          "manual_by": "Native-desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread",
+      "action": "Dismiss the refusal and request a fresh Sessions inventory using the desktop refresh action. Wait for that refresh to finish. Independently reread target and sentinel mount, mapping and worker state before any cleanup or session repair.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inventory_unchanged",
+          "observed": "Fresh target and sentinel inventory compared with baseline",
+          "comparison": "judgment",
+          "expected": "Both recorded identities remain present with the same authority and session state; a retained draft or an inventory error is not evidence of preservation.",
+          "evidence": "Baseline and newly refreshed inventory observations, including source, backend, authority and state for both sessions, with observer and timestamps.",
+          "required": true,
+          "manual_by": "Native-desktop tester",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "resources_unchanged",
+          "observed": "Independent native target and sentinel resource observations compared with baseline",
+          "comparison": "judgment",
+          "expected": "Neither session's recorded mounts, mappings or associated workers have changed as a result of the refused Close.",
+          "evidence": "Native observer's before-and-after reports for both disposable sessions, collected before cleanup and not inferred from the fixture's safe rejection behavior.",
+          "required": true,
+          "manual_by": "Independent native-resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "After preserving all observations, exit the desktop, remove the per-process helper override and restore the compatible helper selection. Release only the two disposable sessions using the intended native setup's authorized recovery procedure, inspect remaining resources, and remove this variant's disposable files and invocation log after retaining evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or interruption, preserve the invocation and native-resource evidence first. Exit the desktop and remove the process-local override. Restore compatible helper selection without changing the installation. Recover only recorded disposable resources and remove the private profile and synthetic files. If recovery fails, report the surviving resource identities instead of touching unrelated resources."
+}
