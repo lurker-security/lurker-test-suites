@@ -1,0 +1,247 @@
+{
+  "schema_version": 1,
+  "id": "case-47898cf8961b9cb2",
+  "revision": 1,
+  "title": "Publish competing decryptions without mixed output",
+  "suite_id": "file-decrypt-18a405a5",
+  "obligation_ids": [
+    "obl_e197f0d565c1bc3837a5b742b6594196"
+  ],
+  "guarantee": "Two valid decryptions sharing an initially absent destination produce a complete contender's plaintext. Without force exactly one invocation succeeds; with force both successful publications are intentional replacements. Sequential controls establish the first and last writer outcomes.",
+  "basis": "Assigned public-contention obligation; FILES.md:31,75–84 defines the command and destination/publication contract. lurker/crates/lurker-core/src/file_crypto/mod.rs:105–124 stages, synchronizes, revalidates and publishes using persist_noclobber without force. actions/catalog.rs:50 and actions/route.rs:347 establish the public decryption route.",
+  "risk": "A no-force implementation uses replacing publication, allowing both contenders to succeed and overwrite one another. An implementation that writes directly to the destination can also leave interleaved or truncated plaintext.",
+  "failure_check": "process-results",
+  "open_questions": [],
+  "actor": "Two owned CLI processes, A and B, controlled by the automated writer",
+  "operation": "Invoke the built lurker decrypt command twice against one disposable output.",
+  "boundary": "Real executable, embedded age provider and disposable local filesystem. No provider pause or exact publication interleaving is claimed.",
+  "real_components": [
+    "Built Lurker executable from the assigned revision",
+    "Embedded age implementation",
+    "Real local filesystem and separate controlling terminals"
+  ],
+  "replacements": [
+    "Only user data and credentials are replaced by synthetic disposable material; no backend or publication mocks."
+  ],
+  "exclusions": [
+    "Deterministic validation/publication scheduling",
+    "Cryptographic strength, adversarial ciphertext and crash durability",
+    "Backend-specific GnuPG/CMS behavior; age selects the shared publication path for this focused case."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Run each variant in a new private directory and isolated HOME, with working directory, destination parent and temporary storage owned by this run. Set the executable path to /product/lurker on supplied Linux workers. Payload A is ASCII 'LURKER-CONTENDER-A\\n' repeated 65536 times; payload B is ASCII 'LURKER-CONTENDER-B\\n' repeated 65536 times. Independently write and retain these exact expected bytes. Prepare a.age and b.age using separate owned terminals and commands '<executable> encrypt --method age --passphrase a.plain a.age' and the corresponding b paths. Supply the runtime passphrase and confirmation only in response to prompts. Require preparation exit zero and nonempty ciphertexts; otherwise report a prerequisite failure, not a destination refusal. Independently read and capture both ciphertexts and their device/inode identities as baseline. Remove the preparation plaintext files after retaining the independent expected byte recipes. Confirm out.bin is absent. Preparation is not an interoperability claim. Budget 300 seconds for the four rows per intended host after provisioning.",
+  "prerequisites": [
+    "Linux automation uses /product/lurker with pytest process and PTY control. Native repetition requires the same revision's lurker executable and equivalent owned process/terminal control.",
+    "Use only a private writable local directory with no unrelated files. No mounts, privileges, network, existing keyrings or personal credentials are needed.",
+    "Provision non-secret fixture profile {\"credential_profile\":\"viewer\"}; it supplies a disposable nonempty passphrase at runtime, without NUL/CR/LF. Never put its value in arguments, environment, diagnostics or saved evidence."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "concurrent-no-force",
+      "inputs": {
+        "force": false,
+        "order": "concurrent"
+      },
+      "expected": {
+        "complete-final": true,
+        "process-results": [
+          "destination-refusal",
+          "success"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "concurrent-force",
+      "inputs": {
+        "force": true,
+        "order": "concurrent"
+      },
+      "expected": {
+        "complete-final": true,
+        "process-results": [
+          "success",
+          "success"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sequential-no-force",
+      "inputs": {
+        "force": false,
+        "order": "sequential"
+      },
+      "expected": {
+        "complete-final": true,
+        "process-results": [
+          "success",
+          "destination-refusal"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sequential-force",
+      "inputs": {
+        "force": true,
+        "order": "sequential"
+      },
+      "expected": {
+        "complete-final": true,
+        "process-results": [
+          "success",
+          "success"
+        ]
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Freshly read a.age and b.age and record bytes, device and inode as ciphertext_baseline. Record the destination-directory listing, including hidden names. Confirm out.bin is absent before launching either process.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "ciphertext_baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "launch-a",
+      "action": "Launch owned process A in its own controlling terminal: '<executable> decrypt --method age --passphrase [--force] a.age out.bin', inserting --force only when force is true. For concurrent order, do not wait for A and proceed directly to launch-b. For sequential order, answer A's Passphrase prompt from the runtime profile, wait for its exit, and freshly verify out.bin equals the complete A byte recipe before launching B. Record this intermediate status and byte comparison; a failure terminates the variant as a failure. Never use a sleep or observed speed as evidence of a publication interleaving.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "order",
+        "force"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "launch-b",
+      "action": "Launch owned process B in a separate controlling terminal: '<executable> decrypt --method age --passphrase [--force] b.age out.bin'. For concurrent order, service both terminals until both exit, supplying each runtime passphrase if requested. For sequential order, A has already exited; B may refuse without prompting when force is false. Record process IDs, launch/prompt/exit events, statuses and redacted diagnostics. Wait for both owned processes; do not treat launch acceptance as completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "order",
+        "force"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "process-results",
+          "observed": "Both completed invocations classified by their exit status and diagnostic: success means exit zero; destination-refusal means nonzero with the supplied existing-output refusal, not a credential, tool or timeout error. Concurrent results are sorted with destination-refusal before success; sequential results retain A,B order.",
+          "comparison": "eq",
+          "evidence": "Both raw exit statuses, redacted stdout/stderr and timestamped terminal events. For sequential rows include A's intermediate successful fresh-byte read.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "children-released",
+          "observed": "All owned preparation and decryption children have exited and been reaped; no owned descendant remains running.",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Owned process registry and exit/reap observations recorded before directory cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After both invocations exit, open out.bin anew, read all bytes and inspect its file type. For concurrent order, compare independently against both complete payload recipes and accept exactly either complete payload. For sequential no-force require A; for sequential force require B. Freshly reopen both ciphertext inputs and compare their complete bytes and device/inode identities to baseline.ciphertext_baseline. Inspect the destination directory before any cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "order",
+        "force"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "complete-final",
+          "observed": "out.bin is a regular file and its entire contents equal the allowed independent payload recipe for this order/force row.",
+          "comparison": "eq",
+          "evidence": "Fresh file type, byte count and complete byte comparisons against A and B; preserve the selected contender label and the row-specific allowed set.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "inputs-preserved",
+          "observed": "Fresh complete ciphertext bytes and device/inode identities for a.age and b.age",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.ciphertext_baseline"
+          },
+          "evidence": "Independent post-completion reads and identity observations for both inputs.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "staging-released",
+          "observed": "New .lurker-file-* entries remaining in the private destination directory after both processes exit",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Before/after directory listings, including hidden entries, captured before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On every exit, preserve redacted evidence and any pre-cleanup leftover inventory. Stop only still-running owned children, wait and reap them, close owned terminals and readers, then remove this variant's directory and disposable credential state. Never signal an unowned process.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release observations precede cleanup. On success or failure terminate only owned survivors, reap all owned children, close terminal/file handles, discard runtime credentials and delete only the private per-variant directory. Start the next variant from fresh state."
+}

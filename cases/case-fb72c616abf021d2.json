@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "id": "case-fb72c616abf021d2",
+  "revision": 1,
+  "title": "Decrypt age without external GnuPG or OpenSSL",
+  "suite_id": "file-decrypt-18a405a5",
+  "obligation_ids": [
+    "obl_0b7b05ef3eae01054c216666957426a0"
+  ],
+  "guarantee": "The real embedded age decryption path recovers independently known bytes with matching disposable identity credentials when external GnuPG and OpenSSL executables are unavailable, without modifying ciphertext.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:54–57 describes embedded age and compatible identities; :70 explicitly says missing GnuPG or OpenSSL does not prevent an age operation. The CLI form and private-key option are specified at :31 and :43. file_crypto/mod.rs:109–110 selects the embedded age adapter; operations.rs:148–158 selects decryption.",
+  "risk": "Decryption performs an unrelated GnuPG or OpenSSL availability check before dispatching to embedded age and refuses otherwise valid age ciphertext.",
+  "failure_check": "decrypt-status",
+  "open_questions": [],
+  "actor": "Unprivileged CLI user, exercised through a process-control runner.",
+  "operation": "Decrypt an independently prepared age file in an isolated runtime without the external tools.",
+  "boundary": "Real public CLI and embedded age, real disposable local files, and an isolated runtime whose external-tool absence is established independently. No provider stub or simulated dependency error.",
+  "real_components": [
+    "Built public lurker executable",
+    "Embedded age decryption",
+    "Fresh filesystem reader"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Do not uninstall tools or alter shared host state.",
+    "PATH restriction alone does not prove executables are absent from the runtime.",
+    "This checks absence of external executables, not removal of libraries needed to load the executable itself.",
+    "No network, elevated environment construction, mounts, real credentials or cryptanalysis."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create a fresh private cwd containing inputs/payload.age, credentials/identity and an empty outputs/ directory. The independently encrypted original payload is the byte sequence decoded from 000102037f80feff0d0a00414243. Use an unprotected disposable identity to avoid conflating credential prompting with dependency independence. Supply the credentials only at runtime. Launch the product with a private empty executable-search directory as PATH as an additional isolation measure; use its absolute executable path. Do not change the host PATH or filesystem. Estimate 180 seconds including runtime verification, observations and cleanup once fixtures and the isolated runtime are available.",
+  "prerequisites": [
+    "Supply an isolated nonprivileged runtime in which neither gpg nor openssl is installed or otherwise executable by the product, with a trustworthy runtime inventory establishing this. Runtime provisioning is outside this test. The assignment does not establish that such a runtime is currently available.",
+    "The lurker binary must be runnable in that runtime with its ordinary loader dependencies. Use /product/lurker on supplied Linux workers; a native build and absolute public executable path are prerequisites elsewhere.",
+    "Supply independently prepared compatible age ciphertext and its disposable matching identity under credential_profile viewer, together with the independent provider's actual preparation recipe and version. Preparation occurs before entering the tool-free runtime; no external generator is needed during decryption.",
+    "Apply the same check on each of the eleven declared catalog hosts when the corresponding isolated native runtime is available; unavailable capacity is not a product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "age-without-external-tools",
+      "inputs": {
+        "credential_profile": "viewer"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "verify-runtime",
+      "action": "Before invoking the product, inspect the isolated runtime's executable inventory and effective executable search paths. Establish that external gpg and openssl executables are absent, not merely omitted from PATH. If this prerequisite is unavailable, report it rather than substituting stubs or recording a decryption refusal. Record no secret fixture contents.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "tools-unavailable",
+          "observed": "External executable availability map in the product runtime",
+          "comparison": "eq",
+          "expected": {
+            "gpg": false,
+            "openssl": false
+          },
+          "evidence": "Isolated runtime inventory and effective executable-search configuration, including absence of alternate executable locations accessible to the product.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "snapshot",
+      "action": "Using the runtime fixture selected by credential_profile, verify outputs/plain.bin is absent. Record inputs/payload.age device, inode and full byte hex before decryption. Keep the independent fixture preparation record and known original payload separate from the ciphertext observation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [
+        "ciphertext_state"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "decrypt",
+      "action": "From the private cwd invoke the real executable without a shell: /product/lurker decrypt --method age --private-key credentials/identity inputs/payload.age outputs/plain.bin. Use the verified tool-free runtime and wait for termination. On native targets substitute only the prerequisite absolute executable path. Capture the actual exit status and sanitized diagnostics. Timeout is failure to complete, not a dependency refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "decrypt-status",
+          "observed": "Completed decrypt command exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Absolute executable path, actual argv, runtime configuration, process completion and exit status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After command termination, use a fresh reader process to open outputs/plain.bin and read every byte; absence is failure. Re-read the ciphertext identity and full contents. Inventory owned staging/output directories before cleanup and preserve sanitized evidence of any unexpected leftovers.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "plaintext",
+          "observed": "Fresh plaintext full byte hex",
+          "comparison": "eq",
+          "expected": "000102037f80feff0d0a00414243",
+          "evidence": "Output existence, byte count and all bytes read by the fresh reader, compared with the independently known literal payload.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "ciphertext-preserved",
+          "observed": "Ciphertext device, inode and complete byte hex after decryption",
+          "comparison": "eq",
+          "expected": {
+            "$output": "snapshot.ciphertext_state"
+          },
+          "evidence": "Before and after ciphertext metadata and full-byte observations.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "After recording pre-cleanup observations on success or failure, stop only owned child processes, close handles, and delete the private directory including plaintext and runtime credentials. Release the owned runtime through its ordinary owner interface, if one was allocated; do not modify host tools.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always preserve sanitized results and inspect leftovers before deleting disposable state. Remove runtime credentials and plaintext and release only resources owned by this variant."
+}

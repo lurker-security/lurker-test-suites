@@ -1,0 +1,446 @@
+{
+  "schema_version": 1,
+  "id": "case-e4262833175c401d",
+  "revision": 1,
+  "title": "Enforce decryption destination safety before prompting",
+  "suite_id": "file-decrypt-18a405a5",
+  "obligation_ids": [
+    "obl_09d391b66790ddd7496e80c503553ac3"
+  ],
+  "guarantee": "Valid age decryption succeeds to an absent output with either force setting and replaces a different regular file only with force. Existing directories, symbolic links and input inode aliases are refused without modification, regardless of force. Every invalid destination is refused before a shared-passphrase prompt.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:31,35–36,75–84; lurker/crates/lurker-core/src/actions/catalog.rs:50; file_crypto/mod.rs:65–93 validates destinations before prompting, and :128–144 rejects input inode aliases, symbolic links and directories. file_crypto/operations.rs:148–159 routes the real decryption operation.",
+  "risk": "A force path treats every existing destination as replaceable, follows a symbolic link or misses a hard-link alias, overwriting ciphertext or the referent instead of refusing. Validation deferred until after prompting also violates the public ordering contract.",
+  "failure_check": "exit-success",
+  "open_questions": [],
+  "actor": "CLI user represented by an automated owned-terminal driver",
+  "operation": "Decrypt synthetic ciphertext through the built CLI with and without --force.",
+  "boundary": "Real CLI, embedded age backend, shared destination validation and real disposable filesystem links. No private hook, mount, elevation or publication timing control.",
+  "real_components": [
+    "Assigned revision's built executable",
+    "Embedded age provider",
+    "Real local regular files, directory, symbolic link and hard link",
+    "Owned controlling terminal for real shared-passphrase prompts"
+  ],
+  "replacements": [
+    "Synthetic input, sentinel and runtime credentials replace user material; no filesystem or provider mocks."
+  ],
+  "exclusions": [
+    "Backend-specific credential tables and external-tool interoperability",
+    "Deterministic late-destination races",
+    "Cryptographic hardness, secure deletion and crash durability"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "destination_kind",
+      "force"
+    ],
+    "rows": [
+      {
+        "destination_kind": "absent",
+        "force": false
+      },
+      {
+        "destination_kind": "absent",
+        "force": true
+      },
+      {
+        "destination_kind": "regular",
+        "force": false
+      },
+      {
+        "destination_kind": "regular",
+        "force": true
+      },
+      {
+        "destination_kind": "directory",
+        "force": false
+      },
+      {
+        "destination_kind": "directory",
+        "force": true
+      },
+      {
+        "destination_kind": "symlink",
+        "force": false
+      },
+      {
+        "destination_kind": "symlink",
+        "force": true
+      },
+      {
+        "destination_kind": "same-path",
+        "force": false
+      },
+      {
+        "destination_kind": "same-path",
+        "force": true
+      },
+      {
+        "destination_kind": "hardlink",
+        "force": false
+      },
+      {
+        "destination_kind": "hardlink",
+        "force": true
+      }
+    ]
+  },
+  "setup": "Each row starts in its own private directory and isolated HOME. Independently write payload.bin as the exact bytes represented by UTF-8 'Lurker destination fixture\\n' (no BOM). Prepare input.age with '<executable> encrypt --method age --passphrase payload.bin input.age', responding to both prompts using the runtime profile. Require exit zero and a nonempty ciphertext; report preparation problems separately. Use /product/lurker on supplied Linux workers; on native hosts use the same revision's installed lurker. Remove payload.bin after retaining its independent expected byte recipe. Write referent.bin as UTF-8 'UNRELATED REFERENT\\n'. Construct the requested destination: absent means no out.bin; regular means out.bin contains UTF-8 'EXISTING OUTPUT\\n'; directory means an empty directory out.bin; symlink means out.bin is a relative symlink to referent.bin; same-path means the output operand is input.age; hardlink means out.bin is a hard link to input.age. All other rows use out.bin as output. No shared paths are touched. Age is selected to exercise the common pre-backend destination rules and real shared prompting without external tools. Repeat these filesystem-sensitive rows on the six declared Linux distributions, Apple-silicon macOS, FreeBSD, OpenBSD, NetBSD and DragonFly BSD when provisioned. Budget 600 seconds for the twelve rows per intended host after provisioning; absent native capacity does not change expectations.",
+  "prerequisites": [
+    "On supplied Linux workers use /product/lurker and pytest with PTY/process control. Native repetition needs the assigned revision's lurker build and an equivalent terminal driver.",
+    "An owned local filesystem must support same-directory symbolic links and hard links. An unavailable host or link capability is a prerequisite issue, not a product refusal.",
+    "Use fixture profile {\"credential_profile\":\"viewer\"} to supply a disposable nonempty shared passphrase at runtime, containing no NUL/CR/LF. Do not retain its value in commands, environment or evidence."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "absent-default",
+      "inputs": {
+        "destination_kind": "absent",
+        "force": false
+      },
+      "expected": {
+        "destination-state": {
+          "bytes_utf8": "Lurker destination fixture\n",
+          "kind": "regular"
+        },
+        "exit-success": true,
+        "prompt-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "absent-force",
+      "inputs": {
+        "destination_kind": "absent",
+        "force": true
+      },
+      "expected": {
+        "destination-state": {
+          "bytes_utf8": "Lurker destination fixture\n",
+          "kind": "regular"
+        },
+        "exit-success": true,
+        "prompt-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "regular-default",
+      "inputs": {
+        "destination_kind": "regular",
+        "force": false
+      },
+      "expected": {
+        "destination-state": {
+          "$output": "baseline.destination_snapshot"
+        },
+        "exit-success": false,
+        "prompt-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "regular-force",
+      "inputs": {
+        "destination_kind": "regular",
+        "force": true
+      },
+      "expected": {
+        "destination-state": {
+          "bytes_utf8": "Lurker destination fixture\n",
+          "kind": "regular"
+        },
+        "exit-success": true,
+        "prompt-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-default",
+      "inputs": {
+        "destination_kind": "directory",
+        "force": false
+      },
+      "expected": {
+        "destination-state": {
+          "$output": "baseline.destination_snapshot"
+        },
+        "exit-success": false,
+        "prompt-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-force",
+      "inputs": {
+        "destination_kind": "directory",
+        "force": true
+      },
+      "expected": {
+        "destination-state": {
+          "$output": "baseline.destination_snapshot"
+        },
+        "exit-success": false,
+        "prompt-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "symlink-default",
+      "inputs": {
+        "destination_kind": "symlink",
+        "force": false
+      },
+      "expected": {
+        "destination-state": {
+          "$output": "baseline.destination_snapshot"
+        },
+        "exit-success": false,
+        "prompt-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "symlink-force",
+      "inputs": {
+        "destination_kind": "symlink",
+        "force": true
+      },
+      "expected": {
+        "destination-state": {
+          "$output": "baseline.destination_snapshot"
+        },
+        "exit-success": false,
+        "prompt-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "same-path-default",
+      "inputs": {
+        "destination_kind": "same-path",
+        "force": false
+      },
+      "expected": {
+        "destination-state": {
+          "$output": "baseline.destination_snapshot"
+        },
+        "exit-success": false,
+        "prompt-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "same-path-force",
+      "inputs": {
+        "destination_kind": "same-path",
+        "force": true
+      },
+      "expected": {
+        "destination-state": {
+          "$output": "baseline.destination_snapshot"
+        },
+        "exit-success": false,
+        "prompt-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "hardlink-default",
+      "inputs": {
+        "destination_kind": "hardlink",
+        "force": false
+      },
+      "expected": {
+        "destination-state": {
+          "$output": "baseline.destination_snapshot"
+        },
+        "exit-success": false,
+        "prompt-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "hardlink-force",
+      "inputs": {
+        "destination_kind": "hardlink",
+        "force": true
+      },
+      "expected": {
+        "destination-state": {
+          "$output": "baseline.destination_snapshot"
+        },
+        "exit-success": false,
+        "prompt-count": 0
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "After constructing the row, record input_snapshot and referent_snapshot as complete bytes plus lstat type, device and inode. Record destination_snapshot using lstat without following links: type/device/inode, complete bytes for regular files, link text for symlinks, and sorted child names for directories; include referent bytes separately. Record the private directory listing including hidden names. Independently establish that hardlink output shares the input device/inode, symlink output points to referent.bin, and regular output has a different device/inode from input. For absent output record absence. Capture baseline before invoking decryption.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination_kind",
+        "force"
+      ],
+      "captures": [
+        "input_snapshot",
+        "referent_snapshot",
+        "destination_snapshot"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke",
+      "action": "Start '<executable> decrypt --method age --passphrase [--force] input.age OUTPUT' in an owned controlling terminal, inserting --force only for force=true. OUTPUT is input.age only for same-path, otherwise out.bin. Keep the terminal open. For independently expected success rows (absent, or regular with force), respond to the single Passphrase prompt from the runtime profile. For refusal rows, send no secret; record any prompt as a failure and stop only the owned process if it waits. Require an actual destination-refusal completion rather than counting a timeout, closed stdin or credential error as refusal. Record exit status and redacted transcript through process exit.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination_kind",
+        "force"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "exit-success",
+          "observed": "Command exit status equals zero",
+          "comparison": "eq",
+          "evidence": "Raw exit status and redacted stdout/stderr. Refusal evidence must identify destination rejection; timeout or missing prerequisite is not a passing refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "prompt-count",
+          "observed": "Number of shared-passphrase prompts emitted before exit",
+          "comparison": "eq",
+          "evidence": "Terminal transcript from launch through exit, with input echo suppressed and secrets excluded. Rejected destinations must emit no Passphrase prompt.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "owned-process-exited",
+          "observed": "The command exited and all owned preparation/decryption children were reaped before cleanup",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Owned process IDs and completion/reap observations; a forced stop after an unexpected prompt does not count as normal refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "After completion, independently inspect the output operand without following links and freshly reopen applicable regular files. For expected success rows compare {kind,bytes_utf8}, reading every byte and requiring valid UTF-8 exactly equal to the supplied recipe, with no extra bytes. For refusal rows compare the full destination snapshot, using the same fields as baseline. Freshly compare input and referent snapshots and inventory staged names before cleanup. Capture evidence even when invocation failed unexpectedly.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination_kind",
+        "force"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "destination-state",
+          "observed": "Fresh output {kind,bytes_utf8} for independently expected success rows; otherwise full destination snapshot",
+          "comparison": "eq",
+          "evidence": "Post-completion lstat, link text or directory contents as applicable, and complete fresh byte reads. Refusal comparisons include device/inode identity and bytes, not merely file existence.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "input-preserved",
+          "observed": "Fresh input.age complete bytes, lstat type, device and inode",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.input_snapshot"
+          },
+          "evidence": "Fresh input read and identity inspection after command completion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "referent-preserved",
+          "observed": "Fresh referent.bin complete bytes, lstat type, device and inode",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.referent_snapshot"
+          },
+          "evidence": "Fresh referent read and identity inspection, independently of the symlink itself.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-stage-leftovers",
+          "observed": "New .lurker-file-* entries remaining in the private destination directory",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Before/after directory inventories, including hidden entries, taken before cleanup can remove leftovers.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On success or failure retain redacted observations and the pre-cleanup inventory. Stop and reap only any remaining owned children, close terminals and readers, discard runtime credentials and remove only the private row directory. Reset all state before another row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always observe process release and staging leftovers before deleting disposable state. Close owned handles, reap or stop only owned children, discard credentials and remove the private per-row directory. Never reuse an output, link or ciphertext inode between variants."
+}

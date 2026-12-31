@@ -1,0 +1,360 @@
+{
+  "schema_version": 1,
+  "id": "case-8cd8707378518fe4",
+  "revision": 1,
+  "title": "Decrypt independently produced files explicitly and by header",
+  "suite_id": "file-decrypt-18a405a5",
+  "obligation_ids": [
+    "obl_d0c8f2593d532385a0ab2fbab3a13c5b"
+  ],
+  "guarantee": "For each admitted credential row, explicit-method and supported header-detected CLI decryption publish exactly the independently known empty and binary payloads without changing ciphertext identity or bytes. Compatible legacy age decryption does not require credentials suitable for new public-key encryption.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:31–36 gives the invocation and detection contract; :43–50 gives credential modes; :54–68 gives compatible identities and provider behavior; :18 restricts the new-encryption recipient requirement. actions/catalog.rs:50–51 admits the options. actions/route.rs:347–351 routes detected decryption. file_crypto/operations.rs:43–63 identifies the supported age, OpenPGP and DER CMS headers; :148–158 selects decryption. file_crypto/mod.rs:109–124 stages and publishes output.",
+  "risk": "A decoder or adapter reports successful completion but truncates the nonempty binary payload. An empty-file-only test or a same-product round trip could conceal this; the detected binary output must still match independently known bytes.",
+  "failure_check": "detected-plaintext",
+  "open_questions": [],
+  "actor": "Unprivileged CLI user; automated writer using pytest process control on available Linux targets, with the same CLI assertions ported to native target runners.",
+  "operation": "Decrypt two independently encrypted synthetic files first with an explicit method and then with header detection.",
+  "boundary": "Real public lurker executable, embedded age or actual installed GnuPG/OpenSSL and libcrypto, disposable filesystem and isolated credential state. Independent providers prepare inputs; no product encryption output is accepted as the interoperability oracle.",
+  "real_components": [
+    "Public decrypt command and routing",
+    "Selected real decryption adapter",
+    "Real regular files and fresh filesystem reads"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No cryptanalysis, hardness assessment, credential-policy assessment for new encryption, network retrieval, mounts or elevation.",
+    "No claim about unsupported header encodings, interruption, wrong credentials, or crash durability.",
+    "No public action or hook is invented for independent fixture generation."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant create a fresh private working directory and use it as cwd. All relative paths below are inside it. Create payload originals empty.bin with zero bytes and binary.bin with bytes decoded from hex 000102037f80feff0d0a00414243. Prepare inputs/empty.enc and inputs/binary.enc independently from those originals using the selected fixture_kind and matching runtime credentials. Keep originals separate from ciphertext. Place disposable credential files under credentials/, with names identity, passphrase, shared-key, private-key and certificate as needed. For the shared-key row use a runtime-generated 32-byte raw key, not a key stored in this record. Configure isolated GnuPG state and disable network access. Create explicit/ and detected/ with no output files. Fixture preparation must finish before invoking lurker. Reset all state between variants; every variant includes both payloads and both method-selection paths. Estimate the whole family, including preparation, observations and cleanup, at 5400 seconds in an equipped intended setup; report missing host capacity separately.",
+  "prerequisites": [
+    "Use /product/lurker on supplied Linux workers. Native builds of the assigned source revision and a public executable path are prerequisites for Apple-silicon macOS and the four BSD targets; substitute only that executable path in the commands.",
+    "Repeat this family on Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap, Gentoo, macOS, FreeBSD, OpenBSD, NetBSD and DragonFly BSD. An unavailable native build or provider is an unavailable prerequisite, not a product refusal.",
+    "Locally supply independent-provider preparation recipes and fixtures for each row. Recipes must record the actual provider invocation, version, encoding and credential association, without secrets. These recipes and installed tool versions are not supplied in the assignment.",
+    "Fixtures must use the supported headers shown in file_crypto/operations.rs:43–63: native or armored age, recognized OpenPGP message headers, and recognized DER CMS. Use compatible standard legacy age and SSH identity fixtures for their named rows, not newly admitted public-recipient-policy fixtures.",
+    "Supply disposable credentials at runtime under credential_profile viewer. The GnuPG row needs an isolated keyring and agent; CMS needs OpenSSL 3+ with matching libcrypto. No user keyring, real credentials or network may be used.",
+    "The runner must support a private terminal for --passphrase rows. Feed runtime credentials only through the terminal; never through arguments, environment variables or evidence logs."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "age-password",
+      "inputs": {
+        "credential_args": [
+          "--passphrase"
+        ],
+        "fixture_kind": "Independent age standard passphrase profile",
+        "method": "age"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-legacy-identity",
+      "inputs": {
+        "credential_args": [
+          "--private-key",
+          "credentials/identity"
+        ],
+        "fixture_kind": "Independent compatible legacy age public-key ciphertext with matching non-PQ identity",
+        "method": "age"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-ssh-identity",
+      "inputs": {
+        "credential_args": [
+          "--private-key",
+          "credentials/identity"
+        ],
+        "fixture_kind": "Independent compatible age SSH-recipient ciphertext with matching SSH identity",
+        "method": "age"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-keyring",
+      "inputs": {
+        "credential_args": [],
+        "fixture_kind": "Independent OpenPGP public-key ciphertext decryptable by the isolated keyring",
+        "method": "gnupg"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-password",
+      "inputs": {
+        "credential_args": [
+          "--passphrase"
+        ],
+        "fixture_kind": "Independent OpenPGP ciphertext with a symmetric recipient and matching runtime passphrase",
+        "method": "gnupg"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-password-file",
+      "inputs": {
+        "credential_args": [
+          "--passphrase-file",
+          "credentials/passphrase"
+        ],
+        "fixture_kind": "Independent OpenPGP ciphertext with a symmetric recipient; credential file contains one valid nonempty passphrase line",
+        "method": "gnupg"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-password",
+      "inputs": {
+        "credential_args": [
+          "--passphrase"
+        ],
+        "fixture_kind": "Independent compatible DER CMS envelope with a password recipient",
+        "method": "openssl"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-shared-key",
+      "inputs": {
+        "credential_args": [
+          "--key-file",
+          "credentials/shared-key"
+        ],
+        "fixture_kind": "Independent compatible DER CMS envelope with a matching shared-key recipient",
+        "method": "openssl"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-private-key",
+      "inputs": {
+        "credential_args": [
+          "--private-key",
+          "credentials/private-key"
+        ],
+        "fixture_kind": "Independent compatible DER CMS envelope with a matching private key, without a certificate argument",
+        "method": "openssl"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-private-key-certificate",
+      "inputs": {
+        "credential_args": [
+          "--private-key",
+          "credentials/private-key",
+          "--certificate",
+          "credentials/certificate"
+        ],
+        "fixture_kind": "Independent compatible DER CMS envelope with a matching private key and certificate",
+        "method": "openssl"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "snapshot",
+      "action": "Verify the independent preparation record and fixture association for fixture_kind. Verify the two originals have the literal setup bytes. Record ciphertext state for inputs/empty.enc and inputs/binary.enc as a map containing device, inode and full byte hex for each file. Confirm all four intended output paths are absent. Do not record credential contents.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "fixture_kind"
+      ],
+      "captures": [
+        "ciphertext_state"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "decrypt-explicit",
+      "action": "From the private cwd, invoke the executable with argv assembled without a shell: ['/product/lurker','decrypt','--method',method] + credential_args + ['inputs/empty.enc','explicit/empty.bin']; wait for completion. Then invoke the same prefix and credential_args with ['inputs/binary.enc','explicit/binary.bin']; wait for completion. Service any credential prompt using only the runtime fixture. Capture both exit statuses under empty and binary. Retain sanitized stdout/stderr as command evidence, not as proof of recovered bytes. A timeout is not completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "credential_args"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 300000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "explicit-status",
+          "observed": "Completed explicit command exit-status map",
+          "comparison": "eq",
+          "expected": {
+            "binary": 0,
+            "empty": 0
+          },
+          "evidence": "Actual argv with credential paths only, process completion and exit status for each command; secrets redacted.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-explicit",
+      "action": "After both explicit commands have terminated, use a fresh reader process to open explicit/empty.bin and explicit/binary.bin and read every byte. Independently re-read both ciphertext files and their device/inode identity. A missing output is a failed plaintext check, not an empty file.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "explicit-plaintext",
+          "observed": "Fresh explicit output map of complete byte hex",
+          "comparison": "eq",
+          "expected": {
+            "binary": "000102037f80feff0d0a00414243",
+            "empty": ""
+          },
+          "evidence": "Fresh-reader output path, existence, byte count and complete hexadecimal contents for both outputs.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "explicit-input-preserved",
+          "observed": "Ciphertext map of device, inode and complete byte hex after explicit decryption",
+          "comparison": "eq",
+          "expected": {
+            "$output": "snapshot.ciphertext_state"
+          },
+          "evidence": "Original snapshot and fresh ciphertext identity/full-byte observations.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "decrypt-detected",
+      "action": "Keep the original independent ciphertexts and use separate absent detected outputs. Invoke ['/product/lurker','decrypt'] + credential_args + ['inputs/empty.enc','detected/empty.bin']; wait for completion. Then invoke the same prefix and credential_args with ['inputs/binary.enc','detected/binary.bin']; wait for completion. Do not pass --method or re-encrypt the inputs. Service runtime credential prompts privately and capture both exit statuses. A timeout is not completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_args"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 300000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "detected-status",
+          "observed": "Completed header-detected command exit-status map",
+          "comparison": "eq",
+          "expected": {
+            "binary": 0,
+            "empty": 0
+          },
+          "evidence": "Recorded argv showing --method is absent, process completion and both exit statuses; sanitized diagnostics.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-detected",
+      "action": "After both detected commands terminate, use a fresh reader process to read every byte of detected/empty.bin and detected/binary.bin. Independently re-read both encrypted inputs and their device/inode identity. Record an absent plaintext path as failure. Before cleanup, inventory owned temporary/output directories and record any unexpected leftovers without claiming interruption-cleanup coverage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "detected-plaintext",
+          "observed": "Fresh detected output map of complete byte hex",
+          "comparison": "eq",
+          "expected": {
+            "binary": "000102037f80feff0d0a00414243",
+            "empty": ""
+          },
+          "evidence": "Fresh-reader output existence, byte count and complete hex; independent fixture preparation association and original literal payload bytes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "detected-input-preserved",
+          "observed": "Ciphertext map of device, inode and complete byte hex after detected decryption",
+          "comparison": "eq",
+          "expected": {
+            "$output": "snapshot.ciphertext_state"
+          },
+          "evidence": "Initial ciphertext snapshot and final independent identity/full-byte read.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "On success or failure, after preserving sanitized observations and the pre-cleanup inventory, terminate only owned CLI processes and the disposable GnuPG agent if created, close terminal/read handles, and remove the private fixture directory and credentials. Never affect the user's agent or keyring.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Use finally-style cleanup for every variant. Observe leftovers before removing them, stop only owned children, and delete all disposable plaintext, ciphertext and credential state. Do not retain secrets in failure artifacts."
+}
