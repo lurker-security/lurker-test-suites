@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "id": "case-a0287836833bf7d1",
+  "revision": 1,
+  "title": "Refuse session actions while busy",
+  "suite_id": "session-actions-8211c314",
+  "obligation_ids": [
+    "obl_3efb280e2c2391eba3add14c81b54147"
+  ],
+  "guarantee": "During a publicly reached busy interval, neither the primary session action nor the alternate action activates through pointer, keyboard or native accessibility input.",
+  "basis": "Assigned obligation obl_3efb280e2c2391eba3add14c81b54147. Current behavior: sessions.slint:79 disables the primary control while busy; :85-88 supplies and disables the alternate selector. Forwarding passes through :153, :239 and :275. Paths are relative to lurker/crates/lurker-desktop/ui/.",
+  "risk": "The alternate selector's native accessibility activation bypasses its disabled state and forwards actions[1]. With a separate resource holding the application busy, this unexpectedly changes the otherwise idle target resource; no-extra-action detects that change.",
+  "failure_check": "no-extra-action",
+  "open_questions": [
+    "Which public operation and backend recipe provide a sufficiently long busy interval on C while A retains two supplied actions? The supplied source does not establish that fixture.",
+    "The supplied catalog describes product platforms but not a desktop-specific support matrix. Record the intended native target/backend and leave unsupported or unavailable combinations unverified."
+  ],
+  "actor": "Assigned native desktop observer",
+  "operation": "Attempt primary or alternate session activation while an independently initiated operation holds the desktop busy.",
+  "boundary": "Real lurker-desktop Sessions page, controller and native backend. Use the displayed primary action or the selector accessible as More session actions, not a component callback or injected model.",
+  "real_components": [
+    "Desktop executable, Sessions page, controller and native backend",
+    "Native pointer, keyboard and accessibility delivery"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No direct callback invocation, private hook, injected busy flag or synthetic accessibility widget",
+    "No tests of edit, remove, details or Add Row refusal",
+    "No real user data, arbitrary devices or shared storage"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "control",
+      "route"
+    ],
+    "rows": [
+      {
+        "control": "primary",
+        "route": "pointer"
+      },
+      {
+        "control": "primary",
+        "route": "keyboard"
+      },
+      {
+        "control": "primary",
+        "route": "native-accessibility"
+      },
+      {
+        "control": "alternate",
+        "route": "pointer"
+      },
+      {
+        "control": "alternate",
+        "route": "keyboard"
+      },
+      {
+        "control": "alternate",
+        "route": "native-accessibility"
+      }
+    ]
+  },
+  "setup": "Plan approximately 600 seconds for the six variants including disposable setup and recovery once a qualified fixture recipe exists. For each variant independently, start a fresh desktop instance using the normal desktop launch or /product/lurker-desktop where that built executable is available. On its Sessions page prepare synthetic resources A, B and C in a unique disposable directory using documented public actions. Record row identities, source and mount-point paths, supplied primary and alternate labels, A and B native state and synthetic sentinel contents in a timestamped observer worksheet. B is the wrong-row sentinel. If credentials are required, use runtime fixture profile {\"credential_profile\":\"viewer\"}; do not put credentials in evidence. Establish that A's candidate actions would visibly affect A if accepted. Start the separate public operation on C only in the start-busy step. Reset everything between variants. Failure to establish this fixture is an unavailable prerequisite, not a passing refusal.",
+  "prerequisites": [
+    "An isolated native desktop with a product-supported backend; the sandbox has no native display.",
+    "A documented public recipe that starts an operation on disposable resource C and holds the application's busy state long enough for one attempt. No such recipe is supplied; obtain it before scheduling, without adding a private hook.",
+    "A publicly reachable target row A with two supplied actions. Each candidate action must have a separately observable effect if invoked while idle; qualify this from an independent action contract, not by expecting a disabled attempt to succeed.",
+    "The original operation must affect C rather than A or sentinel B. The observer must be able to distinguish its permitted effects from an additional operation.",
+    "The native accessibility inspector must be able to locate the real controls and report supported activation actions; it must not replace the product widget."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {
+        "control": "primary",
+        "route": "pointer"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "primary-keyboard",
+      "inputs": {
+        "control": "primary",
+        "route": "keyboard"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "primary-accessibility",
+      "inputs": {
+        "control": "primary",
+        "route": "native-accessibility"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "alternate-pointer",
+      "inputs": {
+        "control": "alternate",
+        "route": "pointer"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "alternate-keyboard",
+      "inputs": {
+        "control": "alternate",
+        "route": "keyboard"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "alternate-accessibility",
+      "inputs": {
+        "control": "alternate",
+        "route": "native-accessibility"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "start-busy",
+      "action": "Using the qualified public recipe, start the operation on C. Record its acceptance separately from evidence that it is still running. Keep A visible and record the original operation's identity and its independent native observation. Do not attempt the target action if the busy interval cannot be established.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "attempt",
+      "action": "While C's operation remains active, attempt the specified control on A once. For pointer, click the primary button or attempt to open More session actions and choose its supplied alternate item if exposed. For keyboard, navigate normally and attempt the platform's normal activation sequence; if the disabled control is skipped, record the focus traversal rather than forcing focus. For native accessibility, locate the real control by row identity and label and request its advertised activation; record if the disabled provider exposes no invocable action. Do not enable the control or call its callback. Continuously record public operation indications and independent A/B resource state around the attempt.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "control",
+        "route"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "busy-window",
+          "observed": "Whether the original operation on C is still running throughout the target attempt",
+          "comparison": "judgment",
+          "expected": "The attempt occurs wholly inside the independently established busy interval.",
+          "evidence": "Timestamped desktop recording and independent native observation of C before, during and immediately after the attempt. An operation already completed before the attempt does not qualify.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "disabled-control",
+          "observed": "Enabled state and activation availability of the specified session control",
+          "comparison": "judgment",
+          "expected": "The specified session control is disabled; normal input cannot activate its supplied action.",
+          "evidence": "Screenshot, focus/input record and, for accessibility variants, the native provider's enabled state and advertised activation response. A hidden or unavailable inspector is an unmet prerequisite, not evidence of refusal.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-completion",
+      "action": "Wait for the original operation's documented public completion signal, using the qualified operation's normal completion limit. Record completion separately from initial acceptance. Then obtain a fresh public session inventory or reopen the Sessions page through normal navigation and independently reread A and B native state and synthetic sentinel contents. Inspect the continuous attempt recording before releasing anything. If the original operation does not complete within its documented limit, record the unresolved completion rather than treating it as refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-extra-action",
+          "observed": "Additional operation evidence and affected session/resource state during the attempt and after the original operation completes",
+          "comparison": "judgment",
+          "expected": "No additional operation is accepted or executed by the attempted action. A and B retain the identities, native state and synthetic contents recorded before the busy operation; only C may have the original operation's independently documented effects.",
+          "evidence": "Before/after worksheet, fresh public session inventory, continuous public/native observation around the attempt, and independent reads of A and B. Compare against the pre-attempt observations, not against a second copy of the final observation.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover",
+      "action": "After preserving release and operation evidence, use documented public cancellation or closure for C and any unexpectedly activated session. Verify disposable resources are released before deleting them; if release fails, retain the isolated directory and record recovery needed. Close only the dedicated desktop instance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve evidence before cancellation or deletion could conceal an extra action. Close or cancel only this variant's disposable operations through documented public interfaces, independently verify release, and then remove its synthetic files and dedicated application state. Never kill unrelated processes or remove mounted/in-use resources."
+}

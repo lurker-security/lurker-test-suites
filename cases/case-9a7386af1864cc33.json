@@ -1,0 +1,153 @@
+{
+  "schema_version": 1,
+  "id": "case-9a7386af1864cc33",
+  "revision": 1,
+  "title": "Refuse an empty session action after viewing an actionable row",
+  "suite_id": "session-actions-8211c314",
+  "obligation_ids": [
+    "obl_7dfcbdc8b661109d470a07ffb39248ea"
+  ],
+  "guarantee": "An idle row with no supplied actions has a disabled primary action and cannot execute an action retained from a previously viewed row.",
+  "basis": "Assigned obligation obl_7dfcbdc8b661109d470a07ffb39248ea. lurker/crates/lurker-desktop/ui/sessions.slint:69 renders a split only for more than one action; :78 gives an empty primary label for an empty list; :79 disables that primary. Activation forwarding is at :80, :153, :239 and :275.",
+  "risk": "A reused row control retains the previous row's action or activation handler despite displaying an empty action. Viewing actionable A immediately before empty B makes that stale action available; no-stale-action detects changes to either resource or an additional operation.",
+  "failure_check": "no-stale-action",
+  "open_questions": [
+    "What documented public sequence reaches an idle empty-action row after viewing an actionable row? This is an unverified fixture prerequisite, not an established product refusal.",
+    "Desktop-specific supported native targets are not established by the supplied product catalog; record the selected environment and leave unavailable environments unverified."
+  ],
+  "actor": "Assigned native desktop observer",
+  "operation": "Attempt activation of an empty-action session row after viewing a row with supplied actions.",
+  "boundary": "Actual desktop Sessions page, controller and native backend, using normal pointer/keyboard input and the real native accessibility provider.",
+  "real_components": [
+    "Desktop Sessions row and controller",
+    "Native backend and independent resource observations",
+    "Native accessibility provider"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No fabricated SessionRow model or direct callback invocation",
+    "No inference that a busy-disabled row has an empty actions list",
+    "No real user data, arbitrary devices or shared storage"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan approximately 180 seconds once the public fixture recipe exists. Launch the actual desktop normally, or /product/lurker-desktop where that executable is available, and navigate to Sessions. In a unique disposable directory prepare synthetic resources named row-a and row-b through documented public actions. Keep the application idle with no background operation able to explain a state change. Record each row's stable identity, source and mount point, independent native state and synthetic sentinel contents. A must have at least one supplied action; B must have an independently established empty action list. If credentials are necessary use runtime fixture profile {\"credential_profile\":\"viewer\"}, never recorded secrets. Do not count missing public reachability as successful refusal. Run this variant from a fresh fixture regardless of other cases.",
+  "prerequisites": [
+    "An isolated native desktop with a product-supported backend and native accessibility inspection; unavailable in the sandbox.",
+    "A documented public route to an idle row B whose supplied actions list is empty, alongside actionable row A. This public reachability recipe is not supplied. Do not manufacture the state through a private hook.",
+    "Independent public/native observations sufficient to detect an action affecting A or B, including their synthetic contents and resource lifecycle state."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {
+        "routes": [
+          "pointer",
+          "keyboard",
+          "native-accessibility"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "view-actionable",
+      "action": "View actionable row A on the Sessions page and record its visible primary label and resource identity without invoking the action. Then use normal navigation or scrolling to view empty-action row B in the same desktop instance. Keep both resource identities in the observer worksheet; do not replace the model through a test API.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-empty",
+      "action": "Confirm the fixture is idle and inspect B's action area before any activation attempt. Record the primary label and whether More session actions is present.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "empty-action-rendering",
+          "observed": "B's primary action label",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Timestamped screenshot or native accessible-name observation tied to B's recorded source/resource identity. Independently establish the empty-list fixture; a disabled button alone is insufficient.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "empty-disabled",
+          "observed": "B's primary action enabled state",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Native accessibility enabled-state observation and rendered control screenshot while no operation is running. Record that the alternate selector is absent as supporting evidence.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attempt-empty",
+      "action": "In the listed order attempt pointer activation of B's primary area, ordinary keyboard traversal/activation, and activation advertised by B's real native accessibility provider. Do not force-enable the control or call callbacks. A disabled control skipped by keyboard traversal or exposing no accessibility activation is a recorded refusal route, not a reason to inject one. After each attempt obtain a fresh public session observation and independently reread A and B native state and synthetic contents. Preserve the intermediate observations so a later route cannot hide an earlier change. Stop on any unexpected operation or resource change and preserve evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "routes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-stale-action",
+          "observed": "Public operation indications and independently reread A/B state after each activation route",
+          "comparison": "judgment",
+          "expected": "Each route launches no operation. Both rows retain their setup identities, and both resources retain their setup lifecycle state and synthetic contents; no previously displayed action is executed on either resource.",
+          "evidence": "Timestamped record of each attempted route, any accessibility response, fresh public session observations and independent native/resource reads. Include both setup and post-attempt observations, compared by the assigned observer. A missing accessibility environment leaves that route unverified rather than passed.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover",
+      "action": "Preserve all observations before recovery. If an unexpected operation appeared, record its target and release state before closing or cancelling it using documented public actions. Verify release of all disposable resources, close the dedicated desktop instance and remove only its isolated synthetic files and application state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit preserve intermediate evidence first. Use documented public release/cancellation only for this fixture, independently verify no disposable resource remains in use, and then delete its directory and dedicated application state. Retain unreleased resources for explicit recovery rather than deleting through them."
+}
