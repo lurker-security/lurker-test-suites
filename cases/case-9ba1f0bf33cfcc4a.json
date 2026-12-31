@@ -1,0 +1,160 @@
+{
+  "schema_version": 1,
+  "id": "case-9ba1f0bf33cfcc4a",
+  "revision": 1,
+  "title": "Reset a prepared file action without executing it",
+  "suite_id": "reset-action-70be8947",
+  "obligation_ids": [
+    "obl_1910c449a04adfa08caef349399c2945"
+  ],
+  "guarantee": "Clicking Reset on an idle non-session action form does not submit the prepared action or change its selected disposable source file.",
+  "basis": "Assigned reset observation and prohibition; lurker/crates/lurker-desktop/ui/app-window.slint:145 declares reset, :509–512 labels and enables Reset outside a session dialog and forwards reset(), while :514 separately forwards submit(false). The supplied source does not define reset defaults or callback implementations. catalog.rs:48–49 identifies the non-destructive encrypt action and age method.",
+  "risk": "The Reset control is mistakenly wired to submit(false). With an Encrypt draft selected, this could display an execution-related prompt, error or result, or create output, even if the source remains unchanged. Therefore source preservation alone would miss this mistake.",
+  "failure_check": "no-submission",
+  "open_questions": [],
+  "actor": "Assigned native-desktop observer acting as the disposable workspace owner",
+  "operation": "Prepare a File encryption draft and press Reset once without submitting.",
+  "boundary": "Real lurker-desktop File workspace, action/method selectors, file selection and Reset control; independent native filesystem reads of the owned source and proposed output. No direct callbacks or private hooks.",
+  "real_components": [
+    "Native desktop action form and Reset handling",
+    "Real local filesystem containing only owned synthetic files"
+  ],
+  "replacements": [
+    "Synthetic disposable source in place of user content; no product component is replaced."
+  ],
+  "exclusions": [
+    "Exact reset defaults, retained selections and generated-output clearing are unspecified and are not acceptance criteria.",
+    "No encryption success, backend credential transition, mount behavior or internal callback count is asserted."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Allow approximately 300 seconds including setup, observation and cleanup. In a newly created private disposable directory, create reset-input.txt containing exactly the UTF-8 text Lurker reset sentinel followed by one LF. Reserve reset-output.age as a nonexistent output path. Keep an independent baseline outside the directory being compared. Using native file inspection, record source bytes, existence, file identity where available, size, permission bits, owner, group and modification time. Exclude access time because the observation reads can change it. Launch the real desktop in an otherwise empty disposable workspace, with no active sessions or unrelated operations. Record preexisting results and visible form state. Restore this initial state before any rerun.",
+  "prerequisites": [
+    "An assigned observer with a native graphical display and a target-native Lurker desktop build from source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165.",
+    "The public File workspace must expose Encrypt with method age and a Reset control. Record the host and build used; the supplied evidence does not establish a complete desktop support matrix.",
+    "Native display and observer are unavailable in the supplied sandbox. Mark the case unavailable there, not refused or passed. No privileged service, network, real credential or mount is needed."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {
+        "action": "encrypt",
+        "method": "age",
+        "output_name": "reset-output.age",
+        "source_name": "reset-input.txt",
+        "source_text": "Lurker reset sentinel\n",
+        "tab": "File"
+      },
+      "expected": {},
+      "setup": "Use only the owned source and reserved output path. Do not supply any real credentials and do not click the primary action button.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Choose the File tab and Encrypt action, identified by canonical action name encrypt, using the public selectors. Choose method age. Select reset-input.txt through the native source-file control and enter the reserved reset-output.age path wherever the form provides an output field. Enter distinguishable non-secret values in other visible editable draft fields without generating credentials or submitting. Leave the form idle and outside all session dialogs. Record the selected action, target, draft values, baseline results and absent output path immediately before Reset.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "tab",
+        "action",
+        "method",
+        "source_name",
+        "output_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "reset",
+      "action": "With the observer watching continuously, click the enabled Reset button once. Do not click the primary action button, approve any prompt, or enter credentials. Record transient busy indicators, prompts, errors and results as well as the final form. Continue watching for five seconds after the click; this is an observation window, not a specified product latency guarantee. Independently inspect whether the reserved output path appeared. Record changed form values descriptively without judging their defaults.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-submission",
+          "observed": "Visible action-submission effects and existence of the reserved output after Reset",
+          "comparison": "judgment",
+          "expected": "Relative to the recorded pre-Reset state, Reset causes no encryption-related credential or confirmation prompt, Working state, action acceptance, error or completion result, and creates no reset-output.age file. Ordinary form-value changes are permitted.",
+          "evidence": "Observer identity, host/build, timestamped before/after screenshots or continuous recording, transient-event notes and independent output-path inspection. Any observed execution-related effect fails this check; absence of internal instrumentation is not evidence of a callback count.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-target",
+      "action": "Before closing the application or deleting anything, independently reopen reset-input.txt with a native file reader. Compare its exact bytes with the known input and its metadata with the recorded pre-Reset baseline. Record missing or unreadable files as failures, not as equality. Do not compare access time.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "source_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "target-bytes",
+          "observed": "Exact UTF-8 source contents from the independent post-Reset read",
+          "comparison": "eq",
+          "expected": {
+            "$input": "source_text"
+          },
+          "evidence": "Known fixture text, pre-Reset file read and independent post-Reset read, including existence and readability.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "target-metadata",
+          "observed": "Source existence, file identity where available, size, permission bits, owner, group and modification time",
+          "comparison": "judgment",
+          "expected": "The source remains present and every recorded metadata field equals its pre-Reset baseline. Access time is excluded. Require evidence of both observations; do not assume equality from unchanged UI selection.",
+          "evidence": "Timestamped native file-inspection records before and after Reset, taken before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "After retaining all observations, close the disposable desktop workspace. If Reset unexpectedly opened a prompt, cancel it without submitting or supplying credentials and record that recovery. If work unexpectedly began, retain evidence and use only the product's available normal cancellation or completion path before removing owned files. Remove only this case's disposable source, any unexpected output, baseline copy and disposable workspace. Record cleanup completion or unresolved owned resources; do not touch unrelated sessions or files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run cleanup-owned-state on success or failure, only after independent source and output observations. Preserve failure evidence outside the removed directory. Never approve an unexpected action merely to complete cleanup."
+}
