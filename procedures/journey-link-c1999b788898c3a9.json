@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "journey-link-c1999b788898c3a9",
+  "revision": 1,
+  "title": "Locate missing preferences, create private storage, then look it up again",
+  "interface": "Public lurker_core::paths::preferences_directory supplied-home API through a native Rust caller",
+  "outcome": "A read-only lookup reports NotFound without changing the fixture. Creation then produces an empty, effective-user-owned mode-0700 preference directory, and a fresh read-only lookup returns the same canonical path without changing the created tree.",
+  "replacements": [],
+  "setup": "Require an importable native build exposing the actual public API; otherwise record the prerequisite as unavailable. Use one fresh owned disposable root throughout this procedure, never the account home. Prepare canonical absolute home at mode 0700 and .config at mode 0755, leaving .config/lurker absent. Include the leaf-absent fixture's home sentinel containing read-only-home-v1 and .config sentinel containing read-only-config-v1. These are outside the preference leaf and remain compatible with its required emptiness. Save the caller's umask, serialize its temporary change to 0022, and retain it until final cleanup. Share this single fixture across the referenced steps; do not allocate another root or reset it between cases. Apply on the declared Linux, macOS and BSD hosts when native API builds and filesystem inspection are available. Allow approximately 60 seconds per prepared host; native build availability is a prerequisite.",
+  "cleanup": "On success or failure, retain Result records, metadata and before/after snapshots first. Release owned handles, restore the original umask, and remove only the shared disposable root using no-follow traversal, including any unexpected objects created within it. Never touch account-home state.",
+  "steps": [
+    {
+      "case_id": "case-b6281f09934f76f1",
+      "revision": 1,
+      "variant_id": "create-missing-leaf",
+      "step_id": "prepare",
+      "before": "One shared disposable fixture is reserved; no product API call has occurred and the original umask is saved.",
+      "after": "The shared canonical home and mode-0755 .config are verified as real owned directories, lurker is absent, the two outside-leaf sentinels are present, and effective_uid and expected_path are captured.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-9c78587593f7d332",
+      "revision": 1,
+      "variant_id": "leaf-absent",
+      "step_id": "baseline",
+      "before": "The shared canonical home and mode-0755 .config are verified as real owned directories, lurker is absent, the two outside-leaf sentinels are present, and effective_uid and expected_path are captured.",
+      "after": "The same missing-leaf fixture remains prepared, and its complete no-follow baseline snapshot is captured before any product lookup.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-9c78587593f7d332",
+      "revision": 1,
+      "variant_id": "leaf-absent",
+      "step_id": "lookup-missing",
+      "before": "The same missing-leaf fixture remains prepared, and its complete no-follow baseline snapshot is captured before any product lookup.",
+      "after": "The read-only lookup reports NotFound, the complete fixture matches its baseline snapshot, and .config/lurker remains absent for the creation request.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-b6281f09934f76f1",
+      "revision": 1,
+      "variant_id": "create-missing-leaf",
+      "step_id": "create",
+      "before": "The read-only lookup reports NotFound, the complete fixture matches its baseline snapshot, and .config/lurker remains absent for the creation request.",
+      "after": "Creation returns the independently expected canonical path; .config remains an owned mode-0755 directory, the new leaf is a real empty effective-user-owned directory with mode exactly 0700, and created_tree is captured.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-b6281f09934f76f1",
+      "revision": 1,
+      "variant_id": "create-missing-leaf",
+      "step_id": "lookup",
+      "before": "Creation returns the independently expected canonical path; .config remains an owned mode-0755 directory, the new leaf is a real empty effective-user-owned directory with mode exactly 0700, and created_tree is captured.",
+      "after": "A fresh create=false call returns the same independently expected path, and the complete post-lookup tree matches created_tree before final cleanup.",
+      "bindings": {}
+    }
+  ]
+}
