@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "id": "case-984e9d1dcc27aff1",
+  "revision": 1,
+  "title": "Password length limits through the public CLI",
+  "suite_id": "credentials-01760c3e",
+  "obligation_ids": [
+    "obl_584dfd27b08d83513cfac9a177d79cb1"
+  ],
+  "guarantee": "With length explicitly supplied and no character sets selected, lengths 1, 2, 4095 and 4096 yield exactly that many URL-safe characters; 0 and 4097 are refused without credential output or storage writes.",
+  "basis": "actions/passphrase.rs:31–36 admits 1–4096 inclusive and :40–41 supplies the length-only alphabet ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_. actions/catalog.rs:62 names public generatePassphrase and length; actions/common.rs:106–110 invokes policy generation, actions/route.rs:332 selects Generate. CLI main.rs:12–15 calls cli::run(args: &[OsString]) declared at cli.rs:196. The boundary parameters name the upper limit; variants also cover the lower limit 1.",
+  "risk": "An off-by-one parser admits 4097 or rejects 4096, or a fallback ignores an explicit length and returns 43 characters. The six exact counts and refusal checks expose both errors.",
+  "failure_check": "count",
+  "open_questions": [],
+  "actor": "Unprivileged CLI user",
+  "operation": "Public generatePassphrase action with explicit length and no character-set options",
+  "boundary": "Real built CLI, parser, routing and generation using system randomness; no direct private helper calls.",
+  "real_components": [
+    "/product/lurker on available Linux workers; revision-matched target-native executable elsewhere",
+    "Public CLI parser and generation implementation",
+    "System randomness"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No randomness statistics, cryptographic hardness or strength assessment",
+    "No desktop generation test",
+    "No generated-value retention"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 4096,
+    "unit": "characters"
+  },
+  "setup": "Reset to fresh disposable state per variant, with a sentinel containing literal text length-sentinel-v1. No sets are selected in any variant. Expected alphabet is ASCII A–Z, a–z, 0–9, hyphen and underscore. Derive metrics in memory without logging generated credentials. Budget approximately 90 seconds per available host, excluding provisioning.",
+  "prerequisites": [
+    "Confirm the public length option's value syntax using lurker help generatePassphrase before binding the invocations. Action name, option name and zero operands are confirmed; exact parser syntax is not supplied.",
+    "Provide an isolated nonprivileged environment with system randomness and private writable working, HOME, runtime, preferences and temporary directories.",
+    "Run against each of the six catalog Linux distributions, Apple-silicon macOS and four x86-64 BSDs when native revision-matched executables and runners exist. Only Linux executables and runners are supplied here."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "below-min",
+      "inputs": {
+        "accepted": false,
+        "count_expected": null,
+        "diagnostic_expected": "Choose a length from 1 to 4096 characters.",
+        "length_text": "0"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "at-min",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 1,
+        "diagnostic_expected": "",
+        "length_text": "1"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "above-min",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 2,
+        "diagnostic_expected": "",
+        "length_text": "2"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "below-max",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 4095,
+        "diagnostic_expected": "",
+        "length_text": "4095"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "at-max",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 4096,
+        "diagnostic_expected": "",
+        "length_text": "4096"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "above-max",
+      "inputs": {
+        "accepted": false,
+        "count_expected": null,
+        "diagnostic_expected": "Choose a length from 1 to 4096 characters.",
+        "length_text": "4097"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Prepare fresh isolated state. Capture a manifest of the disposable working, HOME, runtime, preferences and temporary trees, including sentinel bytes and file types. Ignore access timestamps only.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "manifest"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "generate",
+      "action": "Invoke public generatePassphrase with the variant's exact length_text and no operands or selected-set options. Wait for exit. Remove only the public output record delimiter, not arbitrary whitespace. Derive presence, count and alphabet membership in memory and discard generated text without logging it. Represent the count of an absent credential as null.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "length_text",
+        "accepted",
+        "count_expected",
+        "diagnostic_expected"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "status",
+          "observed": "Process exit status equals zero",
+          "comparison": "eq",
+          "expected": {
+            "$input": "accepted"
+          },
+          "evidence": "Invocation and exit status without generated output",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "credential",
+          "observed": "A generated credential is present in the action result",
+          "comparison": "eq",
+          "expected": {
+            "$input": "accepted"
+          },
+          "evidence": "Presence boolean only",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "count",
+          "observed": "Credential character count, or null when absent",
+          "comparison": "eq",
+          "expected": {
+            "$input": "count_expected"
+          },
+          "evidence": "Derived count without credential text",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "alphabet",
+          "observed": "All emitted credential characters are in the independent URL-safe alphabet; refusal rows have no credential",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Alphabet-membership boolean; no generated values",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "diagnostic",
+          "observed": "Non-secret error diagnostic; successful rows impose no diagnostic requirement through the empty expected substring",
+          "comparison": "contains",
+          "expected": {
+            "$input": "diagnostic_expected"
+          },
+          "evidence": "Refusal diagnostic with generated text excluded",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-state",
+      "action": "After process completion freshly read all disposable trees and sentinel, comparing with baseline.manifest before removing anything. Ignore access timestamps only.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unchanged",
+          "observed": "Fresh disposable-state manifest",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.manifest"
+          },
+          "evidence": "Before/after manifests and sentinel comparison",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "Discard any generated text, stop/reap only an owned timed-out child if necessary, then remove this variant's disposable state after retaining non-secret evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "For success or failure, retain status, derived metrics and state comparisons only; discard generated values, stop/reap owned children and remove disposable directories after observations."
+}

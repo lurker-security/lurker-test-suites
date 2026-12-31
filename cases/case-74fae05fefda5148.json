@@ -1,0 +1,794 @@
+{
+  "schema_version": 1,
+  "id": "case-74fae05fefda5148",
+  "revision": 1,
+  "title": "Password character policies and malformed lengths",
+  "suite_id": "credentials-01760c3e",
+  "obligation_ids": [
+    "obl_38143a9929d64d8715fe1aa9902d4906",
+    "obl_e256511c312bade3ea427f53022d3f6e"
+  ],
+  "guarantee": "Admitted selected-set policies use only the requested alphabet, include every selected set and default to 43 characters. Space alone and lengths below the selected-set count are refused. Malformed lengths are refused without fallback or file writes.",
+  "basis": "actions/catalog.rs:62 names generatePassphrase with zero operands and length, uppercase, lowercase, numbers, special-characters and space options. actions/common.rs:106–110 invokes the selected policy; actions/route.rs:332 uses Route::Generate. actions/passphrase.rs:7–12 defines the five alphabets, :31–38 defines ASCII-digit length parsing and default 43, :43–48 defines policy refusals. Supplied credential Q1/Q2 and assigned obligation establish mandatory set inclusion. Public CLI entry is cli::run(args: &[OsString]) at cli.rs:196, called by main.rs:12–15.",
+  "risk": "The public action ignores selected sets and uses its default alphabet, or accepts malformed length text by partial parsing/default fallback. Single-set rows expose alphabet leakage, minimum-length rows force inclusion of each set, and malformed rows require a refusal rather than any generated value.",
+  "failure_check": "alphabet",
+  "open_questions": [],
+  "actor": "Unprivileged CLI user",
+  "operation": "Invoke public generatePassphrase with zero operands and the specified character/length options",
+  "boundary": "Built public executable through CLI parsing, Request routing and actual generation using system randomness; no private helper or randomness replacement.",
+  "real_components": [
+    "/product/lurker on available Linux workers; revision-matched target-native executable on other catalog hosts",
+    "Real public argument parser and generation path",
+    "System randomness"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No entropy, strength, bias or cryptanalytic assessment",
+    "No desktop caller-linkage test",
+    "No storage of generated credentials in evidence"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "sets",
+      "length_text"
+    ],
+    "rows": [
+      {
+        "length_text": null,
+        "sets": [
+          "uppercase"
+        ]
+      },
+      {
+        "length_text": null,
+        "sets": [
+          "lowercase"
+        ]
+      },
+      {
+        "length_text": null,
+        "sets": [
+          "numbers"
+        ]
+      },
+      {
+        "length_text": null,
+        "sets": [
+          "special-characters"
+        ]
+      },
+      {
+        "length_text": null,
+        "sets": [
+          "space"
+        ]
+      },
+      {
+        "length_text": null,
+        "sets": [
+          "space",
+          "uppercase"
+        ]
+      },
+      {
+        "length_text": null,
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters",
+          "space"
+        ]
+      },
+      {
+        "length_text": "1",
+        "sets": [
+          "uppercase",
+          "lowercase"
+        ]
+      },
+      {
+        "length_text": "2",
+        "sets": [
+          "uppercase",
+          "lowercase"
+        ]
+      },
+      {
+        "length_text": "3",
+        "sets": [
+          "uppercase",
+          "lowercase"
+        ]
+      },
+      {
+        "length_text": "2",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers"
+        ]
+      },
+      {
+        "length_text": "3",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers"
+        ]
+      },
+      {
+        "length_text": "4",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers"
+        ]
+      },
+      {
+        "length_text": "3",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters"
+        ]
+      },
+      {
+        "length_text": "4",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters"
+        ]
+      },
+      {
+        "length_text": "5",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters"
+        ]
+      },
+      {
+        "length_text": "4",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters",
+          "space"
+        ]
+      },
+      {
+        "length_text": "5",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters",
+          "space"
+        ]
+      },
+      {
+        "length_text": "6",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters",
+          "space"
+        ]
+      },
+      {
+        "length_text": "",
+        "sets": []
+      },
+      {
+        "length_text": "+1",
+        "sets": []
+      },
+      {
+        "length_text": "-1",
+        "sets": []
+      },
+      {
+        "length_text": "1.5",
+        "sets": []
+      },
+      {
+        "length_text": "١",
+        "sets": []
+      },
+      {
+        "length_text": "184467440737095516160",
+        "sets": []
+      },
+      {
+        "length_text": "1x",
+        "sets": []
+      }
+    ]
+  },
+  "setup": "For each variant independently create fresh disposable directories and a sentinel file containing the literal text policy-sentinel-v1. Build an independent alphabet table from ASCII codepoints: uppercase 65–90; lowercase 97–122; numbers 48–57; special-characters 33–47, 58–64, 91–96 and 123–126; space 32. All ranges are inclusive. A null length_text means omit length, not pass an empty value. Record only output-derived counts, membership/inclusion booleans, status and non-secret diagnostics. Budget approximately three minutes for this family per available host, excluding provisioning.",
+  "prerequisites": [
+    "Bind option spelling and option-value syntax through the public help interface, specifically lurker help generatePassphrase, before writing invocations. The option names and action are confirmed, but the parser syntax is only partially supplied.",
+    "The public length option must be able to receive an explicitly empty value as distinct from an omitted option; determine its documented encoding before binding the empty-length row. If it cannot, record that row's interface limitation rather than substituting omission.",
+    "Use isolated HOME, runtime, preferences, working and temporary directories and a writable synthetic workspace with system randomness available.",
+    "Repeat on the six catalog Linux distributions, Apple-silicon macOS and four x86-64 BSDs when revision-matched executables and runners are available. Non-Linux native executables/runners are not supplied here."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "uppercase",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 43,
+        "diagnostic_expected": "",
+        "length_text": null,
+        "sets": [
+          "uppercase"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "lowercase",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 43,
+        "diagnostic_expected": "",
+        "length_text": null,
+        "sets": [
+          "lowercase"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "numbers",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 43,
+        "diagnostic_expected": "",
+        "length_text": null,
+        "sets": [
+          "numbers"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "special",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 43,
+        "diagnostic_expected": "",
+        "length_text": null,
+        "sets": [
+          "special-characters"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "space-only",
+      "inputs": {
+        "accepted": false,
+        "count_expected": null,
+        "diagnostic_expected": "Select another character set with spaces.",
+        "length_text": null,
+        "sets": [
+          "space"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "space-uppercase",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 43,
+        "diagnostic_expected": "",
+        "length_text": null,
+        "sets": [
+          "space",
+          "uppercase"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "all-default",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 43,
+        "diagnostic_expected": "",
+        "length_text": null,
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters",
+          "space"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "k2-below",
+      "inputs": {
+        "accepted": false,
+        "count_expected": null,
+        "diagnostic_expected": "Allow at least one character per selected set.",
+        "length_text": "1",
+        "sets": [
+          "uppercase",
+          "lowercase"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "k2-at",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 2,
+        "diagnostic_expected": "",
+        "length_text": "2",
+        "sets": [
+          "uppercase",
+          "lowercase"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "k2-above",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 3,
+        "diagnostic_expected": "",
+        "length_text": "3",
+        "sets": [
+          "uppercase",
+          "lowercase"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "k3-below",
+      "inputs": {
+        "accepted": false,
+        "count_expected": null,
+        "diagnostic_expected": "Allow at least one character per selected set.",
+        "length_text": "2",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "k3-at",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 3,
+        "diagnostic_expected": "",
+        "length_text": "3",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "k3-above",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 4,
+        "diagnostic_expected": "",
+        "length_text": "4",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "k4-below",
+      "inputs": {
+        "accepted": false,
+        "count_expected": null,
+        "diagnostic_expected": "Allow at least one character per selected set.",
+        "length_text": "3",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "k4-at",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 4,
+        "diagnostic_expected": "",
+        "length_text": "4",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "k4-above",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 5,
+        "diagnostic_expected": "",
+        "length_text": "5",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "k5-below",
+      "inputs": {
+        "accepted": false,
+        "count_expected": null,
+        "diagnostic_expected": "Allow at least one character per selected set.",
+        "length_text": "4",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters",
+          "space"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "k5-at",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 5,
+        "diagnostic_expected": "",
+        "length_text": "5",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters",
+          "space"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "k5-above",
+      "inputs": {
+        "accepted": true,
+        "count_expected": 6,
+        "diagnostic_expected": "",
+        "length_text": "6",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters",
+          "space"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-length",
+      "inputs": {
+        "accepted": false,
+        "count_expected": null,
+        "diagnostic_expected": "Choose a length from 1 to 4096 characters.",
+        "length_text": "",
+        "sets": []
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "positive-sign",
+      "inputs": {
+        "accepted": false,
+        "count_expected": null,
+        "diagnostic_expected": "Choose a length from 1 to 4096 characters.",
+        "length_text": "+1",
+        "sets": []
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "negative-sign",
+      "inputs": {
+        "accepted": false,
+        "count_expected": null,
+        "diagnostic_expected": "Choose a length from 1 to 4096 characters.",
+        "length_text": "-1",
+        "sets": []
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fraction",
+      "inputs": {
+        "accepted": false,
+        "count_expected": null,
+        "diagnostic_expected": "Choose a length from 1 to 4096 characters.",
+        "length_text": "1.5",
+        "sets": []
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "non-ascii",
+      "inputs": {
+        "accepted": false,
+        "count_expected": null,
+        "diagnostic_expected": "Choose a length from 1 to 4096 characters.",
+        "length_text": "١",
+        "sets": []
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "overflow",
+      "inputs": {
+        "accepted": false,
+        "count_expected": null,
+        "diagnostic_expected": "Choose a length from 1 to 4096 characters.",
+        "length_text": "184467440737095516160",
+        "sets": []
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "partial-number",
+      "inputs": {
+        "accepted": false,
+        "count_expected": null,
+        "diagnostic_expected": "Choose a length from 1 to 4096 characters.",
+        "length_text": "1x",
+        "sets": []
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Create fresh isolated state and capture a manifest of the disposable working, HOME, runtime, preferences and temporary trees, including sentinel bytes and file types. Ignore filesystem access timestamps only.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "manifest"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "generate",
+      "action": "Invoke the real executable's generatePassphrase action with only the selected sets and the exact length_text, omitting length only when null. Supply no operands. Wait for process exit. Interpret output framing according to the public interface: remove only its documented record delimiter, never trim password spaces. Inspect credential text only in memory, suppress raw-output logging, and discard it after deriving the checks. An absent credential has count null, not zero. Refusal rows satisfy alphabet/inclusion checks only by having no credential; the separate presence check prevents vacuous success on admitted rows.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sets",
+        "length_text",
+        "accepted",
+        "count_expected",
+        "diagnostic_expected"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "status",
+          "observed": "Process exit status equals zero",
+          "comparison": "eq",
+          "expected": {
+            "$input": "accepted"
+          },
+          "evidence": "Exact non-secret invocation and exit status",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "credential",
+          "observed": "A generated credential is present in the action result",
+          "comparison": "eq",
+          "expected": {
+            "$input": "accepted"
+          },
+          "evidence": "Credential-presence boolean only; do not retain generated text",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "count",
+          "observed": "Generated credential character count, or null when absent",
+          "comparison": "eq",
+          "expected": {
+            "$input": "count_expected"
+          },
+          "evidence": "Derived count without generated text",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "alphabet",
+          "observed": "Every credential character belongs to the independently defined union of selected sets; for refused rows, no credential is present",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Membership boolean and offending codepoint category only, never the credential",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "inclusion",
+          "observed": "Every selected set contributes at least one character; for refused rows, no credential is present",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Per-selected-set inclusion booleans",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "diagnostic",
+          "observed": "Non-secret error diagnostic text; the empty expected substring imposes no diagnostic requirement on successful rows",
+          "comparison": "contains",
+          "expected": {
+            "$input": "diagnostic_expected"
+          },
+          "evidence": "Refusal diagnostic with generated text excluded",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-state",
+      "action": "After process completion freshly read the disposable trees and sentinel before cleanup. Compare the manifest with baseline.manifest, ignoring access timestamps only.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unchanged",
+          "observed": "Fresh disposable-state manifest",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.manifest"
+          },
+          "evidence": "Before/after manifests and sentinel comparison; no credential values",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After state checks, discard generated values and remove only this variant's disposable directories. If a child timed out, stop and reap only that owned child before removal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On either success or failure, discard in-memory generated text, stop/reap owned children and remove disposable directories after retaining non-secret state evidence. Do not write generated passwords to files or logs."
+}
