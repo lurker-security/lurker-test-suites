@@ -1,0 +1,386 @@
+{
+  "schema_version": 1,
+  "id": "case-4252032450c1e8c3",
+  "revision": 1,
+  "title": "Open a vault with or without mounting",
+  "suite_id": "open-vault-23c2bb15",
+  "obligation_ids": [
+    "obl_13809ebb26290f9e7f830a2308404527"
+  ],
+  "guarantee": "The nondirectory Open form initially checks Mount. A checked request completes with the selected source mounted at the selected destination; an unchecked request completes with an unlocked resource but no mounted view. The preview describes the selected behavior.",
+  "basis": "Assigned obligation obl_13809ebb26290f9e7f830a2308404527; lurker/crates/lurker-desktop/src/logic.rs:598–602 defines the initially checked Mount field; logic.rs:646–657 identifies prepare(action: &str, method: &str, fields: Vec<Field>, confirmed: bool) and omission of Automatic; modes.rs:89–100 distinguishes LUKS automatic detection and Unlock/Mount preview operations. Public execution is the desktop through lurker-helper, not a direct call to prepare.",
+  "risk": "Submission ignores the unchecked Mount field and mounts anyway. Using independent starting states and inspecting native resources immediately after each request exposes this even if the dialog reports success.",
+  "failure_check": "native-state",
+  "open_questions": [
+    "Which additional explicit nondirectory host/method routes support both unlock-only and mounted operation? The supplied facts do not establish the complete matrix. Automatic must not be assumed to detect non-LUKS formats."
+  ],
+  "actor": "Desktop user assisted by a native storage observer",
+  "operation": "Use the public desktop Open flow, inspect its preview, submit, refresh Sessions and close the resulting owned resource.",
+  "boundary": "Real desktop form callbacks, lurker-helper, supported native adapter, Sessions, and independent native mapping/mount observations. Synthetic storage replaces user data only.",
+  "real_components": [
+    "lurker-desktop Open form and preview",
+    "lurker-helper and its authorization path",
+    "Native storage adapter and filesystem",
+    "Sessions and native resource inventory"
+  ],
+  "replacements": [
+    "Disposable synthetic source, destination and runtime-supplied credentials instead of user storage"
+  ],
+  "exclusions": [
+    "Directory sources",
+    "Private form calls as substitutes for public execution",
+    "Arbitrary physical devices or existing user data",
+    "Unsupported host/method combinations and cryptographic strength testing"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each row independently, provision a closed supported LUKS2 source of the requested source_kind. Its filesystem contains marker.txt with the exact text lurker-open-marker-v1 followed by a newline. Use a fresh empty destination named open-destination under the observer's isolated workspace. Record canonical source identity and the empty destination's identity. Record baseline native mappings, mounts and workers before opening. Supply credentials at runtime using credential_profile viewer. Do not reuse a live attachment between rows. Select the actual available authority explicitly where the preview exposes it and record it before submission.",
+  "prerequisites": [
+    "Assigned human observer with a native graphical desktop, compatible helper, required native tools and authorized isolated storage environment; these capabilities are unavailable in the supplied sandbox.",
+    "Provide a disposable LUKS2 file and, for device rows, a separately provisioned disposable block target with confirmed identity and no unrelated partitions or data. Never select an arbitrary discovered device.",
+    "Provide independent native observations associating source identity, unlocked mapping, mounted destination and owned workers. Record the platform-specific observation commands before binding; no product-private probe is supplied.",
+    "Bind the evidenced Open action, Mount checkbox, source, method and destination fields, submission action and Sessions controls to their actual visible controls. The supplied excerpts do not include all control labels.",
+    "Run the concrete LUKS2 rows on supported Linux hosts with the necessary authorization. Available workers alone do not supply native mounts or a display. Non-Linux host/method applicability requires the missing supported route matrix before binding equivalent rows."
+  ],
+  "resources": [
+    "Runtime credential profile viewer; do not put its credentials in the record or evidence",
+    "One isolated disposable source per row and one initially empty mount directory",
+    "Approximately 2400 seconds for the eight-row matrix in a prepared native setup, including ordinary release"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "file-auto-mounted",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "Automatic",
+        "mount": true,
+        "source_kind": "file"
+      },
+      "expected": {
+        "marker-access": "marker.txt is readable through the selected mount and equals lurker-open-marker-v1 followed by a newline",
+        "native-state": "selected source unlocked and mounted exactly at the selected destination",
+        "preview-intent": "mount",
+        "session-state": "fresh inventory identifies the selected source and its mounted destination"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-auto-unlocked",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "Automatic",
+        "mount": false,
+        "source_kind": "file"
+      },
+      "expected": {
+        "marker-access": "selected destination remains its original empty directory; do not mount merely to read the marker",
+        "native-state": "selected source unlocked; no filesystem mount attributable to this request",
+        "preview-intent": "unlock-only",
+        "session-state": "fresh inventory identifies the selected source as unlocked without a mounted destination"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-explicit-mounted",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "luks2",
+        "mount": true,
+        "source_kind": "file"
+      },
+      "expected": {
+        "marker-access": "marker.txt is readable through the selected mount and equals lurker-open-marker-v1 followed by a newline",
+        "native-state": "selected source unlocked and mounted exactly at the selected destination",
+        "preview-intent": "mount",
+        "session-state": "fresh inventory identifies the selected source and its mounted destination"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-explicit-unlocked",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "luks2",
+        "mount": false,
+        "source_kind": "file"
+      },
+      "expected": {
+        "marker-access": "selected destination remains its original empty directory; do not mount merely to read the marker",
+        "native-state": "selected source unlocked; no filesystem mount attributable to this request",
+        "preview-intent": "unlock-only",
+        "session-state": "fresh inventory identifies the selected source as unlocked without a mounted destination"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "device-auto-mounted",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "Automatic",
+        "mount": true,
+        "source_kind": "disposable-device"
+      },
+      "expected": {
+        "marker-access": "marker.txt is readable through the selected mount and equals lurker-open-marker-v1 followed by a newline",
+        "native-state": "selected source unlocked and mounted exactly at the selected destination",
+        "preview-intent": "mount",
+        "session-state": "fresh inventory identifies the selected source and its mounted destination"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "device-auto-unlocked",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "Automatic",
+        "mount": false,
+        "source_kind": "disposable-device"
+      },
+      "expected": {
+        "marker-access": "selected destination remains its original empty directory; do not mount merely to read the marker",
+        "native-state": "selected source unlocked; no filesystem mount attributable to this request",
+        "preview-intent": "unlock-only",
+        "session-state": "fresh inventory identifies the selected source as unlocked without a mounted destination"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "device-explicit-mounted",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "luks2",
+        "mount": true,
+        "source_kind": "disposable-device"
+      },
+      "expected": {
+        "marker-access": "marker.txt is readable through the selected mount and equals lurker-open-marker-v1 followed by a newline",
+        "native-state": "selected source unlocked and mounted exactly at the selected destination",
+        "preview-intent": "mount",
+        "session-state": "fresh inventory identifies the selected source and its mounted destination"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "device-explicit-unlocked",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "luks2",
+        "mount": false,
+        "source_kind": "disposable-device"
+      },
+      "expected": {
+        "marker-access": "selected destination remains its original empty directory; do not mount merely to read the marker",
+        "native-state": "selected source unlocked; no filesystem mount attributable to this request",
+        "preview-intent": "unlock-only",
+        "session-state": "fresh inventory identifies the selected source as unlocked without a mounted destination"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "initial-form",
+      "action": "Start a fresh public nondirectory Open form and select the row's provisioned source. Before changing Mount, record the checkbox and source identity.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_kind"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "initial-mount",
+          "observed": "Mount checkbox checked state before any user toggle",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Timestamped form screenshot identifying the selected synthetic source and initially checked Mount field.",
+          "required": true,
+          "manual_by": "Desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "select-intent",
+      "action": "Select the row's method and Mount state. For mounted rows enter the isolated destination; for unlocked rows leave Mount unchecked. Enter runtime credentials privately. Wait for the preview's visible completed result and record the selected source, effective authority and requested operation. Automatic is a UI choice; luks2 denotes the explicit LUKS2 choice, whose actual label must be resolved.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "mount",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "preview-intent",
+          "observed": "Completed preview's operation meaning",
+          "comparison": "judgment",
+          "evidence": "Screenshot of the completed preview and selected Mount state; judge operation semantics, not an invented exact message.",
+          "required": true,
+          "manual_by": "Desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "submit-open",
+      "action": "Submit once through the real desktop. Record request acceptance separately from the final completion/error indication. Wait for completed work before examining resource state; 120000 ms is an observation ceiling, not a claimed product deadline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "request-result",
+          "observed": "Public operation completion for the supported prepared row",
+          "comparison": "eq",
+          "expected": "success",
+          "evidence": "Timestamped acceptance and final result evidence; a missing prerequisite is unverified, not an expected product refusal.",
+          "required": true,
+          "manual_by": "Desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-native",
+      "action": "Before any further mount or cleanup action, independently inspect native mappings, mounts and workers against the baseline. Associate every new owned resource with the recorded source identity and selected destination.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "native-state",
+          "observed": "Completed operation's actual mapping and mount state",
+          "comparison": "judgment",
+          "evidence": "Before/after native inventory, source identity and destination identity. An unlocked row must have a real unlocked resource and no request-attributable mount anywhere, not merely no mount at the requested path.",
+          "required": true,
+          "manual_by": "Native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-session-read",
+      "action": "Refresh Sessions through its public control and wait for inventory completion; compare the new report with the independent resource observation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "session-state",
+          "observed": "Fresh Sessions report for the selected source",
+          "comparison": "judgment",
+          "evidence": "Timestamped refreshed inventory and native inventory; do not use the success dialog as the fresh read.",
+          "required": true,
+          "manual_by": "Desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-destination",
+      "action": "For a mounted row read marker.txt through the selected destination and compare its exact contents. For an unlocked row inspect the original empty destination without mounting the unlocked resource.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "marker-access",
+          "observed": "Mounted payload or unchanged unmounted destination, according to row",
+          "comparison": "judgment",
+          "evidence": "Marker read result for mounted rows; native no-mount evidence and empty-directory listing for unlocked rows.",
+          "required": true,
+          "manual_by": "Native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "normal-release",
+      "action": "Use the public normal close action for only the resource opened by this row. Record final close completion, refresh Sessions and independently inspect owned mappings, mounts and workers before deleting anything. Wait for completed release, not request acceptance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "released",
+          "observed": "Release of resources owned by this row",
+          "comparison": "judgment",
+          "expected": "Owned mount, unlocked mapping and workers are absent; destination is its original empty directory; unrelated baseline resources remain unchanged.",
+          "evidence": "Close completion, fresh Sessions report and independent native inventory captured before cleanup.",
+          "required": true,
+          "manual_by": "Native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-disposable-data",
+      "action": "After recording release evidence, remove only this row's disposable source and empty destination. If ordinary release failed, stop removal and follow the cleanup recovery instructions.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure record native mount/mapping/worker state before recovery. Close only identified resources owned by this row using ordinary public controls. If busy, release the observer's own file handles and retry; do not force-close or terminate unrelated processes. If ownership or release remains uncertain, retain the disposable source and report incomplete cleanup. Delete synthetic storage only after independent release confirmation, and record cleanup completion."
+}

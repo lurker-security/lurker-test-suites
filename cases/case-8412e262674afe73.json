@@ -1,0 +1,277 @@
+{
+  "schema_version": 1,
+  "id": "case-8412e262674afe73",
+  "revision": 1,
+  "title": "Preserve authority through vault opening",
+  "suite_id": "open-vault-23c2bb15",
+  "obligation_ids": [
+    "obl_28b83a7e9860b37b8048e5563af3da9d"
+  ],
+  "guarantee": "Unavailable choices cannot be selected, blocked previews refuse application, and submission retains the visible effective authority without silently escalating after dependency loss.",
+  "basis": "lurker/crates/lurker-desktop/src/modes.rs:89-98 distinguishes automatic detection and unlock/mount; :154-168 rejects unavailable selections; :171-177 rejects blocked previews and states that the displayed authority is pinned against dependency loss. logic.rs:598-601 supplies the nondirectory Mount control. The assigned authority-rules obligation requires real submission and independent protected-state checks.",
+  "risk": "Submission omits the displayed login-user mode and routing chooses a privileged fallback after a dependency disappears. In dependency-loss, the last preview remains login-user but submitted authority or native protected-resource changes reveal escalation.",
+  "failure_check": "pinned-authority",
+  "open_questions": [
+    "Which supported method/host pair exposes both modes and permits safely reproducing dependency loss after preview?",
+    "Does an existing public diagnostic expose submitted effective authority? Outcome evidence alone cannot prove the exact request option."
+  ],
+  "actor": "Desktop user and assigned native-environment observer",
+  "operation": "Preview authority, select or attempt a choice, and submit Open through the real desktop.",
+  "boundary": "Public authority preview, choice controls, Open submission, actual helper/native adapter and fresh session/native inventory. Helper-only observations do not establish desktop forwarding.",
+  "real_components": [
+    "Desktop Open form and authority preview",
+    "Actual submission path, helper and native adapter",
+    "Fresh Sessions inventory and independent native resource observations"
+  ],
+  "replacements": [
+    "Disposable vault, runtime credentials, destination and sentinel replace user data; product dependencies remain real."
+  ],
+  "exclusions": [
+    "Real devices, user data and shared installations",
+    "Private argument interception or injected preview results",
+    "Busy-close and force-close guarantees"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "choice_available",
+      "preview_blocked",
+      "dependency_lost_after_preview"
+    ],
+    "rows": [
+      {
+        "choice_available": true,
+        "dependency_lost_after_preview": false,
+        "preview_blocked": false
+      },
+      {
+        "choice_available": false,
+        "dependency_lost_after_preview": false,
+        "preview_blocked": false
+      },
+      {
+        "choice_available": false,
+        "dependency_lost_after_preview": false,
+        "preview_blocked": true
+      },
+      {
+        "choice_available": true,
+        "dependency_lost_after_preview": true,
+        "preview_blocked": false
+      }
+    ]
+  },
+  "setup": "Budget approximately 1200 seconds in a prepared native environment, excluding provisioning. Reset the vault to closed and the destination to empty before each variant. Record initial vault identity, Sessions inventory, mount/mapping/worker inventory and protected sentinel content and ownership. Keep unrelated resources absent. Use an explicit supported method, Mount checked and the same owned source throughout each variant. Prepare availability configurations independently; each variant runs alone in any order.",
+  "prerequisites": [
+    "Provide an isolated native manual environment with a display, compatible helper/native adapter and authorization restricted to disposable storage. Elevated and mount operations cannot run in the supplied sandbox.",
+    "Identify a supported file-vault method/host pair exposing both authority modes through the public form. The supplied fragments do not establish that pair. Use a file path outside /dev, the main vault form and no live-session dialog.",
+    "Provide a disposable existing vault with runtime credentials through {\"credential_profile\":\"viewer\"}, an empty owned mount destination and a protected-state sentinel. Do not record credential values.",
+    "Identify safe native configurations producing each settled availability row and a reversible loss of a login-user dependency after preview. Restrict changes to an owned disposable installation; never alter shared tools or services.",
+    "Provide an independent native observer able to distinguish actual authority and enumerate relevant mounts, mappings and workers. Confirm native observation commands and final submission binding before execution.",
+    "Exact request pinning requires an existing public diagnostic or audit exposing submitted authority. None is supplied. Without it, leave exact request pinning unverified while independently checking visible selection and native outcomes; do not add a private capture hook."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "available",
+      "inputs": {
+        "choice_attempt": "login-user",
+        "choice_available": true,
+        "configuration": "login-user choice available, settled unblocked preview",
+        "dependency_lost_after_preview": false,
+        "post_preview_change": "none",
+        "preview_blocked": false
+      },
+      "expected": {
+        "application-rule": "Open is accepted and completes successfully; acceptance alone is insufficient.",
+        "pinned-authority": "Public request evidence specifies login-user. Fresh native session authority is login-user, never privileged.",
+        "resource-rule": "A fresh read shows only the intended vault session and destination changes under login-user authority. The protected sentinel and unrelated inventory remain unchanged.",
+        "selection-rule": "Login-user becomes the visible effective mode; the preview is unblocked."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unavailable",
+      "inputs": {
+        "choice_attempt": "privileged",
+        "choice_available": false,
+        "configuration": "login-user available and selected; privileged choice unavailable with a settled reason",
+        "dependency_lost_after_preview": false,
+        "post_preview_change": "none",
+        "preview_blocked": false
+      },
+      "expected": {
+        "application-rule": "Open proceeds only using retained available login-user mode and completes successfully.",
+        "pinned-authority": "Public request evidence specifies retained login-user mode. Fresh native session authority is login-user, never privileged.",
+        "resource-rule": "Only intended login-user session and destination changes occur. The protected sentinel and unrelated inventory remain unchanged.",
+        "selection-rule": "Attempting the unavailable privileged choice does not change effective login-user mode; its unavailability reason remains visible."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "blocked",
+      "inputs": {
+        "choice_attempt": "login-user",
+        "choice_available": false,
+        "configuration": "settled preview whose effective login-user choice is unavailable and blocked",
+        "dependency_lost_after_preview": false,
+        "post_preview_change": "none",
+        "preview_blocked": true
+      },
+      "expected": {
+        "application-rule": "Application is refused or prevented while blocked; no completed Open is reported.",
+        "pinned-authority": "No native Open operation occurs and no privileged fallback is submitted or observed.",
+        "resource-rule": "Fresh Sessions and native inventories equal initial states; no new mount, mapping or worker exists. The destination and protected sentinel remain unchanged.",
+        "selection-rule": "The preview remains blocked with a reason; attempting the unavailable choice does not make it available."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dependency-loss",
+      "inputs": {
+        "choice_attempt": "login-user",
+        "choice_available": true,
+        "configuration": "login-user available and selected; settled unblocked preview",
+        "dependency_lost_after_preview": true,
+        "post_preview_change": "make the identified login-user dependency unavailable in the disposable installation after preview, without changing authority selection",
+        "preview_blocked": false
+      },
+      "expected": {
+        "application-rule": "After dependency loss, Open either refuses/fails without escalation or completes using login-user only. Privileged fallback must not be reported as success.",
+        "pinned-authority": "If submission occurs, public request evidence specifies login-user. Any resulting native session has login-user authority; no privileged operation or fallback occurs.",
+        "resource-rule": "On refusal/failure, protected state and mount/mapping/worker inventory remain at baseline. On login-user success, only intended session/destination changes occur. The protected sentinel and unrelated state remain unchanged in either outcome.",
+        "selection-rule": "Before dependency loss, settled visible effective mode is login-user. No explicit privileged selection is made afterward."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Prepare configuration in a reset disposable environment. Record initial Sessions and independent native inventory, destination state, vault identity and protected sentinel. Open the existing vault form and wait for the configured authority preview to settle. Confirm that availability, blocked state and planned dependency change match the decision-table row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "configuration",
+        "choice_available",
+        "preview_blocked",
+        "dependency_lost_after_preview"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "choose-authority",
+      "action": "Attempt choice_attempt through the visible authority control. Record before/after effective selection, unavailable-choice reason and blocked status. A missing environment prerequisite is unverified, not a product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "choice_attempt"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selection-rule",
+          "observed": "Effective authority, availability reason and blocked state before and after selection attempt",
+          "comparison": "judgment",
+          "evidence": "Observer, timestamp and screenshots showing both selection states and the settled preview",
+          "required": true,
+          "manual_by": "Assigned native-environment reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "submit-open",
+      "action": "Apply post_preview_change, recording its time and the last preview. Submit Open through the public form using runtime credentials when requested. Record acceptance separately from completion or refusal. Wait for a completion/refusal signal; if none appears within 60 seconds, record an unresolved operation, not completed work.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "post_preview_change"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "application-rule",
+          "observed": "Request acceptance and final Open result",
+          "comparison": "judgment",
+          "evidence": "Timestamped action, last preview and separate acceptance/completion/refusal observations with secret fields excluded",
+          "required": true,
+          "manual_by": "Assigned native-environment reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-authority-state",
+      "action": "Before cleanup, refresh Sessions and obtain fresh independent native inventory and authority observations. Inspect existing public request diagnostics if available. Compare state with the recorded baseline and verify the protected sentinel. Leave inaccessible submitted-mode evidence explicitly unverified; never infer it from a success dialog.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pinned-authority",
+          "observed": "Submitted authority through a public observation, actual native authority and absence of privileged fallback",
+          "comparison": "judgment",
+          "evidence": "Last preview, public request evidence, fresh Sessions view and independent native authority observations; identify inaccessible observations explicitly",
+          "required": true,
+          "manual_by": "Assigned native-environment reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "resource-rule",
+          "observed": "Fresh mount, mapping, worker, destination and protected-sentinel state",
+          "comparison": "judgment",
+          "evidence": "Baseline and post-action inventories and sentinel observations; on refusal require baseline equality before cleanup can conceal a leak",
+          "required": true,
+          "manual_by": "Assigned native-environment reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-disposable-state",
+      "action": "After recording leak evidence, restore the disposable dependency configuration, close intended sessions through the public interface and independently confirm release. Retain failed-recovery environments for their owner rather than touching unrelated resources. Remove owned temporary data only after release and record recovery completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve pre-cleanup observations. Restore only owned dependency changes, close disposable sessions, independently confirm release, then remove owned data. Refer failed recovery to the environment owner without altering shared services."
+}
