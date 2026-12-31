@@ -1,0 +1,270 @@
+{
+  "schema_version": 1,
+  "id": "case-13022a626a6c2b3f",
+  "revision": 1,
+  "title": "Generate, export and independently consume a disposable identity",
+  "suite_id": "generated-keys-643c650e",
+  "obligation_ids": [
+    "obl_3a7eeb6efb73487fc4b742f129ee2890",
+    "obl_9ab588fb5c7bc763965c6521acd08018",
+    "obl_dd8d9b2026b2b49ac9921d07f30b1017"
+  ],
+  "guarantee": "For each selected backend and an admitted recipient profile, product-generated private material and its exported public material support product encryption followed by exact recovery in a fresh independent compatible consumer.",
+  "basis": "Current behavior: actions/catalog.rs:66-67 declares generateKeyPair with no operands and method/output/user-id options; cli.rs:73 requires output for age/OpenSSL and user-id for GnuPG. file_crypto/operations.rs:110-118,176-177 dispatches generation and RecipientExport to key management. FILES.md:30-31,43-45 defines public encryption and backend credentials. POST_QUANTUM.md:133-144 restricts new age encryption to admitted hybrid recipients. Paths are under lurker/crates/lurker-core/src, lurker/crates/lurker-cli/src and DIRECTIVES/SPECS/CATALOGS respectively.",
+  "risk": "Generation or public export selects an unrelated identity, or persists incomplete private material. Generation and encryption can both report success, but an independent consumer supplied only the generated identity cannot recover the ciphertext.",
+  "failure_check": "plaintext_exact",
+  "open_questions": [
+    "Does the current age generation output satisfy the admitted age recipient policy? If not, generation and new-encryption contracts conflict for this journey and require review, rather than an invented successful result.",
+    "Which generated artifacts and public export fields establish the corresponding identity for each backend? Artifact naming, overwrite behavior and protected-key defaults are unspecified; this case does not assert those defaults."
+  ],
+  "actor": "File-encryption user through an automated CLI wrapper",
+  "operation": "GenerateKeyPair, public RecipientExport, encrypt, then independent native decryption",
+  "boundary": "Real /product/lurker executable on Linux, or the corresponding revision-built executable on another catalog host; real backend state, public key-management actions and file encryption; independent age, GnuPG or OpenSSL consumer. No replacement of backend command results.",
+  "real_components": [
+    "Public CLI argument dispatch through cli::run(args: &[OsString]) -> AppResult<()>",
+    "Request::run_file(&self, backend: FileBackend, secrets: &Secrets) -> AppResult<String>",
+    "Selected real key-management backend and independent compatible consumer",
+    "Local filesystem and isolated backend persistence"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No cryptographic strength, compliance or cryptanalysis assessment.",
+    "No overwrite, default-method or private-permission contract is inferred from the incomplete key-management fragments.",
+    "No personal keyrings, network key discovery, mounting or elevation."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant allocate a new private disposable directory with separate generation, public-only encryption and consumer state. Use synthetic filenames plaintext.bin, ciphertext.bin, public-export and recovered.bin, and the variant's generation output name. Create plaintext.bin from plaintext_hex. Configure HOME, backend configuration and temporary paths to owned disposable state; for GnuPG use a confirmed isolated GNUPGHOME and owned agent lifecycle. Never read personal stores. Supply any key-protection credentials at runtime from credential_profile viewer. Do not put secret values in arguments, logs or the record. Start with absent output paths. Plan approximately 600 seconds per backend after prerequisites, with native-host provisioning additional.",
+  "prerequisites": [
+    "The writer must bind the public RecipientExport operation and its method-specific options from public help or the authorized interface; the supplied catalog excerpt does not show its full command declaration. No guessed command spelling is authorized.",
+    "Resolve generation's emitted artifact locations and identity discovery through its actual public result and documented backend formats before binding observations. The supplied fragments do not define the artifact layout.",
+    "Confirm isolated backend configuration and owned agent handling before any generation. A missing isolation mechanism makes the variant unavailable, not a product refusal.",
+    "Provide a compatible independent age consumer for age, real GnuPG for gnupg, and OpenSSL 3+ with matching libcrypto for openssl; installed prerequisites are not established.",
+    "Provide a documented native way to transfer only this generated identity into fresh consumer state, without external key lookup. Resolve public export inputs, certificate selection and any runtime key-protection prompts.",
+    "Confirm that the age identity actually generated by this operation has an admitted hybrid recipient profile supported by the independent consumer. Do not substitute externally generated keys or downgrade recipient policy to make the journey pass.",
+    "Run the same backend variants in the eleven declared catalog environments when available: six x86-64 Linux distributions, Apple-silicon macOS and four x86-64 BSDs. Native builds and tools outside the Linux workers are not supplied."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "gnupg",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "gnupg",
+        "output_name": "generated-gnupg",
+        "plaintext_hex": "4c75726b6572206b6579206a6f75726e65790a00ff3132330a",
+        "recipient_profile": "usable GnuPG encryption identity generated for the synthetic user-id",
+        "user_id": "Lurker Disposable Viewer <viewer@example.invalid>"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "age",
+        "output_name": "generated-age",
+        "plaintext_hex": "4c75726b6572206b6579206a6f75726e65790a00ff3132330a",
+        "recipient_profile": "generated hybrid native age1pq1 or tagged age1tagpq1 identity admitted for new encryption",
+        "user_id": "Lurker Disposable Viewer <viewer@example.invalid>"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openssl",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "openssl",
+        "output_name": "generated-cms",
+        "plaintext_hex": "4c75726b6572206b6579206a6f75726e65790a00ff3132330a",
+        "recipient_profile": "generated private key and matching supported X.509 CMS recipient",
+        "user_id": "Lurker Disposable Viewer <viewer@example.invalid>"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "generate",
+      "action": "Invoke lurker generateKeyPair --method METHOD, using --user-id USER_ID for GnuPG and --output OUTPUT_NAME under the disposable directory for age/OpenSSL. Resolve required protection prompts through the confirmed public interface using runtime credentials. Await process completion. Discover generated artifacts through the confirmed output contract; capture artifact_manifest as paths and public identity metadata only, and public_id as the independently derived recipient identity identifier. Never capture private contents.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "user_id",
+        "output_name",
+        "credential_profile",
+        "recipient_profile"
+      ],
+      "captures": [
+        "artifact_manifest",
+        "public_id"
+      ],
+      "after": "",
+      "timeout_ms": 600000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "generated",
+          "observed": "generation process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Exit status and redacted public output, with generated artifact paths and public identifiers.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "export",
+      "action": "In a fresh product process invoke the confirmed public RecipientExport operation on the identity in generate.artifact_manifest, selecting generate.public_id where the interface supports selection. Write only public material to public-export. Independently parse the export and derive its recipient identity using the same backend identity convention as generate.public_id.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 600000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "exported",
+          "observed": "public export process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Exit status, redacted result and public artifact path.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "export_identity",
+          "observed": "independently derived exported recipient identity identifier",
+          "comparison": "eq",
+          "expected": {
+            "$output": "generate.public_id"
+          },
+          "evidence": "Public identifiers derived independently from generated material and exported public material; no private values.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "encrypt",
+      "action": "Use separate public-only encryption state. For GnuPG ensure no private identity from generation is accessible there. Invoke lurker encrypt --method METHOD --recipient PUBLIC_EXPORT plaintext.bin ciphertext.bin, binding PUBLIC_EXPORT to the exported public artifact using the confirmed backend profile. Do not supply shared passphrases, shared keys or extra recipients. Await completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "recipient_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 600000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "encrypted",
+          "observed": "product encryption process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Exit status, public recipient identifier and ciphertext path; do not equate acceptance with recoverability.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "consume",
+      "action": "Provision a fresh independent consumer state using only this variant's generated identity from generate.artifact_manifest through a documented backend transfer. For GnuPG use an isolated fresh home and native export/import restricted to this identity; do not reuse the product encryption state. Decrypt ciphertext.bin directly with the independent compatible consumer, not lurker. Await completion, then open recovered.bin in a fresh reader and compare its bytes with plaintext_hex. Freshly read plaintext.bin as well. Capture only comparison evidence and non-secret metadata.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "plaintext_hex",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 600000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "consumer_completed",
+          "observed": "independent consumer decryption exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Consumer identity, version, exit status and redacted invocation description.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "plaintext_exact",
+          "observed": "fresh recovered.bin bytes encoded as hexadecimal",
+          "comparison": "eq",
+          "expected": {
+            "$input": "plaintext_hex"
+          },
+          "evidence": "Fresh recovered-file read, byte count and exact comparison against the synthetic literal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "source_preserved",
+          "observed": "fresh plaintext.bin bytes encoded as hexadecimal",
+          "comparison": "eq",
+          "expected": {
+            "$input": "plaintext_hex"
+          },
+          "evidence": "Fresh source-file read before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup_owned",
+      "action": "After recording final fresh reads, stop only owned agents and child processes, release owned handles and remove all variant-owned key stores, private artifacts, ciphertext and plaintext, on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always terminate owned processes and remove only this variant's disposable state. Preserve redacted statuses, public identities and byte comparisons before removal. Never publish private exports or use shared backend stores."
+}
