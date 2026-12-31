@@ -1,0 +1,201 @@
+{
+  "schema_version": 1,
+  "id": "case-af8919cc4faa6a6e",
+  "revision": 1,
+  "title": "Mount an already open vault without replacing its backing session",
+  "suite_id": "vault-access-6c1a3aad",
+  "obligation_ids": [
+    "obl_8c03ab291fa8f647054a0f0426e07c81"
+  ],
+  "guarantee": "Mounting a matching tracked open-only file session produces a usable mount while retaining the same backing session and owner, without creating a second backing session; public closure releases the owned resources.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/lib.rs:81–98 selects an existing tracked file row and invokes SessionCommand with SessionOperation::Mount rather than normal storage opening. api.rs:205–225 defines the inputs. cli.rs:68–70 documents session inventory, open --no-mount and close operations; cli.rs:235 forwards storage requests through run_observed.",
+  "risk": "The frontend or wrapper follows normal opening instead of the tracked reuse route, replacing the original backing resource or leaving a duplicate. Recording the open-only backing identity before mounting and comparing both identity and total owned resource count after mounting detects this even when content access succeeds.",
+  "failure_check": "same-backing-session",
+  "open_questions": [],
+  "actor": "Assigned vault-access observer",
+  "operation": "Use public open --no-mount, then public open/mount for the same source, inspect inventory and mounted content, then publicly close the owned session.",
+  "boundary": "Real public frontend through core tracking and the actual native adapter, with independently observed session and backing-resource identities.",
+  "real_components": [
+    "Public CLI storage and session routes",
+    "Core tracked-session selection and selected adapter",
+    "Native mount and backing-resource inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Exactly-once behavior after lost replies or repeated requests",
+    "Concurrency and failure injection",
+    "Private hooks as substitutes for public creation or resource observations"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "On a qualified catalog host, use a fresh disposable regular-file vault containing marker.txt with exact UTF-8 bytes tracked-reuse-marker-v1 followed by LF. Prepare it through supported public actions, close it fully, and establish an empty owned mountpoint. Record that this source has no active sessions, mounts or backing resources. Keep the source path, qualified method, actual authority and any Linux tag fixed throughout the variant. Record the selected host and adapter. Never reuse another user's session.",
+  "prerequisites": [
+    "An assigned observer in an authorized isolated native environment with a qualified file-vault adapter supporting open-only followed by mounting, and permission to operate only the disposable test resources. This environment is unavailable in the sandbox.",
+    "Resolve the action-specific mount operand syntax from public help before binding. Confirmed commands include lurker open [OPTIONS] --no-mount SOURCE, lurker session [list] [--json], lurker session status TARGET [--json], and close using source or current mountpoint. Do not invent additional flags.",
+    "Independent native inventory must expose backing-resource identity and count for the owned source before and after mounting, not merely frontend logs. The platform-specific inventory invocation is not supplied.",
+    "A disposable file vault containing the known marker, valid runtime credentials and confirmed session inventory access are required."
+  ],
+  "resources": [
+    "Runtime credential profile vault-test",
+    "Disposable reuse-vault.img and empty reuse-mount directory",
+    "Estimated 480 seconds for one qualified complete procedure, excluding host provisioning"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "tracked-match",
+      "inputs": {
+        "credential_profile": "vault-test",
+        "marker": "tracked-reuse-marker-v1\n",
+        "mountpoint_name": "reuse-mount",
+        "source_name": "reuse-vault.img"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-only",
+      "action": "Using the qualified method and authority and runtime credentials, perform the public operation lurker open [OPTIONS] --no-mount SOURCE for reuse-vault.img, omitting the mountpoint. After the command returns, obtain fresh public session inventory and independent backing-resource inventory. Record source identity, session identity, owner, method, mapping/backing identity and resource counts. Verify the owned mountpoint remains unmounted. Preserve this checkpoint evidence for the later comparison.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "open-only-ready",
+          "observed": "Completed open-only result and independently observed session state",
+          "comparison": "judgment",
+          "expected": "The operation succeeds; exactly one owned tracked backing session exists for this source and no mount has been created.",
+          "evidence": "Observer, host, time, non-secret public invocation, command result, fresh session inventory, native backing-resource inventory and mount observation",
+          "required": true,
+          "manual_by": "Assigned vault-access observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "mount-tracked",
+      "action": "Request public mounting of the same source at reuse-mount. Use the same authority, a matching explicit method or admitted Auto, matching Linux tag if supplied, and open_only=false. Do not close, reopen or replace the source between the open-only checkpoint and this request. Wait for command return, then obtain fresh session, native backing-resource and mount inventory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "mountpoint_name",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mount-succeeded",
+          "observed": "Public mount operation result",
+          "comparison": "judgment",
+          "expected": "The mount request completes successfully, rather than merely being accepted for later work.",
+          "evidence": "Public invocation and completed return or displayed completion result",
+          "required": true,
+          "manual_by": "Assigned vault-access observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "same-backing-session",
+          "observed": "Session owner and backing-resource identity and count after mounting versus the open-only checkpoint",
+          "comparison": "judgment",
+          "expected": "The source, session owner and backing identity equal those recorded at open-only. The source still has exactly one backing session; no duplicate or replacement exists. Mountpoint information may change to the requested mountpoint.",
+          "evidence": "Both complete inventory checkpoints and independent native backing-resource observations, including stable identities and counts",
+          "required": true,
+          "manual_by": "Assigned vault-access observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-mounted",
+      "action": "Inspect the actual mount at reuse-mount and freshly read marker.txt through it; do not read a cached buffer or a staging copy outside the vault.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mountpoint_name",
+        "marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mounted-content",
+          "observed": "Bytes read through the actual mounted vault",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker"
+          },
+          "evidence": "Exact mount observation, file path and fresh marker byte read",
+          "required": true,
+          "manual_by": "Assigned vault-access observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-and-observe",
+      "action": "Close only the owned session using the public close operation and its recorded source or mountpoint. After return, obtain fresh session and native backing-resource inventory and inspect the owned mountpoint before deleting anything.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "released",
+          "observed": "Owned mount, tracked session and backing-resource state after public closure",
+          "comparison": "judgment",
+          "expected": "The mount, tracked session and backing resources recorded for this variant are absent. A successful close message alone is insufficient.",
+          "evidence": "Close result plus fresh public inventory, independent native resource inventory and mount observation before deletion",
+          "required": true,
+          "manual_by": "Assigned vault-access observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-disposable-data",
+      "action": "After release is confirmed, remove only this variant's disposable vault and mount directory. On an earlier failure, first inventory and publicly close any owned resources, recording release evidence; if release is uncertain, retain the backing file and report the remaining resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Close all resources attributable to this variant on every exit. Confirm release before removing files; record any unresolved resources rather than deleting active backing storage."
+}

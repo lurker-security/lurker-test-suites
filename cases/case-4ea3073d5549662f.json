@@ -1,0 +1,269 @@
+{
+  "schema_version": 1,
+  "id": "case-4ea3073d5549662f",
+  "revision": 1,
+  "title": "Refuse mismatched tracked vault selection",
+  "suite_id": "vault-access-6c1a3aad",
+  "obligation_ids": [
+    "obl_bc56ca7fcdfae5548c70540fa6d1a95b"
+  ],
+  "guarantee": "A mount request for an already tracked file source is refused when its authority, explicit method or applicable Linux tag differs from the tracked session; the original session remains identifiable and usable and no additional session is published.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/lib.rs:73–98 exports run(CommandAction, Output) -> AppResult<()> and checks tracked authority/method before SessionCommand::Mount; lines 90–94 check Linux tags. api.rs:205–225 defines MountCommand. Assignment initial_state and observation require real publicly created sessions and fresh inventory.",
+  "risk": "An implementation omits a tracked-property comparison and mounts the existing backing session despite the mismatch. Each row changes only that property after a real tracked session exists; checking the returned mismatch error before any recovery exposes the omission even if the original content remains intact.",
+  "failure_check": "refused",
+  "open_questions": [
+    "Which admitted authority and explicit-method pairs can pass validate_request for an existing publicly created tracked file session? This determines the concrete qualification profiles for the first two rows."
+  ],
+  "actor": "Vault API consumer",
+  "operation": "Call exported lurker_core::run with CommandAction::Mount(MountCommand) for a tracked regular file source.",
+  "boundary": "Exported core run interface, real request validation, real tracking and session inventory, and the selected storage adapter. No fabricated tracking rows or replacement session implementation.",
+  "real_components": [
+    "lurker_core::run, validate_request and MountCommand",
+    "Public session creation, fresh session inventory and owned-session closure",
+    "Actual selected adapter and synthetic filesystem content"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Lost replies, overlapping requests and exactly-once claims",
+    "Unrelated validation failures are not substitutes for the assigned tracked-property refusal",
+    "Automated elevation, system mounts, real devices and private tracking mutation"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "mismatch"
+    ],
+    "rows": [
+      {
+        "mismatch": "authority"
+      },
+      {
+        "mismatch": "method"
+      },
+      {
+        "mismatch": "linux-tag"
+      }
+    ]
+  },
+  "setup": "Reset all state between variants. Use only a new disposable regular-file vault, a uniquely owned session and empty owned mount directories. Publicly create/open and mount the original session using a qualified profile; write marker.txt with exact UTF-8 bytes tracked-selection-marker-v1 followed by LF. Keep that original mount readable throughout the refusal observation. Record source device/inode, session identity, authority, method, mapping identity, original mountpoint and tag where applicable. Resolve the row's alternate value from its qualified profile, not from guessed enum or parser values. Never run against a preexisting user vault. Missing qualification is unavailable setup, not a product refusal.",
+  "prerequisites": [
+    "Bind the exported run and Output types in the native runner. The run signature is confirmed; Output construction and public session inventory invocation details must be resolved before binding.",
+    "A supported public action must establish a disposable tracked regular-file session with readable synthetic content. Public setup, inventory and cleanup invocation details are not supplied.",
+    "For the authority row, obtain a qualified tracked authority and a different known authority whose request passes validate_request; Unknown is not a substitute. For the method row, obtain a different explicit admitted method whose request passes validate_request. Qualification must demonstrate these reach the tracked-property checks rather than an earlier platform, credential or conflict refusal.",
+    "For the Linux tag row, public setup must establish a known original tag and the alternate valid tag must resolve to a different mapper name. Do not use an invalid tag merely to obtain an error.",
+    "The authorized sandbox has no mounts or elevation. Automated setup and observation must remain isolated and nonprivileged. No runnable route for provisioning these real sessions under those restrictions is established by the supplied evidence; leave affected variants unavailable until such a route is confirmed."
+  ],
+  "resources": [
+    "Fresh disposable directory containing vault.img, original-mount and requested-mount",
+    "Runtime credential profile named vault-test; the record contains no credentials",
+    "Estimated 240 seconds per qualified row, excluding unavailable environment provisioning"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "authority-mismatch",
+      "inputs": {
+        "alternate": "The other qualified known authority, Privileged versus Unprivileged, distinct from the recorded owner",
+        "marker": "tracked-selection-marker-v1\n",
+        "mismatch": "authority",
+        "mountpoint_name": "requested-mount",
+        "source_name": "vault.img"
+      },
+      "expected": {
+        "refused": "The request does not match the open vault."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "method-mismatch",
+      "inputs": {
+        "alternate": "A qualified explicit VolumeType whose actions method name differs from the recorded method; never Auto",
+        "marker": "tracked-selection-marker-v1\n",
+        "mismatch": "method",
+        "mountpoint_name": "requested-mount",
+        "source_name": "vault.img"
+      },
+      "expected": {
+        "refused": "The request does not match the open vault."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-tag-mismatch",
+      "inputs": {
+        "alternate": "airstrike-other",
+        "marker": "tracked-selection-marker-v1\n",
+        "mismatch": "linux-tag",
+        "mountpoint_name": "requested-mount",
+        "source_name": "vault.img"
+      },
+      "expected": {
+        "refused": "Tag does not match the open vault."
+      },
+      "setup": "Linux only. Use original tag airstrike-original and a qualified valid alternate tag airstrike-other with a distinct resolved mapper name.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Finish public setup, read marker.txt through the original mount and obtain fresh inventory. Capture the original source identity, complete owned inventory rows and marker bytes. Assert the marker and exactly one tracked backing session for this source before issuing the mismatched request.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "marker"
+      ],
+      "captures": [
+        "source-identity",
+        "owned-inventory",
+        "marker-bytes"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline-valid",
+          "observed": "Baseline has the expected source identity, one owned tracked backing session and the exact marker bytes",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Public setup result, fresh inventory, source metadata and marker byte read",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "qualify-request",
+      "action": "Construct MountCommand using the captured source and its matching identity, open_only=false, the absolute empty requested-mount directory, readonly=false, runtime credentials and otherwise matching recorded properties. Change only the selected mismatch to alternate. Call exported validate_request(&CommandAction); require success before attempting run. For method use an explicit differing method; for other rows retain the qualified matching method. For tag retain matching authority and method. Preserve this exact command for the next step.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mismatch",
+        "alternate",
+        "mountpoint_name"
+      ],
+      "captures": [
+        "qualified-command"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "request-valid",
+          "observed": "validate_request result is Ok",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Exact non-secret request fields and validation return; omit runtime credential values",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "request",
+      "action": "Call run(command: CommandAction, output: Output) -> AppResult<()> with qualified-command. At synchronous return record the error message; do not retry, close or modify the original session first.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "request-result"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "Returned AppError.message; successful return is a failure",
+          "comparison": "eq",
+          "evidence": "Direct run return and captured output without credential values",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-preservation",
+      "action": "Obtain fresh public inventory, inspect requested-mount and reread marker.txt through the untouched original mount before cleanup. Compare the complete source-owned session set to baseline, including authority, method, mapping identity, mountpoint and source identity. Do not treat absence from a stale cached list as proof.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inventory-preserved",
+          "observed": "Fresh source-owned inventory rows",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.owned-inventory"
+          },
+          "evidence": "Baseline and fresh inventory records, including counts and ownership",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "content-preserved",
+          "observed": "Bytes freshly read from original-mount/marker.txt",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker"
+          },
+          "evidence": "Fresh byte read through the original mounted session",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "mountpoint-unused",
+          "observed": "Requested mountpoint has acquired a vault mount",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Independent mount observation for the exact owned requested-mount directory",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "On success or failure, record any unexpected additional owned resources, close only sessions and mounts belonging to this variant through public operations, and verify their release before deleting disposable files. If release cannot be confirmed, retain files and report the remaining owned resources; never delete an active backing file.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always attempt public closure of every resource attributable to this variant. Record fresh inventory and mount release before removing the disposable tree. No shared sessions or unrelated resources may be changed."
+}

@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "id": "case-aa44264c939d55d8",
+  "revision": 1,
+  "title": "Use and reopen a vault through its qualified adapter",
+  "suite_id": "vault-access-6c1a3aad",
+  "obligation_ids": [
+    "obl_34e6badcd7ce30613653a90384235552"
+  ],
+  "guarantee": "An admitted vault opens as genuinely usable storage through the selected adapter. RW access preserves newly written synthetic bytes across complete closure and reopening of the same source. RO access exposes known existing bytes on both opens without requiring write support. Owned resources are released before disposable data is removed.",
+  "basis": "Current behavior and catalog contract: supplied Q10 describes public open/write/close/reopen/read observation; DIRECTIVES/SPECS/CATALOGS/README.md:21–22 distinguishes RW creation/read/write from RO access to existing volumes. lurker/crates/lurker-core/src/lib.rs:73–116 dispatches and updates sessions; lines 134–153 route storage by OS. api.rs:205–225 defines MountCommand. cli.rs:68–70 documents public open, session and close operations.",
+  "risk": "The wrapper reports success while storage is unusable or writes remain only in a transient view. The RW row writes a new marker after opening, closes fully, then reads that marker from a fresh mount of the same source; an initial preexisting marker cannot satisfy that check.",
+  "failure_check": "saved-content",
+  "open_questions": [
+    "What is the complete admitted file-vault adapter, filesystem, authority and RW/RO matrix for the declared hosts? This determines coverage instances, not the read/write expectations within a qualified row."
+  ],
+  "actor": "Assigned vault-access observer on each qualified host/adapter configuration",
+  "operation": "Publicly open, use, close, reopen, read and close a disposable vault through its real storage adapter.",
+  "boundary": "Public CLI frontend through core, actual storage adapter, real filesystem access, fresh session inventory and independent native mount/resource observations.",
+  "real_components": [
+    "Public frontend and core storage dispatch",
+    "Selected catalog-qualified native or userspace file-vault adapter",
+    "Actual filesystem and public session inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No claim that every host supports every format, filesystem or authority combination",
+    "No creation or writing requirement for RO branches",
+    "Installation, version transitions, concurrent access, fault recovery and cryptographic-strength assessment",
+    "No real devices, unrelated storage, production credentials or user data"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reset independently for every variant and qualified configuration. Use an owned disposable file source and empty owned mount directory; record source path and device/inode, initial native resource inventory and unrelated inventory within the observer's authorized isolated environment. RW: publicly create a compatible disposable vault and ensure persisted.txt does not already contain the test payload. RO: obtain a disposable preexisting compatible volume with persisted.txt containing the declared RO payload, with no creation or write requirement. Begin with the source fully closed and no resources owned by this test active. Record the concrete qualification cell and exact non-secret public invocation used. Preserve the source throughout both opens.",
+  "prerequisites": [
+    "An assigned observer with an authorized isolated native mount environment and any required adapter permissions. Native mounts, graphical environments and elevation are unavailable in the sandbox; these manual rows are not sandbox execution claims.",
+    "Resolve the complete admitted host × file-vault adapter × filesystem × authority × capability matrix from the referenced catalogs before scheduling. The supplied evidence identifies hosts and RW/RO meanings but does not enumerate all admitted cells. Execute each applicable row separately for every qualified cell; do not infer support from worker availability.",
+    "Declared hosts are Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo on x86-64; Apple-silicon macOS; and FreeBSD, OpenBSD, NetBSD and DragonFly BSD on amd64. Record the actual qualified host, adapter, method, authority, filesystem and access capability for every observation.",
+    "Resolve action-specific open/mount operand syntax and public creation syntax through public help. Confirmed interfaces include lurker help, lurker help ACTION, session list/status with optional --json, open with alias mount, and close with alias unmount. No unconfirmed flag or control is prescribed.",
+    "Provide public session inventory and independent native mount/backing-resource inventory for the selected adapter. For RO, supply a disposable existing compatible volume with known bytes and any necessary recovery metadata; do not reconstruct a fixture from guesses.",
+    "Runtime credential profile vault-test supplies disposable credentials without storing them in this record."
+  ],
+  "resources": [
+    "Fresh lifecycle-vault.img and empty lifecycle-mount for each row and configuration",
+    "Runtime credential profile vault-test",
+    "Estimated 900 seconds per complete qualified adapter procedure in its intended setup, excluding host provisioning and fixture preparation"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "qualified-rw",
+      "inputs": {
+        "access": "RW",
+        "content_name": "persisted.txt",
+        "credential_profile": "vault-test",
+        "mountpoint_name": "lifecycle-mount",
+        "payload": "vault-lifecycle-new-write-v1\n",
+        "source_name": "lifecycle-vault.img"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "qualified-ro",
+      "inputs": {
+        "access": "RO",
+        "content_name": "persisted.txt",
+        "credential_profile": "vault-test",
+        "mountpoint_name": "lifecycle-mount",
+        "payload": "vault-lifecycle-existing-ro-v1\n",
+        "source_name": "lifecycle-vault.img"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "first-open",
+      "action": "Use the selected public frontend operation to open and mount lifecycle-vault.img at lifecycle-mount with the qualified method, authority and runtime credentials. Wait for completed command return, then obtain fresh public session inventory and independent mount/backing-resource observations scoped to the disposable source. Record the source identity and resulting owned resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "mountpoint_name",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "opened",
+          "observed": "Public completion result, fresh source-owned inventory and actual mount visibility",
+          "comparison": "judgment",
+          "expected": "Opening completes successfully, the inventory identifies the intended source and authority, and the requested mount exists. No unrelated authorized inventory entry changes.",
+          "evidence": "Observer, host/configuration, time, non-secret invocation, completed result, fresh session inventory and native mount/resource observations",
+          "required": true,
+          "manual_by": "Assigned vault-access observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "use-storage",
+      "action": "Through the actual mounted vault, RW: write payload as exact UTF-8 bytes to persisted.txt, close the file and freshly reread it. RO: freshly read the existing persisted.txt without attempting a write or claiming write support. Record that the file path lies inside the actual mount, not an underlying empty mount directory or staging copy.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "access",
+        "content_name",
+        "payload"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "usable-content",
+          "observed": "Fresh bytes read from persisted.txt through the first mount",
+          "comparison": "eq",
+          "expected": {
+            "$input": "payload"
+          },
+          "evidence": "Actual mount identity, file path, RW write/close completion where applicable and independent fresh byte read",
+          "required": true,
+          "manual_by": "Assigned vault-access observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "first-close",
+      "action": "Publicly close the owned vault using the recorded source or mountpoint. After return, obtain fresh session and native resource inventory and inspect the mountpoint. Preserve these observations before any reopening or deletion. Do not treat a timeout or request-accepted message as completed closure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-release",
+          "observed": "Owned session, mount and backing-resource state between the two opens",
+          "comparison": "judgment",
+          "expected": "The owned session, mount and backing resources are gone, the same source file remains available for reopening, and unrelated authorized inventory entries remain unchanged.",
+          "evidence": "Close result and fresh public/native inventory and mount observations before the next open",
+          "required": true,
+          "manual_by": "Assigned vault-access observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "second-open",
+      "action": "Reopen and mount the same source through the same qualified public interface, using the same runtime credential profile and mountpoint. Do not recreate or copy the source, restore a snapshot, or supply a replacement fixture. After command completion, freshly inspect source identity, session inventory and the actual mount.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "mountpoint_name",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reopened",
+          "observed": "Second open result, source identity and actual fresh mount",
+          "comparison": "judgment",
+          "expected": "Reopening completes successfully and mounts the same source file whose identity was recorded before first opening. A new session identity is allowed after complete closure; unrelated storage remains unchanged.",
+          "evidence": "Both source-identity observations, completed second-open result, fresh session inventory and native mount/resource observations",
+          "required": true,
+          "manual_by": "Assigned vault-access observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-saved",
+      "action": "As the next consumer of the newly mounted vault, freshly open persisted.txt and read its bytes. Do not reuse the first read buffer. In RW this must be the payload written during use-storage; in RO it must be the known existing payload.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "content_name",
+        "payload"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "saved-content",
+          "observed": "Bytes independently read through the second mount",
+          "comparison": "eq",
+          "expected": {
+            "$input": "payload"
+          },
+          "evidence": "Second mount identity, fresh file-open/read evidence and exact observed bytes",
+          "required": true,
+          "manual_by": "Assigned vault-access observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "final-close",
+      "action": "Publicly close the second owned session. Observe release through fresh public session inventory, independent native backing-resource inventory and the mountpoint before removing files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-release",
+          "observed": "Final owned mount, session and backing-resource state",
+          "comparison": "judgment",
+          "expected": "All resources attributable to this variant are released and unrelated authorized inventory entries are unchanged. The disposable backing file has not been deleted to conceal an active resource.",
+          "evidence": "Final close result, fresh session/native resource inventory and mount observation before deletion",
+          "required": true,
+          "manual_by": "Assigned vault-access observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-data",
+      "action": "Only after confirmed release remove this variant's disposable source, mount directory and synthetic files. On failure at an earlier step, first record remaining resources and attempt public closure of only those owned by this variant. Retain backing files if release cannot be established.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On all exits inventory and publicly close owned resources, record release before deletion, then remove only disposable variant data. Report and retain any active or uncertain backing resource; never alter unrelated storage."
+}

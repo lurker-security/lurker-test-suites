@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "id": "case-770a071dec01b286",
+  "revision": 1,
+  "title": "Distinguish session-update application from buffered delivery",
+  "suite_id": "vault-access-6c1a3aad",
+  "obligation_ids": [
+    "obl_2b819f2d2e44febf72625456801f2c2f"
+  ],
+  "guarantee": "For an eligible successful normal dispatch, run applies the emitted Opened update, while run_buffered delivers it in a serializable response without applying it on behalf of a consumer. Successful tracked-session mounting returns before the normal Opened emission block.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/lib.rs:73-74 delegates run to run_observed with update.apply(); :82-98 selects tracked mounting and returns early; :106-108 derives Opened after eligible successful normal dispatch; :341-344 buffers output and captures the update. Supplied Q5 identifies the buffered logs/error envelope. MountCommand fields are evidenced at api.rs:205-220. This case does not assume every adapter emits Opened.",
+  "risk": "run_buffered incorrectly applies Opened while also returning it, or run neglects application. Equivalent normal-route inputs then produce incorrect application effects even though storage opened successfully. A tracked request must not be mistaken for another normal Opened delivery.",
+  "failure_check": "application-effects",
+  "open_questions": [],
+  "actor": "Vault API consumer using an isolated native direct-call runner",
+  "operation": "Call run(CommandAction, Output) -> AppResult<()> or run_buffered(CommandAction) -> OperationResponse with CommandAction::Mount(MountCommand).",
+  "boundary": "Real exported lurker-core APIs through a qualified disposable backend and independently read session inventory; no frontend or downstream response consumer is exercised.",
+  "real_components": [
+    "run, run_buffered and run_observed",
+    "MountCommand validation and storage dispatch",
+    "Qualified real backend and session tracking",
+    "SessionCommand::run for tracked reuse"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No mock backend establishes storage interoperability.",
+    "No claim about durable registry persistence, desktop/helper response consumption, every adapter emitting an update, or repeated-request exactly-once semantics.",
+    "No privileged, system-mount or native-device operations may be automated under this assignment."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "api",
+      "route"
+    ],
+    "rows": [
+      {
+        "api": "run",
+        "route": "normal"
+      },
+      {
+        "api": "run_buffered",
+        "route": "normal"
+      },
+      {
+        "api": "run",
+        "route": "tracked"
+      },
+      {
+        "api": "run_buffered",
+        "route": "tracked"
+      }
+    ]
+  },
+  "setup": "Reserve approximately 240 seconds for the four return-path observations after backend qualification and fixture preparation; this is an estimate, not a product deadline. For every variant create a fresh private directory, isolated tracking state, one disposable vault file, an empty mountpoint and a synthetic payload named update-contract.txt with content update-contract-v1. Obtain credentials through {\"credential_profile\":\"viewer\"}; do not put credential values in evidence. Use the selected backend's explicit supported format and login-user authority, identical across equivalent variants. For normal rows the source is initially untracked. For tracked rows prepare a usable open-only tracked session through the supported interface, then request mounting of that same session. Preserve the initial session identity and payload observation. Never reuse a previous variant's state.",
+  "prerequisites": [
+    "An importable build exposing the declared functions and public constructors for Output and MountCommand; the supplied MountCommand excerpt is partial, so bind any additional required fields from the declared type before implementing.",
+    "A qualified real nonprivileged regular-file backend that permits both normal dispatch and tracked mounting without system mounts or privileged services. No such runnable configuration is established by the supplied evidence; otherwise leave this direct case unexecuted.",
+    "An isolated tracking namespace and a public, independently readable session inventory. sessions and cli_sessions are exported at lib.rs:33, but their signatures and freshness semantics are not supplied.",
+    "The exact public SessionUpdate and OperationResponse representations, serialization interface, and the inventory effects of SessionUpdate::apply. Establish an independent observation that distinguishes backend-owned changes from wrapper application; do not invent a private probe or infer application merely from a returned update.",
+    "A fixture profile viewer supplying disposable credentials at runtime, plus the supported public preparation and closure operations for the selected backend.",
+    "An eligible normal-route fixture whose successful dispatch leaves a source row and therefore emits Opened, and an equivalent tracked fixture with matching authority, method and Linux tag. Qualification must not be counted as passing this case."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "run-normal",
+      "inputs": {
+        "api": "run",
+        "credential_profile": "viewer",
+        "mountpoint_name": "normal-run-mount",
+        "open_only": false,
+        "route": "normal",
+        "source_name": "normal-run.vault"
+      },
+      "expected": {
+        "application-effects": true,
+        "update-delivery": "Ok(())"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "buffered-normal",
+      "inputs": {
+        "api": "run_buffered",
+        "credential_profile": "viewer",
+        "mountpoint_name": "normal-buffered-mount",
+        "open_only": false,
+        "route": "normal",
+        "source_name": "normal-buffered.vault"
+      },
+      "expected": {
+        "application-effects": false,
+        "update-delivery": "Opened"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "run-tracked",
+      "inputs": {
+        "api": "run",
+        "credential_profile": "viewer",
+        "mountpoint_name": "tracked-run-mount",
+        "open_only": false,
+        "route": "tracked",
+        "source_name": "tracked-run.vault"
+      },
+      "expected": {
+        "application-effects": false,
+        "update-delivery": "Ok(())"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "buffered-tracked",
+      "inputs": {
+        "api": "run_buffered",
+        "credential_profile": "viewer",
+        "mountpoint_name": "tracked-buffered-mount",
+        "open_only": false,
+        "route": "tracked",
+        "source_name": "tracked-buffered.vault"
+      },
+      "expected": {
+        "application-effects": false,
+        "update-delivery": null
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Prepare the selected independent starting state. Read inventory independently and record source identity, session identity if present, mount state and the independently specified application effects for this source. Confirm normal is untracked or tracked has a matching usable open-only session. Retain the baseline for attributing changes after the call.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "route",
+        "source_name",
+        "mountpoint_name",
+        "credential_profile"
+      ],
+      "captures": [
+        "inventory_before",
+        "source_identity",
+        "session_identity"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke",
+      "action": "Construct CommandAction::Mount using the prepared source and mountpoint, open_only=false, the qualified explicit format, matching privilege mode and tag, omitted optional file identity and keyfile, and runtime disposable credentials. Call the selected exported API once. For run collect Output using its real buffered output interface; for run_buffered retain the complete response without invoking any response consumer or applying its update. Capture the result and logs at return. Completion is the function return; a 60000 ms harness timeout is not a product completion guarantee.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "api",
+        "open_only",
+        "credential_profile"
+      ],
+      "captures": [
+        "return_value",
+        "logs",
+        "response"
+      ],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "request-completed",
+          "observed": "Successful completed operation: run returns Ok(()), or run_buffered has ok=true and error=null",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Direct return value or complete buffered response, with diagnostic logs; a timeout or missing backend prerequisite is not success.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "update-delivery",
+          "observed": "For run, the AppResult success marker; for run_buffered, the session_update discriminant, using null for no update",
+          "comparison": "eq",
+          "evidence": "Record the actual AppResult or actual response.session_update. For Opened also retain its source/session fields for the fresh inventory comparison.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "buffered-envelope",
+          "observed": "For run_buffered, serialization and deserialization preserve ok=true, error=null, ordered log entries and the complete update; for run, the declared AppResult and collected Output are retained without claiming an OperationResponse was returned",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Retain the original return and logs; for buffered rows retain serialized response and field-by-field round-trip comparison. Expected success/error values are independent constants, not inferred from log text.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-inventory",
+      "action": "Without applying any captured buffered update, freshly read session inventory through the confirmed public reader. Compare with the baseline and the prepared source/session identity. Evaluate only the independently established effects attributable to the wrapper applying Opened; preserve backend-owned changes separately. Verify the mounted synthetic payload remains observable as a qualification of completed storage work, not as proof of update application. In tracked rows record the retained session identity rather than assuming an unchanged whole inventory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "api",
+        "route"
+      ],
+      "captures": [
+        "inventory_after"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "application-effects",
+          "observed": "Wrapper-applied Opened effects are present according to the independently specified inventory effect predicate, excluding backend-owned mount/tracking changes",
+          "comparison": "eq",
+          "evidence": "Before/after public inventory observations, known fixture identity and the documented apply-effect comparison. run-normal must show application; buffered-normal must not show wrapper application merely because an Opened value was delivered. Tracked rows must not show normal Opened application. If the independent effect predicate cannot be observed through the real interfaces, leave this check unverified rather than substituting a private hook.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After retaining return and inventory evidence, close only this variant's owned session through the confirmed public closure interface. Independently observe that its mount/session and owned worker resources have been released before removing the private directory. Run this recovery on success, assertion failure or timeout, without applying the buffered update as an undocumented cleanup shortcut.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release owned sessions and children before deleting disposable files and isolated tracking state. Retain release observations before deletion could hide leaked resources. Restore runner process state between variants. Never close unrelated sessions."
+}

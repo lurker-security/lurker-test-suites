@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "id": "case-d06337038d28a17c",
+  "revision": 1,
+  "title": "Refuse inadmissible vault-access authority without activation",
+  "suite_id": "vault-access-6c1a3aad",
+  "obligation_ids": [
+    "obl_22d8f807efdca267eee929311a700fde"
+  ],
+  "guarantee": "Unknown authority is refused, and root execution of a non-directory unprivileged access request is refused, without changing the selected source, mounts or sessions.",
+  "basis": "Assigned authority obligation and supplied Q4 evidence: lurker/crates/lurker-core/src/lib.rs:264–336 establishes these admission decisions. Public entry points run_observed(CommandAction, Output, observe) at :77 and run_buffered(CommandAction) -> OperationResponse at :341 are declared. api.rs:205–225 defines MountCommand. This is admission behavior, not proof of helper caller authorization.",
+  "risk": "Authority routing treats Unknown as a usable default or permits root to use the login-user non-directory route, activating storage despite a request that should be refused.",
+  "failure_check": "access-refused",
+  "open_questions": [],
+  "actor": "Assigned native-host observer acting as a vault API consumer",
+  "operation": "Submit a public CommandAction::Mount request with inadmissible authority or execution identity",
+  "boundary": "Public lurker-core run_buffered API through real admission and storage dispatch, with fresh public inventory and independent filesystem/native observations. Do not call private validate_request or replace a backend to simulate refusal.",
+  "real_components": [
+    "Public CommandAction::Mount and run_buffered",
+    "Real authority admission and storage dispatch",
+    "Actual disposable source and native/public inventories"
+  ],
+  "replacements": [
+    "None; source and credentials are disposable."
+  ],
+  "exclusions": [
+    "Non-file creation admission is outside this access operation; do not perform a creation task.",
+    "No helper authorization, race, tracked-session reuse or cryptographic-security claim.",
+    "These rows isolate core authority decisions on a qualified Linux host; they do not establish adapter support on other hosts."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "authority",
+      "effective_identity",
+      "source_kind"
+    ],
+    "rows": [
+      {
+        "authority": "Unknown",
+        "effective_identity": "non-root disposable login user",
+        "source_kind": "regular non-directory file"
+      },
+      {
+        "authority": "Unprivileged",
+        "effective_identity": "root",
+        "source_kind": "regular non-directory file"
+      }
+    ]
+  },
+  "setup": "Reset independently for each row. Supply a valid closed regular-file vault access-target with a synthetic marker and known byte baseline. Use an existing empty access-point directory, no tracked session for this source and no owned native attachment. Record complete source bytes and stable source identity, mountpoint contents, public session inventory and independent native mount/attachment inventory. Keep unrelated resources absent where possible, otherwise record their stable identities. Supply valid credentials through profile viewer. Estimate 240 seconds for the refusal observations after the authorized host and fixtures are ready.",
+  "prerequisites": [
+    "Assigned observer on an authorized disposable native Linux x86_64 host with root identity available solely for the root variant. Do not execute elevated operations in the supplied sandbox.",
+    "Provide an ordinary external caller of the declared public run_buffered(CommandAction) API. Bind the exported MountCommand and PrivilegeMode types using the product declarations; no new product hook or guessed helper command is allowed. Unknown may not be expressible through a frontend, so a frontend parser error is not a substitute for API admission refusal.",
+    "Provide a qualified real file-vault adapter and valid disposable source and credentials, so an otherwise identical ordinary-user request could reach access dispatch. Use explicit LUKS on a qualified Linux host; do not rely on malformed source data or a missing backend to cause refusal.",
+    "Confirm public session-inventory invocation and independent native attachment/mount observation procedures, including visibility across the disposable root and login-user identities. Supplied exports identify sessions and native_sources, but their signatures and frontend syntax are absent.",
+    "Runtime credential_profile viewer supplies valid disposable credentials. Do not record credentials in the request evidence."
+  ],
+  "resources": [
+    "Owned disposable regular-file LUKS source access-target",
+    "Empty owned mountpoint access-point",
+    "Isolated identity-specific product runtime state and disposable credentials"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "unknown-authority",
+      "inputs": {
+        "authority": "Unknown",
+        "credential_profile": "viewer",
+        "effective_identity": "non-root disposable login user",
+        "file_identity": null,
+        "keyfile": null,
+        "mountpoint_name": "access-point",
+        "open_only": false,
+        "readonly": false,
+        "source_kind": "regular non-directory file",
+        "source_name": "access-target",
+        "tag": null,
+        "volume_type": "Luks"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "root-unprivileged-file",
+      "inputs": {
+        "authority": "Unprivileged",
+        "credential_profile": "viewer",
+        "effective_identity": "root",
+        "file_identity": null,
+        "keyfile": null,
+        "mountpoint_name": "access-point",
+        "open_only": false,
+        "readonly": false,
+        "source_kind": "regular non-directory file",
+        "source_name": "access-target",
+        "tag": null,
+        "volume_type": "Luks"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-initial-state",
+      "action": "Record observer, host, effective identity and variant. Independently record the closed source bytes and identity, empty mountpoint, public session inventory and native attachment/mount inventory. Confirm the source is a regular non-directory file and no tracked source session exists. Record both identity scopes where needed; do not use automated output captures.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "effective_identity",
+        "source_kind",
+        "source_name",
+        "mountpoint_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-access",
+      "action": "Under the row's actual effective identity, call public run_buffered with CommandAction::Mount and MountCommand using the row's authority, explicit Luks type, absolute disposable source and nonempty mountpoint, open_only=false, file_identity=None, tag=None, keyfile=None and readonly=false. Supply the valid passphrase from runtime profile viewer without recording it. Wait for the API call to return; retain the redacted request description and OperationResponse. This tests the API directly, not an invented CLI flag.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "authority",
+        "effective_identity",
+        "source_name",
+        "mountpoint_name",
+        "volume_type",
+        "open_only",
+        "file_identity",
+        "tag",
+        "keyfile",
+        "readonly",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "access-refused",
+          "observed": "Completed OperationResponse.ok and error reason",
+          "comparison": "judgment",
+          "expected": "ok is false and the diagnostic identifies inadmissible authority for Unknown, or root execution of the unprivileged non-directory route for the root row. Missing tools, invalid credentials, malformed request or source errors do not satisfy this check.",
+          "evidence": "Effective-identity observation, redacted typed request and complete returned status/error/logs with secrets excluded.",
+          "required": true,
+          "manual_by": "Assigned native-host authority observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-after-refusal",
+      "action": "Immediately after API completion and before cleanup, use fresh independent reads of the entire source and mountpoint, fresh public inventories and independent native attachment/mount observations. Record before and after evidence, including both identity scopes where relevant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Fresh source identity and complete source bytes",
+          "comparison": "judgment",
+          "expected": "Source identity and all bytes equal the independently recorded pre-request baseline.",
+          "evidence": "Complete independent before/after byte comparison and stable source identity observations.",
+          "required": true,
+          "manual_by": "Assigned native-host authority observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sessions-unchanged",
+          "observed": "Fresh public session inventories",
+          "comparison": "judgment",
+          "expected": "No session was added, removed or changed by the refused request; source remains closed in each relevant identity scope.",
+          "evidence": "Before and after public inventories with stable identities and access state.",
+          "required": true,
+          "manual_by": "Assigned native-host authority observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "mounts-unchanged",
+          "observed": "Independent native mounts/attachments and disposable mountpoint contents",
+          "comparison": "judgment",
+          "expected": "No new backing attachment or mount exists, prior native resource identities and states remain unchanged, and access-point remains empty.",
+          "evidence": "Before and after native attachment/mount inventories and independent mountpoint observations, taken before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native-host authority observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-disposable-state",
+      "action": "Preserve all refusal and state evidence. If the test unexpectedly activated storage, record the failure and release only owned resources through authorized product/native recovery. Verify release before removing disposable files and identity-specific runtime state. Repeat from a fresh setup for the next row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, retain evidence, release and verify only owned resources, then remove disposable data. Never clean up first and use the resulting absence as proof of refusal."
+}
