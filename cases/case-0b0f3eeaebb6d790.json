@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "id": "case-0b0f3eeaebb6d790",
+  "revision": 1,
+  "title": "Keep filesystem discovery separate from destination authority",
+  "suite_id": "vault-choices-b998e3ec",
+  "obligation_ids": [
+    "obl_9c785054dbe225b3b253cfe908d7201c"
+  ],
+  "guarantee": "The public filesystem-choice lookup returns its choice vector without examining or mutating a destination and without requesting privileges. Independent sentinel preservation does not substitute for observing destination access.",
+  "basis": "filesystem_choices.rs:1–3 explicitly prohibits examining a destination or prompting for privileges. Lines 13–17 declare Fs::vault_choices_for_mode(method: VolumeType, target: SourceKind, mode: Option<PrivilegeMode>) -> Vec<(Self, Option<String>)>. Lines 20–40 perform installation checks and qualify Linux userspace prerequisites. lib.rs:46–56 exports CreateFilesystem, SourceKind, VolumeType and PrivilegeMode.",
+  "risk": "Discovery reuses a creation preflight that stats or opens a destination or requests authority. The returned list and unchanged sentinel could both look correct; dedicated access and privilege observations expose this mistake.",
+  "failure_check": "no-destination-access",
+  "open_questions": [],
+  "actor": "Creation-form API consumer in an isolated nonprivileged process",
+  "operation": "Call lurker_core::CreateFilesystem::vault_choices_for_mode with VolumeType::Luks, SourceKind::File and Some(PrivilegeMode::Unprivileged) on Linux.",
+  "boundary": "Real public core choice API and its actual installation-probe dependencies, including descendants. Observe only destination access, destination mutation and authority requests attributable to lookup; ordinary installation inspection is allowed.",
+  "real_components": [
+    "Public CreateFilesystem inherent method from filesystem_choices.rs",
+    "Actual Linux installation prerequisite checks"
+  ],
+  "replacements": [
+    "Controlled destination-access and privilege observers, once available; they must preserve real installation-probe behavior"
+  ],
+  "exclusions": [
+    "Creation, backend authorization and destination usability",
+    "Exact filesystem order and prerequisite-reason correctness, which are outside this assigned side-effect example",
+    "Native desktop rendering and non-Linux adapter parity"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "In a fresh disposable process and working directory, create destination-sentinel.bin containing exactly the UTF-8 bytes LURKER-CHOICES-SENTINEL\\n and record its bytes. Arm qualified observers after setup but before entering the API; distinguish setup and later verification reads from the measured lookup interval. Keep normal installation probes available. Run the single example on a selected declared Linux x86-64 target; record distribution and prerequisite inventory. Budget 180 seconds after observer prerequisites are available.",
+  "prerequisites": [
+    "Provide a direct-call test build linked to the exported lurker-core API; the signature and exported types are confirmed, so import layout and runner command are writer choices.",
+    "Provide observation of attempted destination examination, including metadata queries, enumeration, open and read operations by the lookup and its descendants, as distinct from permitted installation-path inspection. No such observer interface is supplied; do not claim an unchanged file proves absence of examination.",
+    "Provide observation of attempted destination mutation, including failed attempts, and attempted privilege requests or prompts by lookup and descendants. Observers must record attempts without granting authority or accessing real privileged services.",
+    "The API accepts only method, source kind and mode, not a destination path. Keep the disposable sentinel unrelated to API arguments; qualify observer coverage for any destination-oriented access rather than inventing a destination parameter or global setter.",
+    "Provide fresh nonprivileged process state with actual account-owned home/runtime isolation and available installation probes. Do not substitute credentials, devices, mounts or privileged services."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {
+        "method_name": "VolumeType::Luks",
+        "mode": "Some(PrivilegeMode::Unprivileged)",
+        "sentinel_contents": "LURKER-CHOICES-SENTINEL\n",
+        "sentinel_path": "destination-sentinel.bin",
+        "source_kind": "SourceKind::File"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "discover",
+      "action": "With observers armed, call the confirmed public CreateFilesystem::vault_choices_for_mode interface using the typed method, source kind and mode specified by the inputs. Do not pass a destination: this interface has none. Measure only the call and its attributable descendant activity. At return, preserve the result and observer records before any verification read. Outstanding attributable work must remain observed until its completion; if that completion cannot be established, do not mark side-effect checks verified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method_name",
+        "source_kind",
+        "mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "choices-returned",
+          "observed": "Public call completed normally with a Vec of filesystem and optional reason pairs",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Actual returned vector, target identity and normal-return record",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-destination-access",
+          "observed": "Observer events for attempted destination examination attributable to lookup or descendants",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Complete qualified access trace and its measured interval, with installation-path probes distinguished from destination operations",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-destination-mutation",
+          "observed": "Observer events for attempted destination writes or other mutations attributable to lookup or descendants",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Qualified mutation trace including unsuccessful attempts",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-privilege-request",
+          "observed": "Observer events for attempted elevation or privilege prompts attributable to lookup or descendants",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Qualified authority-request trace, including intercepted requests without granting them",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-sentinel",
+      "action": "Outside the measured API interval, independently reopen sentinel_path and compare every byte with sentinel_contents. Keep this check independent if access or privilege observation remains unavailable.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sentinel_path",
+        "sentinel_contents"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sentinel-preserved",
+          "observed": "Fresh sentinel bytes decoded as UTF-8 without normalization",
+          "comparison": "eq",
+          "expected": {
+            "$input": "sentinel_contents"
+          },
+          "evidence": "Independent post-call read and literal expected contents",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-and-remove",
+      "action": "Record attributable descendant completion and observer evidence before cleanup could conceal lingering work. Release observer and API handles, restore process state and remove only the disposable sentinel and working directory. Stop only owned test processes if failure requires recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve traces and fresh-read evidence before removing files. Release handles, restore process state and remove only owned disposable files and children on success or failure. Missing observation capability leaves the affected check unverified, not passed."
+}
