@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "id": "case-3066c811c0e14f7f",
+  "revision": 1,
+  "title": "Close observed desktop sessions and expose survivors",
+  "suite_id": "desktop-close-fa0dee0e",
+  "obligation_ids": [
+    "obl_6613fa9428366dbaf0ea6b6da7265d58"
+  ],
+  "guarantee": "Close-all targets the captured observed sessions rather than drafts, attempts children before parents, continues after failures, aggregates failures, and refreshes inventory to show surviving sessions. Actual native release is checked separately from request completion.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/src/sessions.rs:219-244 captures live sessions and refreshes after the bulk operation at lines 26-49. sessions/bulk.rs:8-48 preserves observed identity, authority and backend-specific addressing; lines 64-117 order attempts and aggregate failures. DIRECTIVES/SPECS/CATALOGS/PLATFORMS.md:124-128 limits ordinary close and cleanup ownership. Assignment obl_6613fa9428366dbaf0ea6b6da7265d58 supplies the required public outcomes.",
+  "risk": "A bulk implementation stops after the first failed child, reports success, and refreshes away a surviving child while leaving later independent sessions open. Refusal variants put a refusing child before a later independent session; the independent session must still be attempted and surviving resources must be visible.",
+  "failure_check": "aggregate",
+  "open_questions": [
+    "Exact visible public close-all control labels and bindings require confirmation in the intended native build.",
+    "Per-pair supported tools, authorization and reproducible forced-refusal conditions must be established before execution.",
+    "Some internal request fields or dispatch timing may lack a public/native observer; such observations must remain unverified rather than inferred."
+  ],
+  "actor": "Authorized desktop user and assigned native-session observer",
+  "operation": "Activate ordinary or forced close-all from the desktop Sessions interface",
+  "boundary": "Real native desktop control bound to MainWindow close_all, desktop session inventory, lurker-helper negotiation, and actual supported native close adapter. No direct call to bulk::run substitutes for the public action.",
+  "real_components": [
+    "Desktop Sessions controls and draft rows",
+    "Product helper and inventory refresh",
+    "Supported native mounts, mappings and backend workers"
+  ],
+  "replacements": [
+    "Replace user storage and credentials only with owned disposable fixtures; do not replace desktop, helper or native adapter."
+  ],
+  "exclusions": [
+    "No invented force/busy release guarantee, private scheduling hook, helper-only substitute, interruption replay guarantee or experimental adapter admission."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For every variant and applicable documented adapter pair, start from a clean owned fixture root. Use credential_profile viewer for runtime disposable credentials. Establish parent session P and child C nested by source or mountpoint, plus independent sessions I and J. Keep a recognizable synthetic file in each. Record source, mountpoint, native identity, backend, mapping name, authority and worker identity as applicable using public product inventory and independent native inspection. On Linux cryptsetup include a publicly created tagged mapping whose mapper name differs from its default source-derived name; otherwise record the adapter's actual addressing. Include only authority modes documented for the pair. Add an unmounted draft D and edit its destination to another owned empty path; record it without opening it. No shared or unrelated session may be present. For refusal variants arrange a reproducible refusal for C and another owned selected session, with successful independent I still eligible; record which failures are expected without assuming a parent's release result. Recreate this state independently for every variant.",
+  "prerequisites": [
+    "An isolated intended native test host with a graphical display, target-native product/helper, installed supported adapter tools, disposable storage, and explicitly authorized native operations. None is available in the supplied sandbox.",
+    "Before execution, identify and record the actual ordinary and forced close-all controls in Sessions and confirm their public binding to sessions.rs:239-244. An absent binding is an unavailable prerequisite, not a product refusal or permission to invoke a private callback.",
+    "Use only documented supported desktop/adapter pairs. The intended host inventory includes the six declared x86-64 Linux distributions, Apple-silicon macOS, and the four declared x86-64 BSDs; confirm adapter eligibility separately. Do not infer eligibility from worker availability or run experimental DragonFly directory engines.",
+    "For each applicable pair, establish a public/native observation plan for session identity, request outcome, mount/mapping/worker release and attempt order. If attempts or order cannot be observed through existing interfaces or normal native diagnostics, leave those observations unverified; do not add a test hook.",
+    "Refusal rows require an authorized, reproducible refusal that remains a refusal for the selected ordinary or forced operation. A merely busy mount is not assumed to resist forced close. Record the actual refusal condition and its expected native survivors before starting."
+  ],
+  "resources": [
+    "Assigned desktop operator and native-session observer",
+    "Disposable fixture root named lurker-close-review",
+    "Up to 10800 seconds for the intended host/adapter observations"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "ordinary-success",
+      "inputs": {
+        "force": false,
+        "scenario": "all selected sessions are releasable"
+      },
+      "expected": {
+        "aggregate": "No close failure is reported after all selected attempts complete."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ordinary-refusal",
+      "inputs": {
+        "force": false,
+        "scenario": "documented ordinary-close partial refusal"
+      },
+      "expected": {
+        "aggregate": "A failure result identifies every observed failed selected-session attempt, including C; it is not an all-success result, and later eligible independent I is still attempted."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "forced-success",
+      "inputs": {
+        "force": true,
+        "scenario": "all selected sessions are releasable by the supported forced route"
+      },
+      "expected": {
+        "aggregate": "No close failure is reported after all selected attempts complete."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "forced-refusal",
+      "inputs": {
+        "force": true,
+        "scenario": "documented forced-close partial refusal"
+      },
+      "expected": {
+        "aggregate": "A failure result identifies every observed failed selected-session attempt, including C; it is not an all-success result, and later eligible independent I is still attempted."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Record the native and desktop baseline, the chosen adapter pair, visible control labels, row identities, authority and addressing, nested relation, draft edits, and any refusal condition. Confirm that the observed selected set is exactly P, C, I and J; do not proceed if an unrelated session is present.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selection-baseline",
+          "observed": "Desktop observed-session rows and independent native session baseline",
+          "comparison": "judgment",
+          "expected": "The recorded observed set is P, C, I and J with independently verified identities; C is nested under P, I and J are independent, and D is an unmounted draft rather than an observed session.",
+          "evidence": "Observer, host/adapter, time, Sessions screenshot and native inventory transcript, with secrets excluded.",
+          "required": true,
+          "manual_by": "Assigned native-session observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-all",
+      "action": "From Sessions activate the confirmed ordinary close-all control when force is false, or the confirmed forced close-all control when force is true. Complete only the authorized product confirmation for this fixture. Record request acceptance separately from completion. Observe existing public/native diagnostics during the operation; do not change session identities or release refusal conditions while it runs.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "force",
+        "scenario"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "attempts",
+          "observed": "Per-session close attempt sequence, authority and addressing",
+          "comparison": "judgment",
+          "expected": "Only the captured P, C, I and J are targeted, each with its tracked authority and adapter-appropriate identity. C is attempted before P; a failed child does not suppress later independent or parent attempts. Ordinary close does not silently become forced close. Linux cryptsetup forced close uses the observed mapper rather than a source-derived default.",
+          "evidence": "Timestamped public/native attempt observations tied to the baseline identities; mark inaccessible details unverified rather than inferring them from eventual disappearance.",
+          "required": true,
+          "manual_by": "Assigned native-session observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "completed-result",
+      "action": "Wait for the desktop busy state to clear and the bulk result to settle. This is the completion checkpoint, not merely acceptance. Preserve every visible failure before dismissing the result. If no completion occurs within the timeout, record that observation rather than treating the request as completed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 300000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "aggregate",
+          "observed": "Completed bulk outcome and all observed failed-session identities",
+          "comparison": "judgment",
+          "evidence": "Timestamped completed-result screenshot and the per-session outcome journal, including both independent refusal outcomes when present.",
+          "required": true,
+          "manual_by": "Assigned native-session observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-release",
+      "action": "Before any recovery or cleanup, independently inspect all owned mountpoints, mappings, backing attachments and backend workers from the baseline. Record actual survivors and absence evidence for released resources. For success rows all selected resources must be released; for refusal rows record actual parent and child outcomes without assuming busy/force guarantees.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "native-survivors",
+          "observed": "Owned native mounts, mappings, backing attachments and workers after completion",
+          "comparison": "judgment",
+          "expected": "Success rows have no surviving selected native resources. Refusal rows have a complete identity-linked survivor list and no failed or uncertain release is represented as successful. D's paths have not been opened or attached. No resource outside the captured owned selection was targeted.",
+          "evidence": "Native inventories before and after the action, recorded before cleanup could conceal a leak.",
+          "required": true,
+          "manual_by": "Assigned native-session observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-refreshed-inventory",
+      "action": "Observe the inventory installed after the bulk operation, then use the public Sessions refresh control for a fresh consumer read. Compare both views with the pre-cleanup native survivor list and the original draft edits.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "fresh-inventory",
+          "observed": "Post-operation Sessions inventory and explicit fresh refresh",
+          "comparison": "judgment",
+          "expected": "Inventory refresh completes after the bulk attempt, identifies the actual surviving observed sessions, and does not hide a known survivor behind an empty or all-success display. Released identities are absent. An inventory-read error is reported rather than interpreted as proof of release.",
+          "evidence": "Post-operation and explicit-refresh screenshots paired with the native survivor inventory.",
+          "required": true,
+          "manual_by": "Assigned desktop operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "drafts-preserved",
+          "observed": "Draft D source and edited destination after refresh",
+          "comparison": "judgment",
+          "expected": "D remains an unmounted draft and its destination equals the value recorded at baseline; draft edits did not select a close target.",
+          "evidence": "Baseline and post-refresh draft screenshots showing the same non-secret source and destination.",
+          "required": true,
+          "manual_by": "Assigned desktop operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover",
+      "action": "After preserving all release evidence, remove the owned refusal condition, close only surviving owned fixture sessions through supported public actions in child-before-parent order, and verify native release. Retain the fixture and escalate to the authorized observer if release is uncertain; never delete backing storage while attached. Record recovery completion or remaining resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure, timeout or interruption, preserve the native survivor observation first. Recover only owned fixtures, verify mounts/mappings/workers are released, then remove disposable files and drafts. Do not terminate unrelated processes or detach arbitrary devices."
+}
