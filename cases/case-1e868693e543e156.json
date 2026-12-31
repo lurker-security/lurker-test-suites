@@ -1,0 +1,299 @@
+{
+  "schema_version": 1,
+  "id": "case-1e868693e543e156",
+  "revision": 1,
+  "title": "Refuse unsafe userspace LUKS startup before unlock",
+  "suite_id": "luks-file-session-9a0ed346",
+  "obligation_ids": [
+    "obl_1b0ccd01c4d21f55fa58b99dee1146ed"
+  ],
+  "guarantee": "Each independently arranged admission failure refuses supervised startup before unlock, never publishes ready, and leaves the disposable backing bytes unchanged.",
+  "basis": "Current behavior: lurker/native/linux/luks/main.c:683-717 validates the request, required process protection, private locations, session notices and source; :740-749 checks required crypto/memory policy and confinement before unlock. :755 publishes ready only after later checks. main(int argc, char **argv) at :770-779 accepts eight argv entries: worker --serve luks2 SOURCE DECIMAL_DEVICE DECIMAL_INODE RAW_PATH rw. The public supervisor route and supported unlock observation are not supplied. Assignment obl_1b0ccd01c4d21f55fa58b99dee1146ed supplies the refusal and unchanged-storage expectations.",
+  "risk": "An implementation treats an admission failure as optional, proceeds into unlock, and may affect backing storage. A later failure could still produce a refusal diagnostic, so diagnostics alone would miss this error; the pre-unlock observation and fresh byte comparison are independent required checks.",
+  "failure_check": "no-unlock",
+  "open_questions": [
+    "The omitted early-return and supervisor code does not define complete resource-release expectations after each startup failure; residual inventory is recorded without imposing an unsupported zero-residue guarantee."
+  ],
+  "actor": "Assigned Linux qualification observer acting as the disposable file owner through the real supervisor",
+  "operation": "Attempt one supervised userspace LUKS2 file startup in rw mode with exactly one admission condition invalid",
+  "boundary": "Real Linux supervisor, userspace LUKS worker, source binding and admission checks. Use the product's public open route once identified, not a hand-built private-worker launch.",
+  "real_components": [
+    "Real supervising core and selected lurker-luks worker",
+    "Real disposable LUKS2 backing file and filesystem I/O",
+    "Real process/memory protections and FUSE where the admission stage reaches mounting"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No real devices, shared storage, production credentials or privileged system services",
+    "No cryptanalysis or weakening protections in a live installation",
+    "No successful-session persistence, normal-close guarantee, or complete startup-failure cleanup guarantee is inferred",
+    "The protected-memory row targets failure before unlock at storage_prepare, not a later allocation failure inside unlock"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "condition"
+    ],
+    "rows": [
+      {
+        "condition": "process-protection"
+      },
+      {
+        "condition": "protected-memory"
+      },
+      {
+        "condition": "raw-not-private"
+      },
+      {
+        "condition": "parent-not-private"
+      },
+      {
+        "condition": "raw-not-empty"
+      },
+      {
+        "condition": "reused-session"
+      },
+      {
+        "condition": "source-unavailable"
+      },
+      {
+        "condition": "source-changed"
+      },
+      {
+        "condition": "source-in-use"
+      }
+    ]
+  },
+  "setup": "Use a new private temporary root for each variant, a valid disposable LUKS2 image, and an untouched control copy. Record a byte-for-byte baseline of each existing disposable backing file and the control before the attempt, plus source device/inode, owned process inventory and mount inventory. Use fresh private empty session/raw directories and rw mode except for the single invalid condition named by the variant. The source-changed row uses two distinct disposable valid images with distinguishable contents: bind the original identity, then arrange the recognized mismatch without modifying either image's bytes. Retain and compare both images. All other admission conditions must be independently established as valid. Estimated complete observer workflow on a prepared host: about 600 seconds including resets and cleanup; provision of the missing public route and observation capabilities is not included or assumed possible.",
+  "prerequisites": [
+    "An isolated disposable Linux qualification environment outside the sandbox, with real FUSE support where needed and an authorized login-user supervisor setup. The supplied sandbox has no mounts.",
+    "Identify the public open operation and its exact invocation, establish that it selects the userspace LUKS adapter, and bind its source/session inputs to the evidenced worker argument meanings. Worker version output or cryptsetup availability is insufficient.",
+    "A supported supervisor observation that distinguishes unlock not reached from unlock attempted and refused; no private callback or invented probe may substitute. If unavailable, leave no-unlock unverified while retaining the independently observable checks.",
+    "A supported observation of the ready notice and terminal startup refusal, including the worker diagnostic or its faithful supervisor rendering.",
+    "An isolated native setup for each required protection being unavailable, especially pre-unlock protected-memory policy failure; other prerequisites must remain satisfied. Do not use invasive fault injection into another installation.",
+    "Confirm how to arrange a source identity mismatch at the supervisor-to-worker binding and how to hold a disposable source in the product-recognized in-use state. Definitions of lock_source and unattached are omitted; do not assume an arbitrary file lock exercises them.",
+    "A valid disposable LUKS2 image, supplied runtime credentials under credential_profile viewer, and a supported recovery/normal-close route for unexpected partial startup. No credentials are stored in this record."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "process-protection",
+      "inputs": {
+        "condition": "process-protection"
+      },
+      "expected": {
+        "refusal-diagnostic": "login identity or required process protection unavailable"
+      },
+      "setup": "Only required login/process protection is unavailable in the isolated test environment; use an otherwise authorized disposable login-user setup.",
+      "required": true
+    },
+    {
+      "id": "protected-memory",
+      "inputs": {
+        "condition": "protected-memory"
+      },
+      "expected": {
+        "refusal-diagnostic": "required crypto policy or protected memory unavailable"
+      },
+      "setup": "Only required pre-unlock crypto/protected-memory preparation is unavailable. Earlier mount binding and process checks remain valid.",
+      "required": true
+    },
+    {
+      "id": "raw-not-private",
+      "inputs": {
+        "condition": "raw-not-private"
+      },
+      "expected": {
+        "refusal-diagnostic": "raw location is not private and empty"
+      },
+      "setup": "The raw directory remains empty but fails the product's private_dir admission rule; keep its parent valid. Establish the exact rule before choosing native permissions.",
+      "required": true
+    },
+    {
+      "id": "parent-not-private",
+      "inputs": {
+        "condition": "parent-not-private"
+      },
+      "expected": {
+        "refusal-diagnostic": "raw location is not private and empty"
+      },
+      "setup": "The session parent alone fails private_dir admission; the raw directory itself is private and empty. Keep all paths inside the disposable root.",
+      "required": true
+    },
+    {
+      "id": "raw-not-empty",
+      "inputs": {
+        "condition": "raw-not-empty"
+      },
+      "expected": {
+        "refusal-diagnostic": "raw location is not private and empty"
+      },
+      "setup": "Place the synthetic file admission-marker.txt containing disposable-marker in the otherwise private raw directory; its parent remains private.",
+      "required": true
+    },
+    {
+      "id": "reused-session",
+      "inputs": {
+        "condition": "reused-session"
+      },
+      "expected": {
+        "refusal-diagnostic": "invalid or reused session"
+      },
+      "setup": "Use a private empty raw directory and a session parent containing a recognized prior-session notice collision. Confirm the prepare_notice collision rule before selecting the existing notice; retain its initial bytes.",
+      "required": true
+    },
+    {
+      "id": "source-unavailable",
+      "inputs": {
+        "condition": "source-unavailable"
+      },
+      "expected": {
+        "refusal-diagnostic": "source unavailable, changed or in use"
+      },
+      "setup": "After binding the disposable source identity, make only that source unavailable using a supported arrangement. Preserve an independently readable baseline/control and any relocated source.",
+      "required": true
+    },
+    {
+      "id": "source-changed",
+      "inputs": {
+        "condition": "source-changed"
+      },
+      "expected": {
+        "refusal-diagnostic": "source unavailable, changed or in use"
+      },
+      "setup": "Arrange a recognized device/inode mismatch between the supervisor's bound source identity and the disposable file presented at worker admission. Keep independent baselines for both original and replacement files.",
+      "required": true
+    },
+    {
+      "id": "source-in-use",
+      "inputs": {
+        "condition": "source-in-use"
+      },
+      "expected": {
+        "refusal-diagnostic": "source unavailable, changed or in use"
+      },
+      "setup": "Hold only the disposable source in the product-recognized in-use state using the confirmed native mechanism; arrange all other admission checks to pass.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-row",
+      "action": "Start from a fresh setup, record the baseline files and resource inventory, then arrange only the selected condition. Record evidence that the condition reaches its intended admission stage; inability to arrange it is an unmet prerequisite, not a product refusal result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "condition"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "attempt-startup",
+      "action": "Through the confirmed public supervisor route, request userspace LUKS2 rw startup for the disposable source. Observe the supported unlock-stage indication and ready notification throughout. Wait for terminal startup refusal/worker completion; record diagnostic and terminal outcome. Do not equate request acceptance with completed startup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "condition"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "startup-refused",
+          "observed": "Terminal supervised startup success",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Public request, terminal supervisor outcome and associated worker completion evidence, with timestamps",
+          "required": true,
+          "manual_by": "Assigned Linux qualification observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-diagnostic",
+          "observed": "Startup diagnostic for the intended admission stage",
+          "comparison": "contains",
+          "evidence": "Worker diagnostic or faithful public supervisor rendering, associated with this attempt",
+          "required": true,
+          "manual_by": "Assigned Linux qualification observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-ready",
+          "observed": "Ready published at any point during this attempt",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Supported notice history covering the entire attempt through terminal refusal, not merely a post-cleanup directory listing",
+          "required": true,
+          "manual_by": "Assigned Linux qualification observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-unlock",
+          "observed": "Unlock reached during this attempt",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Supported supervisor unlock-stage observation spanning the attempt; neither a generic error nor absence of ready establishes this check",
+          "required": true,
+          "manual_by": "Assigned Linux qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-refused-state",
+      "action": "Before releasing holders, restoring fault conditions or cleaning up, freshly read every retained backing file and the unchanged control through independent file handles. Compare against their pre-attempt byte baselines. Record owned workers, mounts and session locations, including any residual resources, without assuming cleanup guarantees absent from the supplied source.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Fresh bytes of original, replacement or relocated backing files as applicable, and unchanged control",
+          "comparison": "judgment",
+          "expected": "Every retained backing file and the control must equal its own pre-attempt baseline byte for byte. Require evidence of both reads; an unavailable target must not conceal modification of a retained file.",
+          "evidence": "Pre-attempt baseline and independent post-refusal comparison for each named file before cleanup",
+          "required": true,
+          "manual_by": "Assigned Linux qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover-and-clean",
+      "action": "After recording residual resources, release the disposable in-use holder and restore the isolated host condition. Use the supported recovery/normal-close route for any unexpected live session and verify owned workers and mounts are gone. Do not recursively delete mounted paths. Remove only the disposable files and empty unmounted directories; record completion or retain the isolated environment for recovery if safe release cannot be confirmed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Perform recover-and-clean after success or failure. Record release observations before deleting state; do not treat deletion or process termination as proof that startup correctly refused."
+}

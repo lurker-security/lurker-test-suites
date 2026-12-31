@@ -1,0 +1,299 @@
+{
+  "schema_version": 1,
+  "id": "case-d73a3b3bb09ee2b0",
+  "revision": 1,
+  "title": "Preserve writable LUKS data across supervised close and reopen",
+  "suite_id": "luks-file-session-9a0ed346",
+  "obligation_ids": [
+    "obl_9f5e1bb09dc4e2014cf0684c41bf6d6c",
+    "obl_a5bc2761f74596feec8137aaf5a40dc1"
+  ],
+  "guarantee": "For writable synthetic LUKS1 and LUKS2 files, verified binding precedes credential delivery, ready follows startup checks, clean stopped follows successful finishing, and synced content survives a completed close and independent fresh reopen. Owned mounts and workers are released before storage deletion.",
+  "basis": "Current serving sequence at lurker/native/linux/luks/main.c:722-755 binds the mount before credential reading and publishes ready after geometry, identity and confinement checks. main.c:758-767 finishes storage before publishing clean stopped and reports final I/O failure. Supplied obligation obl_9f5e1bb09dc4e2014cf0684c41bf6d6c requires independent fresh-reader persistence. cli/src/session_close.rs:18-62 identifies the login-user close path; :65-85 shows a deadline is not proof of completed closure.",
+  "risk": "A worker acknowledges a clean-looking close without preserving the final write. Ready and stopped alone still appear correct, but a fresh session reads missing or different content. Premature receipt or ready publication can independently violate supervision ordering.",
+  "failure_check": "saved-content",
+  "open_questions": [],
+  "actor": "Assigned Linux file-owner supervisor observer",
+  "operation": "Publicly open a writable synthetic file, write and sync two payloads, normally close, freshly reopen, compare bytes and close again.",
+  "boundary": "Real product client, supervising core, userspace LUKS worker, FUSE and backing-file I/O. Both opens and both closes use actual supported interfaces; no substituted backend or direct decryption is used.",
+  "real_components": [
+    "Product public open and close routes",
+    "Login-user supervisor and userspace LUKS worker",
+    "Real FUSE session and synthetic backing-file I/O"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Readonly sessions",
+    "Failure injection and final-I/O-failure recovery",
+    "Cryptographic analysis or format reconstruction",
+    "Other adapters or non-Linux hosts"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Start each format variant independently with a fresh synthetic backing file in a private directory, empty private session locations and no existing owned session. Use short ordinary paths, matching source identity and writable login-user mode. Keep an unrelated sentinel outside the mount. Use only the two fixed non-secret payloads declared below. Record observer, host, build, format, source identity and initial absence of owned mounts/workers. Allow approximately 900 seconds for both prepared-format workflows; missing native setup or observers is a prerequisite failure, not a product refusal.",
+  "prerequisites": [
+    "Provide an authorized isolated Linux native host with FUSE, required process/memory/syscall protections, accepted login identity and permission for the product's private mounts. These facilities are unavailable in the sandbox.",
+    "Identify supported public creation or provisioning, writable open, normal close and fresh reopen routes for LUKS1 and LUKS2. Exact client syntax is absent. Do not invent flags or invoke a private core function as a public route. Worker main.c:775 establishes a serving entry point, not the complete client workflow.",
+    "Provide independently provisioned disposable LUKS1 and LUKS2 files and runtime disposable credentials via credential_profile=file-owner. Never include secrets in reports or argument evidence.",
+    "Provide a supported ordered observation of verified mount receipt, supervisor binding verification, credential delivery/consumption, completion of geometry/identity/confinement checks, ready, successful finishing and clean stopped. These internal observation capabilities are not supplied. Do not infer hidden checkpoints solely from the notice whose ordering is under test.",
+    "Provide independent observations of owned mount absence and worker termination, plus the supported recovery route. Resolve client close-completion signals and any configured shutdown deadline before binding. A timeout remains incomplete closure."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "luks1-writable",
+      "inputs": {
+        "credential_profile": "file-owner",
+        "first_content": "airstrike first durable payload v1\n",
+        "first_name": "first.txt",
+        "format": "luks1",
+        "mode": "rw",
+        "second_content": "airstrike second durable payload v2\n",
+        "second_name": "second.txt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks2-writable",
+      "inputs": {
+        "credential_profile": "file-owner",
+        "first_content": "airstrike first durable payload v1\n",
+        "first_name": "first.txt",
+        "format": "luks2",
+        "mode": "rw",
+        "second_content": "airstrike second durable payload v2\n",
+        "second_name": "second.txt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open",
+      "action": "Open the disposable format file in mode through the confirmed public route using credential_profile. Record the source/session identities and ordered evidence from request acceptance through verified mount receipt, binding verification, credential delivery and consumption, final startup checks and ready. Acceptance alone is not readiness. Wait for the real ready completion signal before using the session.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "format",
+        "mode",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "verified-before-secret",
+          "observed": "Mount binding and credential ordering",
+          "comparison": "judgment",
+          "expected": "The receipt identifies the actual private mount of the intended source; supervisor verification of that receipt precedes delivery of any credential bytes, and consumption does not precede that verification.",
+          "evidence": "Ordered receipt, independently verified source/mount identity and credential-delivery/consumption events with secret bytes omitted.",
+          "required": true,
+          "manual_by": "Assigned Linux observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "ready-after-checks",
+          "observed": "Ready publication ordering",
+          "comparison": "judgment",
+          "expected": "Ready is published only after successful geometry, source/session identity and required confinement checks for this session.",
+          "evidence": "Independent completion evidence for the named checks and the ready event on the same ordered trace.",
+          "required": true,
+          "manual_by": "Assigned Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "action": "After ready, create first_name with exactly first_content, complete its write and sync, then create second_name with exactly second_content and complete its write and sync. Sync containing-directory changes as supported by the host. Do not rewrite or delete the first file during the second update. Read both files before close and retain byte-level evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "first_name",
+        "first_content",
+        "second_name",
+        "second_content"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "write-synced",
+          "observed": "Completed writes, synchronization and immediate content",
+          "comparison": "judgment",
+          "expected": "Both writes and synchronization complete successfully; first.txt and second.txt contain their respective declared literal bytes after the second update.",
+          "evidence": "Write/sync completion and independent immediate reads of both named files. Evidence includes the first file after the second update.",
+          "required": true,
+          "manual_by": "Assigned Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "action": "Request normal close through the confirmed public route as the owning login user. Record request acceptance separately from actual completion. Wait for successful finishing and clean stopped; record deadline exhaustion or timeout as incomplete rather than completed close. Do not retry an uncertain close as a substitute for observing its outcome.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "clean-after-finish",
+          "observed": "Normal close completion and clean-stopped ordering",
+          "comparison": "judgment",
+          "expected": "Successful finishing precedes clean stopped for this session, and the public close completes successfully rather than timing out.",
+          "evidence": "Independent finishing result, ordered stopped event and public close-completion outcome.",
+          "required": true,
+          "manual_by": "Assigned Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-first-release",
+      "action": "Before reopening or teardown, independently inspect the owned private mount and worker identities recorded during open.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-release",
+          "observed": "Owned mounts and worker after first completed close",
+          "comparison": "judgment",
+          "expected": "No private mount or worker belonging to the closed first session remains.",
+          "evidence": "Independent mount and process observations tied to the first session identities, collected before cleanup can hide a leak.",
+          "required": true,
+          "manual_by": "Assigned Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen",
+      "action": "Through the public route, open the same backing file in a new session with fresh client/read handles and runtime credentials. Wait for real ready. Do not reuse an old mount, a previously open file descriptor or cached payload data.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "format",
+        "mode",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "fresh-session",
+          "observed": "Source continuity and independent second session",
+          "comparison": "judgment",
+          "expected": "The reopened source is the same disposable backing file, but the previous session has ended and the reader belongs to a newly ready session.",
+          "evidence": "Both source-identity observations, first-session release evidence and new session/worker/mount observations.",
+          "required": true,
+          "manual_by": "Assigned Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "readback",
+      "action": "With new read handles inside the freshly reopened session, read the complete bytes of first_name and second_name. Compare against their declared literals, not against a value obtained from the reopened files themselves.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "first_name",
+        "first_content",
+        "second_name",
+        "second_content"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "saved-content",
+          "observed": "Complete fresh-session file contents",
+          "comparison": "judgment",
+          "expected": "first.txt equals 'airstrike first durable payload v1\n' byte for byte, and second.txt equals 'airstrike second durable payload v2\n' byte for byte, with no missing or additional bytes.",
+          "evidence": "Fresh read results for both files and the independent declared payloads. A ready or stopped notice alone cannot satisfy this check.",
+          "required": true,
+          "manual_by": "Assigned Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "final-close",
+      "action": "Normally close the second session through the public interface, wait for actual completion, and independently observe owned mounts and workers before deleting any storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-release",
+          "observed": "Second session close and release",
+          "comparison": "judgment",
+          "expected": "The second close completes successfully and no owned private mount or worker from either session remains before deletion.",
+          "evidence": "Second public close result and independent mount/process observations for both recorded sessions.",
+          "required": true,
+          "manual_by": "Assigned Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After release observations, remove only the disposable backing file, sentinel and private directories. On failure use the supported recovery route for the owned session, verify unmount and worker termination, then remove data. If release remains uncertain, preserve the isolated state for the authorized operator rather than recursively deleting it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit preserve notice, close, readback and pre-cleanup release evidence. Recover only owned sessions through the supported supervisor. Never recursively delete a mounted location or infer unmount from path deletion."
+}

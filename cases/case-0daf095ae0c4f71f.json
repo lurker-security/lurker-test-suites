@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "id": "case-0daf095ae0c4f71f",
+  "revision": 1,
+  "title": "Enforce the worker serving-path byte limit",
+  "suite_id": "luks-file-session-9a0ed346",
+  "obligation_ids": [
+    "obl_01d65f470d2969e3ed3a5e8d581e3ecd"
+  ],
+  "guarantee": "The serving path at argv[6] passes the length gate at PATH_MAX minus one bytes and is rejected at PATH_MAX and PATH_MAX plus one bytes. Passing this gate does not promise successful serving.",
+  "basis": "lurker/native/linux/luks/main.c:683-689 assigns path=args[6] and rejects strlen(path) >= PATH_MAX. main.c:770-779 accepts eight argv entries for --serve and reports failure. The numeric build limit is not supplied; the boundary parameters express byte length minus that limit, whose exclusive boundary is zero.",
+  "risk": "An off-by-one comparison using greater-than rather than greater-than-or-equal admits the PATH_MAX row. Measuring characters rather than bytes can also misclassify the tested path.",
+  "failure_check": "path-gate",
+  "open_questions": [],
+  "actor": "Assigned Linux file-owner supervisor observer",
+  "operation": "Exercise the real worker's --serve path admission using independently measured path bytes.",
+  "boundary": "Actual Linux worker serving entry point, before unlock. No simulated length predicate or substituted storage proves this behavior.",
+  "real_components": [
+    "Identified Linux userspace LUKS worker build",
+    "Its actual serving-path validation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Successful serving at the below-limit path",
+    "Secret-size, transfer-size and unit limits",
+    "Other path arguments and other operating systems"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": false,
+    "limit": 0,
+    "unit": "bytes relative to the identified build's PATH_MAX"
+  },
+  "setup": "Prepare each row independently on an authorized Linux host. Keep version luks2, rw mode, source identity and all non-path arguments valid and unchanged. Construct an absolute RAW_PATH string beneath the disposable namespace with encoded length equal to build PATH_MAX plus byte_offset, excluding the terminating NUL. Use syntactically suitable nonempty components and a final leaf; avoid introducing a separate component-length error. Independently retain the exact argument bytes and count. The strings need not all name creatable host paths: this case targets the earlier string-length gate. Allow approximately 180 seconds for the three observations after the native setup and observer are prepared.",
+  "prerequisites": [
+    "Identify the actual worker executable and obtain the PATH_MAX used to build it. Do not assume the host's current header value matches the executable.",
+    "Provide an authorized isolated Linux native setup with a disposable LUKS2 source, accepted login identity and otherwise-valid serving arguments. Source device/inode values must come from that disposable source.",
+    "Resolve the supervisor's required descriptor/session setup before binding an invocation. The evidenced positional interface is WORKER --serve luks2 SOURCE DEVICE INODE RAW_PATH rw; no additional flag or exported test hook is established.",
+    "Provide a supported observation that positively distinguishes passage of the path gate from rejection there. The below-limit row needs evidence of reaching a later checkpoint; a generic failure or missing diagnostic is insufficient. No such complete observer is supplied.",
+    "Provide a safe way to present all three byte strings at admission without requiring the over-limit path to be created through host pathname APIs. Reset all owned state between rows. Native mounting and supervisor facilities are unavailable in the sandbox."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "path-below",
+      "inputs": {
+        "byte_offset": -1,
+        "mode": "rw",
+        "version": "luks2"
+      },
+      "expected": {
+        "path-gate": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "path-at",
+      "inputs": {
+        "byte_offset": 0,
+        "mode": "rw",
+        "version": "luks2"
+      },
+      "expected": {
+        "path-gate": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "path-above",
+      "inputs": {
+        "byte_offset": 1,
+        "mode": "rw",
+        "version": "luks2"
+      },
+      "expected": {
+        "path-gate": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "measure",
+      "action": "Record the worker build, its PATH_MAX, the exact RAW_PATH argument bytes and an independent byte count. Verify count minus build PATH_MAX equals byte_offset; do not count characters or include the terminating NUL.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "byte_offset",
+        "version",
+        "mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "byte-count",
+          "observed": "Independent argument byte count minus build PATH_MAX",
+          "comparison": "eq",
+          "expected": {
+            "$input": "byte_offset"
+          },
+          "evidence": "Build-limit evidence, exact encoded path bytes and independent count.",
+          "required": true,
+          "manual_by": "Assigned Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "admit",
+      "action": "Through the confirmed serving setup, present the measured RAW_PATH to the real worker with the other valid arguments. Observe path admission before unlock or cleanup. For at/above, retain the nonzero completion and 'lurker-luks: invalid request' diagnostic, with evidence excluding another invalid-request condition. For below, retain positive supported evidence of a subsequent checkpoint; later refusal is allowed but must not be called length rejection. Missing observation capability leaves the row unverified, not refused by the product.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "path-gate",
+          "observed": "Request rejected by the strlen(path) >= PATH_MAX gate",
+          "comparison": "eq",
+          "evidence": "Exact invocation bytes and the supported checkpoint observation, plus completion diagnostic where rejection occurs. Never substitute a later filesystem refusal.",
+          "required": true,
+          "manual_by": "Assigned Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-observation",
+      "action": "Before teardown, record whether any worker or private mount was created and whether it remains. Do not infer release from deleting a pathname.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cleanup",
+      "action": "Use the confirmed supervisor recovery route for any owned session, wait for owned-worker release and verified unmount, then remove only disposable storage and directories. Never recursively remove a mounted directory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Retain checkpoint evidence on every exit. Recover only the owned worker/session through the supported supervisor; establish mount absence before deleting directories. If recovery cannot establish release, preserve the isolated state for the authorized operator."
+}
