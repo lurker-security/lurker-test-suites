@@ -1,0 +1,250 @@
+{
+  "schema_version": 1,
+  "id": "case-ea0cf29161926d0a",
+  "revision": 1,
+  "title": "Inspect explicit age benchmark reports",
+  "suite_id": "benchmark-methods-deceb55d",
+  "obligation_ids": [
+    "obl_f992be63204ec1093e0fbf669046b641"
+  ],
+  "guarantee": "An explicit age benchmark completes with exactly one selected-method report in the requested format, labels its 4 MiB workload correctly, exposes finite positive timing and throughput consistent with 8 divided by elapsed seconds, and leaves an unrelated synthetic sentinel unchanged. No minimum speed is required.",
+  "basis": "lurker/crates/lurker-core/src/actions/catalog.rs:84-85 establishes benchmark with method/json options; actions/route.rs:333 routes the public action to the benchmark workflow. actions/workflows.rs:167 establishes 4 MiB; :179-183 starts timing before file operations; :238-240 supplies method, host, workload, seconds and MiB_per_second and the 8/seconds formula; :253-264 selects the explicit method and propagates its failure; :268-273 distinguishes the JSON array from text serialization of report rows. Assignment initial_state directs obtaining exact option placement from public help.",
+  "risk": "The implementation encrypts and decrypts successfully but divides 4 rather than 8 by elapsed seconds. With either explicit age invocation it emits an otherwise plausible report; the arithmetic check fails against the independently specified round-trip numerator of 8.",
+  "failure_check": "rate_consistent",
+  "open_questions": [],
+  "actor": "Unprivileged CLI user comparing installed methods",
+  "operation": "Run the built executable's explicit embedded age benchmark in JSON and text modes.",
+  "boundary": "Real /product/lurker process, embedded age workflow and disposable local filesystem state on the supplied Linux x86_64 targets. No backend substitution or performance model is used.",
+  "real_components": [
+    "Built lurker CLI",
+    "Embedded age backend",
+    "Operating-system local file I/O and process completion"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Default method selection",
+    "Native storage benchmarks, mounts and elevated operations",
+    "Minimum speed or cryptographic-hardness assessment",
+    "Claiming that report inspection independently proves the workflow's internal recovered-byte comparison"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For every variant create a new private root owned by the invoking nonprivileged user. Create separate root/work, root/home, root/tmp and private XDG configuration/data/cache/runtime directories. Set HOME, TMPDIR and the corresponding XDG variables explicitly to these directories, retaining the normal nonprivileged execution identity. Place root/sentinel.bin outside root/work with bytes decoded from sentinel_hex; close it and independently read it back before launching the product. Keep the fixture root path and baseline outside the product working directory. Record target identity and executable revision. Public-help inspection is interface discovery, not benchmark execution. Each variant starts from new state and can run alone or in either order.",
+  "prerequisites": [
+    "The supplied /product/lurker executable is runnable as a nonprivileged user on the selected Linux target.",
+    "Public help must confirm benchmark accepts --method age and --json with the invocation forms below. A conflicting interface is a prerequisite mismatch, not a successful benchmark or an invented replacement command.",
+    "Embedded age is available without external GnuPG or OpenSSL. No credentials, network or device access is required."
+  ],
+  "resources": [
+    "Up to 600 seconds for the complete two-format procedure on each selected prepared target",
+    "Private disposable working, home, runtime and temporary directories"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "age-json",
+      "inputs": {
+        "argv": [
+          "benchmark",
+          "--method",
+          "age",
+          "--json"
+        ],
+        "report_format": "json-array",
+        "sentinel_hex": "4c75726b65722d62656e63682d73656e74696e656c000aff"
+      },
+      "expected": {
+        "report_shape": "one-element-array"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-text",
+      "inputs": {
+        "argv": [
+          "benchmark",
+          "--method",
+          "age"
+        ],
+        "report_format": "text-row",
+        "sentinel_hex": "4c75726b65722d62656e63682d73656e74696e656c000aff"
+      },
+      "expected": {
+        "report_shape": "one-serialized-object-row"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "confirm_interface",
+      "action": "Inspect /product/lurker --help and its advertised benchmark help entry. Confirm the explicit invocation forms in prerequisites. Record help evidence. If the binary cannot run or does not expose the documented interface, report the prerequisite mismatch separately; do not substitute a default benchmark.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "run_benchmark",
+      "action": "Launch /product/lurker with argv as individual arguments, cwd root/work and the isolated environment. Use an owned process group and capture stdout, stderr and exit status. Wait for process termination, not merely initial output. On timeout retain diagnostics and report incomplete work rather than a measured result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 240000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "completed",
+          "observed": "terminated benchmark process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Exact argv, target identity, process termination status, stdout and stderr.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect_report",
+      "action": "Inspect the completed run's captured stdout. In json-array mode parse the entire report as a JSON array and require one object. In text-row mode inspect the single serialized object row, not an array, and decode its reported fields. Preserve the original output bytes. Apply the following checks to that sole report object; missing fields or nonnumeric metric values fail rather than being coerced or skipped.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "report_format"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "report_shape",
+          "observed": "decoded report container and row count classification",
+          "comparison": "eq",
+          "evidence": "Raw stdout and parser result identifying exactly one report in the requested format.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "selected_method",
+          "observed": "sole report object's method field",
+          "comparison": "eq",
+          "expected": "age",
+          "evidence": "Original output and decoded method field.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "reported_host",
+          "observed": "sole report object's host field",
+          "comparison": "eq",
+          "expected": "linux",
+          "evidence": "Original output, decoded host field and independently recorded Linux target identity.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "workload_label",
+          "observed": "sole report object's workload field",
+          "comparison": "eq",
+          "expected": "4 MiB round trip including setup and verification",
+          "evidence": "Original output and decoded workload string.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "finite_positive_metrics",
+          "observed": "seconds and MiB_per_second are numeric, finite and strictly greater than zero",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Both original numeric tokens, their parsed values and explicit finiteness/positivity results. Booleans, null and numeric strings are not numbers for this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "rate_consistent",
+          "observed": "reported seconds and MiB_per_second satisfy the independent 8/seconds rule within displayed rounding",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Preserve both numeric tokens and the calculated rounding intervals. Derive each token's interval from half a unit of its last displayed decimal place, including any exponent. Require that positive elapsed-time and throughput values within those intervals can have product 8. Allow only parser/arithmetic rounding at the chosen calculation precision, not a percentage performance tolerance. The numerator 8 comes from the contract, never from the report.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh_sentinel_read",
+      "action": "After benchmark termination, use a new file open to read root/sentinel.bin independently of product output. Record any missing file or read error as a failure. Before cleanup, record the disposable-directory inventory and any remaining descendants of the owned process group for release diagnostics.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sentinel_hex"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sentinel_preserved",
+          "observed": "freshly read sentinel bytes encoded as lowercase hexadecimal",
+          "comparison": "eq",
+          "expected": {
+            "$input": "sentinel_hex"
+          },
+          "evidence": "Sentinel path, setup baseline and fresh post-completion byte read. Do not use cached setup bytes as the observation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup_owned_state",
+      "action": "After retaining report, sentinel and release evidence, stop only remaining children belonging to this variant's owned process group if necessary, wait for their termination, and remove only this variant's disposable root. Perform this finalization after success, failed checks, launch failure or timeout.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always retain completion/output, fresh sentinel and pre-cleanup release evidence before finalization. Stop only owned processes and delete only the disposable root created for this variant. Never invoke a storage close, mount or device operation for this file-only case."
+}
