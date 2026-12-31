@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "id": "case-8e9ff480da75d995",
+  "revision": 1,
+  "title": "Record physical creation resources before initialization and retain failed cleanup",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_3b8ff6b1a1247bace336a34665fb4abd"
+  ],
+  "guarantee": "Physical creation records acquired resources before initialization, performs applicable post-acquisition identity work in order, and reports success only after successful cleanup. Cleanup failure returns an error and leaves the surviving resource independently discoverable from recovery state.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/bsd/physical/freebsd.rs:66-87 saves the session before initialization, attempts cleanup before propagating initialization results, and emits success last. lurker/crates/lurker-core/src/bsd/physical/veracrypt.rs:84-99 captures recovery before initialization and reports cleanup failure. Supplied Q5 identifies OpenBSD mapping journaling before identity refresh at bsd/physical/openbsd.rs:85 and bsd/physical.rs:93. Public entry point: run(command: CommandAction, output: Output) -> AppResult<()> at lib.rs:73; CreateCommand is exported at lib.rs:47.",
+  "risk": "The implementation removes recovery state when cleanup fails, leaving a surviving synthetic attachment unrecorded even though it returns an error. The failed-cleanup variants leave exactly one owned mapping alive; a fresh journal reader after the call exposes the loss before cleanup can hide it.",
+  "failure_check": "recovery-readable",
+  "open_questions": [
+    "Does each OpenBSD acquisition path persist the mapping identity in the initial save or a subsequent save? The required relation is mapping recovery recorded before its identity refresh and before initialization; the observer must identify those actual events."
+  ],
+  "actor": "Volume creator represented by a direct API caller",
+  "operation": "Submit CommandAction::Create through lurker_core::run and observe physical creation orchestration",
+  "boundary": "Real public dispatch and BSD physical creation orchestration. Replace only native target acquisition, initialization, release and journal storage with controlled synthetic neighbors at supported seams; retain the product's sequencing and ownership decisions. No real devices or privileged services.",
+  "real_components": [
+    "CommandAction::Create and exported run",
+    "BSD physical creation orchestration and cleanup decision logic",
+    "Product journal serialization and recovery identity handling"
+  ],
+  "replacements": [
+    "Disposable synthetic physical-target identity and native mapping acquisition",
+    "Initializer and cleanup neighbor with deterministic outcomes",
+    "Isolated journal storage and an independent fresh reader"
+  ],
+  "exclusions": [
+    "Native encryption, formatting, mount interoperability and device ownership enforcement",
+    "Crash recovery, concurrent acquisition and destructive retry",
+    "Unseen NetBSD and DragonFly orchestration details"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant create a new private temporary journal store and a synthetic whole-disk target named airstrike-create-target. Supply disposable credentials at runtime using credential_profile=creator; never persist credential values in evidence. Use AES, privileged intent, Block source, force=true, size_gb=null, filesystem=null and keyfile=null. Supply a synthetic invoking owner accepted by the controlled admission neighbor. Acquisition yields mapping airstrike-map-01 owned by this request. Initialization succeeds. In the failed-cleanup rows, cleanup returns an error without releasing that mapping; in clean rows it completes release. Reset all neighbors, event traces, resources and journal state between variants. Reserve 90 seconds of automated runner time once the missing seams exist; provisioning time is not established.",
+  "prerequisites": [
+    "A supported way to reach the BSD physical creation orchestration from exported run using a synthetic target, without opening any device or requiring elevation. No such seam is supplied; the exported command envelope alone is insufficient.",
+    "An observer at journal-save completion, initialization entry, mapping acquisition, identity refresh, cleanup completion and success emission; it must observe the real orchestration rather than reproduce its order.",
+    "A deterministic cleanup failure that leaves the acquired mapping alive and an independent reader of the resulting disposable recovery store. Journal APIs and cleanup controls are not supplied.",
+    "Resolve complete CreateCommand construction, Output binding, invoking-owner admission and the eligible omitted-filesystem native request before binding. Known request values are specified below; no CLI spelling is assumed."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd-clean",
+      "inputs": {
+        "cleanup_outcome": "released",
+        "credential_profile": "creator",
+        "host": "freebsd",
+        "mapping_identity": "airstrike-map-01",
+        "method": "geli"
+      },
+      "expected": {
+        "creation-result": "ok",
+        "owned-resources": [],
+        "recovery-readable": true,
+        "success-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-retained",
+      "inputs": {
+        "cleanup_outcome": "error-with-survivor",
+        "credential_profile": "creator",
+        "host": "freebsd",
+        "mapping_identity": "airstrike-map-01",
+        "method": "geli"
+      },
+      "expected": {
+        "creation-result": "error",
+        "owned-resources": [
+          "airstrike-map-01"
+        ],
+        "recovery-readable": true,
+        "success-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-clean",
+      "inputs": {
+        "cleanup_outcome": "released",
+        "credential_profile": "creator",
+        "host": "openbsd",
+        "mapping_identity": "airstrike-map-01",
+        "method": "softraid"
+      },
+      "expected": {
+        "creation-result": "ok",
+        "owned-resources": [],
+        "recovery-readable": true,
+        "success-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-retained",
+      "inputs": {
+        "cleanup_outcome": "error-with-survivor",
+        "credential_profile": "creator",
+        "host": "openbsd",
+        "mapping_identity": "airstrike-map-01",
+        "method": "softraid"
+      },
+      "expected": {
+        "creation-result": "error",
+        "owned-resources": [
+          "airstrike-map-01"
+        ],
+        "recovery-readable": true,
+        "success-count": 0
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "configure",
+      "action": "Create the fresh synthetic state described in setup and configure the selected host adapter, mapping identity and cleanup outcome. Confirm no neighbor can reach native devices or shared recovery storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "method",
+        "cleanup_outcome",
+        "mapping_identity",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "create",
+      "action": "Construct the specified CreateCommand and call exported run(command, output) once. Observe actual journal completion and initialization entry during the call. For OpenBSD additionally observe mapping acquisition, mapping recovery-save completion and identity refresh. Record the returned result and success emissions; do not retry creation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "recorded-before-init",
+          "observed": "Whether a completed journal save recording the acquired resource precedes its initialization entry",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Ordered call trace with journal save completion, recorded identity and initialization entry.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "identity-order",
+          "observed": "Whether every applicable acquisition identity refresh follows acquisition and completed recovery recording, before initialization",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "OpenBSD acquisition/save/refresh/initialization trace. For FreeBSD record that no such additional refresh requirement is asserted; its save-before-initialization check remains required.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "cleanup-before-return",
+          "observed": "Whether cleanup completed or returned its configured error before run returned, and any success emission followed successful cleanup completion",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Ordered cleanup outcome, success emission and API return events.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "creation-result",
+          "observed": "Classification of run return as ok or error",
+          "comparison": "eq",
+          "evidence": "Returned AppResult classification; diagnostic text may be retained with credentials redacted.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "success-count",
+          "observed": "Number of creation-success emissions",
+          "comparison": "eq",
+          "evidence": "Captured Output success entries for this invocation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "Before external cleanup, inspect the controlled native-resource inventory and open the disposable journal through a fresh independent reader. On error-with-survivor rows require a readable recovery record identifying airstrike-map-01 and this request's owned backing resource. On released rows require that no surviving owned resource lacks a recovery record; do not require journal deletion merely because cleanup succeeded.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owned-resources",
+          "observed": "Owned surviving mapping identities",
+          "comparison": "eq",
+          "evidence": "Fresh synthetic native-resource inventory after run returns, before teardown.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "recovery-readable",
+          "observed": "Whether every surviving owned resource is represented with matching identity in independently readable recovery state",
+          "comparison": "eq",
+          "evidence": "Fresh journal read plus independently observed resource identities. Retained rows must contain the literal configured mapping identity; an empty or unreadable journal fails when the mapping survives.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After preserving observations, release all synthetic mappings, close handles and delete only this variant's temporary journal and target state, on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Inspect resources and recovery before teardown. Then release synthetic owned mappings, close journal and observer handles, restore process state and remove only the private temporary state on every exit. No native detach or recursive deletion of a mountpoint is permitted."
+}

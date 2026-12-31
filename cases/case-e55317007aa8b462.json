@@ -1,0 +1,272 @@
+{
+  "schema_version": 1,
+  "id": "case-e55317007aa8b462",
+  "revision": 1,
+  "title": "APFS device creation option admission",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_94b4c9785b12aa57907392358ed359fc"
+  ],
+  "guarantee": "On an independently qualified disposable APFS device target, admit the AES/password/force/no-size/no-filesystem control and refuse each single invalid option without changing the refused target.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/macos/apfs.rs:178–209 checks cipher, keyfile, force, size and filesystem before selecting and initializing the target. api.rs:47–61 defines CreateCommand; lib.rs:46–58,73–79 exports the command types and run(command: CommandAction, output: Output) -> AppResult<()>. Public CLI dispatch and enum spellings beyond supplied declarations are not shown.",
+  "risk": "An implementation drops the force gate and formats the missing-force row. That row otherwise has valid AES/password options and a qualified inactive target, so refusal and the immediately following independent contents comparison expose the error.",
+  "failure_check": "target-postcondition",
+  "open_questions": [
+    "Which public non-AES cipher value and CLI dispatch reach the APFS option gate? The supplied model and parser declarations are incomplete."
+  ],
+  "actor": "Assigned native macOS storage-test operator",
+  "operation": "Submit the product's public creation action corresponding to CommandAction::Create(CreateCommand) for Apple device storage.",
+  "boundary": "Real Apple-silicon macOS creation admission and native APFS initialization; no replacement formatter, device resolver or authorization service.",
+  "real_components": [
+    "Product public creation interface and command dispatch",
+    "Native target qualification, authorization and APFS formatter"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No arbitrary or shared devices, concurrent target substitution, race injection or cryptanalysis.",
+    "No claim that admission results prove every device qualification rule."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "cipher",
+      "credential_kind",
+      "force",
+      "size_gb",
+      "filesystem"
+    ],
+    "rows": [
+      {
+        "cipher": "Aes",
+        "credential_kind": "password",
+        "filesystem": null,
+        "force": true,
+        "size_gb": null
+      },
+      {
+        "cipher": "supported non-AES cipher",
+        "credential_kind": "password",
+        "filesystem": null,
+        "force": true,
+        "size_gb": null
+      },
+      {
+        "cipher": "Aes",
+        "credential_kind": "keyfile",
+        "filesystem": null,
+        "force": true,
+        "size_gb": null
+      },
+      {
+        "cipher": "Aes",
+        "credential_kind": "password",
+        "filesystem": null,
+        "force": false,
+        "size_gb": null
+      },
+      {
+        "cipher": "Aes",
+        "credential_kind": "password",
+        "filesystem": null,
+        "force": true,
+        "size_gb": "1"
+      },
+      {
+        "cipher": "Aes",
+        "credential_kind": "password",
+        "filesystem": "Exfat",
+        "force": true,
+        "size_gb": null
+      }
+    ]
+  },
+  "setup": "For each variant independently allocate a fresh qualified sacrificial target containing synthetic recognizable data. Record its physical identity, target identity, partition layout and complete before-state contents using an independent observer. Keep an exclusively owned synthetic sibling region or target as an unchanged sentinel. Record baseline sessions and attachments. The valid control uses a separately disposable target, never a target reserved for a refusal row. Estimate the family at 1200 seconds in the intended native setup, excluding unavailable-environment provisioning.",
+  "prerequisites": [
+    "A separately authorized disposable Apple-silicon native environment and exclusively owned sacrificial synthetic target; unavailable in the sandbox. Do not bind this case to any existing user or system device.",
+    "Resolve the public CLI creation invocation and verify its mapping to Apple volume type, Block source kind and required privilege route before execution. The exported core run signature is confirmed, but CLI command syntax is not supplied; do not invent flags or substitute a private hook.",
+    "Confirm one publicly selectable non-AES CreateCipher and its CLI spelling for invalid-cipher; rejection by argument parsing alone does not exercise this gate.",
+    "Disposable credentials supplied at runtime by credential_profile creator, including a separate synthetic keyfile for the keyfile row; no credential contents in reports.",
+    "An independent read-only native observer able to record complete target contents, stable device identity and partition layout before and after each request. Valid formatting requires the actual native facilities and authorization."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "valid-control",
+      "inputs": {
+        "cipher": "Aes",
+        "credential_kind": "password",
+        "credential_profile": "creator",
+        "filesystem": null,
+        "force": true,
+        "size_gb": null
+      },
+      "expected": {
+        "admission-result": "completed successfully",
+        "target-postcondition": "The selected disposable target contains a newly initialized encrypted native APFS filesystem; its physical target identity remains the selected identity, and the independent sentinel contents and identity are unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "invalid-cipher",
+      "inputs": {
+        "cipher": "supported non-AES cipher",
+        "credential_kind": "password",
+        "credential_profile": "creator",
+        "filesystem": null,
+        "force": true,
+        "size_gb": null
+      },
+      "expected": {
+        "admission-result": "refused",
+        "target-postcondition": "The refused target's complete contents, stable identity and layout equal the recorded before-state; the independent sentinel is unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "invalid-credential",
+      "inputs": {
+        "cipher": "Aes",
+        "credential_kind": "keyfile",
+        "credential_profile": "creator",
+        "filesystem": null,
+        "force": true,
+        "size_gb": null
+      },
+      "expected": {
+        "admission-result": "refused",
+        "target-postcondition": "The refused target's complete contents, stable identity and layout equal the recorded before-state; the independent sentinel is unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "missing-force",
+      "inputs": {
+        "cipher": "Aes",
+        "credential_kind": "password",
+        "credential_profile": "creator",
+        "filesystem": null,
+        "force": false,
+        "size_gb": null
+      },
+      "expected": {
+        "admission-result": "refused",
+        "target-postcondition": "The refused target's complete contents, stable identity and layout equal the recorded before-state; the independent sentinel is unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "supplied-size",
+      "inputs": {
+        "cipher": "Aes",
+        "credential_kind": "password",
+        "credential_profile": "creator",
+        "filesystem": null,
+        "force": true,
+        "size_gb": "1"
+      },
+      "expected": {
+        "admission-result": "refused",
+        "target-postcondition": "The refused target's complete contents, stable identity and layout equal the recorded before-state; the independent sentinel is unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "supplied-filesystem",
+      "inputs": {
+        "cipher": "Aes",
+        "credential_kind": "password",
+        "credential_profile": "creator",
+        "filesystem": "Exfat",
+        "force": true,
+        "size_gb": null
+      },
+      "expected": {
+        "admission-result": "refused",
+        "target-postcondition": "The refused target's complete contents, stable identity and layout equal the recorded before-state; the independent sentinel is unchanged."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "submit-create",
+      "action": "Using the confirmed public creation interface, select the recorded sacrificial target with Apple volume type and Block source kind. Supply the variant options exactly; null means omit the option. Supply only the indicated runtime credential kind. Record operator, time, resolved nonsecret invocation, selected identity and terminal result. Wait for final operation completion or refusal, not merely request acceptance; a missing completion remains unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "cipher",
+        "credential_kind",
+        "credential_profile",
+        "force",
+        "size_gb",
+        "filesystem"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "admission-result",
+          "observed": "Final creation result",
+          "comparison": "eq",
+          "evidence": "Redacted public-interface completion output identifying the request and target; distinguish an APFS option refusal from missing prerequisites or parser rejection.",
+          "required": true,
+          "manual_by": "Native macOS storage-test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-target",
+      "action": "Before any recovery or external cleanup, independently reread the selected target identity, layout and contents. For the valid control inspect the actual encrypted APFS filesystem using read-only native inventory and, if needed, a product-managed unlock. Compare the sentinel with its before-state. Record residual staging artifacts, sessions and attachments separately; do not infer successful cleanup from request output.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "target-postcondition",
+          "observed": "Independent target and sentinel after-state versus before-state",
+          "comparison": "judgment",
+          "evidence": "Paired before/after identity, layout and contents evidence; actual filesystem/encryption report for the successful control, plus residual-resource inventory.",
+          "required": true,
+          "manual_by": "Independent native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover-owned-state",
+      "action": "On every exit record remaining owned resources before changing them. Close only sessions opened by this variant through the product's normal public interface, verify their mounts/providers/attachments are released, then remove the owned synthetic data and dispose of the sacrificial target according to the native test-environment recovery plan. If release cannot be verified, retain and identify the owned resources for recovery rather than deleting their backing storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply recover-owned-state on success, refusal or interruption. Preserve comparison evidence before cleanup and record recovery completion; never operate on unrelated storage."
+}

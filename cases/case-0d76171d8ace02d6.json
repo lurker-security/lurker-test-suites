@@ -1,0 +1,267 @@
+{
+  "schema_version": 1,
+  "id": "case-0d76171d8ace02d6",
+  "revision": 1,
+  "title": "Refuse invalid staged publication and confine cleanup",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_19b0f98999a61358bc2306f4d8f44985"
+  ],
+  "guarantee": "Publication refuses independently changed directory identity, image length or continued writer ownership. Product cleanup removes the pinned container and removes a staging directory only when its identity still matches, without deleting replacement resources.",
+  "basis": "Current behavior in lurker/crates/lurker-core/src/linux_source/staging.rs:9–11,81–105,157–169,185–204; supplied Q5/Q7/Q8 evidence additionally identifies synchronization at 208–211 and identity-limited cleanup at 108–111. lib.rs:22–23 makes linux_source private; no exported publication callable or checkpoint is supplied.",
+  "risk": "Publication could trust the old pathname after a directory replacement, publish a length-altered image, or publish while its worker still owns the writer lock. Cleanup could then erase a replacement staging directory.",
+  "failure_check": "publication-refused",
+  "open_questions": [],
+  "actor": "Publication consumer",
+  "operation": "Exercise the product's staged publication attempt followed by its identity-limited cleanup, with exactly one invalid condition per row.",
+  "boundary": "Real Linux staging, identity and length verification, writer locking, publication refusal and cleanup on disposable regular files. This is a blocked component test plan, not a runnable public-interface claim.",
+  "real_components": [
+    "Real product staged image and pinned directory handles",
+    "Real kernel file identities, lengths and flock behavior",
+    "Real publication and cleanup implementations"
+  ],
+  "replacements": [
+    "A controlled writer owner replaces only worker activity, retaining the same real file lock semantics; no formatter or encryption worker is needed."
+  ],
+  "exclusions": [
+    "No native formatting, encryption, mount, force-replacement contract, crash durability claim or probabilistic race.",
+    "No separate stage-file substitution row is specified from the partial cleanup body; directory identity changes provide the assigned independent identity-refusal condition."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "invalid_condition"
+    ],
+    "rows": [
+      {
+        "invalid_condition": "destination_parent_identity"
+      },
+      {
+        "invalid_condition": "staging_directory_identity"
+      },
+      {
+        "invalid_condition": "expected_length"
+      },
+      {
+        "invalid_condition": "writer_lock"
+      }
+    ]
+  },
+  "setup": "Use a fresh private temporary tree per variant. Establish a real product staging image with expected length 1048576 bytes, its pinned file and directory identities, and a separate empty destination parent containing witness.txt with literal content destination-witness. The final destination vault.img is absent. Record independent directory identities, image identity and length, and witness bytes before mutation. Use no encrypted payload, devices or mounts. Each row must reach publication with exactly its named invalid condition; all other preconditions remain valid.",
+  "prerequisites": [
+    "Missing: an accessible product publication entry point with its confirmed constructor, publication, verification and cleanup signatures. The supplied staging module is private; do not invent an export or present a private helper as a public runnable interface.",
+    "Missing: deterministic control after staging identities and expected length are pinned but before publication verification, plus access to the real pinned descriptors for identity/resource observation. Timing-based filesystem races are not a substitute.",
+    "Missing: a way to retain and observe the real worker writer lock through the publication deadline, and to observe that the publication attempt completed. The internal timeout parameter is evidenced, but its invocation binding and production value are not supplied.",
+    "Missing: controlled access to the real cleanup operation and observation before external teardown. Binding must be resolved before this plan can run; no new product hook is assumed."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "destination-directory-changed",
+      "inputs": {
+        "altered_length": 1048576,
+        "expected_length": 1048576,
+        "invalid_condition": "destination_parent_identity"
+      },
+      "expected": {
+        "cleanup-confined": {
+          "destination_trees_preserved": true,
+          "matching_staging_directory_absent": true,
+          "pinned_container_entry_absent": true,
+          "replacement_staging_tree_preserved": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "staging-directory-changed",
+      "inputs": {
+        "altered_length": 1048576,
+        "expected_length": 1048576,
+        "invalid_condition": "staging_directory_identity"
+      },
+      "expected": {
+        "cleanup-confined": {
+          "destination_trees_preserved": true,
+          "matching_staging_directory_absent": false,
+          "pinned_container_entry_absent": true,
+          "replacement_staging_tree_preserved": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "length-changed",
+      "inputs": {
+        "altered_length": 1048577,
+        "expected_length": 1048576,
+        "invalid_condition": "expected_length"
+      },
+      "expected": {
+        "cleanup-confined": {
+          "destination_trees_preserved": true,
+          "matching_staging_directory_absent": true,
+          "pinned_container_entry_absent": true,
+          "replacement_staging_tree_preserved": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "writer-still-held",
+      "inputs": {
+        "altered_length": 1048576,
+        "expected_length": 1048576,
+        "invalid_condition": "writer_lock"
+      },
+      "expected": {
+        "cleanup-confined": {
+          "destination_trees_preserved": true,
+          "matching_staging_directory_absent": true,
+          "pinned_container_entry_absent": true,
+          "replacement_staging_tree_preserved": true
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "mutate-stage",
+      "action": "At the controlled pre-publication point apply only invalid_condition. For destination_parent_identity rename the destination parent aside and create a different directory at its former pathname with replacement-witness.txt containing replacement-witness. For staging_directory_identity rename the private staging directory aside and create a different directory at its former pathname with replacement-witness.txt containing replacement-witness; retain the original pinned directory. For expected_length extend the pinned image to altered_length. For writer_lock keep an independent writer holding the real exclusive lock beyond the publication deadline. Other rows have no competing writer. Independently verify the intended mutation and unchanged remaining preconditions.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "invalid_condition",
+        "expected_length",
+        "altered_length"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mutation-established",
+          "observed": "Exactly the selected directory identity, length or competing writer-lock condition differs from the publication preconditions",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record before/after device-inode pairs, image lengths and controlled lock ownership, without relying solely on mutated pathnames.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attempt-publication",
+      "action": "Invoke the bound real product publication operation for vault.img. Observe its completed return, not request acceptance. The writer-lock row must remain locked until the product's own publication deadline completes; do not replace this with a harness timeout.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "Publication attempt has returned a refusal.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "publication-refused",
+          "observed": "Completed publication result is a refusal",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record returned error and selected invalid condition. A missing invocation or an expired harness timeout is unavailable evidence, not a product refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-refusal",
+      "action": "Before product or external cleanup, freshly read both original and replacement destination directories when present. Compare every witness and entry with its pre-attempt state; vault.img must remain absent. Inspect the controlled writer's still-owned handle and lock before releasing it; on other rows verify no competing writer was introduced.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "destination-preserved",
+          "observed": "Destination snapshots equal their independent pre-attempt snapshots, including absent vault.img and unchanged witness bytes and identities",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh directory listings, path metadata and witness byte comparisons for every destination directory retained by the row.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "writer-owned",
+          "observed": "Writer ownership equals the established row state through the completed attempt",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record the controlled owner's live handle/lock observation before any release. For non-lock rows record the absence of a competing writer.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "product-cleanup",
+      "action": "After recording writer ownership release the controlled writer, if any, then invoke real product staging cleanup. Inspect its effects before external teardown. The pinned container entry must be removed from the original pinned staging directory. An identity-matching staging directory must be removed; when that directory's original pathname now names a replacement, that replacement must remain with its witness unchanged. Do not require removal of the renamed original directory in the identity-mismatch row. Destination trees and their witnesses must remain unchanged. Normalize replacement preservation to true where no replacement exists.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "cleanup-confined",
+          "observed": "Cleanup effect summary: pinned_container_entry_absent, matching_staging_directory_absent, replacement_staging_tree_preserved, destination_trees_preserved",
+          "comparison": "eq",
+          "evidence": "Record independently identified directories, their entries and witness bytes after product cleanup, before harness teardown.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "external-teardown",
+      "action": "Close remaining test-owned descriptors and remove only the temporary trees identified by the harness, including renamed originals and replacements. Never follow a changed path outside the disposable root.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "In a finally path, preserve refusal and cleanup evidence first, release any controlled writer, close owned handles, and remove the isolated tree. If prerequisites are absent, report the case unavailable without attempting a race or modifying product files."
+}

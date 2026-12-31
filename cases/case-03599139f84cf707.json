@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "id": "case-03599139f84cf707",
+  "revision": 1,
+  "title": "Refuse desktop creation without credentials",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_dcfc6d3e2ebab261a15be10cbaf30d73"
+  ],
+  "guarantee": "Submitting an otherwise valid desktop Create form without a new passphrase or key file shows the credential refusal and leaves the disposable destination and sentinel unchanged.",
+  "basis": "lurker/crates/lurker-desktop/src/logic.rs:646-651 defines prepare(action, method, fields, confirmed); :739-742 refuses Create when new is None and key-file is absent, with 'Enter a passphrase or select a key file.' Use the actual desktop form, not a presumed callable private module. Related availability boundaries: filesystems.rs:120 and modes.rs:171.",
+  "risk": "The desktop starts creating its destination before checking for credentials, then shows the expected refusal. The independent destination and directory reread exposes the mutation despite correct refusal text.",
+  "failure_check": "destination-absent",
+  "open_questions": [],
+  "actor": "Desktop user; assigned manual QA observer",
+  "operation": "Submit creation through the actual desktop Create form with both credential alternatives empty.",
+  "boundary": "Real desktop form and submission/preflight binding; independent local-file observations. Do not replace the form with helper-only calls.",
+  "real_components": [
+    "Native Lurker desktop and actual Create submission",
+    "Disposable parent and independently inspected filesystem state"
+  ],
+  "replacements": [
+    "Synthetic destination names and sentinel replace user data."
+  ],
+  "exclusions": [
+    "No successful creation or native mounting",
+    "No missing-helper or unavailable-mode refusal substituted for missing credentials",
+    "No private prepare-function test substituted for desktop submission"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create a fresh private parent airstrike-empty-credentials containing only sentinel.txt with UTF-8 contents untouched-before-create\n. Destination vault-empty-credentials is absent. Record a baseline directory listing and sentinel bytes independently. Open the real Create form and select an otherwise valid supported file route and available authority. Keep both the new-passphrase and key-file alternatives empty, including retained inactive drafts; do not store any credentials in evidence. Wait for availability checks to settle before submission.",
+  "prerequisites": [
+    "An assigned observer with a native display and a confirmed supported file-creation route. No native graphical display is available in the supplied sandbox.",
+    "Otherwise valid method, positive size, filesystem choice and available authority; resolve their actual visible controls before binding. Complete form labels and route-specific size construction are not supplied.",
+    "Access to an independent file browser or ordinary local-file inspection facility for the private disposable parent. No device or mount is needed for the expected preflight refusal."
+  ],
+  "resources": [
+    "Estimate: 240 seconds for the complete observation with a preconfigured desktop, including setup and cleanup; host provisioning is a prerequisite."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {
+        "credential_state": "new passphrase absent; key file absent",
+        "destination_name": "vault-empty-credentials",
+        "sentinel_text": "untouched-before-create\n"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-form",
+      "action": "Navigate to the desktop Create action. Enter the absent destination and otherwise valid route-specific values. Ensure both credential alternatives and inactive drafts are empty, and record the settled form and baseline directory listing.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination_name",
+        "credential_state"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit",
+      "action": "Activate the form's actual creation submission control. Record the resulting preflight message without supplying credentials or accepting a different operation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "credential-refusal",
+          "observed": "Displayed credential-preflight message",
+          "comparison": "contains",
+          "expected": "Enter a passphrase or select a key file.",
+          "evidence": "Screenshot or verbatim message with observer, time and submitted form state; unrelated availability errors do not satisfy this check.",
+          "required": true,
+          "manual_by": "Assigned manual QA observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "After the refusal and before closing the form or removing files, independently reread destination existence, parent contents and sentinel bytes. Do not treat the dialog as evidence of preserved storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "destination-absent",
+          "observed": "Existence of vault-empty-credentials in the disposable parent",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Independent post-refusal path inspection alongside the baseline absence record.",
+          "required": true,
+          "manual_by": "Assigned manual QA observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-preserved",
+          "observed": "Fresh sentinel.txt UTF-8 contents",
+          "comparison": "eq",
+          "expected": {
+            "$input": "sentinel_text"
+          },
+          "evidence": "Independent sentinel read after refusal.",
+          "required": true,
+          "manual_by": "Assigned manual QA observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "directory-preserved",
+          "observed": "Sorted disposable parent entry names",
+          "comparison": "eq",
+          "expected": [
+            "sentinel.txt"
+          ],
+          "evidence": "Fresh listing including hidden entries; no destination or staging entry may appear.",
+          "required": true,
+          "manual_by": "Assigned manual QA observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Record any unexpected artifact before cleanup. Clear the form, close the desktop if owned by this test, and remove only the disposable parent and its owned artifacts. Escalate unexpected active resources rather than deleting through them.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, preserve refusal and file-state evidence first, then clear form drafts and remove owned disposable state. An unavailable prerequisite leaves the case unverified, not passed."
+}

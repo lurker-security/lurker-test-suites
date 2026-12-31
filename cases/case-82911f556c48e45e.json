@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "id": "case-82911f556c48e45e",
+  "revision": 1,
+  "title": "Recheck target immediately before destructive creation",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_052b91eae51cd2876a706097023415e6"
+  ],
+  "guarantee": "A changed target identity or newly busy target is refused before destructive initialization; an otherwise eligible unchanged target proceeds.",
+  "basis": "lurker-core/src/lib.rs:73 exposes run(CommandAction, Output) -> AppResult<()>. bsd/physical/freebsd.rs:66-71 saves the captured session, verifies it, rechecks idleness and only then calls native::format_with_filesystem. Supplied obligation obl_052b91eae51cd2876a706097023415e6 defines changed-identity and newly-busy refusal.",
+  "risk": "Creation trusts its initial capture, skips the later identity/idleness checks and forwards a destructive header initialization against a replacement or newly busy target.",
+  "failure_check": "header-writes",
+  "open_questions": [],
+  "actor": "Volume creator and controlled inventory actor",
+  "operation": "Create a FreeBSD physical GELI target through lurker_core::run while inventory changes before the final checks",
+  "boundary": "Actual public Rust creation dispatch and FreeBSD pre-write checks. Replace only native inventory/storage neighbors; do not call a private validation helper as the test entry point.",
+  "real_components": [
+    "lurker_core::run(command: CommandAction, output: Output) -> AppResult<()>",
+    "CommandAction::Create(CreateCommand)",
+    "FreeBSD physical creation session capture, verify_session and ensure_idle"
+  ],
+  "replacements": [
+    "Synthetic native inventory with target A identity device-A, replacement B identity device-B, and independent unrelated object U",
+    "Native write neighbor recording destructive header calls and marking only the addressed synthetic object as initialized",
+    "Controlled successful native initialization and cleanup neighbors for the unchanged row"
+  ],
+  "exclusions": [
+    "Actual formatting, native ownership interoperability and other OS adapters",
+    "Claims of serialization against uncontrolled external acquisitions"
+  ],
+  "method": "schedule",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "actors": [
+      "A: creator",
+      "B: synthetic inventory controller"
+    ],
+    "allowed": "A refuses changed identity or newly busy state before any destructive header call; unchanged eligible state permits creation.",
+    "orders": [
+      "A initial capture; A pause; B replace identity; A resume and recheck",
+      "A initial capture; A pause; B mark busy; A resume and recheck",
+      "A initial capture; A pause; B leave unchanged; A resume and recheck"
+    ],
+    "pause": "A after captured-session save at freebsd.rs:66 and before verify_session/ensure_idle at :68-69"
+  },
+  "setup": "Use a fresh isolated registry and synthetic namespace per row. A, B and U contain literal bytes A-before, B-before and U-before respectively. Initial target resolves to A and is idle; no other session uses it. Submit an eligible explicit GELI Create request with source_kind Block, force true, size_gb null, cipher Aes, filesystem null and runtime credentials. The synthetic header neighbor records invocation and would replace the selected object's marker with initialized; therefore a skipped recheck is observable without real destructive I/O. Budget 90 seconds for this controlled matrix once prerequisites exist.",
+  "prerequisites": [
+    "An importable FreeBSD-configured build that reaches this route through lurker_core::run is required; the supplied Linux executable cannot establish it.",
+    "Missing supported capabilities: synthetic device inventory accepted by the real route, controlled native formatting/unlock/filesystem neighbors, an observed pause/resume checkpoint at the stated location, and a header-call observer. No such seam is supplied and none is presumed runnable.",
+    "Resolve complete CreateCommand credential fields, Output construction, invoking-owner setup and native device topology needed to reach the checkpoint without earlier refusal. Use credential_profile=viewer with runtime-supplied disposable credentials; never record secrets.",
+    "All native operations must be replaced safely before binding this nonprivileged component test. Do not point the request at a real device or privileged service."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "identity-changed",
+      "inputs": {
+        "change": "replace target binding A with B",
+        "protected_bytes": "B-before",
+        "protected_object": "B"
+      },
+      "expected": {
+        "creation-result": false,
+        "header-writes": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "newly-busy",
+      "inputs": {
+        "change": "mark A busy after initial capture",
+        "protected_bytes": "A-before",
+        "protected_object": "A"
+      },
+      "expected": {
+        "creation-result": false,
+        "header-writes": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unchanged-control",
+      "inputs": {
+        "change": "leave identity and idleness unchanged",
+        "protected_bytes": "B-before",
+        "protected_object": "B"
+      },
+      "expected": {
+        "creation-result": true,
+        "header-writes": 1
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "start-create",
+      "action": "Begin the public run call with the setup request. Wait for the supported checkpoint confirming initial capture and registry save but no destructive initialization. Capture initial identity and header counter as initial.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "initial"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "pause",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "change-inventory",
+      "action": "While A is paused, apply the row's synthetic inventory change. Record the selected binding, idleness and protected object's bytes before resuming.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "change",
+        "protected_object"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "finish-create",
+      "action": "Resume A through the real rechecks and await the run return. Before environment cleanup inspect the return, destructive header calls, selected/protected objects and unrelated U.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "resume",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "creation-result",
+          "observed": "run returned Ok",
+          "comparison": "eq",
+          "evidence": "Returned AppResult and refusal diagnostic where present",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "header-writes",
+          "observed": "native::format_with_filesystem invocation count for this request",
+          "comparison": "eq",
+          "evidence": "Native write-neighbor call trace including target identity and ordering relative to rechecks",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "protected-target",
+          "observed": "Protected synthetic object's bytes after return",
+          "comparison": "eq",
+          "expected": {
+            "$input": "protected_bytes"
+          },
+          "evidence": "Independent synthetic-object read before cleanup; identity-changed reads B, newly-busy reads A, control reads untouched B",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unrelated-target",
+          "observed": "Unrelated U bytes after return",
+          "comparison": "eq",
+          "expected": "U-before",
+          "evidence": "Independent synthetic-object read before cleanup",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reset",
+      "action": "Collect remaining registry/resource state, release only harness-owned synthetic resources, and remove the isolated namespace on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always resume or cancel a paused synthetic call before releasing its controlled neighbors. Record protected object and remaining-resource state before resetting the registry. No real device cleanup is permitted."
+}

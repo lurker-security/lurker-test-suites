@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "id": "case-f9fb5159ceafb4ae",
+  "revision": 1,
+  "title": "Decode the exported creation request schema",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_ae0799bf28a02ffcc2c366b2cd24a89d"
+  ],
+  "guarantee": "CreateCommand rejects unknown fields, maps omitted and null optional filesystem to None, and maps separately supplied cipher and luks_cipher spellings to the same explicitly selected cipher.",
+  "basis": "lurker/crates/lurker-core/src/api.rs:45-53 derives Serialize/Deserialize and denies unknown fields on CreateCommand; supplied Q2 identifies optional filesystem and the luks_cipher alias. lib.rs:46-49 exports CreateCommand. model.rs:112-126 establishes snake_case cipher serialization and the Twofish value. The test stops at deserialization and does not establish storage admission.",
+  "risk": "The decoder silently ignores an unknown field or treats the legacy cipher spelling as an ignored field, leaving a default cipher instead of the explicitly selected Twofish.",
+  "failure_check": "decode-status",
+  "open_questions": [],
+  "actor": "Native automated component-test runner acting as a request producer",
+  "operation": "Deserialize synthetic JSON into the exported lurker_core::CreateCommand using its derived Serde implementation.",
+  "boundary": "Exported request type and actual Serde serialization/deserialization only. Do not call run, run_observed, run_buffered, helpers or storage adapters.",
+  "real_components": [
+    "Exported CreateCommand and CreateCipher",
+    "Workspace Serde and serde_json"
+  ],
+  "replacements": [
+    "All payload values are synthetic; no external dependency is invoked."
+  ],
+  "exclusions": [
+    "No duplicate cipher/alias fields in one payload.",
+    "No assertion about empty-string equivalence, credential validity, default enum values, filesystem validation or backend acceptance.",
+    "No storage operation or cryptographic computation."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "filesystem_encoding",
+      "cipher_field",
+      "extra_field"
+    ],
+    "rows": [
+      {
+        "cipher_field": "cipher",
+        "extra_field": false,
+        "filesystem_encoding": "omitted"
+      },
+      {
+        "cipher_field": "cipher",
+        "extra_field": false,
+        "filesystem_encoding": "null"
+      },
+      {
+        "cipher_field": "cipher",
+        "extra_field": true,
+        "filesystem_encoding": "omitted"
+      },
+      {
+        "cipher_field": "cipher",
+        "extra_field": false,
+        "filesystem_encoding": "omitted"
+      },
+      {
+        "cipher_field": "luks_cipher",
+        "extra_field": false,
+        "filesystem_encoding": "omitted"
+      }
+    ]
+  },
+  "setup": "Use fresh in-process values for every row. Construct a typed CreateCommand with target pointing to the synthetic, never-opened path airstrike-unused-vault.img, size_gb None, force false, SourceKind::File, VolumeType::Luks, an explicitly selected PrivilegeMode::Privileged, CreateCipher::Twofish, filesystem None and absent optional credentials. Resolve any remaining required fields from the complete declaration rather than inventing them. Serialize this typed value to a JSON object, remove filesystem and remove any legacy cipher key, and set the canonical cipher field to the independently confirmed string twofish. This is the canonical base object. No path is created or accessed. Planning allowance: 45 seconds after the native binding is available.",
+  "prerequisites": [
+    "A native test binding to the exported request type and its Serde implementation is required; no decoder test invocation is supplied.",
+    "The partial api.rs excerpt omits part of CreateCommand. Before binding, resolve its complete field names and Rust types and construct the valid base value described here. Do not guess omitted fields or JSON enum spellings. Use the real serializer to encode typed source kind, volume type and authority values.",
+    "The base value must serialize successfully and its canonical payload must decode before any negative row is interpreted. A failure to establish that baseline is an unavailable binding prerequisite, not evidence that unknown-field rejection passed."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "filesystem-omitted",
+      "inputs": {
+        "cipher_field": "cipher",
+        "extra_field": false,
+        "filesystem_encoding": "omitted"
+      },
+      "expected": {
+        "cipher-equivalent": [
+          "twofish"
+        ],
+        "decode-status": true,
+        "filesystem-projection": [
+          null
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "filesystem-null",
+      "inputs": {
+        "cipher_field": "cipher",
+        "extra_field": false,
+        "filesystem_encoding": "null"
+      },
+      "expected": {
+        "cipher-equivalent": [
+          "twofish"
+        ],
+        "decode-status": true,
+        "filesystem-projection": [
+          null
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unknown-field",
+      "inputs": {
+        "cipher_field": "cipher",
+        "extra_field": true,
+        "filesystem_encoding": "omitted"
+      },
+      "expected": {
+        "cipher-equivalent": [],
+        "decode-status": false,
+        "filesystem-projection": []
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cipher-canonical",
+      "inputs": {
+        "cipher_field": "cipher",
+        "extra_field": false,
+        "filesystem_encoding": "omitted"
+      },
+      "expected": {
+        "cipher-equivalent": [
+          "twofish"
+        ],
+        "decode-status": true,
+        "filesystem-projection": [
+          null
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cipher-legacy",
+      "inputs": {
+        "cipher_field": "luks_cipher",
+        "extra_field": false,
+        "filesystem_encoding": "omitted"
+      },
+      "expected": {
+        "cipher-equivalent": [
+          "twofish"
+        ],
+        "decode-status": true,
+        "filesystem-projection": [
+          null
+        ]
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "decode-baseline",
+      "action": "Deserialize a fresh canonical base object into CreateCommand through serde_json's typed decoder. Record success and project the decoded cipher through its actual snake_case serialization. Capture baseline_cipher as the zero-or-one-element array of that serialized cipher, with an empty array only on decode failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "baseline_cipher"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline-decoded",
+          "observed": "Canonical base decode is successful",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Exact non-secret canonical JSON payload and typed decoder success or error.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "baseline-cipher",
+          "observed": "baseline_cipher",
+          "comparison": "eq",
+          "expected": [
+            "twofish"
+          ],
+          "evidence": "Decoded baseline cipher variant and its serialization.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "decode-row",
+      "action": "Clone the canonical base object independently for this row. For filesystem_encoding omitted remove filesystem; for null insert JSON null. Remove both cipher spellings, then insert only the row's cipher_field with literal value twofish. If extra_field is true, add airstrike_unknown_create_field with JSON boolean true. Deserialize directly into CreateCommand once. Record the actual Result, error if any, and zero-or-one decoded value; never forward it to product dispatch.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "filesystem_encoding",
+        "cipher_field",
+        "extra_field"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "decode-status",
+          "observed": "Row decode Result is Ok",
+          "comparison": "eq",
+          "evidence": "Exact non-secret row payload and decoder Result, including the error for the unknown-field row.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "filesystem-projection",
+          "observed": "Array of decoded optional filesystem values, encoding None as JSON null; empty array for an error",
+          "comparison": "eq",
+          "evidence": "Typed decoded filesystem state or evidence that no CreateCommand was produced.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "cipher-equivalent",
+          "observed": "Array of decoded cipher values serialized in snake_case; empty array for an error",
+          "comparison": "eq",
+          "evidence": "Typed decoded cipher and serialization. For accepted canonical and legacy rows, also retain baseline_cipher from decode-baseline to demonstrate both independently equal twofish.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "Pure serialization/deserialization requires no external cleanup. Release in-process values between rows; no file, mount, credential or adapter resource is acquired."
+}

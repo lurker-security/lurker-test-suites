@@ -1,0 +1,452 @@
+{
+  "schema_version": 1,
+  "id": "case-df643080c725ec6f",
+  "revision": 1,
+  "title": "Validate route-specific physical geometry boundaries",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_6942331ffc8e2519d20e537b38e98661"
+  ],
+  "guarantee": "The selected product geometry checks enforce their own inclusive limits: FreeBSD nonzero capacity, 512–65536 power-of-two sector bytes and sector-aligned capacity; OpenBSD at least 67108864 bytes and no outer-label overlap; NetBSD exFAT 512-byte sectors and at least 2048 sectors, with a separate 2097152-byte inner-partition minimum. Passing a local check is not successful creation.",
+  "basis": "FreeBSD selected(nodes, name) at lurker/crates/lurker-core/src/bsd/freebsd/physical.rs:60-75 rejects zero bytes, sector values outside 512..=65536, non-powers-of-two and byte remainders. Supplied Q3 identifies OpenBSD minimum and overlap checks at bsd/openbsd/physical.rs:75,126; NetBSD exFAT checks at bsd/netbsd/exfat.rs:27 and the separate inner-partition minimum at bsd/netbsd/filesystems.rs:91. Public Create dispatch is run(CommandAction, Output) -> AppResult<()> at lib.rs:73, but no synthetic geometry injection route is supplied.",
+  "risk": "An implementation drops the power-of-two condition and accepts an aligned-looking 768-byte sector record. The interior non-power-of-two variant isolates that condition from endpoint checks, and geometry-decision must reject it. Other rows independently expose endpoint, alignment, minimum-size and overlap regressions.",
+  "failure_check": "geometry-decision",
+  "open_questions": [
+    "The supplied assignment requests extent equal to and exceeding capacity, but does not establish the applicable validator or expected extent-over-capacity outcome. Those rows remain unbound and are not asserted here.",
+    "Exact OpenBSD outer-label coordinates and native geometry record representation are absent. The overlap row requires a synthetic partition with a demonstrated nonempty intersection with the label; the other rows require a demonstrated disjoint partition."
+  ],
+  "actor": "Volume creator represented by a direct validation caller",
+  "operation": "Evaluate the actual route-specific geometry validation using synthetic records",
+  "boundary": "Product geometry validation below physical creation. Use actual validation logic and synthetic topology/geometry inputs; do not emulate the predicates in the test or open devices. Observe local decisions separately from downstream creation admission.",
+  "real_components": [
+    "FreeBSD GEOM node selection and geometry checks",
+    "OpenBSD physical minimum and outer-label-overlap validation",
+    "NetBSD exFAT geometry and separate inner-partition minimum validation"
+  ],
+  "replacements": [
+    "Synthetic native geometry and topology records",
+    "Non-mutating initialization observer that records any attempted initialization"
+  ],
+  "exclusions": [
+    "Real devices, formatting, encryption and mounting",
+    "Treating a local accepted bound as complete public creation acceptance",
+    "A universal minimum vault size",
+    "Extent-over-capacity outcomes not established by supplied evidence"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 65536,
+    "unit": "bytes"
+  },
+  "setup": "Run each row independently with a fresh trace and synthetic geometry only. For FreeBSD use a uniquely named DISK node with no partitions or parent, named airstrike-disk, and no ambiguity; vary only the listed fields. Sector endpoint rows use capacity 196608 bytes, divisible by 512, 768 and 65536, so the 768 row isolates the power-of-two rule. Remainder rows use 512-byte sectors around 196608 bytes. OpenBSD rows isolate the minimum and outer-label predicates with all unrelated identity, topology and source checks satisfied synthetically. NetBSD exFAT rows test its local geometry conditions; inner rows test the separate raw inner-size minimum, not total creation or exFAT acceptance. Every invocation ends at validation, before initialization. Reserve 90 seconds of runner time after supported bindings exist; no native provisioning is included.",
+  "prerequisites": [
+    "A supported direct binding to the actual geometry validators or a supported synthetic geometry seam in physical creation. No such public seam is supplied. FreeBSD's known internal signature is selected(nodes: &[Node], name: &str) -> AppResult<(usize, &Node, &Node)> with Node fields class, name, bytes, sector and parent; its visibility is private.",
+    "Identify the actual OpenBSD and NetBSD validation entry points and record representations at the cited locations before binding. No function names or signatures for these checks are supplied.",
+    "Observe the selected local size predicate independently when neighboring byte values would fail a different alignment or layout check. A supported observation of that product decision is required; a test-written duplicate predicate is not evidence.",
+    "Provide an initialization-call observer at the validation boundary without running any formatter, opening a device or requiring elevation."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "fb-sector-511",
+      "inputs": {
+        "geometry": {
+          "capacity_bytes": 196608,
+          "route": "freebsd-selected",
+          "sector_bytes": 511
+        }
+      },
+      "expected": {
+        "geometry-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fb-sector-512",
+      "inputs": {
+        "geometry": {
+          "capacity_bytes": 196608,
+          "route": "freebsd-selected",
+          "sector_bytes": 512
+        }
+      },
+      "expected": {
+        "geometry-decision": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fb-sector-513",
+      "inputs": {
+        "geometry": {
+          "capacity_bytes": 196608,
+          "route": "freebsd-selected",
+          "sector_bytes": 513
+        }
+      },
+      "expected": {
+        "geometry-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fb-sector-768",
+      "inputs": {
+        "geometry": {
+          "capacity_bytes": 196608,
+          "route": "freebsd-selected",
+          "sector_bytes": 768
+        }
+      },
+      "expected": {
+        "geometry-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fb-sector-65535",
+      "inputs": {
+        "geometry": {
+          "capacity_bytes": 196608,
+          "route": "freebsd-selected",
+          "sector_bytes": 65535
+        }
+      },
+      "expected": {
+        "geometry-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fb-sector-65536",
+      "inputs": {
+        "geometry": {
+          "capacity_bytes": 196608,
+          "route": "freebsd-selected",
+          "sector_bytes": 65536
+        }
+      },
+      "expected": {
+        "geometry-decision": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fb-sector-65537",
+      "inputs": {
+        "geometry": {
+          "capacity_bytes": 196608,
+          "route": "freebsd-selected",
+          "sector_bytes": 65537
+        }
+      },
+      "expected": {
+        "geometry-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fb-zero",
+      "inputs": {
+        "geometry": {
+          "capacity_bytes": 0,
+          "route": "freebsd-selected",
+          "sector_bytes": 512
+        }
+      },
+      "expected": {
+        "geometry-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fb-remainder-below",
+      "inputs": {
+        "geometry": {
+          "capacity_bytes": 196607,
+          "route": "freebsd-selected",
+          "sector_bytes": 512
+        }
+      },
+      "expected": {
+        "geometry-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fb-remainder-above",
+      "inputs": {
+        "geometry": {
+          "capacity_bytes": 196609,
+          "route": "freebsd-selected",
+          "sector_bytes": 512
+        }
+      },
+      "expected": {
+        "geometry-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ob-min-below",
+      "inputs": {
+        "geometry": {
+          "capacity_bytes": 67108863,
+          "outer_label_overlap": false,
+          "route": "openbsd-minimum-and-label"
+        }
+      },
+      "expected": {
+        "geometry-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ob-min-at",
+      "inputs": {
+        "geometry": {
+          "capacity_bytes": 67108864,
+          "outer_label_overlap": false,
+          "route": "openbsd-minimum-and-label"
+        }
+      },
+      "expected": {
+        "geometry-decision": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ob-min-above",
+      "inputs": {
+        "geometry": {
+          "capacity_bytes": 67108865,
+          "outer_label_overlap": false,
+          "route": "openbsd-minimum-and-label"
+        }
+      },
+      "expected": {
+        "geometry-decision": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ob-overlap",
+      "inputs": {
+        "geometry": {
+          "capacity_bytes": 67108864,
+          "outer_label_overlap": true,
+          "route": "openbsd-minimum-and-label"
+        }
+      },
+      "expected": {
+        "geometry-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nb-sector-below",
+      "inputs": {
+        "geometry": {
+          "route": "netbsd-exfat",
+          "sector_bytes": 511,
+          "sector_count": 2048
+        }
+      },
+      "expected": {
+        "geometry-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nb-sector-at",
+      "inputs": {
+        "geometry": {
+          "route": "netbsd-exfat",
+          "sector_bytes": 512,
+          "sector_count": 2048
+        }
+      },
+      "expected": {
+        "geometry-decision": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nb-sector-above",
+      "inputs": {
+        "geometry": {
+          "route": "netbsd-exfat",
+          "sector_bytes": 513,
+          "sector_count": 2048
+        }
+      },
+      "expected": {
+        "geometry-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nb-count-below",
+      "inputs": {
+        "geometry": {
+          "route": "netbsd-exfat",
+          "sector_bytes": 512,
+          "sector_count": 2047
+        }
+      },
+      "expected": {
+        "geometry-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nb-count-above",
+      "inputs": {
+        "geometry": {
+          "route": "netbsd-exfat",
+          "sector_bytes": 512,
+          "sector_count": 2049
+        }
+      },
+      "expected": {
+        "geometry-decision": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nb-inner-below",
+      "inputs": {
+        "geometry": {
+          "inner_bytes": 2097151,
+          "route": "netbsd-inner-minimum"
+        }
+      },
+      "expected": {
+        "geometry-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nb-inner-at",
+      "inputs": {
+        "geometry": {
+          "inner_bytes": 2097152,
+          "route": "netbsd-inner-minimum"
+        }
+      },
+      "expected": {
+        "geometry-decision": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nb-inner-above",
+      "inputs": {
+        "geometry": {
+          "inner_bytes": 2097153,
+          "route": "netbsd-inner-minimum"
+        }
+      },
+      "expected": {
+        "geometry-decision": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-geometry",
+      "action": "Construct the selected synthetic geometry record and the unambiguous topology described in setup. Verify that the local predicate under test is isolated from unrelated admission and alignment conditions. If a supported observation cannot isolate it, mark the prerequisite unavailable rather than reinterpret a whole-operation error as the local decision.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "geometry"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "validate",
+      "action": "Invoke the actual product validation for the selected route, once. Record its selected local geometry decision and whether initialization was attempted. Stop at the validation boundary; never continue accepted rows into formatting.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "geometry"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "geometry-decision",
+          "observed": "Acceptance by the selected product geometry check, expressed as a boolean",
+          "comparison": "eq",
+          "evidence": "Actual validator return or supported observation of its selected predicate, with the exact supplied synthetic record. OpenBSD and inner-minimum accepted rows establish only the isolated bounds, not full layout admission.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-initialization",
+          "observed": "Number of initialization calls during validation",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Initialization observer trace at validation return; rejected rows must not reach initialization. Accepted direct-validation rows also stop before initialization.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reset",
+      "action": "Release synthetic record and observer handles and reset process state before the next independent row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "No native resource cleanup is required: inputs are synthetic and validation must not initialize storage. Release any in-process handles and restore observer state on all exits."
+}

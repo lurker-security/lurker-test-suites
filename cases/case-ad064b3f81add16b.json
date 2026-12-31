@@ -1,0 +1,285 @@
+{
+  "schema_version": 1,
+  "id": "case-ad064b3f81add16b",
+  "revision": 1,
+  "title": "Preserve creation authority and published ownership",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_2c8cfff1c88abff82fd6c87bb435b9ff"
+  ],
+  "guarantee": "Ordinary creation uses kernel identity despite authorization environment values. Root creation resolves consistent sudo/pkexec identity and rejects conflicting UIDs. A successful destination is owned by the intended account and unrelated disposable state is unchanged.",
+  "basis": "Current behavior in lurker/crates/lurker-core/src/new_filesystem.rs:48–56,69–90,180–198: kernel identity takes precedence for ordinary processes, root consults SUDO_UID and PKEXEC_UID, and new-file ownership is assigned through an open descriptor and synchronized. api.rs:47–62 defines creation input fields. Public creation syntax and dispatch are not supplied.",
+  "risk": "An ordinary caller's authorization environment could override its kernel owner, or root could silently prefer one conflicting authorization UID and publish a file owned by the wrong account.",
+  "failure_check": "owner-integrity",
+  "open_questions": [],
+  "actor": "Assigned storage-creation observer and disposable-environment administrator",
+  "operation": "Create a new disposable file-backed LUKS vault through the confirmed public creation interface under controlled caller identities.",
+  "boundary": "Real creation caller, kernel identity, trusted authorization context, account database and freshly reopened published image metadata. Manual only; no sandbox elevation or direct call to private ownership helpers.",
+  "real_components": [
+    "Confirmed public creation interface and real creation dispatch",
+    "Kernel caller identity and OS account database",
+    "Trusted authorization launcher/context for root rows",
+    "Real staged publication and final file ownership"
+  ],
+  "replacements": [
+    "Disposable accounts, credentials and regular-file targets replace production user data; no identity resolver, ownership assignment or publication implementation is mocked."
+  ],
+  "exclusions": [
+    "No real devices, production accounts, external services or sandbox elevation.",
+    "No claims about doas, permission-bit policy, macOS ownership adapters, BSD creation-route admission or UID parsing edge cases.",
+    "No deterministic path-substitution test or proof of internal descriptor usage is claimed from a stable-path public creation observation."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "caller_context"
+    ],
+    "rows": [
+      {
+        "caller_context": "ordinary"
+      },
+      {
+        "caller_context": "ordinary_with_conflicting_environment"
+      },
+      {
+        "caller_context": "root_sudo"
+      },
+      {
+        "caller_context": "root_pkexec"
+      },
+      {
+        "caller_context": "root_agreement"
+      },
+      {
+        "caller_context": "root_conflict"
+      }
+    ]
+  },
+  "setup": "In a separately authorized disposable Linux environment provision test accounts creator-a with UID 22001 and primary GID 23001, and creator-b with UID 22002 and primary GID 23002. Verify these identities are unused before provisioning; if not, obtain an equivalently isolated environment rather than changing existing accounts. For each row start with a fresh private tree, absent vault.img and witness.txt containing owner-witness. Record tree and witness identities, ownership and bytes. Ordinary rows run with effective UID 22001 and GID 23001. Authorized rows use a genuine root creation process in the isolated environment and the row's controlled trusted authorization context. Use file-backed LUKS, cipher AES, force=false, filesystem omitted, keyfile omitted and disposable credentials from credential_profile=viewer. Select the supported login-user creation route for ordinary rows and a confirmed supported root route for authorized rows. Resolve a valid size representing 1 GiB through the actual public interface before binding; do not infer that interface's size syntax. No device target is permitted.",
+  "prerequisites": [
+    "Missing: confirmed public creation command syntax or visible creation controls, their dispatch to the selected file-backed LUKS route, size encoding and supported privilege selection. Bind only to that real interface; no command or flag spelling is invented here.",
+    "A separately authorized disposable host or VM with disposable accounts, real root authorization and an assigned observer is required. These facilities are unavailable in the supplied sandbox.",
+    "The selected route must support successful creation with the stated synthetic file input and have its native dependencies installed. A missing dependency or authorization facility is unavailable setup, not the conflict refusal under test.",
+    "An independent metadata observer must be able to freshly open the completed destination, inspect its file identity and UID/GID, and inspect the isolated tree without relying on product success text.",
+    "Use each supported Linux distribution's intended authorized setup when reviewing platform parity: Arch, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo. The estimate is approximately 1200 seconds per prepared environment for this six-row family; account provisioning and installation are prerequisites."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "ordinary",
+      "inputs": {
+        "caller_context": "ordinary",
+        "credential_profile": "viewer",
+        "effective_gid": 23001,
+        "effective_uid": 22001,
+        "expected_gid": 23001,
+        "expected_uid": 22001,
+        "pkexec_uid": null,
+        "sudo_uid": null,
+        "target_name": "vault.img"
+      },
+      "expected": {
+        "owner-integrity": "A freshly opened vault.img must be a regular file owned by UID 22001 and GID 23001 in the originally selected disposable parent. Its identity must match the identity recorded immediately after completion and still match on the fresh read. witness.txt must retain its setup identity, owner and bytes; no unrelated path may change.",
+        "request-result": "completed_success"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ordinary-env-ignored",
+      "inputs": {
+        "caller_context": "ordinary_with_conflicting_environment",
+        "credential_profile": "viewer",
+        "effective_gid": 23001,
+        "effective_uid": 22001,
+        "expected_gid": 23001,
+        "expected_uid": 22001,
+        "pkexec_uid": "22001",
+        "sudo_uid": "22002",
+        "target_name": "vault.img"
+      },
+      "expected": {
+        "owner-integrity": "Despite conflicting SUDO_UID and PKEXEC_UID values, a freshly opened vault.img must be owned by kernel UID 22001 and GID 23001. It must be a regular file in the original parent and retain its immediate post-completion identity on fresh read. witness.txt must retain its setup identity, owner and bytes; no unrelated path may change.",
+        "request-result": "completed_success"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "root-sudo",
+      "inputs": {
+        "caller_context": "root_sudo",
+        "credential_profile": "viewer",
+        "effective_gid": 0,
+        "effective_uid": 0,
+        "expected_gid": 23001,
+        "expected_uid": 22001,
+        "pkexec_uid": null,
+        "sudo_uid": "22001",
+        "target_name": "vault.img"
+      },
+      "expected": {
+        "owner-integrity": "A freshly opened vault.img must be a regular file owned by authorization UID 22001 and its account-database GID 23001, not root. It must occupy the original parent and retain its immediate post-completion identity on fresh read. witness.txt must retain its setup identity, owner and bytes; no unrelated path may change.",
+        "request-result": "completed_success"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "root-pkexec",
+      "inputs": {
+        "caller_context": "root_pkexec",
+        "credential_profile": "viewer",
+        "effective_gid": 0,
+        "effective_uid": 0,
+        "expected_gid": 23002,
+        "expected_uid": 22002,
+        "pkexec_uid": "22002",
+        "sudo_uid": null,
+        "target_name": "vault.img"
+      },
+      "expected": {
+        "owner-integrity": "A freshly opened vault.img must be a regular file owned by authorization UID 22002 and its account-database GID 23002, not root. It must occupy the original parent and retain its immediate post-completion identity on fresh read. witness.txt must retain its setup identity, owner and bytes; no unrelated path may change.",
+        "request-result": "completed_success"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "root-agreement",
+      "inputs": {
+        "caller_context": "root_agreement",
+        "credential_profile": "viewer",
+        "effective_gid": 0,
+        "effective_uid": 0,
+        "expected_gid": 23001,
+        "expected_uid": 22001,
+        "pkexec_uid": "22001",
+        "sudo_uid": "22001",
+        "target_name": "vault.img"
+      },
+      "expected": {
+        "owner-integrity": "With agreeing authorization UIDs, a freshly opened vault.img must be a regular file owned by UID 22001 and account-database GID 23001. It must occupy the original parent and retain its immediate post-completion identity on fresh read. witness.txt must retain its setup identity, owner and bytes; no unrelated path may change.",
+        "request-result": "completed_success"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "root-conflict",
+      "inputs": {
+        "caller_context": "root_conflict",
+        "credential_profile": "viewer",
+        "effective_gid": 0,
+        "effective_uid": 0,
+        "expected_gid": null,
+        "expected_uid": null,
+        "pkexec_uid": "22002",
+        "sudo_uid": "22001",
+        "target_name": "vault.img"
+      },
+      "expected": {
+        "owner-integrity": "Conflicting root authorization UIDs must not produce a destination: vault.img must remain absent. The selected parent and witness.txt must retain their setup identities and witness bytes and ownership. Neither account's unrelated state may be modified. Require the refusal observation and independent before/after filesystem evidence.",
+        "request-result": "authorization_identity_conflict_refusal"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-authority",
+      "action": "Prepare a fresh row and record actual real/effective process identity and account-database identities. Establish only the specified SUDO_UID and PKEXEC_UID values in the intended caller context; null means absent. Keep DOAS_USER absent. For ordinary rows, setting environment values must not elevate the process. Record the initially absent destination and independent parent/witness metadata and bytes. If the required context cannot be established, leave the row unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "caller_context",
+        "effective_uid",
+        "effective_gid",
+        "sudo_uid",
+        "pkexec_uid",
+        "target_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "create",
+      "action": "Submit the setup's file-backed LUKS creation request through the confirmed public caller using target_name and the runtime credential profile. Wait for the real command to return or the actual interface to report completed work, not merely request acceptance. Record result and non-secret diagnostics. An observer safety stop is an incomplete attempt, not an expected conflict refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target_name",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "request-result",
+          "observed": "Completed creation result classified as completed_success or authorization_identity_conflict_refusal",
+          "comparison": "eq",
+          "evidence": "Observer identity, host, time, exact resolved public invocation or control actions, completion signal and non-secret result. Conflict rows require an identity-conflict refusal rather than a dependency failure.",
+          "required": true,
+          "manual_by": "Assigned storage-creation observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-published-state",
+      "action": "Before cleanup, independently inspect the destination and witness state. On success record the immediate post-completion destination identity, close the inspection handle, freshly reopen the path and record regular-file type, parent identity, device/inode and UID/GID. Compare with expected_uid and expected_gid, and compare the two recorded destination identities by the explicit row rule. On refusal verify destination absence and unchanged setup state. Inventory residual staging files, sessions and attachments before external cleanup; retain that inventory without inferring a universal absence contract.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "expected_uid",
+        "expected_gid",
+        "target_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owner-integrity",
+          "observed": "Independent ownership, target identity and unaffected-state observations satisfy the row's explicit comparison rule",
+          "comparison": "judgment",
+          "evidence": "Require both immediate and fresh-read destination observations for success, setup and final parent/witness observations for every row, actual UID/GID, and before-cleanup residual inventory. Do not use product-reported owner as the independent observation.",
+          "required": true,
+          "manual_by": "Assigned storage-creation observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore-environment",
+      "action": "After retaining evidence, use confirmed product close/recovery actions for any owned residual session before deleting files. Record release through the environment's independent session/process/attachment observer before removal can hide a leak. If release cannot be established, preserve the isolated environment for recovery rather than deleting live resources. Otherwise delete only the row's disposable tree, restore its launch environment, and record cleanup completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Perform restore-environment on success or failure. After the family, the environment administrator removes only the provisioned disposable accounts or discards the isolated VM. Never alter existing accounts, arbitrary devices or shared storage."
+}

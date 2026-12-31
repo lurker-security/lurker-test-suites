@@ -1,0 +1,322 @@
+{
+  "schema_version": 1,
+  "id": "case-d1a790c597877d5e",
+  "revision": 1,
+  "title": "VeraCrypt partition admission and native file profiles",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_bd7e6e72b3a3e2fbe93790867a7853be"
+  ],
+  "guarantee": "Qualified VeraCrypt partitions require force, no supplied size and omitted or exFAT filesystem, and active partitions are refused unchanged. Native file creation selects exFAT on omission and APFS on explicit APFS selection.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/macos/veracrypt_device.rs:372–390 supplies partition option and active-volume gates; :345–349 requires a trusted complete installation. macos/filesystems/native_format.rs:14–36 selects exFAT/APFS and requires login-user formatting, :53–85 checks a fresh decrypted virtual disk. api.rs:47–61 supplies creation fields; lib.rs:73–79 confirms the exported run interface. Public CLI syntax and valid file sizes are not supplied.",
+  "risk": "A shared default-filesystem implementation treats VeraCrypt files and partitions alike and silently formats explicit APFS files as exFAT. The file-apfs row completes creation but the independent actual-filesystem check fails. The other rows independently guard partition option and active-target refusals.",
+  "failure_check": "profile-state",
+  "open_questions": [
+    "The supplied fragments do not establish a valid public file-size value or the complete partition-qualification policy; resolve these before selecting sacrificial targets."
+  ],
+  "actor": "Assigned native macOS storage-test operator",
+  "operation": "Submit VeraCrypt creation through the confirmed product public creation interface.",
+  "boundary": "Real Apple-silicon VeraCrypt file-native and qualified external GPT data-partition creation, including native authorization and login-user formatter execution.",
+  "real_components": [
+    "Public product creation dispatch",
+    "Administrator-controlled complete VeraCrypt installation and native authorization service for physical partitions",
+    "Login-user native exFAT/APFS formatter and fresh virtual-disk verification"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No device races, authorization bypass, arbitrary devices or cryptographic-strength testing.",
+    "FAT and other file-only profiles are outside this assignment."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "source_kind",
+      "force",
+      "size_gb",
+      "filesystem",
+      "active"
+    ],
+    "rows": [
+      {
+        "active": false,
+        "filesystem": null,
+        "force": true,
+        "size_gb": null,
+        "source_kind": "Block"
+      },
+      {
+        "active": false,
+        "filesystem": "Exfat",
+        "force": true,
+        "size_gb": null,
+        "source_kind": "Block"
+      },
+      {
+        "active": false,
+        "filesystem": null,
+        "force": false,
+        "size_gb": null,
+        "source_kind": "Block"
+      },
+      {
+        "active": false,
+        "filesystem": null,
+        "force": true,
+        "size_gb": "1",
+        "source_kind": "Block"
+      },
+      {
+        "active": false,
+        "filesystem": "Apfs",
+        "force": true,
+        "size_gb": null,
+        "source_kind": "Block"
+      },
+      {
+        "active": true,
+        "filesystem": null,
+        "force": true,
+        "size_gb": null,
+        "source_kind": "Block"
+      },
+      {
+        "active": false,
+        "filesystem": null,
+        "force": false,
+        "size_gb": "confirmed valid native-file size",
+        "source_kind": "File"
+      },
+      {
+        "active": false,
+        "filesystem": "Apfs",
+        "force": false,
+        "size_gb": "confirmed valid native-file size",
+        "source_kind": "File"
+      }
+    ]
+  },
+  "setup": "Reset independently for every row. Use separate sacrificial partitions or an absent synthetic file destination in a private disposable directory. Record stable identity, contents and layout of each existing target, and an owned synthetic sentinel outside the selected target. Record baseline mounts/providers/attachments. For partition-active, create and open only an owned synthetic VeraCrypt partition and record its active attachment, mount and a marker's bytes before issuing the tested creation request; quiesce application writes during comparison. No refusal row reuses a successfully formatted target without restoring its documented starting state. Estimate 1800 seconds for the family in the intended provisioned native environment.",
+  "prerequisites": [
+    "Separately authorized disposable Apple-silicon native host with the actual VeraCrypt/native formatter dependencies. These facilities and devices are unavailable in the sandbox.",
+    "Confirm the public creation invocation and mappings to CreateCommand fields before binding. The known core interface is run(CommandAction::Create(CreateCommand), Output) -> AppResult<()>; no CLI spelling or desktop control is supplied.",
+    "Confirm a documented valid file-size value accepted by both file-native profiles and bind that same value for the two file rows. The symbolic size input is not a literal CLI argument.",
+    "Independently qualified exclusively owned external GPT data partition for each partition row; only synthetic contents. The active row must be an owned VeraCrypt partition opened through the product and independently confirmed active before submission.",
+    "Runtime credential_profile creator provides disposable password credentials; never store their contents in the record or evidence.",
+    "Independent observers for complete refused-target contents, stable device identity, partition layout, actual decrypted filesystem type and owned mounts/providers/attachments."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "partition-default",
+      "inputs": {
+        "active": false,
+        "credential_profile": "creator",
+        "filesystem": null,
+        "force": true,
+        "size_gb": null,
+        "source_kind": "Block"
+      },
+      "expected": {
+        "profile-result": "completed successfully",
+        "profile-state": "Only the selected partition is newly initialized as VeraCrypt with actual exFAT; physical identity and the independent sentinel remain unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "partition-exfat",
+      "inputs": {
+        "active": false,
+        "credential_profile": "creator",
+        "filesystem": "Exfat",
+        "force": true,
+        "size_gb": null,
+        "source_kind": "Block"
+      },
+      "expected": {
+        "profile-result": "completed successfully",
+        "profile-state": "Only the selected partition is newly initialized as VeraCrypt with actual exFAT; physical identity and the independent sentinel remain unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "partition-missing-force",
+      "inputs": {
+        "active": false,
+        "credential_profile": "creator",
+        "filesystem": null,
+        "force": false,
+        "size_gb": null,
+        "source_kind": "Block"
+      },
+      "expected": {
+        "profile-result": "refused",
+        "profile-state": "The refused partition's complete contents, stable identity and layout equal its before-state, and the independent sentinel remains unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "partition-size",
+      "inputs": {
+        "active": false,
+        "credential_profile": "creator",
+        "filesystem": null,
+        "force": true,
+        "size_gb": "1",
+        "source_kind": "Block"
+      },
+      "expected": {
+        "profile-result": "refused",
+        "profile-state": "The refused partition's complete contents, stable identity and layout equal its before-state, and the independent sentinel remains unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "partition-wrong-filesystem",
+      "inputs": {
+        "active": false,
+        "credential_profile": "creator",
+        "filesystem": "Apfs",
+        "force": true,
+        "size_gb": null,
+        "source_kind": "Block"
+      },
+      "expected": {
+        "profile-result": "refused",
+        "profile-state": "The refused partition's complete contents, stable identity and layout equal its before-state, and the independent sentinel remains unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "partition-active",
+      "inputs": {
+        "active": true,
+        "credential_profile": "creator",
+        "filesystem": null,
+        "force": true,
+        "size_gb": null,
+        "source_kind": "Block"
+      },
+      "expected": {
+        "profile-result": "refused",
+        "profile-state": "The refused partition's contents, identity and layout equal its quiescent before-state; the original active attachment and mount remain usable with the original marker bytes, and the sentinel is unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-default",
+      "inputs": {
+        "active": false,
+        "credential_profile": "creator",
+        "filesystem": null,
+        "force": false,
+        "size_gb": "confirmed valid native-file size",
+        "source_kind": "File"
+      },
+      "expected": {
+        "profile-result": "completed successfully",
+        "profile-state": "The selected previously absent file is a VeraCrypt image whose actual decrypted filesystem is exFAT; the independent sentinel is unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-apfs",
+      "inputs": {
+        "active": false,
+        "credential_profile": "creator",
+        "filesystem": "Apfs",
+        "force": false,
+        "size_gb": "confirmed valid native-file size",
+        "source_kind": "File"
+      },
+      "expected": {
+        "profile-result": "completed successfully",
+        "profile-state": "The selected previously absent file is a VeraCrypt image whose actual decrypted filesystem is APFS; the independent sentinel is unchanged."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "submit-profile",
+      "action": "Verify the row's baseline activity and target identity, then submit creation on that target through the confirmed public interface with VeraCrypt volume type, the row's source kind, force, size, filesystem and runtime password. Null means omission. Use the qualified physical route for Block and the login-user native formatter route for File. Record the nonsecret resolved request and wait for final completion or refusal, rather than request acceptance. Missing facilities are blocked prerequisites, not successful refusal observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_kind",
+        "force",
+        "size_gb",
+        "filesystem",
+        "active",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "profile-result",
+          "observed": "Final creation result",
+          "comparison": "eq",
+          "evidence": "Redacted completion output tied to target identity and submitted options, with refusal reason sufficient to distinguish the intended gate from environment failure.",
+          "required": true,
+          "manual_by": "Native macOS storage-test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-profile",
+      "action": "Before external cleanup compare the target and sentinel with their baseline observations. For successful rows use native independent filesystem inventory of the actual decrypted resource, opening only this owned resource through the product if needed; do not infer filesystem from the request or formatter arguments. For the active refusal verify the original attachment/mount and marker still work. Inventory residual owned staging files, sessions and attachments before recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "profile-state",
+          "observed": "Actual target contents, identity, filesystem and original active-session state",
+          "comparison": "judgment",
+          "evidence": "Paired independent before/after target and sentinel records; native filesystem report for success, and paired active attachment/mount plus marker observations for the active refusal.",
+          "required": true,
+          "manual_by": "Independent native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover-profile",
+      "action": "On every exit preserve residual-resource evidence, then normally close only sessions belonging to this row, including the setup session in the active row. Independently verify release of their mounts/providers/attachments before deleting backing files or disposing of sacrificial partitions. Record recovery completion; retain owned backing storage for recovery if release remains uncertain.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run recover-profile after success, refusal or interruption. Reset synthetic targets between variants and never delete or close resources not owned by this variant."
+}

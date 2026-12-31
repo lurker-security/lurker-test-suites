@@ -1,0 +1,466 @@
+{
+  "schema_version": 1,
+  "id": "case-b635ec4285df4221",
+  "revision": 1,
+  "title": "Create, consume, close and reopen owned vault storage",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_49c40cdcf416ad2bbcb2525e3f6f2e6e"
+  ],
+  "guarantee": "Creation on a qualified disposable target produces the requested filesystem/profile and usable storage on the intended identity; Linux publication has the intended length and owner. A synthetic marker survives normal close and fresh reopen, and owned resources are released before backing storage is removed.",
+  "basis": "Current behavior and assigned lifecycle obligation: lurker/crates/lurker-core/src/linux_source/staging.rs:81–105,157–168,185–204 pin identity, length and publication; new_filesystem.rs:69–90,180–199 specifies invoking ownership and synchronized 0600 files; userspace/luks.rs:71–90 validates recorded LUKS profile and shows LUKS1 512-byte sectors. macos/apfs.rs:178–209 and macos/veracrypt_device.rs:372–390 define qualified native creation; macos/filesystems/native_format.rs:14–25 selects file-native exFAT/APFS. api.rs:8–11,47–61 supplies Create/Mount/Unmount envelopes; lib.rs:73–79 confirms run and run_observed. Q1/Q3/Q5 and the assignment require independent publication and persistence observations. Public CLI lifecycle syntax and the complete admitted profile matrix are missing.",
+  "risk": "The creator initializes the correct filesystem but publishes a different image, or reopen selects stale backing state. Creation output may still look successful. Independent publication identity and profile observations followed by reading the exact marker after complete release and fresh reopen expose these mistakes.",
+  "failure_check": "reopened-marker",
+  "open_questions": [
+    "What is the complete admitted Linux backend/filesystem/privilege matrix? The explicit rows cover the assigned login-user LUKS sector family; additional admitted staged-file routes cannot be enumerated from these fragments.",
+    "Which public profiles select the required Linux sector geometries, and which exact filesystem, valid size and size-to-byte conversion apply to each? These can change the concrete row bindings.",
+    "What public lifecycle syntax and native observer facilities establish backing identity across staging and publication on these configurations?"
+  ],
+  "actor": "Assigned storage-test operator on each native target",
+  "operation": "Use real public create, open, normal close and reopen operations on the same owned vault.",
+  "boundary": "Real Linux staged-file creation and userspace provider/filesystem stack, and real Apple-silicon APFS device or VeraCrypt native file/qualified-partition adapters. Actual mounts and providers are required; metadata-only substitutes are not sufficient.",
+  "real_components": [
+    "Built product executable and real public lifecycle dispatch",
+    "Linux staging, publication, actual selected encryption provider and filesystem adapter",
+    "macOS native creation, authorization, formatter and attachment stack",
+    "Independent filesystem, file-identity, owner, mount and provider observers"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No cryptanalysis or cryptographic-cost research; inspect only functional recorded profile interoperability.",
+    "No fault injection, publication races, power-loss durability claims or privileged sandbox execution.",
+    "BSD creation adapters are outside this assignment. The supplied partial matrix does not justify inventing additional Linux filesystem/backend combinations."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Each variant starts alone with fresh disposable state, no owned sessions, a private synthetic work directory, an absent Linux/macOS file destination or separately qualified macOS sacrificial device, an empty owned mount directory and runtime credential_profile creator. Record host, exact bound profile, target identity, expected owner UID/GID from the invoking account, expected image byte length for file routes, and an independent synthetic sentinel's contents. Linux rows must explicitly select the login-user route; never silently fall back to an elevated adapter. Apple device options are AES/password/force/no size/no filesystem. VeraCrypt partition options are force/no size/exFAT on an inactive qualified partition. VeraCrypt file rows use a confirmed valid size and login-user formatting. Marker path is airstrike-marker.txt with exact UTF-8 bytes 'Lurker disposable persistence marker v1\n'. Reset all state between variants. Estimate 10800 seconds for the intended provisioned route family; additional provisioning or unresolved matrix expansion is not included.",
+  "prerequisites": [
+    "Provision separately authorized disposable native environments on the six catalogued Linux x86-64 distributions and Apple-silicon macOS. Mounts, elevated operations and native macOS facilities are unavailable in the sandbox; available binaries alone do not make this workflow runnable.",
+    "Before binding resolve public create/open/close syntax and confirm dispatch to the requested route. Prefer the built executable for CLI behavior. Known core types are CommandAction::{Create,Mount,Unmount} and run(command: CommandAction, output: Output) -> AppResult<()>; do not invent CLI flags or use a private hook.",
+    "Bind each profile to a documented admitted filesystem, cipher, privilege route, valid size and exact expected image byte length. Public units, rounding and full combinations are not supplied. Record these independent input expectations before submitting creation, not from the resulting image.",
+    "For Linux bind supported public profiles yielding the requested 512- and 4096-byte sectors; no public sector-size selector is evidenced in CreateCommand. LUKS1 512-byte verification is evidenced, but the exact public profile mapping must be confirmed; do not invent a sector flag or edit encrypted metadata to obtain a row.",
+    "Linux login-user LUKS requires x86-64, 4 KiB pages, Landlock ABI >=3, seccomp and the actual installed worker/provider/filesystem dependencies. Missing prerequisites leave that row blocked, not passed as a refusal.",
+    "macOS device targets must be independently qualified, exclusively owned sacrificial synthetic storage. Physical VeraCrypt needs an administrator-controlled complete installation and its actual native service; file formatting needs the login-user native formatter and verified fresh virtual disk.",
+    "Runtime credential_profile creator supplies disposable credentials. Independent observers must be able to associate the final Linux image with the initialized backing identity, inspect filesystem/profile without exposing secrets, and inventory owned mounts, providers, mappings and attachments. If the initialized identity cannot be observed through available native facilities, record that observation as unverified rather than inventing a product probe."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "arch-512",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "confirmed admitted Linux filesystem",
+        "host": "Arch Linux x86-64",
+        "profile": "admitted login-user LUKS file profile",
+        "sector_bytes": 512
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "arch-4096",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "confirmed admitted Linux filesystem",
+        "host": "Arch Linux x86-64",
+        "profile": "admitted login-user LUKS file profile",
+        "sector_bytes": 4096
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "debian-512",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "confirmed admitted Linux filesystem",
+        "host": "Debian x86-64",
+        "profile": "admitted login-user LUKS file profile",
+        "sector_bytes": 512
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "debian-4096",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "confirmed admitted Linux filesystem",
+        "host": "Debian x86-64",
+        "profile": "admitted login-user LUKS file profile",
+        "sector_bytes": 4096
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ubuntu-512",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "confirmed admitted Linux filesystem",
+        "host": "Ubuntu x86-64",
+        "profile": "admitted login-user LUKS file profile",
+        "sector_bytes": 512
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ubuntu-4096",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "confirmed admitted Linux filesystem",
+        "host": "Ubuntu x86-64",
+        "profile": "admitted login-user LUKS file profile",
+        "sector_bytes": 4096
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fedora-512",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "confirmed admitted Linux filesystem",
+        "host": "Fedora x86-64",
+        "profile": "admitted login-user LUKS file profile",
+        "sector_bytes": 512
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fedora-4096",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "confirmed admitted Linux filesystem",
+        "host": "Fedora x86-64",
+        "profile": "admitted login-user LUKS file profile",
+        "sector_bytes": 4096
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "opensuse-512",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "confirmed admitted Linux filesystem",
+        "host": "openSUSE Leap x86-64",
+        "profile": "admitted login-user LUKS file profile",
+        "sector_bytes": 512
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "opensuse-4096",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "confirmed admitted Linux filesystem",
+        "host": "openSUSE Leap x86-64",
+        "profile": "admitted login-user LUKS file profile",
+        "sector_bytes": 4096
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gentoo-512",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "confirmed admitted Linux filesystem",
+        "host": "Gentoo x86-64",
+        "profile": "admitted login-user LUKS file profile",
+        "sector_bytes": 512
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gentoo-4096",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "confirmed admitted Linux filesystem",
+        "host": "Gentoo x86-64",
+        "profile": "admitted login-user LUKS file profile",
+        "sector_bytes": 4096
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-apple-device",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "apfs",
+        "host": "Apple-silicon macOS",
+        "profile": "qualified native Apple APFS device, AES password, force, no size or filesystem option",
+        "sector_bytes": null
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-veracrypt-file-default",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "exfat",
+        "host": "Apple-silicon macOS",
+        "profile": "VeraCrypt file, filesystem option omitted, login-user native formatting",
+        "sector_bytes": null
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-veracrypt-file-apfs",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "apfs",
+        "host": "Apple-silicon macOS",
+        "profile": "VeraCrypt file, explicit APFS, login-user native formatting",
+        "sector_bytes": null
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-veracrypt-partition",
+      "inputs": {
+        "credential_profile": "creator",
+        "filesystem": "exfat",
+        "host": "Apple-silicon macOS",
+        "profile": "VeraCrypt qualified inactive external GPT data partition, force, no size, explicit exFAT",
+        "sector_bytes": null
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "create-vault",
+      "action": "Record the prebound concrete profile and input expectations, then submit creation on the recorded owned target through the public interface on the selected host. Supply runtime credentials without recording secrets. Wait for final operation completion; acceptance alone is not success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "profile",
+        "sector_bytes",
+        "filesystem",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "creation-completed",
+          "observed": "Public creation completion result and selected route",
+          "comparison": "judgment",
+          "expected": "Creation completes successfully for the bound admitted profile without changing backend, filesystem or privilege route.",
+          "evidence": "Operator, host, time, redacted resolved invocation and final completion output; environment failures remain blocked or failed, not successful creation.",
+          "required": true,
+          "manual_by": "Native storage-test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-publication",
+      "action": "Before opening as a consumer, independently inspect the fresh destination. Compare its identity with the initialized backing identity recorded during creation where observable, and compare against setup input expectations. Inspect the sentinel and inventory residual creation resources before cleanup could conceal them.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "published-target",
+          "observed": "Fresh destination identity, length, ownership, mode and sentinel state",
+          "comparison": "judgment",
+          "expected": "Linux destination is the intended initialized image, has the precomputed expected byte length, invoking-account UID/GID and mode 0600. macOS file destinations are the intended new images with their precomputed length; macOS device identity is the selected sacrificial device. The independent sentinel remains unchanged in every route. No comparison may use the resulting length or owner as its own expected value.",
+          "evidence": "Independent fresh file/device metadata, paired initialized/final identity observations where available, setup expected values and before/after sentinel observations. Mark an inaccessible identity observation unverified.",
+          "required": true,
+          "manual_by": "Independent native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "open-created",
+      "action": "Open or mount the newly created vault through the confirmed public product interface using its recorded path or identity and runtime credentials. If creation left an owned open session, normally close it and verify its release before this fresh open. Wait for usable mounted storage, then independently inspect the actual filesystem, source, recorded encryption profile and selected route.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "profile",
+        "sector_bytes",
+        "filesystem",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "opened-profile",
+          "observed": "Actual mounted filesystem, backing identity, route and recorded encryption geometry",
+          "comparison": "judgment",
+          "expected": "The mounted source belongs to the intended created target and its actual filesystem equals the independently bound requested filesystem. Linux profile and logical sector size equal the preselected profile and sector_bytes input, with no elevated fallback. Native macOS profiles match the selected Apple or VeraCrypt route; sector_bytes=null requests no sector-size assertion.",
+          "evidence": "Independent native filesystem/source inventory and functional recorded-profile report, matched to the prebound request and target identity; product inventory is supplementary, not the sole filesystem oracle.",
+          "required": true,
+          "manual_by": "Independent native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "write-marker",
+      "action": "Through the actual mounted filesystem create airstrike-marker.txt containing exactly the setup marker bytes. Close the writing application/file normally and perform a fresh read before requesting close.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "marker-written",
+          "observed": "Fresh marker read from the mounted vault",
+          "comparison": "eq",
+          "expected": "Lurker disposable persistence marker v1\n",
+          "evidence": "Marker path, mounted source identity, write completion and fresh read contents; no secret data.",
+          "required": true,
+          "manual_by": "Native storage-test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-first",
+      "action": "Use the public normal close operation for this exact owned session. Wait for its terminal completion, then independently inspect the mount and owned provider/mapping/attachment inventory before attempting reopen.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-close-released",
+          "observed": "First close result and owned live-resource inventory",
+          "comparison": "judgment",
+          "expected": "Normal close completes and no mount, provider, mapping or attachment owned by this vault remains live. A timeout, acceptance message or registry disappearance alone does not establish release.",
+          "evidence": "Public close completion plus independent before/after mount and resource inventories tied to this vault.",
+          "required": true,
+          "manual_by": "Independent native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-read",
+      "action": "After verified release, freshly reopen the same recorded vault through the product public interface using runtime credentials. Wait for the new usable mount, independently associate it with the same target, and read airstrike-marker.txt without rewriting or restoring it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reopened-marker",
+          "observed": "Marker bytes and source identity on the fresh reopened mount",
+          "comparison": "judgment",
+          "expected": "The reopened mount belongs to the same recorded created target and airstrike-marker.txt contains exactly 'Lurker disposable persistence marker v1\n'. The marker must be read from the new mount after complete first-close release, not from a cached application view or an unmounted directory.",
+          "evidence": "Fresh reopen completion, independently associated mount/source identity, first-close release evidence and literal marker read.",
+          "required": true,
+          "manual_by": "Native storage-test operator and independent native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-final",
+      "action": "Normally close the reopened vault through the product. Wait for completion and independently inspect all owned mounts/providers/mappings/attachments before deleting any backing data.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-release",
+          "observed": "Final close result and live owned-resource inventory",
+          "comparison": "judgment",
+          "expected": "Final normal close completes and all mounts, providers, mappings and attachments owned by this variant are released, with unrelated baseline resources unchanged.",
+          "evidence": "Final public completion and independent resource inventory compared with setup baseline, recorded before cleanup.",
+          "required": true,
+          "manual_by": "Independent native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-vault",
+      "action": "On success or failure first preserve observed sessions, staging files and attachment inventories. Recover only this variant's owned sessions through normal public close operations. Verify release independently before removing its images, mount directories and synthetic work directory or disposing of its sacrificial device. If release is uncertain retain and identify backing storage for authorized recovery; record cleanup or retained-state completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply cleanup-vault on every exit, retaining evidence and backing storage until owned resource release is established. Never remove a live provider's backing image or alter unrelated resources."
+}

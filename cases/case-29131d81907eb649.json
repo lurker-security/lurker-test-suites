@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "id": "case-29131d81907eb649",
+  "revision": 1,
+  "title": "Keep omitted-filesystem validation distinct from creation admission",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_59668f85b20f0dc6861884c666e04d64"
+  ],
+  "guarantee": "For an omitted filesystem, CreateCommand::validate_filesystem(os) returns Ok without applying explicit-filesystem validation. This local result does not authorize creation, select a default filesystem or prove an adapter usable. Explicit-selection and selector coverage remain incomplete pending the missing matrix and rules.",
+  "basis": "lurker/crates/lurker-core/src/api.rs:65-69 defines pub fn validate_filesystem(&self, os: &str) -> crate::AppResult<()> and immediately returns Ok when filesystem is None; explicit values call require_stable(os). lib.rs:316-318 invokes this validator during platform validation. lib.rs:47 exports CreateCommand; lib.rs:73 exports run(CommandAction, Output) -> AppResult<()>. model.rs:185-192 supplies the selected per-OS default methods. The assigned obligation also requires explicit unsupported requests, selector outcomes and two macOS block specializations, whose complete definitions are absent.",
+  "risk": "The validator treats omission as an explicit filesystem and rejects an otherwise irrelevant source/method/authority row. Calling the actual validator with filesystem=None exposes that regression without relying on backend availability or a successful dispatch.",
+  "failure_check": "omission-result",
+  "open_questions": [
+    "Which explicit filesystem values are stable on each catalogued OS, and which file/block/directory, method and authority combinations are eligible? Without this matrix no concrete explicit-unsupported row has an independent expected decision.",
+    "What are the two required macOS block specializations and their offered choices and accepted requests? Only Apple block dispatch to apfs::create is shown at macos.rs:570-573; the second specialization and filesystem policy are not supplied.",
+    "What public selector returns filesystem choices for directory and Auto methods, and what exact typed values represent those inputs? Q9 states that their choice lists are empty, but the selector declaration is missing.",
+    "Which public route resolves the FreeBSD Btrfs/XFS RW catalog claim versus the packaged-driver writable-mount refusal? No access-mode expectation is assigned until that contradiction is resolved."
+  ],
+  "actor": "Volume creator represented by a direct CreateCommand consumer",
+  "operation": "Call CreateCommand::validate_filesystem(&self, os) for omitted filesystem requests",
+  "boundary": "Exported CreateCommand validation, not backend creation. The os argument selects the validation contract; no simulated native dispatch or privileged operation is permitted. Full selector and exported-dispatch assertions cannot yet be specified from the supplied fragments.",
+  "real_components": [
+    "Exported CreateCommand",
+    "Actual CreateCommand::validate_filesystem implementation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Inferring accepted creation from a displayed filesystem choice",
+    "Inferring a default filesystem from None",
+    "Backend formatting, mounting and filesystem usability",
+    "Explicit allowlist, route-refusal and selector assertions awaiting independent expected values"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "os",
+      "method",
+      "source_kind",
+      "privilege_mode",
+      "filesystem"
+    ],
+    "rows": [
+      {
+        "filesystem": null,
+        "method": "luks",
+        "os": "linux",
+        "privilege_mode": "unprivileged",
+        "source_kind": "file"
+      },
+      {
+        "filesystem": null,
+        "method": "apple",
+        "os": "macos",
+        "privilege_mode": "privileged",
+        "source_kind": "block"
+      },
+      {
+        "filesystem": null,
+        "method": "geli",
+        "os": "freebsd",
+        "privilege_mode": "privileged",
+        "source_kind": "block"
+      },
+      {
+        "filesystem": null,
+        "method": "softraid",
+        "os": "openbsd",
+        "privilege_mode": "privileged",
+        "source_kind": "block"
+      },
+      {
+        "filesystem": null,
+        "method": "cgd",
+        "os": "netbsd",
+        "privilege_mode": "privileged",
+        "source_kind": "block"
+      },
+      {
+        "filesystem": null,
+        "method": "luks1",
+        "os": "dragonfly",
+        "privilege_mode": "unprivileged",
+        "source_kind": "file"
+      }
+    ]
+  },
+  "setup": "Use a fresh in-memory CreateCommand per row with target=airstrike-unused-target under a new private temporary directory, force=false, size_gb=null, filesystem=None, cipher=AES, passphrase=None and keyfile=None. Do not invoke dispatch, request credentials, open a device or create the target. Method, source kind and privilege intent come from each row and are data for this pure validation call, not claims that creation is admitted. Linux's os argument covers the common gate for the catalogued Arch, Debian, Ubuntu, Fedora, openSUSE and Gentoo x86-64 hosts; it does not establish adapter interoperability. Native host arguments cover macOS arm64 and the four BSD x86-64 platforms only at this pure validator boundary. Reserve up to 120 seconds for the assigned family after binding; native provisioning and a complete matrix cannot be estimated from these excerpts.",
+  "prerequisites": [
+    "An importable lurker-core build and a direct Rust test binding to the public CreateCommand method. Bind the known signature directly; no CLI or private hook is needed for omission-result.",
+    "Resolve the omitted declaration lines for the CreateCommand filesystem, cipher and volume_type fields and concrete source/privilege enum variants before constructing requests. Their semantics are supplied, but not every Rust spelling is visible.",
+    "For the remaining assigned scope, obtain the complete CreateFilesystem stable allowlist, full validate_filesystem body, actual selector interface and confirmed route from exported run to validation. No supported selector or storage-call observer is supplied."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "linux-omitted",
+      "inputs": {
+        "filesystem": null,
+        "method": "luks",
+        "os": "linux",
+        "privilege_mode": "unprivileged",
+        "source_kind": "file"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-omitted",
+      "inputs": {
+        "filesystem": null,
+        "method": "apple",
+        "os": "macos",
+        "privilege_mode": "privileged",
+        "source_kind": "block"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-omitted",
+      "inputs": {
+        "filesystem": null,
+        "method": "geli",
+        "os": "freebsd",
+        "privilege_mode": "privileged",
+        "source_kind": "block"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-omitted",
+      "inputs": {
+        "filesystem": null,
+        "method": "softraid",
+        "os": "openbsd",
+        "privilege_mode": "privileged",
+        "source_kind": "block"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd-omitted",
+      "inputs": {
+        "filesystem": null,
+        "method": "cgd",
+        "os": "netbsd",
+        "privilege_mode": "privileged",
+        "source_kind": "block"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-omitted",
+      "inputs": {
+        "filesystem": null,
+        "method": "luks1",
+        "os": "dragonfly",
+        "privilege_mode": "unprivileged",
+        "source_kind": "file"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "construct",
+      "action": "Construct the complete CreateCommand from setup and row inputs, representing filesystem=null as None. Record that the disposable target is absent before the call. This command is not submitted for creation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "os",
+        "method",
+        "source_kind",
+        "privilege_mode",
+        "filesystem"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "validate",
+      "action": "Call command.validate_filesystem(os) directly once and record its return. Do not follow an Ok result with storage creation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "os"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "omission-result",
+          "observed": "Whether validate_filesystem returns Ok(())",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Direct method return for the recorded complete request and os argument; no backend or dispatch result is substituted.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-storage",
+          "observed": "Whether the disposable target remains absent after the validator returns",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent target existence observations before and after the direct call. This visible outcome does not claim an internal storage-call count or prove all refusal effects.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Drop the in-memory request and remove only the disposable empty parent directory. Preserve unexpected files for failure evidence before removing disposable state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "The validator requires no native cleanup. Drop in-memory values and remove only this row's disposable temporary state on success or failure. Do not inspect or modify shared storage. Coverage gaps: explicit unsupported decisions, selector lists, refusal storage-call counts, the two macOS specializations and full exported-dispatch admission are not asserted; their independent expectations or observers are missing."
+}

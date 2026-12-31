@@ -1,0 +1,266 @@
+{
+  "schema_version": 1,
+  "id": "case-13edaa60a402ddf8",
+  "revision": 1,
+  "title": "Create a file vault and retain content across reopening",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_edaebd855df7dadba773ff5473e756fd"
+  ],
+  "guarantee": "On each qualified supported desktop/native file-creation route, an explicitly selected nondefault filesystem is actually created, the supplied credential opens the vault, and a synthetic marker survives close and fresh-process reopen. Normal closure releases owned resources without changing neighboring data.",
+  "basis": "Assigned obligation obl_edaebd855df7dadba773ff5473e756fd defines the required lifecycle. Desktop filesystem selection and argument handling: lurker/crates/lurker-desktop/src/filesystems.rs:34-37,57,120 and supplied Q2; credential preparation: logic.rs:739-742; displayed authority pinning: modes.rs:171-176; core format presentation: lurker/crates/lurker-core/src/api.rs:135. The first filesystem row omits the argument, so this case deliberately chooses an explicit later row. Catalog support scope in supplied P4 is not proof of individual route availability.",
+  "risk": "The desktop drops the explicit filesystem or forwards the wrong credential while presenting creation as successful. Independent filesystem identification and opening with the entered credential expose this; fresh-process reopen/read also exposes unusable publication or reformatting during ordinary open.",
+  "failure_check": "filesystem-selected",
+  "open_questions": [
+    "Which exact desktop file-creation routes are supported and writable for each catalog host, including method, authority, filesystem and minimum practical size? The stable format allowlist does not establish this matrix.",
+    "For FreeBSD Btrfs/XFS, which public route and policy resolve the supplied RW catalog versus writable-driver refusal conflict? Do not choose an expected writable outcome for those routes until resolved."
+  ],
+  "actor": "Desktop user with an assigned native-platform QA observer",
+  "operation": "Use the desktop to create, open, close and reopen a disposable encrypted file vault; use ordinary filesystem access to write and read its marker.",
+  "boundary": "Actual desktop submission, compatible helper and selected native storage adapter, followed by the mounted filesystem as consumed by an ordinary application. All product lifecycle actions use the real public desktop interface.",
+  "real_components": [
+    "Native desktop Create and session/open/close controls",
+    "Installed compatible helper and selected native adapter",
+    "Real disposable file vault, native filesystem and mount/mapping lifecycle",
+    "Independent filesystem identity and owned-resource observations"
+  ],
+  "replacements": [
+    "Only synthetic names, runtime disposable credentials and marker data replace user material; no adapter, helper or mount simulation."
+  ],
+  "exclusions": [
+    "No block-device creation, arbitrary devices or shared storage",
+    "No forced close, busy-close guarantee, cancellation, crash durability or recovery-failure claim",
+    "No claim that a displayed format list alone establishes an available writable route",
+    "No supported FreeBSD Btrfs/XFS writable outcome assumed while the supplied catalog/driver-policy conflict remains unresolved"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each qualified route, start with fresh owned state and no existing test sessions. In a private disposable parent create sentinel.txt containing outside-vault-unchanged\n and leave vault-explicit absent. Record the parent listing and independently inventory native resources before creation. Record the exact chosen method, explicit later filesystem row/canonical type, displayed authority, file size and credential profile. Use a route-qualified file size, not an assumed universal minimum. Each route runs alone; never reuse another route's container or mounted state.",
+  "prerequisites": [
+    "A separately authorized native desktop environment with tools, helper compatibility and authority for the selected supported file route. Displays, privileged operations and system mounts are unavailable here; this is a manual plan, not permission to access them.",
+    "Before binding, qualify and record the exact host, method, positive file size, explicit supported nondefault filesystem, displayed authority and required tools. The supplied excerpts do not establish a complete accepted route matrix or route-specific minimum size.",
+    "Bind the evidenced desktop Create/open/close operations to their actual visible controls. Exact labels and complete navigation bindings are absent; do not invent them or substitute private functions.",
+    "Provide a platform-qualified independent observation of filesystem type, mounted source identity, and resources acquired by this vault. Exact observer commands are not supplied. Inventory or a success dialog alone is insufficient.",
+    "Fixture credential_profile creator supplies a disposable credential at runtime. Keep its value out of screenshots, logs and this record; retain it only for the planned reopen."
+  ],
+  "resources": [
+    "Estimate: 3600 seconds per complete qualified supported route, including disposable setup, creation, two opens, two closes, independent inspection and cleanup. Native host provisioning is a prerequisite; unavailable environments remain unverified.",
+    "Apply the same standalone variant independently to each confirmed supported route across the six catalog Linux distributions on x86-64, Apple-silicon macOS and the four catalog x86-64 BSDs. Record the exact route with every result; do not infer support from worker availability."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "explicit-filesystem",
+      "inputs": {
+        "credential_profile": "creator",
+        "destination_name": "vault-explicit",
+        "filesystem_selection": "an available supported nondefault filesystem row after the first row; record its label and canonical type before submission",
+        "marker_path": "airstrike-marker.txt",
+        "marker_text": "lurker-create-reopen-marker-v1\n",
+        "route_profile": "qualified-supported-desktop-file-route",
+        "sentinel_text": "outside-vault-unchanged\n"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "select",
+      "action": "Record the qualified route and baseline native inventory. In the real desktop Create form choose the file destination, method, route-qualified positive size, explicit nondefault filesystem, runtime creator credential and available authority. Wait for previews to settle; record the final filesystem label/canonical type and authority before submitting.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination_name",
+        "route_profile",
+        "filesystem_selection",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "create",
+      "action": "Submit through the actual desktop creation control and await the operation's terminal completed result, not merely request acceptance. Record any created session without assuming it is mounted.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "creation-complete",
+          "observed": "Terminal creation outcome",
+          "comparison": "judgment",
+          "expected": "Creation completes successfully for the recorded qualified route, with the selected disposable file published; request acceptance alone is insufficient.",
+          "evidence": "Observer/time, settled pre-submit form, terminal result and independent destination existence inspection.",
+          "required": true,
+          "manual_by": "Assigned native-platform QA observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "open-write",
+      "action": "Open the created vault through the product using the same runtime credential profile. If creation already opened it, verify that session's identity before using it. Independently identify the actual filesystem and intended source. Write marker_path with exactly marker_text using an ordinary file application, close that file handle and reread its contents.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "marker_path",
+        "marker_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "filesystem-selected",
+          "observed": "Independent actual filesystem type and mounted source identity",
+          "comparison": "judgment",
+          "expected": "The mounted source is the newly created disposable vault, and its actual filesystem type equals the canonical filesystem selected and recorded before submission. Compare the two observations, allowing only documented type-name aliases.",
+          "evidence": "Pre-submit filesystem selection plus independent native filesystem/source observation; neither the form nor success dialog alone proves the result.",
+          "required": true,
+          "manual_by": "Assigned native-platform QA observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "initial-marker",
+          "observed": "Fresh marker file contents through the mounted filesystem",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker_text"
+          },
+          "evidence": "Independent file read after the writer has closed its handle, associated with the verified disposable mount.",
+          "required": true,
+          "manual_by": "Assigned native-platform QA observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-first",
+      "action": "Close all test file handles and request normal closure through the product. Await its terminal result, refresh public inventory, and independently inspect mounts, mappings, attachments and owned workers before restarting the client or doing any cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-release",
+          "observed": "Resources acquired by the first open",
+          "comparison": "judgment",
+          "expected": "The test filesystem is no longer mounted and its acquired mappings, attachments and owned workers have been released relative to the recorded baseline; unrelated baseline resources remain unchanged. A close request or disappearing inventory row is insufficient.",
+          "evidence": "Close result, fresh product inventory and independent before/after native resource observations identifying this vault.",
+          "required": true,
+          "manual_by": "Assigned native-platform QA observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-read",
+      "action": "After confirmed release, close the owned desktop client and launch a fresh client process. Reopen the same container through the product with credential_profile creator, without invoking Create or formatting. Independently read marker_path through the newly opened filesystem.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "marker_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "marker-persisted",
+          "observed": "Fresh-process reopened marker contents",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker_text"
+          },
+          "evidence": "Fresh process identity, product open result, independently identified source and fresh marker read; retained editor buffers are not evidence.",
+          "required": true,
+          "manual_by": "Assigned native-platform QA observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-final",
+      "action": "Close file handles and normally close the reopened vault through the product. After terminal completion, independently inspect resources and neighboring sentinel before cleanup can hide survivors.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-release",
+          "observed": "Resources acquired by the reopened vault",
+          "comparison": "judgment",
+          "expected": "The disposable vault is unmounted and its acquired mappings, attachments and owned workers are released, with unrelated baseline resources unchanged.",
+          "evidence": "Final close result, refreshed public inventory and independently recorded native resource state.",
+          "required": true,
+          "manual_by": "Assigned native-platform QA observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-preserved",
+          "observed": "Fresh neighboring sentinel.txt contents",
+          "comparison": "eq",
+          "expected": {
+            "$input": "sentinel_text"
+          },
+          "evidence": "Independent sentinel read before deletion, compared with its known setup contents.",
+          "required": true,
+          "manual_by": "Assigned native-platform QA observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Preserve all results and any surviving-resource identities first. Clear credential drafts and close the owned desktop. Only after confirming release remove the owned container, marker remnants and disposable parent. If normal closure failed, use the environment's separately authorized recovery procedure; do not force-close unrelated resources or recursively delete an active mountpoint.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Perform final release observation on success and after any failed stage where acquisition may have occurred. Never let cleanup stand in for the required normal-release checks. Record blocked recovery and retained state rather than claiming cleanup completed."
+}

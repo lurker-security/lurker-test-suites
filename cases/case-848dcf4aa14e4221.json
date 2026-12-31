@@ -1,0 +1,498 @@
+{
+  "schema_version": 1,
+  "id": "case-848dcf4aa14e4221",
+  "revision": 1,
+  "title": "Refuse incompatible creation before storage mutation",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_87426f6392b0e2f94433cc71e8b12957"
+  ],
+  "guarantee": "Each identified incompatible Create request returns a prerequisite refusal without header/filesystem writes or changes to the disposable target and its surrounding directory.",
+  "basis": "Assigned obligation obl_87426f6392b0e2f94433cc71e8b12957 supplies the required refusals. Public entry points and types: lurker/crates/lurker-core/src/lib.rs:47,73,77 and api.rs:47. Linux Auto rejection: linux_workflow.rs:44-49; file-on-block refusal: supplied Q2. Physical VeraCrypt admission: bsd/physical/veracrypt.rs:11-12; softraid admission: bsd/physical/openbsd.rs:10-24 and supplied whole-disk contract. GELI admission and macOS nonregular-target refusal: supplied Q2/Q4, bsd/physical/freebsd.rs:11 and macos.rs:615. These are current behavior claims, not execution findings.",
+  "risk": "An adapter validates a condition only after initializing encryption or formatting. For example, the no-force variant reaches formatting before returning its refusal; refusal alone would pass, but no-destructive-work and the preserved-state checks would fail.",
+  "failure_check": "no-destructive-work",
+  "open_questions": [
+    "Do public routing rules permit the nonblock physical GELI/VeraCrypt/softraid requests to reach the identified physical admission rule? Confirm this configuration before binding; a legitimate file-creation route is not evidence for a physical prerequisite refusal.",
+    "What complete valid baseline payloads and native target profiles are supported for these adapter paths? Partial excerpts do not establish all credential, size and authority prerequisites."
+  ],
+  "actor": "Volume creator through the exported core API",
+  "operation": "Call lurker_core::run(CommandAction::Create(CreateCommand), Output) -> AppResult<()> with one incompatible condition.",
+  "boundary": "Real public Create dispatch, request validation, selected native adapter and target checks. Count destructive dependency calls only at their existing boundary; do not replace the admission logic or call an unrelated private validator.",
+  "real_components": [
+    "Exported CommandAction/CreateCommand and run",
+    "Selected host's actual Create routing and adapter validation",
+    "Disposable target files, directories, symlink identities and snapshots"
+  ],
+  "replacements": [
+    "Only destructive storage neighbors may be replaced with counted non-mutating neighbors, if an existing supported control can bind them. No such control is supplied."
+  ],
+  "exclusions": [
+    "No real devices, elevated service calls, mounts, cryptanalysis or vulnerability research",
+    "No claim of native interoperability from counted replacements",
+    "No successful creation, lifecycle persistence or cleanup-failure coverage"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "baseline_profile",
+      "condition"
+    ],
+    "rows": [
+      {
+        "baseline_profile": "linux-native-file",
+        "condition": "auto-method"
+      },
+      {
+        "baseline_profile": "linux-native-file",
+        "condition": "file-on-block"
+      },
+      {
+        "baseline_profile": "freebsd-physical-geli",
+        "condition": "nonblock"
+      },
+      {
+        "baseline_profile": "freebsd-physical-geli",
+        "condition": "no-force"
+      },
+      {
+        "baseline_profile": "freebsd-physical-geli",
+        "condition": "size-present"
+      },
+      {
+        "baseline_profile": "freebsd-physical-veracrypt",
+        "condition": "nonblock"
+      },
+      {
+        "baseline_profile": "freebsd-physical-veracrypt",
+        "condition": "no-force"
+      },
+      {
+        "baseline_profile": "freebsd-physical-veracrypt",
+        "condition": "size-present"
+      },
+      {
+        "baseline_profile": "openbsd-physical-veracrypt",
+        "condition": "nonblock"
+      },
+      {
+        "baseline_profile": "openbsd-physical-veracrypt",
+        "condition": "no-force"
+      },
+      {
+        "baseline_profile": "openbsd-physical-veracrypt",
+        "condition": "size-present"
+      },
+      {
+        "baseline_profile": "openbsd-physical-softraid",
+        "condition": "nonblock"
+      },
+      {
+        "baseline_profile": "openbsd-physical-softraid",
+        "condition": "no-force"
+      },
+      {
+        "baseline_profile": "openbsd-physical-softraid",
+        "condition": "size-present"
+      },
+      {
+        "baseline_profile": "openbsd-physical-softraid",
+        "condition": "not-whole-disk"
+      },
+      {
+        "baseline_profile": "openbsd-physical-softraid",
+        "condition": "non-aes"
+      },
+      {
+        "baseline_profile": "openbsd-physical-softraid",
+        "condition": "keyfile-present"
+      },
+      {
+        "baseline_profile": "macos-apple-file",
+        "condition": "symlink-target"
+      },
+      {
+        "baseline_profile": "macos-apple-file",
+        "condition": "directory-target"
+      }
+    ]
+  },
+  "setup": "Reset independently for every row. Use a private disposable parent named airstrike-create with sentinel.bin containing the UTF-8 bytes create-sentinel-v1. Prepare the row's baseline target through the qualified synthetic target facility, not an arbitrary system device. File baseline uses an otherwise valid positive size supplied by that profile; physical baselines use Block, force true, size_gb None, AES and password authentication. Linux baseline uses an explicit supported native method; macOS baseline uses Apple and File. All baselines have filesystem None and credential_profile creator. Change only the listed condition. Snapshot target bytes and identity, parent entry names/types/contents, and symlink referent where relevant before dispatch. Reset destructive-call counters immediately before invocation.",
+  "prerequisites": [
+    "A direct-call build for the selected host and access to the exported core API; Linux workers alone do not provide BSD or macOS behavior.",
+    "Exact complete baseline CreateCommand construction, valid runtime credentials and authority appropriate to each route. Set optional filesystem to None to avoid unrelated explicit-filesystem rejection. The fixture supplies disposable credentials using credential_profile creator; no secrets belong in the record.",
+    "An evidenced dependency-control facility that counts header initialization, filesystem formatting and storage writes while preventing real destructive work. No callable hook or injection mechanism is supplied; do not invent one or claim these rows runnable without it.",
+    "For native-device rows, an authorized isolated synthetic native-target capability preserving the adapter's type, identity, topology and whole-disk checks. Ordinary files do not satisfy real device validation. No real device access, device creation privilege or native mounts are authorized here.",
+    "For each row, establish that public dispatch reaches the identified admission rule with all other prerequisites satisfied. An unrelated permission, missing-tool or credential error is not the expected refusal.",
+    "Bind error inspection to the actual returned AppError and adapter's prerequisite message/representation; exact error text is not supplied for every row."
+  ],
+  "resources": [
+    "Planning allocation: 120 seconds of additional runner time; unavailable native provisioning and dependency controls are not included as completed work."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "linux-auto",
+      "inputs": {
+        "baseline_profile": "linux-native-file",
+        "condition": "auto-method",
+        "mutation": {
+          "volume_type": "Auto"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-file-on-block",
+      "inputs": {
+        "baseline_profile": "linux-native-file",
+        "condition": "file-on-block",
+        "mutation": {
+          "source_kind": "File",
+          "target_kind": "block-device"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "geli-nonblock",
+      "inputs": {
+        "baseline_profile": "freebsd-physical-geli",
+        "condition": "nonblock",
+        "mutation": {
+          "source_kind": "File"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "geli-no-force",
+      "inputs": {
+        "baseline_profile": "freebsd-physical-geli",
+        "condition": "no-force",
+        "mutation": {
+          "force": false
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "geli-size",
+      "inputs": {
+        "baseline_profile": "freebsd-physical-geli",
+        "condition": "size-present",
+        "mutation": {
+          "size_gb": "1"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-veracrypt-nonblock",
+      "inputs": {
+        "baseline_profile": "freebsd-physical-veracrypt",
+        "condition": "nonblock",
+        "mutation": {
+          "source_kind": "File"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-veracrypt-no-force",
+      "inputs": {
+        "baseline_profile": "freebsd-physical-veracrypt",
+        "condition": "no-force",
+        "mutation": {
+          "force": false
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-veracrypt-size",
+      "inputs": {
+        "baseline_profile": "freebsd-physical-veracrypt",
+        "condition": "size-present",
+        "mutation": {
+          "size_gb": "1"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-veracrypt-nonblock",
+      "inputs": {
+        "baseline_profile": "openbsd-physical-veracrypt",
+        "condition": "nonblock",
+        "mutation": {
+          "source_kind": "File"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-veracrypt-no-force",
+      "inputs": {
+        "baseline_profile": "openbsd-physical-veracrypt",
+        "condition": "no-force",
+        "mutation": {
+          "force": false
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-veracrypt-size",
+      "inputs": {
+        "baseline_profile": "openbsd-physical-veracrypt",
+        "condition": "size-present",
+        "mutation": {
+          "size_gb": "1"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "softraid-nonblock",
+      "inputs": {
+        "baseline_profile": "openbsd-physical-softraid",
+        "condition": "nonblock",
+        "mutation": {
+          "source_kind": "File"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "softraid-no-force",
+      "inputs": {
+        "baseline_profile": "openbsd-physical-softraid",
+        "condition": "no-force",
+        "mutation": {
+          "force": false
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "softraid-size",
+      "inputs": {
+        "baseline_profile": "openbsd-physical-softraid",
+        "condition": "size-present",
+        "mutation": {
+          "size_gb": "1"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "softraid-not-whole-disk",
+      "inputs": {
+        "baseline_profile": "openbsd-physical-softraid",
+        "condition": "not-whole-disk",
+        "mutation": {
+          "target_kind": "partition-not-whole-disk"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "softraid-cipher",
+      "inputs": {
+        "baseline_profile": "openbsd-physical-softraid",
+        "condition": "non-aes",
+        "mutation": {
+          "cipher": "Serpent"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "softraid-keyfile",
+      "inputs": {
+        "baseline_profile": "openbsd-physical-softraid",
+        "condition": "keyfile-present",
+        "mutation": {
+          "credential_profile": "creator-with-keyfile"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-symlink",
+      "inputs": {
+        "baseline_profile": "macos-apple-file",
+        "condition": "symlink-target",
+        "mutation": {
+          "target_kind": "symlink-to-disposable-regular-file"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-directory",
+      "inputs": {
+        "baseline_profile": "macos-apple-file",
+        "condition": "directory-target",
+        "mutation": {
+          "target_kind": "directory"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Resolve the qualified baseline profile, apply only mutation, and independently snapshot the disposable target/referent state and parent directory. Verify the counters cover every destructive neighbor on this adapter route. A missing capability blocks the variant rather than counting as refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "baseline_profile",
+        "condition",
+        "mutation"
+      ],
+      "captures": [
+        "target-before",
+        "directory-before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit",
+      "action": "Invoke the exported lurker_core::run with CommandAction::Create and buffered Output. Record the returned AppResult and output. Await the synchronous return, distinguishing its prerequisite refusal from any setup or routing failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "Returned error specifically rejects the varied prerequisite named by condition",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Returned AppError and the independently established mapping from the varied condition to the adapter admission rule; a generic failure is insufficient.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "Immediately after return, before any reset or cleanup, inspect the destructive counters and freshly reread target/referent and directory state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-destructive-work",
+          "observed": "Total header-initialization, filesystem-formatting and storage-write calls for this request",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Complete per-request call counts from the qualified dependency boundary, with counter reset and coverage recorded.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "target-preserved",
+          "observed": "Fresh target/referent bytes, type and identity snapshot",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.target-before"
+          },
+          "evidence": "Independent pre-request and post-return snapshots, including symlink identity and referent where applicable.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "directory-preserved",
+          "observed": "Fresh parent entry names, types and contents snapshot",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.directory-before"
+          },
+          "evidence": "Before/after directory snapshots showing no created container, staging remnant or changed sentinel.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reset",
+      "action": "After preserving all observations, release handles and restore process state; remove only owned synthetic targets and the disposable parent. If unexpected resources exist, record them before qualified recovery; never issue destructive cleanup against a real device.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run reset on success and failure. Observe counters and surviving state before cleanup can conceal a mutation. Do not proceed to another row with retained handles or process-global overrides."
+}

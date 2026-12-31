@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "id": "case-48e502f432e474fa",
+  "revision": 1,
+  "title": "Publish completed storage without discarding unsynchronized staging",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_3ada3cef5422de6497650665acc2ad9e"
+  ],
+  "guarantee": "Successful BSD publication exposes the intended completed object. Recoverable staging is not discarded before successful destination synchronization.",
+  "basis": "Supplied Q5 cites lurker/crates/lurker-core/src/bsd/staging.rs:255-271 for destination synchronization before staging disposal. Public creation is CommandAction::Create(CreateCommand) through lurker/crates/lurker-core/src/lib.rs:73. The assigned obligation supplies the publication guarantee; Linux commit, force policy and metadata equality remain incomplete.",
+  "risk": "Publication discards its only recoverable staging content before destination sync succeeds, or reports success while the final path contains a different or incomplete object.",
+  "failure_check": "publication-contract",
+  "open_questions": [
+    "Which public BSD creation configurations reach this staged-publication path? Does publication move or copy object identity? Identity continuity and metadata equality remain unasserted.",
+    "Linux commit and existing-destination force/nonforce contracts are missing; those additional rows are omitted rather than inferred from BSD behavior.",
+    "The exact return and final-destination guarantees after destination-sync failure are unspecified. Retain the independent staging-preservation and ordering checks without inventing an error code or rollback contract."
+  ],
+  "actor": "Volume creator",
+  "operation": "Publish a staged BSD file container through actual public creation dispatch",
+  "boundary": "Real public creation dispatch and its BSD staged-publication path, with passive observations and a controlled destination-sync failure only. No private publication helper is presumed callable.",
+  "real_components": [
+    "lurker_core::run(CommandAction, Output) -> AppResult<()>",
+    "Confirmed BSD creation caller and actual staged publication",
+    "Fresh local-filesystem reads and real staging ownership"
+  ],
+  "replacements": [
+    "Only destination synchronization fails in bsd-sync-failure; retain actual publication ordering and filesystem state."
+  ],
+  "exclusions": [
+    "Linux publication until its commit contract is supplied",
+    "Existing-destination force/nonforce replacement, unspecified metadata equality and crash durability"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh private temporary parent per variant, an absent destination created-container, and unrelated.txt containing unrelated-before. Begin an eligible nonforce file-creation request through normal dispatch. At the supported pre-publication observation point record the actual completed staging object's identity, bytes, size and metadata as staged; do not invent a container representation. Keep initialized staging owned by the real workflow. Reserve 90 seconds for this focused workflow after binding and observers exist; native provisioning and total native procedure cost are not established.",
+  "prerequisites": [
+    "Confirm the public Create configuration that reaches bsd/staging.rs. The supplied declarations do not identify its eligible method, size, complete request construction or caller binding.",
+    "A supported observer for initialized staging content, destination-sync completion and staging-discard events is missing. It must preserve real state and ordering; an invented private entry point is not a runnable substitute.",
+    "The failure variant needs a supported destination-sync failure seam that leaves initialization and other operations real. Do not substitute disk exhaustion or shared permission changes.",
+    "Automation requires a nonprivileged synthetic-file component binding. If the confirmed route requires native mounts or elevation, this direct case is unavailable in the supplied sandbox.",
+    "Any disposable credentials must be supplied at runtime through the non-secret profile {\"credential_profile\":\"viewer\"}; do not record credential values."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "bsd-success",
+      "inputs": {
+        "sync_result": "success"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-sync-failure",
+      "inputs": {
+        "sync_result": "controlled destination-sync error"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-publication",
+      "action": "Begin public creation and observe the real completed staging object immediately before publication. Capture identity, bytes, size and available metadata as staged. Begin an ordered trace of destination-sync completion and staging-discard events.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "staged"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "publish",
+      "action": "Allow actual publication using the selected destination synchronization result. Record the public return separately from filesystem observations. Completion is public-call return or an evidenced terminal failure signal; no product timeout guarantee is assumed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sync_result"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-publication",
+      "action": "Before cleanup, independently reopen the final path after success and compare bytes and size with prepare-publication.staged. After sync failure inspect recoverability of initialized staging and the event trace without assuming final-path rollback. Record identity and metadata without imposing unspecified equality. Read unrelated.txt in both variants. Evaluate publication-contract using the applicable success or failure checks below.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "publication-contract",
+          "observed": "Success: completed-object and sync-before-discard hold. Sync failure: staging-retained and no-premature-discard hold.",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent object reads and ordered synchronization/discard trace collected before cleanup",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "completed-object",
+          "observed": "In bsd-success, independently reopened final bytes and size equal prepare-publication.staged bytes and size; in bsd-sync-failure, this success-only implication holds without a final-content assertion.",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Pre-publication capture and fresh final-object read on success",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sync-before-discard",
+          "observed": "In bsd-success, successful destination synchronization precedes every staging-discard event; in bsd-sync-failure this success-only implication holds.",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Ordered destination-sync completion and staging-discard trace",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "staging-retained",
+          "observed": "In bsd-sync-failure, initialized staging content remains recoverable before cleanup; in bsd-success this failure-only implication holds.",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Retained-state filesystem inspection compared with prepare-publication.staged bytes and size",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-premature-discard",
+          "observed": "In bsd-sync-failure, staging-discard count before any successful destination sync is zero; in bsd-success this failure-only implication holds.",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Ordered failure/discard trace collected before cleanup",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unrelated-preserved",
+          "observed": "Fresh unrelated.txt content",
+          "comparison": "eq",
+          "expected": "unrelated-before",
+          "evidence": "Fresh unrelated-file read before cleanup",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-publication",
+      "action": "After collecting retained-state and resource evidence, release owned synthetic resources and delete only this variant's private files. Preserve failed-publication evidence before removing recoverable staging.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure inspect staging, destination and owned resources before deletion can hide a loss or leak. Do not recursively remove a possibly mounted path. If release or ownership is uncertain, retain disposable state and report the missing cleanup capability."
+}

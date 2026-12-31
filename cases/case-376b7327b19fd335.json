@@ -1,0 +1,284 @@
+{
+  "schema_version": 1,
+  "id": "case-376b7327b19fd335",
+  "revision": 1,
+  "title": "Decode documented creation request fields",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_b1fa630056d4064c965b32a27c5d3cd7"
+  ],
+  "guarantee": "CreateCommand rejects unknown fields, accepts independently supplied documented optional fields, and decodes cipher and luks_cipher to the same requested cipher.",
+  "basis": "Current behavior: api.rs:45–62 derives Deserialize, denies unknown fields, declares optional/defaulted fields and the luks_cipher alias. lib.rs:46–57 publicly re-exports CreateCommand and its field types. Paths are under lurker/crates/lurker-core/src/.",
+  "risk": "A permissive decoder could silently discard an unknown creation option, or the legacy alias could leave the default cipher instead of selecting the supplied cipher.",
+  "failure_check": "decoded-contract",
+  "open_questions": [],
+  "actor": "API caller",
+  "operation": "Deserialize a JSON object directly into lurker_core::CreateCommand using serde_json; never dispatch it.",
+  "boundary": "Exported CreateCommand deserialization only. Filesystem validation, run, native tools and storage creation are outside this case.",
+  "real_components": [
+    "lurker_core::CreateCommand and its real serde implementations",
+    "Public field enum Serialize implementations"
+  ],
+  "replacements": [
+    "No native dependencies are invoked; the credential provider supplies only disposable test data."
+  ],
+  "exclusions": [
+    "No inference about default enum values, alias collisions, empty values, filesystem admission or CLI conversions.",
+    "No file access, creation, cryptographic operation or credential logging."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "field_case"
+    ],
+    "rows": [
+      {
+        "field_case": "minimal"
+      },
+      {
+        "field_case": "unknown"
+      },
+      {
+        "field_case": "privilege_mode"
+      },
+      {
+        "field_case": "size_gb"
+      },
+      {
+        "field_case": "filesystem"
+      },
+      {
+        "field_case": "passphrase"
+      },
+      {
+        "field_case": "keyfile"
+      },
+      {
+        "field_case": "cipher"
+      },
+      {
+        "field_case": "luks_cipher"
+      }
+    ]
+  },
+  "setup": "For each independent row build a fresh JSON object containing target=/disposable/lurker-decode.img, force=false, source_kind=SourceKind::File and volume_type=VolumeType::Luks. Obtain the enum JSON values through their public Serialize implementations rather than guessing their wire spelling. Omit all remaining fields unless the row adds one. Paths are inert strings and must not be opened. The passphrase row uses a disposable runtime value supplied by credential_profile=viewer; do not record that value.",
+  "prerequisites": [
+    "A native Rust test consumer linked against the authorized lurker-core revision, serde and serde_json is needed. The exported type is confirmed; the writer selects the consumer layout and runner.",
+    "The passphrase row needs a disposable runtime credential provider that supports an in-memory equality assertion without including the credential in evidence."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "minimal",
+      "inputs": {
+        "added_field": null,
+        "added_value": null,
+        "field_case": "minimal"
+      },
+      "expected": {
+        "decoded-contract": {
+          "accepted": true,
+          "explicit_fields_match": true,
+          "required_fields_match": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unknown-field",
+      "inputs": {
+        "added_field": "unrecognized_create_option",
+        "added_value": true,
+        "field_case": "unknown"
+      },
+      "expected": {
+        "decoded-contract": {
+          "accepted": false,
+          "field": "unrecognized_create_option",
+          "rejection_kind": "unknown field"
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "privilege-field",
+      "inputs": {
+        "added_field": "privilege_mode",
+        "added_value": {
+          "typed_value": "PrivilegeMode::Privileged"
+        },
+        "field_case": "privilege_mode"
+      },
+      "expected": {
+        "decoded-contract": {
+          "accepted": true,
+          "explicit_fields_match": true,
+          "required_fields_match": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "size-field",
+      "inputs": {
+        "added_field": "size_gb",
+        "added_value": "1",
+        "field_case": "size_gb"
+      },
+      "expected": {
+        "decoded-contract": {
+          "accepted": true,
+          "explicit_fields_match": true,
+          "required_fields_match": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "filesystem-field",
+      "inputs": {
+        "added_field": "filesystem",
+        "added_value": {
+          "typed_value": "CreateFilesystem::Exfat"
+        },
+        "field_case": "filesystem"
+      },
+      "expected": {
+        "decoded-contract": {
+          "accepted": true,
+          "explicit_fields_match": true,
+          "required_fields_match": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "passphrase-field",
+      "inputs": {
+        "added_field": "passphrase",
+        "added_value": {
+          "credential_profile": "viewer"
+        },
+        "field_case": "passphrase"
+      },
+      "expected": {
+        "decoded-contract": {
+          "accepted": true,
+          "explicit_fields_match": true,
+          "required_fields_match": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "keyfile-field",
+      "inputs": {
+        "added_field": "keyfile",
+        "added_value": "/disposable/lurker-decode.key",
+        "field_case": "keyfile"
+      },
+      "expected": {
+        "decoded-contract": {
+          "accepted": true,
+          "explicit_fields_match": true,
+          "required_fields_match": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cipher-field",
+      "inputs": {
+        "added_field": "cipher",
+        "added_value": {
+          "typed_value": "CreateCipher::Aes"
+        },
+        "field_case": "cipher"
+      },
+      "expected": {
+        "decoded-contract": {
+          "accepted": true,
+          "explicit_fields_match": true,
+          "required_fields_match": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "legacy-cipher-field",
+      "inputs": {
+        "added_field": "luks_cipher",
+        "added_value": {
+          "typed_value": "CreateCipher::Aes"
+        },
+        "field_case": "luks_cipher"
+      },
+      "expected": {
+        "decoded-contract": {
+          "accepted": true,
+          "explicit_fields_match": true,
+          "required_fields_match": true
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "build-request",
+      "action": "Build the fresh base object described in setup. Add added_field only when non-null. Convert typed_value descriptors using the named public enum's Serialize implementation. Resolve the credential profile in memory only.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "field_case",
+        "added_field",
+        "added_value"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "decode",
+      "action": "Deserialize the built object as lurker_core::CreateCommand. For successful rows compare target, force, source_kind and volume_type with the independently constructed base values. Compare each explicitly added field with its requested typed or literal value; luks_cipher must populate cipher with CreateCipher::Aes. For the minimal row the explicit-field comparison is vacuously true. For the unknown row inspect the deserialization error for an unknown-field rejection naming unrecognized_create_option. Do not require an exact full error sentence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "decoded-contract",
+          "observed": "Normalized decoding outcome: accepted plus required_fields_match and explicit_fields_match on success, or accepted=false plus rejection_kind and field on rejection",
+          "comparison": "eq",
+          "evidence": "Record the success/error outcome and non-secret field comparisons. Record only the passphrase equality boolean, never its contents.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "Pure deserialization requires no filesystem cleanup. Release temporary values and dispose of the runtime credential on success or failure."
+}
