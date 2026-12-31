@@ -1,0 +1,201 @@
+{
+  "schema_version": 1,
+  "id": "case-e9bf22ed76f57ce1",
+  "revision": 1,
+  "title": "Verify Linux backup credentials using native tools",
+  "suite_id": "check-recovery-915811de",
+  "obligation_ids": [
+    "obl_540582ef9bd8e587d5dadac2fe22346e"
+  ],
+  "guarantee": "On Linux, the genuine credential for a current-format VeraCrypt external header backup succeeds on temporary material and a known incorrect credential is refused. Neither check changes the source or backup.",
+  "basis": "Assignment obl_540582ef9bd8e587d5dadac2fe22346e defines correct- and incorrect-credential rows with real native tools. lurker/crates/lurker-core/src/actions/veracrypt.rs:22-29 validates external header backup length; :39-64 requires a normal source file and 131072-byte backup on Linux, copies it into a temporary image sized to the source, and invokes TestKey through the LUKS adapter before reporting credential verification. Lines 48-49 exclude restoration and activation. Public CLI help and parsing are evidenced at cli.rs:196-212, but exact invocation and the complete TestKey dependency path are not supplied.",
+  "risk": "The adapter treats temporary-image preparation or native request acceptance as successful authentication and returns success for the known incorrect credential. The incorrect row uses an otherwise valid identical backup, so setup or format refusal cannot substitute for detecting this mistake.",
+  "failure_check": "credential-status",
+  "open_questions": [],
+  "actor": "Assigned Linux native-environment test observer acting as volume owner",
+  "operation": "Run the public Linux VeraCrypt backup check with one supplied credential per independent variant.",
+  "boundary": "Public product invocation through the actual Linux native TestKey dependency chain, with ordinary synthetic source and backup files. Native output is not replaced.",
+  "real_components": [
+    "Lurker CLI and Linux backup-check adapter",
+    "Real native authentication dependencies invoked by the product",
+    "Synthetic regular-file vault and genuine external header backup"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Original-volume identity and recoverability conclusions",
+    "Restore, activation and production storage",
+    "Non-Linux branches and key-file combinations not assigned here",
+    "Credential guessing and cryptographic hardness assessment"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "credential_case"
+    ],
+    "rows": [
+      {
+        "credential_case": "correct"
+      },
+      {
+        "credential_case": "incorrect"
+      }
+    ]
+  },
+  "setup": "Reset completely between rows so either can run first or alone. For each row copy the same known-valid source and backup into a new owned directory; retain exact byte baselines and native resource inventory. Keep format, source length, backup bytes and invocation options identical except for the selected credential profile. Disable unintended credential fallback using the supported interface once resolved; if the interface cannot ensure the selected credential is actually supplied, do not classify the row as an authentication result. Estimate both rows together, including native setup, observations and cleanup, at 1200 seconds after prerequisites are available.",
+  "prerequisites": [
+    "Authorized disposable Linux x86-64 native environment with assigned observer, actual native dependencies, any required terminal and any required authorization. The sandbox does not supply these capabilities.",
+    "Resolve the real public check action, explicit VeraCrypt method selection, backup and source binding, and supported credential-input interface. Do not treat backend symbols as confirmed command spellings.",
+    "Confirm and provision the real native dependency chain used by verify.luks(Veracrypt, secrets); the provided excerpt does not show its complete tool requirements.",
+    "Provide product-compatible synthetic ordinary-file source and its genuine 131072-byte current-format external header backup. Establish backup validity independently during fixture preparation, not by the response under test.",
+    "Credential profiles viewer and viewer-incorrect supply disposable credentials at runtime. viewer is known valid; viewer-incorrect contains a distinct known-invalid credential with no valid fallback. Neither profile's secret contents may enter this record or retained output."
+  ],
+  "resources": [
+    "Disposable Linux native host and assigned observer",
+    "Fresh synthetic file copies, isolated product state and runtime credential fixture per variant"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "veracrypt-linux-credential-correct",
+      "inputs": {
+        "backup_name": "synthetic.header",
+        "credential_case": "correct",
+        "credential_profile": "viewer",
+        "source_name": "synthetic.vault"
+      },
+      "expected": {
+        "credential-outcome": "authenticated",
+        "credential-status": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "veracrypt-linux-credential-incorrect",
+      "inputs": {
+        "backup_name": "synthetic.header",
+        "credential_case": "incorrect",
+        "credential_profile": "viewer-incorrect",
+        "source_name": "synthetic.vault"
+      },
+      "expected": {
+        "credential-outcome": "credential-refused",
+        "credential-status": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Record the row, observer identity, host, time, non-secret fixture provenance, source length, backup length, exact input byte baselines and native resource inventory. Confirm both rows use the same valid fixture content. Keep credentials out of evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_case",
+        "credential_profile",
+        "source_name",
+        "backup_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "check-backup-credential",
+      "action": "Invoke the resolved public Linux VeraCrypt backup check with the source and backup operands bound from this row and supply only the credential from its runtime profile through the supported input interface. Wait for process termination and record full non-secret stdout/stderr and exit status. Missing tooling, unavailable authorization, timeout, invalid fixture or failure to deliver the selected credential leaves the row unverified; none demonstrates credential refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "source_name",
+        "backup_name"
+      ],
+      "captures": [],
+      "after": "Evaluate only after the native verification and public process have completed; request acceptance alone is insufficient.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "credential-status",
+          "observed": "Whether the completed command exits with status zero",
+          "comparison": "eq",
+          "evidence": "Record exact exit status, complete non-secret result and evidence that the selected profile was supplied. Compare against the independently known correct or incorrect fixture credential.",
+          "required": true,
+          "manual_by": "Assigned Linux native-environment test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "credential-outcome",
+          "observed": "Observer classification of the completed public/native result",
+          "comparison": "eq",
+          "evidence": "Use authenticated only when native verification completes successfully and the public result identifies backup credential verification. Use credential-refused only when the selected incorrect credential reaches authentication and is rejected, with no success claim. Retain full output; do not classify missing capabilities or format errors as credential-refused.",
+          "required": true,
+          "manual_by": "Assigned Linux native-environment test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-inputs-and-release",
+      "action": "Before any cleanup, independently reopen the original source and backup and compare exact bytes with the row's baseline. Reinspect native attachments, mappings, mounts and relevant owned verifier processes after command completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inputs-unchanged",
+          "observed": "Fresh source and backup bytes relative to the recorded baseline",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Pass only if both files remain present and byte-for-byte identical to their respective pre-check observations. Retain both baseline and fresh comparison evidence for every row.",
+          "required": true,
+          "manual_by": "Assigned Linux native-environment test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "resources-released",
+          "observed": "Post-completion native resource and owned-process inventory relative to baseline",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Pass only if no additional attachment, mapping, mount or surviving verification process attributable to this check remains. Record before/after inventories before cleanup can conceal a leak.",
+          "required": true,
+          "manual_by": "Assigned Linux native-environment test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-data",
+      "action": "After recording all available observations, stop any remaining owned verifier and recover only this row's resources using the established native recovery procedure. Remove the row's synthetic files, runtime credentials and isolated state, including on failure. Record completion or unresolved owned resources before preparing another row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve evidence first. Release only resources attributable to the row, stop owned children, remove disposable credentials and files, and return the isolated host to its recorded baseline before another variant. Never operate on unrelated devices or storage."
+}

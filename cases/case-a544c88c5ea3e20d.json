@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "id": "case-a544c88c5ea3e20d",
+  "revision": 1,
+  "title": "Refuse recovery checking of an APFS device",
+  "suite_id": "check-recovery-915811de",
+  "obligation_ids": [
+    "obl_934e9ae58db31e28085eee41711414eb"
+  ],
+  "guarantee": "Check on a disposable encrypted APFS data-volume device is refused as requiring an encrypted disk image, without changing source metadata or synthetic content.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/apple.rs:19-28 resolves a /dev source as an encrypted APFS data volume; :34-35 restricts APFS options; :66-83 handles APFS credential operations separately; :85 refuses Check with 'Apple check requires an encrypted disk image.' Assignment obl_934e9ae58db31e28085eee41711414eb requires independent metadata and content observations.",
+  "risk": "Dispatch treats an APFS Check as the supported APFS TestKey operation and reports validation or unlocks the source. A correctly classified encrypted APFS device reaches the intended refusal branch rather than failing device selection first.",
+  "failure_check": "apfs-check-refused",
+  "open_questions": [],
+  "actor": "Volume owner with an assigned Apple-silicon macOS reviewer",
+  "operation": "Public image/recovery Check operation with explicit Apple method and an encrypted APFS data-volume device operand.",
+  "boundary": "Real public maintenance route and native Apple device resolution on Apple-silicon macOS. Request::apple(&self, kind: VolumeType, secrets: &Secrets) -> AppResult<String> is the evidenced backend; it is not a runnable public interface.",
+  "real_components": [
+    "Product public client, maintenance dispatch and Apple device resolution",
+    "Disposable image-backed encrypted APFS data volume",
+    "Independent native metadata and read-only content observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Supported APFS TestKey and credential-changing operations",
+    "Physical disks, shared containers and user volumes",
+    "Apple disk-image Check acceptance"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reserve approximately 600 seconds on a ready native host. Create a fresh exclusively test-owned encrypted APFS data volume backed by a disposable local image, with runtime credentials from profile viewer. Write only the two specified synthetic files. Independently record all file paths and bytes and stable source metadata: device/volume identity, APFS role, encryption state, capacity and volume name. Return the volume to a closed, unmounted state, record that state and obtain a source-byte baseline by an authorized read-only mechanism. Prevent other writers. Record exact device identity and ownership so no arbitrary /dev operand can be selected. Do not put credentials in evidence.",
+  "prerequisites": [
+    "Authorized isolated Apple-silicon macOS environment capable of creating and releasing an exclusively test-owned image-backed encrypted APFS data volume. Native devices and authorization are unavailable in the supplied sandbox.",
+    "Resolve and document the actual public Check invocation and explicit Apple method selector before binding. No exact CLI spelling or visible control name is supplied. The operand must resolve to the APFS device, not the backing image file.",
+    "Confirm native product device resolution recognizes the test device as an encrypted APFS data volume; an earlier selection error cannot demonstrate this refusal.",
+    "Independent native read-only observation facilities for stable source metadata and complete synthetic file content, without introducing writes during comparison."
+  ],
+  "resources": [
+    "Test-owned APFS backing image and its explicitly recorded data-volume device identity",
+    "Synthetic files marker.txt containing APFS-check-sentinel and nested/payload.bin containing the byte values 0 through 255 once",
+    "Runtime credential profile viewer"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "apfs-refusal",
+      "inputs": {
+        "credential_profile": "viewer",
+        "source_kind": "test-owned encrypted APFS data-volume device"
+      },
+      "expected": {},
+      "setup": "Allocate a fresh image-backed APFS source for this variant. The public Check request uses the actual recorded device path and the explicit Apple method; it is not TestKey and does not use the backing image as operand.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-apfs-baseline",
+      "action": "Record the actual test-owned device path, backing-image ownership, stable source metadata, closed/unmounted state, source-byte baseline, synthetic file manifest and file-byte baseline. Identify the native read-only procedures that will reproduce these observations after the request.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-apfs-check",
+      "action": "Use the resolved public maintenance interface to request Check with the explicit Apple method and the recorded APFS device operand. Do not request TestKey or supply a backup, output or restore option. Wait for final request completion and preserve non-secret output and status.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_kind"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "apfs-check-refused",
+          "observed": "Completed Check result",
+          "comparison": "contains",
+          "expected": "Apple check requires an encrypted disk image.",
+          "evidence": "Reviewer, time, target identity, bound public invocation, final failure status and complete refusal output.",
+          "required": true,
+          "manual_by": "Assigned macOS reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-apfs-validation-claim",
+          "observed": "Public completion output and source attachment state before any independent reopening",
+          "comparison": "judgment",
+          "expected": "Check is reported as refused, not as APFS validation or credential verification; the previously closed and unmounted source remains closed and unmounted.",
+          "evidence": "Complete request output and independent native state observations before and immediately after Check.",
+          "required": true,
+          "manual_by": "Assigned macOS reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-apfs-source",
+      "action": "Before reopening or cleanup, independently reread source bytes and stable metadata and compare them with the baseline. Then use the independent native read-only opening procedure with the runtime credential to reread the complete synthetic file manifest and file contents. Distinguish this observer-initiated opening from any product action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "apfs-metadata-unchanged",
+          "observed": "Post-request source bytes and stable device/volume metadata before observer reopening",
+          "comparison": "judgment",
+          "expected": "Source bytes and every recorded stable metadata field must equal the pre-request baseline. Device/volume identity, APFS role, encryption state, capacity and volume name must not change.",
+          "evidence": "Both native metadata observations and independent full source-byte comparison, taken before observer reopening.",
+          "required": true,
+          "manual_by": "Assigned macOS reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "apfs-content-unchanged",
+          "observed": "Fresh read-only file manifest and complete contents",
+          "comparison": "judgment",
+          "expected": "The file manifest and every file byte must equal the baseline: marker.txt contains APFS-check-sentinel and nested/payload.bin contains byte values 0 through 255 once, with no added, removed or changed file.",
+          "evidence": "Pre-request manifest and byte observations together with post-request read-only observations and comparison results.",
+          "required": true,
+          "manual_by": "Assigned macOS reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-apfs-source",
+      "action": "Preserve all observations and any unexpected product-created attachment before cleanup. Close the observer's read-only opening, release only the recorded test-owned APFS attachment, delete its disposable backing image and baselines, discard runtime credentials and record completion. On failure identify test-owned resources before releasing them; never operate on unrelated devices.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve refusal and before/after evidence before any recovery. Close observer-owned access, release only the explicitly recorded disposable device and backing image, discard credentials and record cleanup completion on success or failure."
+}

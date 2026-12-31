@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "id": "case-1967e9dd4157d7f2",
+  "revision": 1,
+  "title": "Refuse VeraCrypt backup credential checking outside Linux",
+  "suite_id": "check-recovery-915811de",
+  "obligation_ids": [
+    "obl_1985a13adfd621215a1b9f7bdf48bd4c"
+  ],
+  "guarantee": "On a supported non-Linux host exposing this public route, checking a correctly sized VeraCrypt external backup with a supplied current credential returns the Linux-only refusal and leaves source and backup unchanged.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/veracrypt.rs:33-42 canonicalizes the source and validates backup length; :68-75 refuses when a current credential or key-file is supplied on non-Linux. The refusal is 'Backup credential verification requires Linux.' Assignment obl_1985a13adfd621215a1b9f7bdf48bd4c requires the public route and independent post-request reads. No public command spelling is supplied.",
+  "risk": "An implementation mistakenly takes the length-only success branch despite receiving the current credential. A real, correctly sized backup avoids an earlier length error, and the completion checks expose the misleading success.",
+  "failure_check": "platform-refusal",
+  "open_questions": [
+    "Which supported non-Linux hosts expose this public Check route? Supplied evidence does not establish the per-host dispatch matrix. Bind the default variant only to a confirmed route; an unavailable route is not evidence of the Linux-only refusal."
+  ],
+  "actor": "Volume owner, observed by an assigned native-host reviewer",
+  "operation": "Public image/recovery Check operation with explicit VeraCrypt method, source operand, backup option and runtime current credential.",
+  "boundary": "Real public maintenance entry point on a confirmed supported non-Linux host, through product parsing and dispatch into VeraCrypt Check. Request::veracrypt(&self, secrets: &Secrets) -> AppResult<String> is the evidenced backend, not a proposed callable public interface.",
+  "real_components": [
+    "Product client and maintenance dispatch",
+    "Real local source and external backup files",
+    "Native filesystem reads used for independent comparisons"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Linux credential verification and credential-omitted length-only checking",
+    "Backup restoration, activation and cryptographic strength assessment",
+    "Unconfirmed host/route combinations"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reserve approximately 600 seconds on an already provisioned intended host. Use only a disposable file vault containing synthetic content, never a physical device or existing user volume. Place source.hc and its genuine 131072-byte headers.backup in a private test directory. Ensure the vault is closed and no unrelated process writes these files. Save independent byte copies and record file identity, size, permissions and modification time. Keep baseline copies separate from operands. Resolve and record the public binding without including credentials. Start this variant from a fresh disposable copy of the material.",
+  "prerequisites": [
+    "An authorized isolated supported non-Linux host with this public VeraCrypt Check route confirmed; none is available in the supplied sandbox.",
+    "The writer must resolve and document the real public invocation and credential-input mechanism before binding. Known semantic inputs are Check, method VeraCrypt, source, backup and current credential. Backend option keys are method, backup and key-file; these are not asserted CLI syntax.",
+    "Disposable native-created VeraCrypt file vault and its 131072-byte external header backup, with credentials supplied at runtime by profile viewer. No secret may appear in the case or retained evidence.",
+    "A reviewer able to make independent byte-for-byte comparisons and collect final request output."
+  ],
+  "resources": [
+    "Private disposable directory recovery-vc-refusal containing source.hc, headers.backup and separate baseline copies",
+    "Runtime credential profile viewer"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "veracrypt-nonlinux-refusal",
+      "inputs": {
+        "backup": "headers.backup",
+        "credential_profile": "viewer",
+        "source": "source.hc"
+      },
+      "expected": {},
+      "setup": "Use one confirmed supported non-Linux host exposing the route; document its OS, architecture and product revision. Supply the current credential, not merely a profile name to an interface that ignores it. Do not supply a key-file in this example.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baselines",
+      "action": "Independently read source.hc and headers.backup and preserve their complete baseline bytes and stable file metadata. Confirm the backup is a regular 131072-byte file and the source is a closed disposable file vault. Record the selected host and resolved public invocation. Do not invoke Check yet.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-check",
+      "action": "Through the resolved real public maintenance interface, request Check with explicit VeraCrypt method, source and backup, supplying the current credential from the runtime profile. Wait for process exit or the interface's final completion result; record final status and complete non-secret output. A missing capability or a credential-input failure is an unmet prerequisite, not the required refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "backup",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "platform-refusal",
+          "observed": "Completed request result",
+          "comparison": "contains",
+          "expected": "Backup credential verification requires Linux.",
+          "evidence": "Reviewer identity, host, time, public invocation without secrets, final failure status and refusal output.",
+          "required": true,
+          "manual_by": "Assigned native-host reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-verification-claim",
+          "observed": "All user-visible results from the completed request",
+          "comparison": "judgment",
+          "expected": "The request is refused; no output claims that supplied credentials, source matching or recoverability were verified, and no length-only success is presented as the result.",
+          "evidence": "Complete final output and any user-visible completion notification.",
+          "required": true,
+          "manual_by": "Assigned native-host reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-inputs",
+      "action": "Before cleanup, independently reopen both operand files and compare their complete bytes and stable file metadata with the baselines recorded before Check. Record both observations; exclude access time from the metadata comparison.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Fresh source bytes, file identity, size, permissions and modification time",
+          "comparison": "judgment",
+          "expected": "The source after the request must equal the independently recorded pre-request source in every listed field and byte.",
+          "evidence": "Pre-request and post-request file observations plus an independent complete-byte comparison result.",
+          "required": true,
+          "manual_by": "Assigned native-host reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "backup-unchanged",
+          "observed": "Fresh backup bytes, file identity, size, permissions and modification time",
+          "comparison": "judgment",
+          "expected": "The backup after the request must equal the independently recorded pre-request backup in every listed field and byte.",
+          "evidence": "Pre-request and post-request backup observations plus an independent complete-byte comparison result.",
+          "required": true,
+          "manual_by": "Assigned native-host reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-disposable-state",
+      "action": "After preserving refusal and comparison evidence, record any unexpected test-owned attachment or native process before releasing it. Close only test-owned resources, remove operands and baselines from the private directory, discard runtime credentials and record cleanup completion. Perform the same recovery on failure; retain non-secret evidence of changes before deleting material.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve observations first, release only resources owned by this test, delete disposable source, backup and baselines, discard the runtime credential profile instance and record completion. Do not repair or restore the operands before the post-request comparisons."
+}

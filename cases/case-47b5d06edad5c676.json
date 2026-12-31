@@ -1,0 +1,204 @@
+{
+  "schema_version": 1,
+  "id": "case-47b5d06edad5c676",
+  "revision": 1,
+  "title": "Validate recovery sidecars without changing inputs",
+  "suite_id": "check-recovery-915811de",
+  "obligation_ids": [
+    "obl_3256ddf73a1eee03920aaf10da6380f4"
+  ],
+  "guarantee": "A matching, structurally valid recovery bundle succeeds; malformed encoded content and altered decoded content with the original digest are refused. Checking leaves source metadata and backup bytes unchanged.",
+  "basis": "Assignment obl_3256ddf73a1eee03920aaf10da6380f4 defines the public sidecar-check boundary. lurker/crates/lurker-core/src/actions/metadata.rs:241-268 checks identity, decodes STANDARD base64, compares the digest, validates metadata and returns a credential-unverified result. lurker/crates/lurker-cli/src/cli.rs:196-212 exposes public help and Request parsing; main.rs:12-15 maps errors to process status. The action spelling, applicable sidecar backend and complete digest/metadata format are not supplied.",
+  "risk": "An implementation skips decoded-content digest comparison and accepts the altered-content row as valid recovery material. Keeping the original digest and otherwise matching identity makes that row directly exercise this mistake.",
+  "failure_check": "validation-status",
+  "open_questions": [],
+  "actor": "Volume owner, through an automated CLI wrapper",
+  "operation": "Invoke the public recovery-bundle check with the selected sidecar method, synthetic source operand and backup operand.",
+  "boundary": "Real /product/lurker process, public argument parsing, sidecar-check routing and file reads. No direct call to private metadata routines and no replacement command output.",
+  "real_components": [
+    "Built CLI and core sidecar validation",
+    "Disposable source metadata and recovery bundle files"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Restore, credential verification and original-volume recoverability",
+    "Native mounts, elevation and device operations",
+    "Cryptographic strength analysis; mutations are fixed functional validation examples"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "material"
+    ],
+    "rows": [
+      {
+        "material": "valid"
+      },
+      {
+        "material": "malformed-encoding"
+      },
+      {
+        "material": "unchanged-digest-altered-content"
+      }
+    ]
+  },
+  "setup": "Plan each variant independently in a fresh owned directory. Bind source_name and backup_name to paths within that directory using the resolved public interface. Prepare non-secret synthetic metadata and a valid matching recovery bundle. Preserve the original source identity and method in every row. For malformed-encoding replace the first encoded files entry with !, leaving the JSON envelope valid. For unchanged-digest-altered-content decode the first nonempty files entry, flip one byte, re-encode with STANDARD base64 and retain the original digest. Do not modify source metadata for either mutation. Save comparison baselines only after the selected mutation, immediately before the check. Estimated total intended execution budget: 180 seconds, excluding resolution of missing prerequisites.",
+  "prerequisites": [
+    "Resolve the public sidecar-check action spelling, accepted method and operand binding from the public action catalog/help. /product/lurker help is evidenced; no maintenance action spelling is assumed here.",
+    "Identify a sidecar backend whose check can run on isolated ordinary files without elevation, mounts, networks or real credentials. Its applicability on each intended Linux target must be confirmed before binding.",
+    "Supply a product-compatible synthetic source and product-produced valid bundle, or a documented format including the complete digest construction and backend metadata validation rules. The supplied excerpt does not establish those details.",
+    "The baseline bundle must match the runtime canonical source path, selected method and current metadata, so the success wording can independently be expected to say identical."
+  ],
+  "resources": [
+    "Built /product/lurker and pytest process wrapper",
+    "Fresh disposable working, home, configuration and temporary directories per variant"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "sidecar-validation-valid",
+      "inputs": {
+        "backup_name": "recovery.json",
+        "material": "valid",
+        "source_name": "source"
+      },
+      "expected": {
+        "validation-message": "Bundle checksum, method and source path match. Current metadata: identical. Credentials unverified.",
+        "validation-status": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sidecar-validation-malformed",
+      "inputs": {
+        "backup_name": "recovery.json",
+        "material": "malformed-encoding",
+        "source_name": "source"
+      },
+      "expected": {
+        "validation-message": "Recovery bundle does not match the method, target path or checksum.",
+        "validation-status": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sidecar-validation-digest-mismatch",
+      "inputs": {
+        "backup_name": "recovery.json",
+        "material": "unchanged-digest-altered-content",
+        "source_name": "source"
+      },
+      "expected": {
+        "validation-message": "Recovery bundle does not match the method, target path or checksum.",
+        "validation-status": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "save-inputs",
+      "action": "After preparing the selected material row, independently read the backup and every synthetic source metadata file. Capture a map of relative names to exact bytes, including the complete source-file membership, as baseline. Do not derive expected acceptance from the product response.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "material",
+        "source_name",
+        "backup_name"
+      ],
+      "captures": [
+        "baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "check-sidecar",
+      "action": "Start /product/lurker with the resolved public recovery check action, explicitly selected sidecar method, source operand bound from source_name and backup option bound from backup_name. Use the isolated environment. Wait for process termination and record exit status, stdout and stderr. A missing prerequisite or process timeout is not a product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "backup_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "validation-status",
+          "observed": "Whether the completed process exit status equals zero",
+          "comparison": "eq",
+          "evidence": "Record the exact invocation without secrets, exit status and complete stdout/stderr.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "validation-message",
+          "observed": "Completed process stdout and stderr",
+          "comparison": "contains",
+          "evidence": "Retain full output showing the expected success limitation or the bundle-validation refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-inputs",
+      "action": "After the check process exits, reopen the backup and source metadata files using independent file reads. Compare the complete name-to-byte map with save-inputs.baseline before cleanup can conceal a change.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inputs-unchanged",
+          "observed": "Fresh name-to-byte map for backup and source metadata",
+          "comparison": "eq",
+          "expected": {
+            "$output": "save-inputs.baseline"
+          },
+          "evidence": "Retain baseline and post-check file membership and byte comparison results for both source and backup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-data",
+      "action": "On success, failure or timeout, stop any owned child process and remove only this variant's disposable directories after preserving available observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always stop owned processes and remove only the variant's synthetic data and isolated environment after the fresh-read check. Preserve failure evidence outside the disposable directory."
+}

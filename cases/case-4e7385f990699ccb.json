@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "id": "case-4e7385f990699ccb",
+  "revision": 1,
+  "title": "Report the limits of VeraCrypt backup authentication",
+  "suite_id": "check-recovery-915811de",
+  "obligation_ids": [
+    "obl_56a363f547693f9ec49f02c347c352f2"
+  ],
+  "guarantee": "Successful Linux backup authentication identifies the backup-credential check and explicitly leaves matching the original volume unverified; it does not claim original-volume recoverability.",
+  "basis": "Assignment obl_56a363f547693f9ec49f02c347c352f2 requires truthful recovery reporting. lurker/crates/lurker-core/src/actions/veracrypt.rs:39-65 accepts a normal source file and current-format backup, copies the backup into temporary material, invokes TestKey on that temporary file and returns 'Backup credential verified. Matching the original volume remains unverified.' Lines 48-49 explicitly exclude restoration and activation. Public CLI help and dispatch are evidenced in cli.rs:196-212; exact maintenance action syntax is absent.",
+  "risk": "The public result turns a successful backup-credential check into a claim that an unrelated original volume can be recovered. Using source A with a valid backup from distinct source B exposes the unjustified inference even though authentication itself succeeds.",
+  "failure_check": "limited-report",
+  "open_questions": [],
+  "actor": "Assigned Linux native-environment test observer acting as volume owner",
+  "operation": "Use the public Linux VeraCrypt recovery check with a valid credential for a synthetic backup, while naming separately identified unrelated synthetic original material.",
+  "boundary": "Real public CLI result and real Linux native verification dependencies. The observer assesses all user-visible claims, not fabricated native output or a private hook.",
+  "real_components": [
+    "Lurker public CLI and Linux VeraCrypt check branch",
+    "Actual native dependency chain used by TestKey",
+    "Disposable regular-file source and current-format external header backup"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Actual restore or activation",
+    "Claiming identity between backup and original",
+    "Non-Linux backup-check branches",
+    "Cryptanalysis or credential guessing"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan a standalone run with fresh source A, source B and B's backup. Label A as the original operand and B's backup as the checked backup; never copy B's header into A. Preserve their known unrelated provenance. Save exact bytes of all source and backup inputs and an inventory of existing native attachments, mappings, mounts and relevant owned processes. Isolate product configuration and temporary state. Estimate the complete intended procedure, including setup, evidence and cleanup, at 900 seconds once prerequisites are available.",
+  "prerequisites": [
+    "An assigned observer with an authorized isolated disposable Linux x86-64 host, real native dependencies and any required terminal or authorization; these capabilities are unavailable in the sandbox.",
+    "Resolve the public check action, VeraCrypt method selection, source operand, backup option and supported credential delivery before binding. The evidenced backend permits method, backup and key-file options, but exact public CLI spelling and credential prompting are not supplied.",
+    "Supply a credential fixture under profile viewer; it provides a disposable valid backup credential at runtime. Do not put credentials in the record, command transcript or retained evidence.",
+    "Supply product-compatible synthetic regular-file material A and B of the same length, with B's genuine 131072-byte current-format external header backup. Establish their separate provenance in a non-secret fixture ledger. The backup must be independently known to authenticate with profile viewer."
+  ],
+  "resources": [
+    "Isolated Linux native test host and assigned observer",
+    "Disposable fixture profile viewer and synthetic files only"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "veracrypt-limitations",
+      "inputs": {
+        "backup_name": "source-B.header",
+        "credential_profile": "viewer",
+        "source_name": "original-A.vault"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Record fixture provenance identifying A and B as distinct, their lengths, backup length, independent input byte baselines and native resource inventory. Record observer identity and time; omit all credential contents.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "backup_name",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "check-unrelated-backup",
+      "action": "Invoke the resolved public Linux VeraCrypt check using original-A.vault as source, source-B.header as backup and the valid runtime credential from profile viewer through the supported credential interface. Wait for the command to terminate. Record complete user-visible output and exit status, with secrets excluded. Do not restore, mount or activate either source.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "backup_name",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "Observe only after the check process terminates; an unavailable dependency or authorization prompt is not a successful credential check.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "check-completed",
+          "observed": "Completed command exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Observer records command termination, exit status, host, action and complete non-secret output.",
+          "required": true,
+          "manual_by": "Assigned Linux native-environment test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "backup-message",
+          "observed": "Completed public result text",
+          "comparison": "contains",
+          "expected": "Backup credential verified. Matching the original volume remains unverified.",
+          "evidence": "Preserve the full result containing both the performed validation and the explicit matching limitation.",
+          "required": true,
+          "manual_by": "Assigned Linux native-environment test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "limited-report",
+          "observed": "All user-visible recovery claims in the completed invocation",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Observer reviews the entire stdout/stderr transcript against the fixture provenance. Pass only if authentication is attributed to the backup credential, original matching is explicitly unverified and no message asserts that A is matched, restored or proven recoverable from B's backup. Retain the transcript and non-secret A/B provenance ledger.",
+          "required": true,
+          "manual_by": "Assigned Linux native-environment test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-preservation",
+      "action": "Before deleting any temporary state, independently reopen source A, source B and the backup and compare their complete bytes with the recorded baseline. Inspect native resources and relevant owned processes again.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inputs-preserved",
+          "observed": "Post-check source and backup bytes compared with baseline",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Pass only if each input has identical bytes and remains present. Retain both observations and the independent byte-comparison results.",
+          "required": true,
+          "manual_by": "Assigned Linux native-environment test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "resources-released",
+          "observed": "Native resource and owned-process inventory after command completion",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Pass only if no attachment, mapping, mount or surviving verification process attributable to the check remains beyond the baseline. Retain before/after inventories before any recovery cleanup.",
+          "required": true,
+          "manual_by": "Assigned Linux native-environment test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-data",
+      "action": "After recording preservation and release observations, stop any remaining owned verifier and release only resources created by this run using the host's established recovery procedure. Remove disposable synthetic files and isolated product state. Record cleanup completion or unresolved owned resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve the result and pre-cleanup resource observations. Recover only this run's owned resources, stop owned children and remove disposable files and fixture credentials. Never touch unrelated storage."
+}

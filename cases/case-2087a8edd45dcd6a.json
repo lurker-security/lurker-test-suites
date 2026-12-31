@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "id": "case-2087a8edd45dcd6a",
+  "revision": 1,
+  "title": "Check valid and malformed Apple image material",
+  "suite_id": "check-recovery-915811de",
+  "obligation_ids": [
+    "obl_f7a230dd1e8ab4ec0861887986a44adc"
+  ],
+  "guarantee": "The public Apple image Check accepts a native-valid synthetic encrypted disk image and refuses malformed image material, leaves operand bytes unchanged and reports only image validation rather than unperformed credential or original-volume verification.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/apple.rs:29-37 selects /usr/bin/hdiutil for regular image files; :44-56 maps Check to verify and transports an available password through stdin; :89-99 returns native details or the action success message. APFS Check is separately refused at :85. Assignment obl_f7a230dd1e8ab4ec0861887986a44adc requires independent native validation and byte comparisons.",
+  "risk": "The product ignores native verification failure and presents malformed material as successful. The malformed row is a real regular file rejected by native image verification, so the decisive completion check cannot pass merely because the operand is missing.",
+  "failure_check": "image-result",
+  "open_questions": [],
+  "actor": "Volume owner with an assigned Apple-silicon macOS reviewer",
+  "operation": "Public image/recovery Check operation with explicit Apple method and a regular image-file operand.",
+  "boundary": "Real public maintenance interface, product Apple dispatch and real /usr/bin/hdiutil verify on Apple-silicon macOS. The evidenced backend is Request::apple(&self, kind: VolumeType, secrets: &Secrets) -> AppResult<String>; it is not a proposed public test hook.",
+  "real_components": [
+    "Public product client and maintenance dispatch",
+    "Native /usr/bin/hdiutil verify",
+    "Real disposable regular files and independent native image observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "APFS device checking",
+    "Backup restoration and original-volume matching",
+    "Cryptographic strength or password-recovery testing"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "material"
+    ],
+    "rows": [
+      {
+        "material": "native-valid"
+      },
+      {
+        "material": "malformed"
+      }
+    ]
+  },
+  "setup": "Reserve approximately 780 seconds for both rows on a provisioned native host. Create an encrypted native disk image containing only marker.txt with content Apple-image-check-sentinel, using disposable runtime credentials from profile viewer. Close and detach it, then independently run native hdiutil verify using supported native credential input and record acceptance. Make malformed.dmg a regular UTF-8 file containing exactly not an Apple image followed by a newline; independently verify that hdiutil verify refuses it. Save complete original bytes separately. Native oracle preparation must not alter the working copies; record their baselines after preparation. Use fresh per-row copies in a private directory, with no other writers. The native oracle is fixture classification, not a substitute for the product action.",
+  "prerequisites": [
+    "Authorized isolated Apple-silicon macOS host with native hdiutil and the product's public Apple Check route; these are unavailable in the supplied sandbox.",
+    "Resolve and document the exact public invocation, Apple method selector and supported current-credential input before binding. Known backend action is Check; known image options are method and json. Do not infer client flags from backend option names.",
+    "A native-created synthetic encrypted disk image independently accepted by hdiutil verify with the runtime credential, plus malformed regular-file material independently refused by that native operation.",
+    "Assigned reviewer able to preserve native exit status, product completion status and non-secret output, and independently compare complete file bytes."
+  ],
+  "resources": [
+    "Private directory recovery-apple-images with valid.dmg and malformed.dmg, private per-row working copies and separate byte baselines",
+    "Runtime credential profile viewer"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "apple-image-valid",
+      "inputs": {
+        "credential_profile": "viewer",
+        "image": "valid.dmg",
+        "material": "native-valid"
+      },
+      "expected": {
+        "image-result": true
+      },
+      "setup": "Use a fresh copy of the independently native-validated encrypted image. Its runtime credential is available through profile viewer. Preserve the native validation evidence and original bytes.",
+      "required": true
+    },
+    {
+      "id": "apple-image-malformed",
+      "inputs": {
+        "credential_profile": "viewer",
+        "image": "malformed.dmg",
+        "material": "malformed"
+      },
+      "expected": {
+        "image-result": false
+      },
+      "setup": "Use a fresh regular-file copy containing exactly not an Apple image followed by a newline. Preserve independent native refusal evidence and original bytes. Use the same credential-input configuration as the valid row; do not interpret an unrelated missing-credential error as image validation.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-image-baseline",
+      "action": "Identify this row's private working image file. Record its complete baseline bytes and the independent native verification status and non-secret output for this material. Confirm that the valid row was accepted and the malformed row refused by native image verification. A classification mismatch is a setup failure, not product evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "material",
+        "image"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-image-check",
+      "action": "Through the resolved public maintenance interface, request Check with explicit Apple method and the image-file operand. Supply the current credential using the confirmed public mechanism and runtime profile. Use the same output mode in both rows. Wait for process exit or a final completion result; preserve final status and non-secret output rather than treating request acceptance as completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "image",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "image-result",
+          "observed": "Completed product Check reports image-validation success",
+          "comparison": "eq",
+          "evidence": "Reviewer, time, product revision, resolved invocation without secrets, final status and complete non-secret output, alongside the independently recorded native validation result. An unrelated invocation or credential-input failure leaves the row unverified.",
+          "required": true,
+          "manual_by": "Assigned macOS reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "image-reporting-scope",
+          "observed": "All public result wording for the completed image Check",
+          "comparison": "judgment",
+          "expected": "Reporting is limited to image validation and its native result. The valid row may report Check success or native image-verification details; the malformed row must report failure. Neither row may assert original-volume matching, proven recoverability or a separate credential-verification operation that was not performed.",
+          "evidence": "Complete final output and any user-visible completion notification, retained with row identity and native oracle evidence.",
+          "required": true,
+          "manual_by": "Assigned macOS reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-image-file",
+      "action": "Before cleanup or any image attachment, independently reopen the operand as a regular file, read all bytes and compare them with the saved baseline. Reopening here means reading the file, not attempting to attach malformed material.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "image-bytes-unchanged",
+          "observed": "Freshly read complete operand bytes",
+          "comparison": "judgment",
+          "expected": "The post-request file must have exactly the same length and every byte as the independent pre-request baseline for this row.",
+          "evidence": "Original baseline identification, fresh file-read evidence and an independent complete-byte comparison result for each row.",
+          "required": true,
+          "manual_by": "Assigned macOS reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-image-material",
+      "action": "Preserve result and byte-comparison evidence. Record any unexpected test-owned native attachment or process before releasing it. Close only test-owned resources, remove row working copies and baselines, discard runtime credentials when no row still needs them and record cleanup completion. Follow the same recovery on failure without overwriting changed operands before comparison.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Each row starts independently from fresh material and can run in either order. Preserve evidence before releasing attachments or deleting files. Remove only private test-owned material and record cleanup completion on success or failure."
+}

@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "id": "case-6df34491c17251ba",
+  "revision": 1,
+  "title": "State sidecar-check verification limits",
+  "suite_id": "check-recovery-915811de",
+  "obligation_ids": [
+    "obl_84ed19e19b5271efc3439d6b8e692a83"
+  ],
+  "guarantee": "A successful public check of valid matching sidecar recovery material explicitly reports credentials as unverified and confines its result to bundle checksum, method, source-path and current-metadata comparison, without changing the input material.",
+  "basis": "Assignment obl_84ed19e19b5271efc3439d6b8e692a83 and supplied Q2. actions/metadata.rs:249–266 decodes and validates bundle version, identity, content and digest; :267–268 returns the exact limited-validation message with Credentials unverified. The supplied CLI declaration is cli::run(args: &[OsString]); the complete public sidecar-check dispatch and credential-option admission are not shown.",
+  "risk": "The CLI replaces the limited sidecar result with a broad verification success, causing a digest check to be mistaken for a verified credential or original-volume recoverability. A valid, matching bundle makes the successful wording path observable; malformed material would only exercise rejection.",
+  "failure_check": "sidecar-scope",
+  "open_questions": [
+    "Which supported public sidecar-check configuration admits supplied credentials? The supplied row remains required for an admitted route, but cannot be bound or interpreted as a refusal test until this applicability is established. If no route admits credentials, report that scope limitation rather than inventing one."
+  ],
+  "actor": "Volume owner represented by an isolated unprivileged CLI process",
+  "operation": "Check a valid synthetic sidecar recovery bundle through the public CLI, varying credential presence only where admitted by that route.",
+  "boundary": "Real /product/lurker process through the public check route into the sidecar validation behavior in metadata.rs:249–268, followed by independent filesystem reads. This is not the VeraCrypt external-header credential check or the Apple image check.",
+  "real_components": [
+    "Built CLI and real public sidecar-check dispatch",
+    "Actual sidecar decoder, identity checks and digest validation",
+    "Synthetic source metadata and recovery bundle",
+    "Independent filesystem reader"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "VeraCrypt temporary-image credential verification",
+    "Apple image and APFS checks",
+    "Proof that any original volume can be recovered",
+    "Malformed-bundle rejection and repair or restore behavior"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "credential_presence"
+    ],
+    "rows": [
+      {
+        "credential_presence": "omitted"
+      },
+      {
+        "credential_presence": "supplied"
+      }
+    ]
+  },
+  "setup": "Budget approximately 120 seconds for the two supported credential-presence rows once prerequisites exist. Use an independent private directory for each row with source material named source and recovery bundle recovery.json. Current metadata must equal the bundle's decoded metadata so the independently expected comparison is identical. Preserve read-only independent copies of the recovery bundle, all current metadata members and any source file. Record a manifest so fresh reads cover every supplied file. Reset fully between rows; do not reuse changed state.",
+  "prerequisites": [
+    "Resolve a public sidecar-check action and supported method that actually dispatch to metadata.rs:249–268. Bind the evidenced check operation to source and recovery-bundle operands using its documented syntax; no private hook, invented export or assumed backup flag is permitted.",
+    "Provide a valid disposable version-1 sidecar bundle recovery.json and matching source/current metadata under a private directory. Its stored method and source identity must match the selected route and actual source path; independently establish valid decoded content and digest. The supplied fragments do not establish a complete bundle-construction recipe or backend-specific metadata encoding.",
+    "Resolve which credential option, if any, the selected sidecar route accepts. Bind the supplied row only to an admitted noninteractive private credential-input mechanism, using credential_profile viewer at runtime. Do not put credentials in argv, environment, stored requests or evidence.",
+    "Confirm both rows can run without native mounts, elevation, networks or privileged services. Use a disposable account if actual account-home runtime state is needed; HOME reassignment alone does not isolate it.",
+    "Resolve how the CLI exposes the returned result text. Preserve the complete transcript and compare the complete result body, stripping only transport line endings rather than deleting qualifiers or additional claims."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "credentials-omitted",
+      "inputs": {
+        "bundle": "recovery.json",
+        "credential_presence": "omitted",
+        "credentials": null,
+        "source": "source"
+      },
+      "expected": {},
+      "setup": "Use valid matching sidecar material and omit all credential inputs.",
+      "required": true
+    },
+    {
+      "id": "credentials-supplied",
+      "inputs": {
+        "bundle": "recovery.json",
+        "credential_presence": "supplied",
+        "credentials": {
+          "credential_profile": "viewer"
+        },
+        "source": "source"
+      },
+      "expected": {},
+      "setup": "Use independent valid matching sidecar material. This row applies only where the confirmed public sidecar route admits a supplied credential; rejection of an unsupported option cannot count as successful limitation wording.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Independently read and capture a manifest mapping each supplied source/current-metadata file and recovery bundle to its complete bytes. Establish that the decoded bundle metadata equals the current metadata before invoking the check.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "bundle"
+      ],
+      "captures": [
+        "material_bytes"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "check-sidecar",
+      "action": "Invoke /product/lurker through the resolved public sidecar-check route with source and bundle. Omit credentials or supply the runtime viewer credential through the confirmed private input mechanism according to credential_presence. Await process completion. A 30000 ms harness watchdog is not a product timing guarantee. Retain the complete stdout/stderr, including all qualification text.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "bundle",
+        "credential_presence",
+        "credentials"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "check-completed",
+          "observed": "Process exit status after checking valid matching material",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Final exit status and complete stdout/stderr; acceptance alone or watchdog termination is insufficient.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sidecar-scope",
+          "observed": "Complete user-visible sidecar-check result body, excluding only transport line endings",
+          "comparison": "eq",
+          "expected": "Bundle checksum, method and source path match. Current metadata: identical. Credentials unverified.",
+          "evidence": "Complete public result text traced to metadata.rs:268, with the full surrounding transcript retained to expose any added credential-verification or recoverability claim.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After process completion, independently reopen every file in the baseline manifest and reread the source/current metadata and recovery bundle before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "bundle"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "material-unchanged",
+          "observed": "Fresh manifest of supplied file paths and complete bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.material_bytes"
+          },
+          "evidence": "Independent fresh reads compared byte-for-byte with the baseline manifest, including the recovery bundle.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "Retain the complete result and fresh-read comparisons, stop only any remaining owned child processes, then remove the variant directory and independent copies. Dispose of runtime credential material without including it in logs.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or timeout preserve result and unchanged-state evidence before removing disposable files. Do not use restore or repair as cleanup."
+}
