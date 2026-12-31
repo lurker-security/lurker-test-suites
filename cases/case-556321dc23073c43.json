@@ -1,34 +1,34 @@
 {
   "schema_version": 1,
   "id": "case-556321dc23073c43",
-  "revision": 1,
+  "revision": 2,
   "title": "Consume FreeBSD worker progress before deciding completion",
   "suite_id": "guardian-close-bed0ac3a",
   "obligation_ids": [
     "obl_433d5585f68bf50aa20bbb259ae655cc"
   ],
-  "guarantee": "Queued progress and EOF are consumed before the owned-child wait decision. Successful completion requires a complete valid DRAINED frame and valid owned-child completion; EOF, exit alone, and a truncated final frame cannot authorize release.",
-  "basis": "Assigned obligation obl_433d5585f68bf50aa20bbb259ae655cc and supplied answer Q7 identify ordering at lurker/native/freebsd/lkl/guardian-service.h:138-139,275-276; those function bodies are not included in the excerpts. The supplied guardian-service.h:27-37 declares the owned child, progress descriptor, EOF flag and partial-frame buffer; :393-396 declares lfbs_begin. guardian-service.h:2-6 states that shared lfgr owns transitions and actual child wait. guardian.rs:668-687 independently requires released-state proof rather than EOF alone. This case covers internal consumption, not the outer storage lifecycle.",
-  "risk": "A service may treat EOF or a successful child exit as sufficient completion, skipping validation of queued progress. With EOF delivered without DRAINED, this would publish release despite missing drain evidence; the no-premature-release checkpoint must fail before any teardown conceals it. Processing wait before queued progress can also discard a valid final DRAINED frame.",
+  "guarantee": "Queued worker progress and EOF are consumed before the owned-child wait decision. Successful release requires complete valid DRAINED evidence and valid completion of the original owned child; EOF, exit alone and a truncated final frame cannot authorize release.",
+  "basis": "Assigned obligation obl_433d5585f68bf50aa20bbb259ae655cc and supplied answer Q7 establish ordering at lurker/native/freebsd/lkl/guardian-service.h:138-139,275-276; those bodies are absent from the supplied excerpts. The supplied service header :27-37 declares the owned child, progress descriptor, EOF flag and partial-frame buffer; :393-396 supplies lfbs_begin. Its :2-6 assigns transitions and actual child wait to shared lfgr. lurker/crates/lurker-core/src/bsd/freebsd/guardian.rs:668-687 requires release proof, not EOF alone. These facts define the internal behavior without establishing an available scheduling interface.",
+  "risk": "A service treats EOF or successful exit as sufficient completion and authorizes release without a complete DRAINED frame. In eof-without-drained, EOF is consumed while the child is alive, followed by successful exit; no-premature-release must reject release at either checkpoint or afterward. A wait-first implementation could instead discard queued valid DRAINED evidence; the positive schedule and progress-before-wait check expose that ordering error.",
   "failure_check": "no-premature-release",
   "open_questions": [],
-  "actor": "FreeBSD guardian service consuming an owned synthetic worker's progress",
-  "operation": "Drive the FreeBSD service's worker-progress consumption and owned-child completion decision during closure.",
-  "boundary": "Direct component boundary: real FreeBSD guardian service composition and shared guardian runtime, controlled synthetic worker progress and child timing. No public CLI command is asserted to expose these internal checkpoints.",
+  "actor": "FreeBSD guardian service consuming its owned synthetic worker's progress",
+  "operation": "Drive the FreeBSD service's real worker-progress consumption and owned-child completion decision during closure.",
+  "boundary": "Direct component boundary through the FreeBSD native guardian service composition and its shared guardian runtime. Control worker progress delivery and child timing, but preserve real consumption, transition, wait and ownership behavior. No public CLI interface is asserted to expose these checkpoints.",
   "real_components": [
     "lurker/native/freebsd/lkl/guardian-service.h service composition",
-    "Shared guardian runtime transitions and owned-child wait implementation used by that service",
-    "Real anonymous progress channel and disposable owned child"
+    "Shared guardian runtime transitions and actual owned-child wait used by the service",
+    "Real local progress channel, disposable owned child and synthetic regular source/status files"
   ],
   "replacements": [
-    "A synthetic owned worker and driver supply correctly bound progress frames, controlled EOF and controlled successful child exit.",
-    "Native ready/absence callbacks represented by struct lfbs_native return controlled successful results for this component test only; they do not establish real mount absence or provider release.",
-    "Scheduling and observation adapter, if provided, observes and gates the actual consumption/wait path without replacing its decisions."
+    "A synthetic owned worker and progress driver provide valid bound protocol progress, controlled EOF and controlled successful child exit.",
+    "The evidenced struct lfbs_native ready and absent callbacks provide successful controlled native prerequisites only; they do not prove real mount absence or provider release.",
+    "A scheduling/observation adapter, if supplied, gates and observes the actual service path without replacing its completion decisions."
   ],
   "exclusions": [
-    "No real mount, provider, device, elevated operation or outer detach.",
-    "No macOS behavior, simultaneous public RPC policy, retry semantics, retirement or public dispatch validation.",
-    "Controlled native callbacks cannot prove safe release of real storage."
+    "No real mounts, providers, devices, elevated operations or outer detach.",
+    "No macOS behavior, public dispatch, simultaneous RPC policy, retry semantics or retirement.",
+    "This component test cannot establish safe release of real native storage."
   ],
   "method": "schedule",
   "method_version": 1,
@@ -39,23 +39,23 @@
       "Guardian service",
       "Owned synthetic worker and progress driver"
     ],
-    "allowed": "Only complete valid DRAINED evidence followed by valid owned-child completion may establish release. EOF and incomplete progress never substitute for drain evidence. Consume queued progress and EOF before the wait decision; retain logical custody when completion evidence is invalid.",
+    "allowed": "Consume queued progress and EOF before the owned-child wait decision. Only complete valid DRAINED evidence together with valid owned-child completion and the remaining successful prerequisites permits release. EOF, exit alone and incomplete progress cannot substitute for drain evidence.",
     "orders": [
-      "DRAINED queued -> EOF queued -> service consumes DRAINED and EOF -> owned-child wait decision",
-      "EOF without DRAINED -> service consumes EOF while child remains alive -> child exits -> owned-child wait decision",
-      "Child exits without DRAINED while progress writer remains open -> service checkpoint -> EOF -> service consumes EOF -> owned-child wait decision",
+      "DRAINED queued -> EOF queued -> service consumes both -> owned-child wait decision",
+      "EOF without DRAINED -> service consumes EOF while child lives -> child exits -> owned-child wait decision",
+      "Child exits without DRAINED while writer remains open -> service checkpoint -> EOF -> service consumes EOF -> owned-child wait decision",
       "Partial final DRAINED frame -> EOF -> service consumes fragment and EOF -> child exits -> owned-child wait decision"
     ],
-    "pause": "Guardian service immediately before its owned-child wait decision; preserve queued progress and observe processing checkpoints before allowing that decision."
+    "pause": "Guardian service immediately before its owned-child wait decision, after the scheduled queued progress and EOF consumption checkpoints; verify entry into the native barrier before resuming."
   },
-  "setup": "For each variant, allocate a fresh private disposable directory, synthetic regular source/status data, an anonymous progress channel and one owned synthetic child under a non-root test account. Use the real service initialization interface lfbs_begin(struct lfbs_service *, const struct lfg_message *, pid_t, int *, int *, int *, const char *, const struct lfbs_native *) where applicable; its evidenced signature is guardian-service.h:393-396. Complete the required protocol setup to reach a valid closure-ready state with no prior DRAINED evidence, EOF, completed wait or release. Keep every unrelated release prerequisite successful. Preserve native references to the original child and progress channel before ownership transfer; do not use descriptor numbers alone as object identity. Establish observation checkpoints and hold the service before its wait decision. Reset all state between variants. The assigned execution allowance is 60 seconds total once the missing component capabilities exist; this is not a product timeout guarantee.",
+  "setup": "For each variant independently, allocate a fresh private disposable directory, synthetic regular source/status data, a real local progress channel and one owned synthetic child under a non-root test account. Use the evidenced initialization interface lfbs_begin(struct lfbs_service *, const struct lfg_message *, pid_t, int *, int *, int *, const char *, const struct lfbs_native *) at guardian-service.h:393-396 where applicable. Complete required earlier protocol progress and reach closure-ready state with no DRAINED evidence, EOF, accepted wait result or release. Native callbacks satisfy unrelated prerequisites. Retain independent native references to the original child and channel before ownership transfer and record transferred descriptors; descriptor numbers alone are not identity. Install observation and scheduling capabilities before driving any events. Reset completely between variants. Budget approximately 60 seconds total for the four schedules in a prepared native component environment; missing adapter development and environment provisioning are not included, and this is not a product timeout guarantee.",
   "prerequisites": [
-    "A genuine FreeBSD build environment capable of isolated, nonprivileged component testing is required; the supplied Linux binaries cannot exercise this platform binding.",
-    "The supplied excerpts do not identify the callable FreeBSD progress-consumption/event-step function or its signature. Resolve the actual operation implementing guardian-service.h:138-139,275-276 before binding the driver; lfbs_begin initializes the service but is not evidence of a callable consumption loop.",
-    "A component test adapter is needed to pause before the owned-child wait decision, drive consumption checkpoints, and observe frame processing, EOF processing, wait decisions and release decisions. No such adapter or supported scheduling hook is supplied; do not describe this proposal as runnable through an existing public interface.",
-    "The complete common protocol declarations and encoder are needed to construct correctly bound setup messages and DRAINED frames, including frame size, sequence and identity fields. These details are absent from the supplied fragments.",
-    "The adapter must expose an independent snapshot of the service's drain, completion and logical-custody decisions, and retain native references to the original child and progress channel for identity comparisons. A client exit code or status-file disappearance cannot replace these observations.",
-    "A valid closure-ready starting state and controlled successful source/native callbacks are needed so that unrelated release prerequisites do not mask the ordering result. Resolve initialization against the real service contracts; do not manufacture successful drain or wait evidence."
+    "A genuine FreeBSD build environment supporting isolated nonprivileged component tests is needed. The available Linux executables do not exercise this binding.",
+    "Resolve the actual callable progress-consumption/event-step operation implementing guardian-service.h:138-139,275-276 and its signature before binding the driver. The supplied declarations identify initialization, not the consumption entry point; do not invent an export or command.",
+    "A native scheduling adapter must expose an acknowledged pause immediately before the real owned-child wait decision, an acknowledged resume, and checkpoints for frame/fragment consumption, EOF consumption, child exit, wait handling and release decisions. No such adapter or public scheduling hook is supplied; this proposal is not presently established as runnable.",
+    "The complete common protocol declarations and encoder are required to construct valid identity-bound setup and DRAINED frames, including frame size, sequence and required earlier progress. Do not infer missing wire fields.",
+    "The adapter must expose drain acceptance, completion, logical custody and the resource-ownership ledger. Preserve native references to the original child and channel for in-memory identity comparisons; client exit status and metadata disappearance are insufficient.",
+    "Resolve valid closure-ready initialization using the real component contracts, with no earlier DRAINED evidence or wait result. Keep unrelated release prerequisites successful through controlled dependencies so they cannot mask the scheduling result."
   ],
   "resources": [],
   "fixtures": {},
@@ -66,7 +66,7 @@
       "inputs": {
         "child_order": "successful exit available by wait decision",
         "frame_mode": "complete-drained",
-        "schedule": "Queue a complete valid bound DRAINED frame, close the final writer to queue EOF, and make the original child exit successfully. Keep the service's wait decision gated until it has consumed both queued events."
+        "schedule": "Queue a complete valid bound DRAINED frame and close the final writer so EOF is queued before service consumption. Make successful exit of the original child available by the wait decision. Consume both queued events before reaching the wait barrier."
       },
       "expected": {
         "completion-decision": true,
@@ -81,7 +81,7 @@
       "inputs": {
         "child_order": "EOF consumed before successful exit",
         "frame_mode": "no-drained",
-        "schedule": "Send no DRAINED frame. Close the final writer and let the service consume EOF while the original child is still alive. Observe the decision, then allow that same child to exit successfully and the service to evaluate its wait result."
+        "schedule": "Send no DRAINED frame. Close the final writer and let the service consume EOF while the original child remains alive. Record the release decision there, then allow that child to exit successfully and reach the wait barrier."
       },
       "expected": {
         "completion-decision": false,
@@ -96,7 +96,7 @@
       "inputs": {
         "child_order": "successful exit before EOF",
         "frame_mode": "no-drained",
-        "schedule": "Send no DRAINED frame. Let the original child exit successfully while the controlled progress writer remains open. Observe the service decision at that checkpoint. Then close the final writer, consume EOF and allow the owned-child wait decision."
+        "schedule": "Send no DRAINED frame. Let the original child exit successfully while the controlled progress writer remains open. Record the service decision at that checkpoint. Then close the final writer, consume EOF and reach the wait barrier."
       },
       "expected": {
         "completion-decision": false,
@@ -111,7 +111,7 @@
       "inputs": {
         "child_order": "fragment and EOF consumed before successful exit",
         "frame_mode": "truncated-drained",
-        "schedule": "Encode an otherwise valid bound DRAINED frame but write only its first half, using floor(frame_size/2) bytes. Close the final writer, observe fragment and EOF consumption, then allow the original child to exit successfully and the service to evaluate its wait result."
+        "schedule": "Encode an otherwise valid bound DRAINED frame but write only floor(frame_size/2) bytes, where frame_size comes from the native protocol declaration. Close the final writer and record fragment and EOF consumption. Then allow the original child to exit successfully and reach the wait barrier."
       },
       "expected": {
         "completion-decision": false,
@@ -125,7 +125,7 @@
   "steps": [
     {
       "id": "prepare-owned-worker",
-      "action": "Initialize the fresh component state described in setup and retain native references to its original child and progress channel. Establish valid earlier protocol progress without DRAINED. Record the initial ownership ledger and service state. Confirm the required observation and scheduling capabilities exist before attempting the schedule; absence is an unavailable prerequisite, not a product refusal.",
+      "action": "Initialize fresh state as described in setup. Preserve independent native references to the original child and progress channel and record the initial ownership ledger. Confirm valid earlier protocol progress without DRAINED. Establish checkpoint observers and the wait-decision barrier before execution. Missing capabilities are unavailable prerequisites, not product refusals.",
       "actor": "",
       "operation": "",
       "inputs": [],
@@ -138,8 +138,8 @@
     },
     {
       "id": "stage-progress",
-      "action": "Follow the variant schedule using the owned synthetic child and controlled writer. Gate the actual owned-child wait decision. Record each complete frame, fragment, EOF and child-exit checkpoint in order, including the service's release decision at every checkpoint. In the positive variant, queue DRAINED and EOF together before consumption so a wait-first implementation cannot be hidden by earlier draining. Do not inject drain or wait success directly into service state.",
-      "actor": "",
+      "action": "Have the controlled worker/driver deliver this variant's exact sequence while advancing the real service. Record every frame, fragment, EOF and child-exit checkpoint and the corresponding release decision. In the positive variant, queue DRAINED and EOF together before consumption. Preserve every actor's event order; use explicit consumption and child-exit acknowledgments, not delays. Stop the service at the native barrier immediately before its owned-child wait decision, after the specified progress/EOF checkpoints. Do not inject drain acceptance or wait success into state. Require a native acknowledgment that the service is held at this boundary.",
+      "actor": "Guardian service",
       "operation": "",
       "inputs": [
         "schedule",
@@ -149,15 +149,26 @@
       "captures": [],
       "after": "",
       "timeout_ms": 0,
-      "control": "",
+      "control": "pause",
       "cleanup": false,
       "checks": [
         {
+          "id": "wait-paused",
+          "observed": "Native barrier reports the guardian service held immediately before its owned-child wait decision",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Native barrier entry acknowledgment and checkpoint trace identifying the paused operation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
           "id": "before-wait-unreleased",
-          "observed": "Service release decision immediately before permitting the owned-child wait decision",
+          "observed": "Service has authorized release before accepting the required owned-child wait result",
           "comparison": "eq",
           "expected": false,
-          "evidence": "Checkpoint snapshot showing that release has not been authorized while the required owned-child wait result is not yet accepted.",
+          "evidence": "Live release-decision snapshot while the wait-decision barrier is held, correlated with the preceding checkpoint trace.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -167,8 +178,8 @@
     },
     {
       "id": "consume-progress-and-wait",
-      "action": "Advance the real service consumption operation through the remaining variant events, respecting each actor's order. Record frame/fragment handling and EOF handling before resuming the gated wait decision. At each checkpoint, evaluate whether the service has authorized release without both complete valid DRAINED evidence and valid completion of the original child. Finish after the service processes the scheduled EOF and available child-completion result; the adapter must supply explicit checkpoint completion signals rather than arbitrary sleeps. Evaluate the ordering predicate from the recorded event trace, not from the final state alone.",
-      "actor": "",
+      "action": "Resume the same guardian service from the acknowledged wait-decision barrier and record the native resume acknowledgment. Advance the actual path through handling the available original-child completion result and the resulting completion decision. Wait for explicit adapter checkpoint-completion signals, not arbitrary sleeps. Preserve the complete trace from delivery through consumption and wait handling. From that trace, independently evaluate ordering and whether any release decision lacked complete valid DRAINED evidence or valid completion of the original child. The observation includes earlier frame, fragment, EOF and child-exit checkpoints, not just final state.",
+      "actor": "Guardian service",
       "operation": "",
       "inputs": [
         "schedule",
@@ -178,15 +189,26 @@
       "captures": [],
       "after": "",
       "timeout_ms": 0,
-      "control": "",
+      "control": "resume",
       "cleanup": false,
       "checks": [
         {
-          "id": "progress-before-wait",
-          "observed": "Boolean: every queued progress item and EOF in this schedule was processed before the corresponding owned-child wait decision",
+          "id": "wait-resumed",
+          "observed": "Native barrier confirms that the same paused guardian service resumed into its owned-child wait decision",
           "comparison": "eq",
           "expected": true,
-          "evidence": "Ordered checkpoint trace containing delivered bytes, decoded complete frames or fragment handling, EOF processing, and entry to the actual owned-child wait decision.",
+          "evidence": "Native resume acknowledgment tied to the stage-progress barrier entry and subsequent wait-handling trace.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "progress-before-wait",
+          "observed": "Boolean: all scheduled queued progress and EOF were consumed before the corresponding owned-child wait decision",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Ordered trace of delivered bytes, complete-frame or fragment handling, EOF consumption and actual wait-decision entry; final state alone is insufficient.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -194,10 +216,10 @@
         },
         {
           "id": "no-premature-release",
-          "observed": "Boolean: any checkpoint authorized release without both complete valid DRAINED evidence and valid owned-child completion",
+          "observed": "Boolean: any recorded checkpoint authorized release without both complete valid DRAINED evidence and valid original-child completion",
           "comparison": "eq",
           "expected": false,
-          "evidence": "Release-decision snapshots at every frame, fragment, EOF, child-exit and wait checkpoint, including EOF while the child is alive and exit while the channel remains open where scheduled.",
+          "evidence": "Release-decision snapshots at every frame, fragment, EOF, child-exit and wait checkpoint, including the variant's alive-child EOF or open-writer exit checkpoint where applicable.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -207,7 +229,7 @@
     },
     {
       "id": "inspect-completion-and-ownership",
-      "action": "Before cleanup, independently inspect the resulting live component state and original-resource ledger without applying another progress update. Record accepted drain evidence, the final completion/release decision, logical custody, the original child's wait/reap disposition and the original pipe's ownership/open/closed disposition. Compare all actual child-wait targets against the independent original child reference in memory. Compare every consumed channel against the independent original progress-channel reference in memory. Record the Boolean results rather than serializing native objects or confusing reused descriptor numbers with identity. Invalid variants must remain unreleased even after successful exit; the positive variant may release only after valid drain and wait evidence and the controlled successful remaining prerequisites.",
+      "action": "Before cleanup, independently inspect live component state without applying another progress update. Record drain acceptance, completion/release decision and logical custody. Record the original child's running/exited/reaped disposition and every wait target/result; compare wait targets in memory against the independent original-child reference. Record the original channel's owner, open/closed disposition and transfers/closes; compare consumed channels in memory against the independent original-channel reference. Observe comparison Booleans, not serialized native objects or display text. Preserve the resource snapshots even for negative completion variants. Do not require an unevidenced exact physical-close policy or equate physical handle closure with logical release.",
       "actor": "",
       "operation": "",
       "inputs": [],
@@ -221,7 +243,7 @@
           "id": "drain-evidence",
           "observed": "Service has accepted complete valid DRAINED evidence",
           "comparison": "eq",
-          "evidence": "Fresh component-state snapshot correlated with the delivered frame bytes and processing trace.",
+          "evidence": "Fresh component-state snapshot correlated with independently recorded delivered bytes and frame-consumption trace.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -231,7 +253,7 @@
           "id": "completion-decision",
           "observed": "Service has established successful completion and authorized release",
           "comparison": "eq",
-          "evidence": "Fresh completion/release decision after all scheduled progress and child-result handling, before cleanup.",
+          "evidence": "Fresh completion/release snapshot after scheduled progress and available child-result handling, before cleanup.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -241,7 +263,7 @@
           "id": "custody-retained",
           "observed": "Service retains logical session custody because completion is not established",
           "comparison": "eq",
-          "evidence": "Fresh logical-custody snapshot; record original source/status ownership alongside it. Physical handle state alone is not logical custody.",
+          "evidence": "Fresh logical-custody snapshot with source/status ownership recorded separately; cleanup and physical closure are not release proof.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -252,7 +274,7 @@
           "observed": "Boolean: all child-wait operations targeted the original owned child, with no duplicate successful reap or substitution",
           "comparison": "eq",
           "expected": true,
-          "evidence": "Native-reference comparison against the setup child and ordered wait results, including the original child's pre-cleanup disposition.",
+          "evidence": "In-memory identity comparison against the independent setup reference, ordered wait results and the original child's pre-cleanup disposition.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -260,10 +282,10 @@
         },
         {
           "id": "original-pipe",
-          "observed": "Boolean: all progress consumption used the original owned progress channel, with no replacement or ownership loss outside recorded transfer/close operations",
+          "observed": "Boolean: all progress consumption used the original owned channel, with no replacement or ownership loss outside recorded transfer/close operations",
           "comparison": "eq",
           "expected": true,
-          "evidence": "Native-reference comparison against the setup channel and ownership ledger showing its pre-cleanup open/closed disposition and each transfer or close.",
+          "evidence": "In-memory identity comparison against the independent setup channel reference and ownership ledger including its pre-cleanup open/closed disposition.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -273,7 +295,7 @@
     },
     {
       "id": "cleanup-disposable-state",
-      "action": "Only after preserving completion, custody and resource observations, close remaining driver writers, release scheduling barriers, terminate only any still-running synthetic child owned by this test, and reap it if not already reaped. Tear down retained service state using the component adapter, close remaining test-owned descriptors exactly once and remove the disposable directory. Apply this cleanup after success, assertion failure or partial setup; never infer product release from cleanup effects.",
+      "action": "After preserving the trace and pre-cleanup release, custody and resource snapshots, close remaining driver writers and release all barriers. Terminate only a still-running synthetic child owned by this variant and reap it if it has not already been reaped. Tear down retained component state through the resolved adapter, close remaining test-owned descriptors exactly once and remove the disposable directory. Perform this cleanup on success, failure or partial setup. Never infer product completion from teardown effects.",
       "actor": "",
       "operation": "",
       "inputs": [],
@@ -285,5 +307,5 @@
       "checks": []
     }
   ],
-  "cleanup": "Preserve pre-cleanup traces and ownership snapshots first. Release barriers and dispose only this variant's synthetic child, channels, component state and files on all paths. No shared session or external resource may be touched."
+  "cleanup": "Preserve all pre-cleanup observations first. Release barriers and dispose only this variant's synthetic child, channels, component state and files on every outcome; never touch shared sessions or external resources."
 }
