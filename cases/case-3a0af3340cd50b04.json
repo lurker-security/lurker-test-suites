@@ -1,0 +1,209 @@
+{
+  "schema_version": 1,
+  "id": "case-3a0af3340cd50b04",
+  "revision": 1,
+  "title": "External path changes replace local text",
+  "suite_id": "session-paths-c338df1f",
+  "obligation_ids": [
+    "obl_d5301a204dfa82c2cb2fb3b743431b8b"
+  ],
+  "guarantee": "Initialization and external model path changes, including empty replacement, synchronize the corresponding displayed field without changing the other field or neighboring row.",
+  "basis": "lurker/crates/lurker-desktop/ui/sessions.slint:27-29 initializes content from path and replaces content when path changes; :39-48 uses that content for preview and input; :132-146 binds Source and Mount Point separately. Assignment external-path-update requires model-originated updates, not edit acknowledgement.",
+  "risk": "A row implementation could initialize content correctly but never handle changed path. The first external source replacement would leave the old source visible. A second point replacement and empty point update also detect cross-field wiring while preserving the first source change as a cumulative sentinel.",
+  "failure_check": "first-update",
+  "open_questions": [
+    "Which supported interface can update existing row paths externally without recreating controls or relying on edit acknowledgement? Execution remains blocked until identified."
+  ],
+  "actor": "Authorized native desktop observer",
+  "operation": "Observe real Source and Mount Point controls while supplying external model changes.",
+  "boundary": "Model-to-rendered-text synchronization in SessionPage/RowPath. No controller acknowledgement, filesystem access or persistence promise is asserted.",
+  "real_components": [
+    "SessionPage row bindings, RowPath initialization/change handlers, native text input and PathPreview"
+  ],
+  "replacements": [
+    "Controlled synthetic model values instead of storage lifecycle updates; the supported setup facility remains unidentified."
+  ],
+  "exclusions": [
+    "No picker cancellation, controller validation, native path conversion or persisted draft checks.",
+    "No real storage operations or device paths."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan 300 seconds in the intended native setup. Initialize two Directory rows with live, mounted, suspended and busy false. Keep details dismissed. All supplied paths are display-only synthetic strings; do not create or access them. The neighbor remains source /synthetic-lurker/b/source and point /synthetic-lurker/b/point throughout. Start a fresh owned model for this variant, with neither field focused. Do not recreate the target row between updates.",
+  "prerequisites": [
+    "Native display and an authorized observer; no native display is available in the supplied sandbox.",
+    "Missing prerequisite: an identified supported build or public facility that initializes and externally updates the existing row model without recreating the row or using text edit acknowledgement. No such invocation is supplied. Do not invent a setter, test flag or private hook.",
+    "The update facility must supply independent evidence of the requested model values and preserve row instances, flags and identity during this sequence."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "external-path-update",
+      "inputs": {
+        "point_empty": "",
+        "point_initial": "/synthetic-lurker/a/point-initial",
+        "point_replacement": "/synthetic-lurker/a/point-replaced",
+        "source_initial": "/synthetic-lurker/a/source-initial",
+        "source_replacement": "/synthetic-lurker/a/source-replaced"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "initialize",
+      "action": "Through the identified prerequisite facility, initialize the target row with the supplied initial paths. Inspect each field unfocused and then focused without typing. If the facility is unavailable, leave the observations unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_initial",
+        "point_initial"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "initial-text",
+          "observed": "Initial Source, Mount Point and neighbor text",
+          "comparison": "judgment",
+          "expected": "Target Source equals source_initial and Mount Point equals point_initial; neighbor equals its two setup literals.",
+          "evidence": "Observer/time, independently supplied model values, unfocused previews and focused full text for both target fields and neighbor. Preview styling may abbreviate; focused full text must identify the exact supplied value.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "replace-source",
+      "action": "Blur both fields. Externally replace only the existing target row's source with source_replacement. After the next rendered frame, inspect its preview and focus it without typing.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_replacement"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-update",
+          "observed": "Source after external replacement and untouched paths",
+          "comparison": "judgment",
+          "expected": "Target Source equals source_replacement, Mount Point still equals point_initial, and neighbor retains both setup literals.",
+          "evidence": "Observer/time, supplied external update and before/after preview and full-text evidence. Record after rendering the update, before any later update or row recreation.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "replace-point",
+      "action": "Blur both fields. Externally replace only the existing target row's point with point_replacement. After rendering, inspect preview and focused text without typing.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "point_replacement"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "second-update",
+          "observed": "Point after external replacement, retained source replacement and neighbor",
+          "comparison": "judgment",
+          "expected": "Target Mount Point equals point_replacement, Source still equals source_replacement, and neighbor retains both setup literals.",
+          "evidence": "Observer/time, independently supplied update, and full text of both target fields plus neighbor after the rendered update. The first source replacement must remain visible.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "empty-point",
+      "action": "Blur both fields. Externally replace only target point with point_empty. Inspect after rendering, then focus Mount Point without typing.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "point_empty"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "empty-update",
+          "observed": "Empty point presentation, retained source replacement and neighbor",
+          "comparison": "judgment",
+          "expected": "Mount Point text is empty, not the old path; its unfocused editable placeholder is Mount Point, and Clear Mount Point is disabled. Source still equals source_replacement and neighbor retains both setup literals.",
+          "evidence": "Observer/time, supplied empty-string update, empty focused input, unfocused placeholder and disabled Clear control, plus full text of the retained source and neighbor.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "blur-refocus",
+      "action": "Move focus outside the target fields, then refocus Source and Mount Point in turn without editing or supplying further model changes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refocused-text",
+          "observed": "Both target fields after blur/refocus and neighbor",
+          "comparison": "judgment",
+          "expected": "Source remains source_replacement; Mount Point remains the empty string; neighbor retains both setup literals. Neither initial value reappears.",
+          "evidence": "Observer/time and before/after blur/refocus evidence of both full text values and neighbor. Compare against the literal inputs, not an earlier observation used as its own oracle.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "discard-model",
+      "action": "Preserve update and rendering evidence, discard the owned synthetic model and close only its test window. Record recovery completion, including after failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "No filesystem resources are acquired. Reset the controlled model and remove only the owned disposable application state after recording observations; restore the native presentation on success or failure."
+}
