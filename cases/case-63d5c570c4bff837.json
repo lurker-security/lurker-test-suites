@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "id": "case-63d5c570c4bff837",
+  "revision": 1,
+  "title": "Qualify explicit unprivileged ZFS without authority or destination writes",
+  "suite_id": "vault-choices-b998e3ec",
+  "obligation_ids": [
+    "obl_55ddb6ad3618426020c7d67d197bc26c"
+  ],
+  "guarantee": "A Linux file-vault choice request with explicit unprivileged mode presents the ZFS qualification refusal without requesting authority or modifying the disposable destination sentinel.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/filesystem_choices.rs:1-3,13-17,20-40. For File plus Some(Unprivileged), the ZFS choice reason is exactly No qualified filesystem-only ZFS authorization for this login-user vault. The desktop route is partially shown in lurker/crates/lurker-desktop/src/filesystems.rs:54-100; registered controls and completed-result application are not supplied.",
+  "risk": "The form silently switches to a privileged route for ZFS and omits the qualification refusal. It might also request authority or touch the destination before creation was submitted.",
+  "failure_check": "zfs-qualification",
+  "open_questions": [
+    "Does the reviewed Linux VeraCrypt File format list include ZFS, or which supported Linux File provider must be bound to exercise this branch?"
+  ],
+  "actor": "Assigned Linux native-desktop observer",
+  "operation": "Request file-vault filesystem choices in explicit unprivileged mode and inspect ZFS without submitting creation.",
+  "boundary": "Real registered Linux desktop creation form, actual filesystem-choice lookup, visible reason and prompts, and an independent recipient-side read of a disposable sentinel.",
+  "real_components": [
+    "Linux lurker-desktop and its actual registered Filesystem refresh",
+    "CreateFilesystem::vault_choices_for_mode",
+    "Ordinary filesystem read of the disposable sentinel"
+  ],
+  "replacements": [
+    "An owned temporary directory and synthetic sentinel replace any user destination."
+  ],
+  "exclusions": [
+    "No creation attempt, privilege grant, real device access, mount or backend authorization test.",
+    "The sentinel proves only that this owned file remained unchanged; it is not evidence that no other path was examined."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Start fresh disposable desktop state as a non-root user on a reviewed supported Linux host. Create an owned temporary directory with choice-sentinel.img containing exactly the UTF-8 bytes LURKER-CHOICE-SENTINEL followed by LF. Record the initial literal contents independently. Supply this ordinary file path as the form's synthetic file destination; never submit Create. Keep the sentinel until all refusal, prompt and post-lookup state observations are recorded. Allocate approximately five minutes after the native profile is prepared.",
+  "prerequisites": [
+    "An assigned observer with an isolated non-root Linux native desktop; a graphical display and registered choice controls are unavailable in the sandbox.",
+    "Confirm the actual creation-form navigation, explicit unprivileged selector and completed-choice presentation before binding steps. Do not invent a CLI flag or private exported helper.",
+    "Confirm from the independently reviewed supported list that VolumeType::Veracrypt with SourceKind::File includes ZFS on this Linux profile. The for_vault implementation is absent. If this profile cannot be confirmed, report the missing supported profile rather than treating a missing ZFS row as the specified qualification refusal.",
+    "Provide a normal isolated installation inventory. The qualification branch must be observed without supplying credentials, invoking a broker or creating a vault."
+  ],
+  "resources": [
+    "Owned temporary directory containing choice-sentinel.img",
+    "Observer screenshots, prompt log and independent before/after file-read evidence"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "linux-unprivileged-zfs",
+      "inputs": {
+        "filesystem": "ZFS",
+        "method": "veracrypt",
+        "mode": "unprivileged",
+        "sentinel_contents": "LURKER-CHOICE-SENTINEL\n",
+        "target": "file"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-sentinel",
+      "action": "Create the owned sentinel with the literal supplied contents. Independently read it and retain evidence of the contents, location and ordinary-file status. Start the disposable native desktop and record that no vault operation is active.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sentinel_contents"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-unprivileged-zfs",
+      "action": "Open the actual creation form, set the file destination to the sentinel, select the reviewed provider and explicitly request unprivileged mode. Trigger the registered filesystem-choice refresh and inspect ZFS when it completes. Select the ZFS choice only if the real form permits it without dispatching creation; a disabled choice's reason is sufficient. Do not press Create or grant authority. Record all prompts through completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "target",
+        "mode",
+        "filesystem"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "observe-refusal",
+      "action": "At completed choice presentation, inspect the reason attached to ZFS and review the prompt log for the lookup interval. Do not mistake pending Checking… text or missing registration for the refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "zfs-qualification",
+          "observed": "Completed ZFS choice qualification reason",
+          "comparison": "eq",
+          "expected": "No qualified filesystem-only ZFS authorization for this login-user vault.",
+          "evidence": "Screenshot of completed ZFS reason together with explicit unprivileged mode, file source and provider selection.",
+          "required": true,
+          "manual_by": "Assigned Linux native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-authority-prompt",
+          "observed": "Authority requests and route changes during choice lookup",
+          "comparison": "judgment",
+          "expected": "No password, sudo, doas, authentication or permission prompt occurs; explicit unprivileged intent is not silently replaced by privileged creation. No creation action is submitted.",
+          "evidence": "Timestamped prompt/action log and screenshots of the selected mode before and after lookup.",
+          "required": true,
+          "manual_by": "Assigned Linux native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-sentinel-after-lookup",
+      "action": "Before closing the application or removing anything, independently reopen choice-sentinel.img outside the product and inspect its exact bytes and ordinary-file status. Record absence of replacement or truncation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sentinel_contents"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sentinel-unchanged",
+          "observed": "Sentinel bytes and ordinary-file status after completed lookup",
+          "comparison": "judgment",
+          "expected": "The sentinel remains an ordinary file and contains exactly the supplied sentinel_contents bytes. Compare with the literal input and retain both initial and final read evidence.",
+          "evidence": "Independent before/after byte-read evidence and final ordinary-file status, obtained before cleanup.",
+          "required": true,
+          "manual_by": "Assigned Linux native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-and-remove",
+      "action": "On success or failure, preserve the refusal, prompt and sentinel-read evidence, close only the owned desktop, and remove the owned sentinel directory and disposable application state. Record completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Inspect the sentinel before cleanup can conceal changes. Preserve evidence, close the owned desktop and remove only the temporary directory and disposable profile on every outcome. Never continue to creation or authorization."
+}
