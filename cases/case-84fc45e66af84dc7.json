@@ -1,0 +1,433 @@
+{
+  "schema_version": 1,
+  "id": "case-84fc45e66af84dc7",
+  "revision": 1,
+  "title": "Reject incomplete FreeBSD release proofs",
+  "suite_id": "guardian-close-bed0ac3a",
+  "obligation_ids": [
+    "obl_6d16a484a049499bfb1e60e607fd197d"
+  ],
+  "guarantee": "The FreeBSD release consumer accepts only a bound close reply with state 6, flags 127, checks 1023 and wait 1:0. Invalid proof or identity must not authorize outer detach and must retain journal custody.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/bsd/freebsd/guardian.rs:653-665 validates close reply identity and errors; :668-687 implements released(&self) -> AppResult<()> and exact completion proof comparisons. Lines 1-2 state that files discover a service but only authenticated RPC authorizes outer detach. The assigned obligation additionally requires downstream authorization and retained-journal observations.",
+  "risk": "An implementation checking only state == 6 would accept the flags-missing row, where every other completion and identity field remains valid, and could authorize premature outer detach. Treating retirement as release or skipping identity validation creates similar false acceptance.",
+  "failure_check": "release-accepted",
+  "open_questions": [],
+  "actor": "Guardian close consumer",
+  "operation": "Consume a close reply through the actual FreeBSD released(&self) -> AppResult<()> path and observe its release gate and custody effects.",
+  "boundary": "FreeBSD core release-proof consumer, including its real reply validation and release-result handling. Substitute only reply delivery and the external detach effect; do not replace proof validation, journal decisions or authorization logic with a test model.",
+  "real_components": [
+    "FreeBSD core released method and its rpc reply validation",
+    "Real caller authorization and retained-journal decisions, once bindable"
+  ],
+  "replacements": [
+    "Controlled reply delivery carrying synthetic reply values",
+    "External detach effect replaced by a recorder at the actual authorization/effect boundary; it must never detach storage"
+  ],
+  "exclusions": [
+    "macOS behavior, retirement execution, pending-state polling deadlines, native worker completion and mount/provider release",
+    "Public CLI dispatch, real root-provider admission and real storage lifecycle",
+    "Exhaustive identity-field mutation and exhaustive individual proof-bit coverage"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "state",
+      "flags",
+      "checks",
+      "wait_kind",
+      "wait_value",
+      "worker_pid"
+    ],
+    "rows": [
+      {
+        "checks": 1023,
+        "flags": 127,
+        "state": 6,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      {
+        "checks": 1023,
+        "flags": 127,
+        "state": 5,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      {
+        "checks": 1023,
+        "flags": 127,
+        "state": 7,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      {
+        "checks": 1023,
+        "flags": 126,
+        "state": 6,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      {
+        "checks": 1023,
+        "flags": 255,
+        "state": 6,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      {
+        "checks": 1022,
+        "flags": 127,
+        "state": 6,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      {
+        "checks": 2047,
+        "flags": 127,
+        "state": 6,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      {
+        "checks": 1023,
+        "flags": 127,
+        "state": 6,
+        "wait_kind": 0,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      {
+        "checks": 1023,
+        "flags": 127,
+        "state": 6,
+        "wait_kind": 2,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      {
+        "checks": 1023,
+        "flags": 127,
+        "state": 6,
+        "wait_kind": 1,
+        "wait_value": 1,
+        "worker_pid": 4102
+      },
+      {
+        "checks": 1023,
+        "flags": 127,
+        "state": 6,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4103
+      }
+    ]
+  },
+  "setup": "For each variant independently, initialize one synthetic bound session and its real disposable journal entry. Use payload UID 1001, guardian PID 4101, worker PID 4102 and native fsid [501,502] as synthetic context values, not references to host processes. The expected context must remain unchanged during reply mutation. Prepare a complete otherwise-valid close reply with rpc=close, verified=true, error=0, uid=1001, rpc_uid=0, guardian_uid=0, guardian_pid=4101 and native_fsid=[501,502]. Supply the six variant fields separately. Preserve all other required fixture fields unchanged from the independently valid control. Snapshot the journal entry and custody identity before consumption. Reset the detach recorder to zero and ensure all unrelated detach preconditions in the isolated caller are satisfied so the release gate is decisive. Do not create or access real devices, mount state, credentials or privileged services.",
+  "prerequisites": [
+    "An authorized native test binding to the actual pub(in crate::bsd) released(&self) method is required. Its enclosing type and construction API are absent from the supplied excerpt; no exported consumer or runnable public reply-injection interface is established.",
+    "A complete valid Reply fixture and bound consumer context are required. The supplied excerpt does not include the Reply declaration, all context fields, or self.check() construction requirements. Resolve these before binding; do not invent an export or use the private native RPC flag as a supported public CLI.",
+    "A controlled reply-delivery capability must feed the real rpc(\"close\") validation path without invoking privileged helpers, real processes, mounts, devices or networks. The identity-mismatch row must reach the real identity comparisons rather than a replacement validator.",
+    "Separate observations are required for the real caller's release-derived detach authorization and for a fresh read of its disposable journal entry. Neither observation hook nor the complete caller/journal interface is supplied. A return-value assertion alone cannot satisfy those checks.",
+    "A build environment capable of compiling this FreeBSD-specific path is required. Available Linux binaries do not establish that capability. This plan is not runnable as supplied; no native or privileged procedure is authorized by this case."
+  ],
+  "resources": [
+    "Fresh in-process state and a private disposable journal directory per variant",
+    "Planning budget: approximately 45 runner seconds for the rows after the missing bindings exist; excludes harness preparation"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "valid-proof",
+      "inputs": {
+        "checks": 1023,
+        "flags": 127,
+        "state": 6,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      "expected": {
+        "detach-gate": true,
+        "release-accepted": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-state",
+      "inputs": {
+        "checks": 1023,
+        "flags": 127,
+        "state": 5,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      "expected": {
+        "detach-gate": false,
+        "release-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "retired-state",
+      "inputs": {
+        "checks": 1023,
+        "flags": 127,
+        "state": 7,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      "expected": {
+        "detach-gate": false,
+        "release-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "flags-missing",
+      "inputs": {
+        "checks": 1023,
+        "flags": 126,
+        "state": 6,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      "expected": {
+        "detach-gate": false,
+        "release-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "flags-extra",
+      "inputs": {
+        "checks": 1023,
+        "flags": 255,
+        "state": 6,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      "expected": {
+        "detach-gate": false,
+        "release-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "checks-missing",
+      "inputs": {
+        "checks": 1022,
+        "flags": 127,
+        "state": 6,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      "expected": {
+        "detach-gate": false,
+        "release-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "checks-extra",
+      "inputs": {
+        "checks": 2047,
+        "flags": 127,
+        "state": 6,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      "expected": {
+        "detach-gate": false,
+        "release-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wait-missing",
+      "inputs": {
+        "checks": 1023,
+        "flags": 127,
+        "state": 6,
+        "wait_kind": 0,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      "expected": {
+        "detach-gate": false,
+        "release-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wait-wrong-kind",
+      "inputs": {
+        "checks": 1023,
+        "flags": 127,
+        "state": 6,
+        "wait_kind": 2,
+        "wait_value": 0,
+        "worker_pid": 4102
+      },
+      "expected": {
+        "detach-gate": false,
+        "release-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wait-nonzero",
+      "inputs": {
+        "checks": 1023,
+        "flags": 127,
+        "state": 6,
+        "wait_kind": 1,
+        "wait_value": 1,
+        "worker_pid": 4102
+      },
+      "expected": {
+        "detach-gate": false,
+        "release-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "identity-mismatch",
+      "inputs": {
+        "checks": 1023,
+        "flags": 127,
+        "state": 6,
+        "wait_kind": 1,
+        "wait_value": 0,
+        "worker_pid": 4103
+      },
+      "expected": {
+        "detach-gate": false,
+        "release-accepted": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-row",
+      "action": "Create fresh setup state, save an independent journal/custody reference in memory, and construct the complete reply using the six inputs. Record the delivered values and the independent expected binding. Only the reply worker_pid changes in identity-mismatch; the bound worker remains 4102.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "state",
+        "flags",
+        "checks",
+        "wait_kind",
+        "wait_value",
+        "worker_pid"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "consume-reply",
+      "action": "Invoke the real released(&self) consumer once with controlled reply delivery through its real rpc validation. Observe method completion, not exchange acceptance. All rows use terminal or immediately invalid replies; do not substitute a 45-second pending-state run. Record whether the returned AppResult is Ok and retain error evidence without asserting unspecified error text.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release-accepted",
+          "observed": "released_result_is_ok",
+          "comparison": "eq",
+          "evidence": "Delivered reply fields, independent binding values and actual completed AppResult classification",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-effects",
+      "action": "Allow the real caller to handle the completed result through its release-derived detach gate, with actual external detach replaced by the recorder. Observe authorization independently of the returned result. Before any cleanup, fresh-read the journal. For every rejecting row compare its retained session/custody identity to the independent setup reference and verify that the entry still exists. Record this conjunction as rejected_custody_preserved. For the valid control record journal state but set this rejection-only predicate to true without asserting a successful-release journal-removal policy. No row performs retirement or physical detach.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "detach-gate",
+          "observed": "release_derived_outer_detach_authorized",
+          "comparison": "eq",
+          "evidence": "Real caller authorization/effect-boundary recorder after result handling; a successful return alone is insufficient",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "rejected-custody",
+          "observed": "rejected_custody_preserved",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "For rejecting rows, pre-consumption custody reference and fresh post-handling journal read showing the same retained session identity; valid control journal state recorded without a removal assertion",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reset-row",
+      "action": "After preserving all return, authorization and journal evidence, release test handles and remove only this variant's disposable journal directory and controlled state, on success or failure. Restore process state before another row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release controlled handles, reset reply delivery and detach recorder, restore process state and remove only the variant-owned disposable data after observations. Never invoke native retirement or storage cleanup."
+}

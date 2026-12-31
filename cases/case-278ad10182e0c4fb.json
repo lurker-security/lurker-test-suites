@@ -1,0 +1,506 @@
+{
+  "schema_version": 1,
+  "id": "case-278ad10182e0c4fb",
+  "revision": 1,
+  "title": "Registered close-hook admission gates",
+  "suite_id": "guardian-close-bed0ac3a",
+  "obligation_ids": [
+    "obl_37ccc8ec89c36eb0b56c03b2cd4b3b34"
+  ],
+  "guarantee": "The registered non-macOS close hook admits the evidenced caller/backend/mode/source combinations and rejects independent authority, host and source-type violations before closure starts. Refused requests preserve the synthetic source and disposable session state.",
+  "basis": "Current behavior: lurker/crates/lurker-cli/src/session_close.rs:14-22 identifies OpenBSD CryFS as a native directory and excludes PEFS from login-directory handling; :38-44 requires login-user authority for login-directory or unprivileged closure and existing administrator authority otherwise; :50-61 requires directory sources for directory backends and regular files otherwise; :62 enters run_configured_close only afterward. Supplied answers Q2 and Q9 establish Linux-only unprivileged mode and its login-user vault/directory restriction. main.rs:2-3 includes this module only outside macOS. CLI dispatch into this hook is not supplied. Native guardian RPC close is a different boundary and is not substituted for this hook.",
+  "risk": "A hook that classifies every directory backend as login-user-only would admit an OpenBSD CryFS request from a login user, reaching configured closure despite the required administrator authority. The openbsd-native-directory-user-refused row otherwise supplies a valid directory, native mode and controlled session, so the close-start-count check would expose this mistake.",
+  "failure_check": "close-start-count",
+  "open_questions": [
+    "The partial source omits the complete unprivileged backend predicate. Which publicly routable non-directory backend outside VeraCrypt/LUKS/LUKS1 can independently exercise its refusal without an earlier parser or platform rejection? Exhaustive backend-whitelist coverage is not claimed by these rows."
+  ],
+  "actor": "Session-close caller using either an ordinary disposable login identity or explicitly controlled existing administrator authority in an isolated intended host environment.",
+  "operation": "Invoke the registered non-macOS operation that reaches session_close::close(mut command: UnmountCommand, output: &Output) -> AppResult<()> with the row's backend, privilege mode and source path.",
+  "boundary": "Built lurker executable through its real registered close-hook dispatch, admission logic, filesystem metadata inspection and transition into configured closure. Count the actual configured-close start through a supported downstream observation route; do not replace session_close::close or run_configured_close.",
+  "real_components": [
+    "lurker executable and real close-hook dispatch",
+    "session_close::close authority and source-type checks",
+    "Actual host identity, effective UID, source metadata and privileged source trust validation",
+    "Configured-close boundary and disposable session state"
+  ],
+  "replacements": [
+    "Only the downstream closure action may be replaced by a harmless counted dependency if the product exposes a supported configuration route. That dependency records starts and acknowledges without accessing storage; it proves admission, not completed closure."
+  ],
+  "exclusions": [
+    "macOS native guardian requests",
+    "Native worker drain, mount/provider release, retirement and outer detach",
+    "Real devices, real credentials, shared sessions, network access and storage mutations",
+    "Claims that an admitted request has completed closure",
+    "Backend-whitelist exhaustiveness pending the identified missing row"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "host",
+      "backend",
+      "privilege_mode",
+      "caller",
+      "source_type"
+    ],
+    "rows": [
+      {
+        "backend": "CryFS",
+        "caller": "login-user",
+        "host": "linux",
+        "privilege_mode": "native",
+        "source_type": "directory"
+      },
+      {
+        "backend": "CryFS",
+        "caller": "administrator",
+        "host": "linux",
+        "privilege_mode": "native",
+        "source_type": "directory"
+      },
+      {
+        "backend": "CryFS",
+        "caller": "login-user",
+        "host": "linux",
+        "privilege_mode": "native",
+        "source_type": "regular-file"
+      },
+      {
+        "backend": "LUKS",
+        "caller": "administrator",
+        "host": "linux",
+        "privilege_mode": "native",
+        "source_type": "regular-file"
+      },
+      {
+        "backend": "LUKS",
+        "caller": "login-user",
+        "host": "linux",
+        "privilege_mode": "native",
+        "source_type": "regular-file"
+      },
+      {
+        "backend": "LUKS",
+        "caller": "login-user",
+        "host": "linux",
+        "privilege_mode": "unprivileged",
+        "source_type": "regular-file"
+      },
+      {
+        "backend": "LUKS",
+        "caller": "administrator",
+        "host": "linux",
+        "privilege_mode": "unprivileged",
+        "source_type": "regular-file"
+      },
+      {
+        "backend": "LUKS",
+        "caller": "login-user",
+        "host": "linux",
+        "privilege_mode": "unprivileged",
+        "source_type": "directory"
+      },
+      {
+        "backend": "CryFS",
+        "caller": "login-user",
+        "host": "freebsd",
+        "privilege_mode": "native",
+        "source_type": "directory"
+      },
+      {
+        "backend": "CryFS",
+        "caller": "login-user",
+        "host": "freebsd",
+        "privilege_mode": "unprivileged",
+        "source_type": "directory"
+      },
+      {
+        "backend": "CryFS",
+        "caller": "administrator",
+        "host": "openbsd",
+        "privilege_mode": "native",
+        "source_type": "directory"
+      },
+      {
+        "backend": "CryFS",
+        "caller": "login-user",
+        "host": "openbsd",
+        "privilege_mode": "native",
+        "source_type": "directory"
+      },
+      {
+        "backend": "PEFS",
+        "caller": "administrator",
+        "host": "freebsd",
+        "privilege_mode": "native",
+        "source_type": "directory"
+      },
+      {
+        "backend": "PEFS",
+        "caller": "login-user",
+        "host": "freebsd",
+        "privilege_mode": "native",
+        "source_type": "directory"
+      }
+    ]
+  },
+  "setup": "For each variant independently create a unique owned tree containing source-dir/sentinel.txt with exact bytes admission-directory-v1\\n, source-file containing exact bytes admission-file-v1\\n, and unrelated/sentinel.txt containing exact bytes unrelated-v1\\n. Resolve the source path from source_type. Provision only a disposable hook/session configuration referring to that path and the harmless counted closure dependency, once their supported interfaces are known. Apply the host-appropriate ownership and trusted ancestry prerequisites without weakening product checks. Reset the dependency start count to zero and take an independent baseline of source type, identity, contents, ownership, modes, and the complete disposable session state through the fresh-reader route. Record the unrelated sentinel baseline separately. Do not require a real mounted or encrypted source for admission-only observation. If public dispatch requires one or cannot safely reach the counted boundary, report the missing safe capability rather than performing storage work. Linux nonprivileged rows may be scripted; administrator and unavailable-host rows are proposed manual procedures using the same ordered actions and evidence. The assignment's 60-second estimate is an admission-only runner allowance after provisioning, not a closure deadline or an estimate for provisioning the missing native environments.",
+  "prerequisites": [
+    "Identify the actual registered executable dispatch, command syntax and configuration forwarding to session_close::close. No close-hook command or flags are supplied; lurker help may assist discovery but does not establish forwarding by itself. Prefer /product/lurker on supplied Linux workers once this binding is confirmed.",
+    "Provide a supported, independently counted configured-close child or equivalent supported downstream start observer that can acknowledge admission without performing storage work. Its registration and invocation interface are missing. Ordinary CLI output does not establish close-start count. A private injected hook is not an executable public route.",
+    "Provide isolated disposable session configuration and a supported fresh-reader route for session state. Neither the hook's session configuration format nor the fresh-reader command is supplied.",
+    "Provide controlled caller identities without changing the product's authority checks. Login-user fixtures must have nonzero effective UID. Administrator rows require effective UID zero in an isolated intended environment and manual execution by an authorized operator; do not automate elevated operations in the sandbox.",
+    "For administrator native LUKS rows, provide a disposable source path satisfying trusted_privileged_storage_source and its ancestry policy. The complete policy and a safe fixture provisioning route are missing. Failure of that prerequisite is not evidence of an authority or source-type refusal.",
+    "FreeBSD and OpenBSD rows require genuine matching host builds and installed hook prerequisites. Do not simulate the host through an invented environment variable. Linux rows should be checked on the declared Arch, Debian, Fedora, Gentoo, openSUSE and Ubuntu environments when the required interfaces exist."
+  ],
+  "resources": [
+    "Unique disposable working and state directories per variant",
+    "Synthetic directory and regular-file sources",
+    "Controlled login-user identity; separate isolated administrator environment for manual rows",
+    "Independent downstream start counter and fresh session-state reader"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "linux-directory-user",
+      "inputs": {
+        "backend": "CryFS",
+        "caller": "login-user",
+        "host": "linux",
+        "privilege_mode": "native",
+        "refusal_text": null,
+        "source_type": "directory"
+      },
+      "expected": {
+        "admission-result": "admitted",
+        "close-start-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-directory-root-refused",
+      "inputs": {
+        "backend": "CryFS",
+        "caller": "administrator",
+        "host": "linux",
+        "privilege_mode": "native",
+        "refusal_text": "Run this hook as the login user that owns the vault session.",
+        "source_type": "directory"
+      },
+      "expected": {
+        "admission-result": "refused",
+        "close-start-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-directory-file-refused",
+      "inputs": {
+        "backend": "CryFS",
+        "caller": "login-user",
+        "host": "linux",
+        "privilege_mode": "native",
+        "refusal_text": "Configure the encrypted directory or container file as the vault source.",
+        "source_type": "regular-file"
+      },
+      "expected": {
+        "admission-result": "refused",
+        "close-start-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-native-file-root",
+      "inputs": {
+        "backend": "LUKS",
+        "caller": "administrator",
+        "host": "linux",
+        "privilege_mode": "native",
+        "refusal_text": null,
+        "source_type": "regular-file"
+      },
+      "expected": {
+        "admission-result": "admitted",
+        "close-start-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-native-file-user-refused",
+      "inputs": {
+        "backend": "LUKS",
+        "caller": "login-user",
+        "host": "linux",
+        "privilege_mode": "native",
+        "refusal_text": "Run this native session hook with existing administrator authority.",
+        "source_type": "regular-file"
+      },
+      "expected": {
+        "admission-result": "refused",
+        "close-start-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-unprivileged-file-user",
+      "inputs": {
+        "backend": "LUKS",
+        "caller": "login-user",
+        "host": "linux",
+        "privilege_mode": "unprivileged",
+        "refusal_text": null,
+        "source_type": "regular-file"
+      },
+      "expected": {
+        "admission-result": "admitted",
+        "close-start-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-unprivileged-file-root-refused",
+      "inputs": {
+        "backend": "LUKS",
+        "caller": "administrator",
+        "host": "linux",
+        "privilege_mode": "unprivileged",
+        "refusal_text": "Run this hook as the login user that owns the vault session.",
+        "source_type": "regular-file"
+      },
+      "expected": {
+        "admission-result": "refused",
+        "close-start-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-unprivileged-file-directory-refused",
+      "inputs": {
+        "backend": "LUKS",
+        "caller": "login-user",
+        "host": "linux",
+        "privilege_mode": "unprivileged",
+        "refusal_text": "Configure the encrypted directory or container file as the vault source.",
+        "source_type": "directory"
+      },
+      "expected": {
+        "admission-result": "refused",
+        "close-start-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-directory-user",
+      "inputs": {
+        "backend": "CryFS",
+        "caller": "login-user",
+        "host": "freebsd",
+        "privilege_mode": "native",
+        "refusal_text": null,
+        "source_type": "directory"
+      },
+      "expected": {
+        "admission-result": "admitted",
+        "close-start-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-unprivileged-host-refused",
+      "inputs": {
+        "backend": "CryFS",
+        "caller": "login-user",
+        "host": "freebsd",
+        "privilege_mode": "unprivileged",
+        "refusal_text": null,
+        "source_type": "directory"
+      },
+      "expected": {
+        "admission-result": "refused",
+        "close-start-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-native-directory-root",
+      "inputs": {
+        "backend": "CryFS",
+        "caller": "administrator",
+        "host": "openbsd",
+        "privilege_mode": "native",
+        "refusal_text": null,
+        "source_type": "directory"
+      },
+      "expected": {
+        "admission-result": "admitted",
+        "close-start-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-native-directory-user-refused",
+      "inputs": {
+        "backend": "CryFS",
+        "caller": "login-user",
+        "host": "openbsd",
+        "privilege_mode": "native",
+        "refusal_text": "Run this native session hook with existing administrator authority.",
+        "source_type": "directory"
+      },
+      "expected": {
+        "admission-result": "refused",
+        "close-start-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-pefs-root",
+      "inputs": {
+        "backend": "PEFS",
+        "caller": "administrator",
+        "host": "freebsd",
+        "privilege_mode": "native",
+        "refusal_text": null,
+        "source_type": "directory"
+      },
+      "expected": {
+        "admission-result": "admitted",
+        "close-start-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-pefs-user-refused",
+      "inputs": {
+        "backend": "PEFS",
+        "caller": "login-user",
+        "host": "freebsd",
+        "privilege_mode": "native",
+        "refusal_text": "Run this native session hook with existing administrator authority.",
+        "source_type": "directory"
+      },
+      "expected": {
+        "admission-result": "refused",
+        "close-start-count": 0
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "verify-starting-state",
+      "action": "Verify the actual host, selected backend/mode, effective UID, disposable source type, session binding and zero start counter before invoking the hook. Preserve baseline evidence outside product-owned state. Do not proceed with a mismatched host, unresolved public binding, unsafe downstream action or missing observer.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "backend",
+        "privilege_mode",
+        "caller",
+        "source_type"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-close",
+      "action": "Using the confirmed registered lurker close-hook interface, submit exactly one request with this row's backend, privilege mode and resolved synthetic source path under its controlled caller identity. Do not use native guardian RPC as an alias. Await CLI termination and independently settle the counted dependency observation. Record actual exit status and complete relevant diagnostics. Classify as refused only when the request returns nonzero with the applicable admission diagnostic; when refusal_text is non-null require that exact supplied substring. For the unsupported-host row require a Linux-only unprivileged-mode refusal without prescribing absent exact wording. Classify as admitted only on independently acknowledged entry into configured closure. A later backend error is not proof of admission, and request acceptance is not completed storage closure. Missing observation capability is a blocked prerequisite, not a refusal. Use a harness watchdog only for safety; expiration is unresolved completion, never a passing refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "privilege_mode",
+        "caller",
+        "source_type",
+        "refusal_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "admission-result",
+          "observed": "evidence-derived admission classification",
+          "comparison": "eq",
+          "evidence": "CLI invocation, effective UID, actual exit status and diagnostics, plus independent configured-close entry evidence. Expected classification is supplied separately for every variant.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-before-cleanup",
+      "action": "After the request terminates and the supported observer confirms no pending counted action, read its final start count. For refused rows, independently reread the synthetic source and complete disposable session state and compare against setup baselines, including source identity, type, bytes, ownership and modes. For admitted rows, compare the unrelated sentinel with its baseline; do not require unchanged session state or claim closure completion. In scripted checks keep baseline values in test memory and emit a Boolean equality result; in manual rows the responsible test operator records both observations and applies the same explicit equality rule. Collect this evidence before cleanup can hide a forbidden start or state change.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "close-start-count",
+          "observed": "independent final configured-close start count",
+          "comparison": "eq",
+          "evidence": "Supported counted-child or equivalent downstream observer, settled before fixture removal; ordinary CLI output is insufficient.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "protected-state",
+          "observed": "protected state equality result",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "For refusal, source identity/type/bytes/ownership/modes and disposable session state must all equal their setup values. For admission, unrelated sentinel identity and bytes must equal their setup values. Include both baseline and fresh observations, not just an assertion of preservation.",
+          "required": true,
+          "manual_by": "Test operator reviewing independent baseline and fresh-read evidence",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-owned-state",
+      "action": "Only after recording start and preservation evidence, stop any owned harmless observer children and remove the unique disposable session configuration, state and source tree. On failure preserve diagnostic copies outside the disposable tree before removal; never issue a real storage-close or detach operation as cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run remove-owned-state on success or failure. Release observations precede cleanup: record settled child activity and protected state before stopping observers or deleting fixtures. Remove only resources created for this variant. Reset completely before another row; variants run independently in any order."
+}
