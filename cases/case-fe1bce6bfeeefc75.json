@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "id": "case-fe1bce6bfeeefc75",
+  "revision": 1,
+  "title": "Preserve the default generated-password format",
+  "suite_id": "credentials-01760c3e",
+  "obligation_ids": [
+    "obl_fe5e19e6b95e412c70c5933a6db14801"
+  ],
+  "guarantee": "Invoking generatePassphrase without operands, length or character options succeeds and emits a URL-safe Base64 representation of 32 bytes, leaving the isolated filesystem state unchanged at completion.",
+  "basis": "Authorized answer Q2 identifies the existing 32-byte URL-safe Base64 default and references credentials.rs:20. lurker/crates/lurker-core/src/actions/catalog.rs:62 declares generatePassphrase with zero operands; actions/passphrase.rs:27–29 preserves the original path when length and sets are absent; actions/common.rs:108–110 selects that path; actions/route.rs:332 selects generation. DIRECTIVES/SPECS/ARCHITECTURE.md:10–13 establishes the minimal-write contract.",
+  "risk": "The no-option route incorrectly generates 16 bytes and Base64-encodes them. The invocation would still succeed and look like a password, but independently decoding its output would expose the wrong byte count.",
+  "failure_check": "default-decoded-size",
+  "open_questions": [],
+  "actor": "Credential user through an automated process wrapper",
+  "operation": "Invoke the public generatePassphrase action with no operands or options.",
+  "boundary": "The real executable, CLI dispatch, generation implementation and operating-system randomness source. Observe process completion, stdout and isolated filesystem state; do not replace generation or call private helpers.",
+  "real_components": [
+    "Public lurker executable and its default generation route",
+    "Host randomness source",
+    "Private user-owned filesystem state"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Character-policy and explicit-length behavior belong to the separately assigned cases.",
+    "No cryptographic-strength, sample-diversity or randomness-provenance inference is made. Format checks alone do not prove the absence of a fixed fallback.",
+    "Before/after filesystem comparison observes surviving changes, not transient writes outside that observation."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each host invocation, prepare a fresh user-owned temporary root containing separate work, home, config, data, cache, state, runtime and tmp directories. Make runtime private to the user. Put a synthetic sentinel containing 'default-format-sentinel' in work. Set HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME, XDG_STATE_HOME, XDG_RUNTIME_DIR and TMPDIR to these directories, with a controlled locale and environment. Use work as the current directory. Do not reference existing user configuration or credentials. Keep observations in wrapper memory rather than files under the observed root. Run independently on Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86-64; Apple-silicon macOS; and FreeBSD, OpenBSD, NetBSD and DragonFly BSD x86-64 when their native executable prerequisites are available.",
+  "prerequisites": [
+    "System randomness is available to the invoking unprivileged account.",
+    "Use /product/lurker for the supplied Linux build. Other supported hosts require a revision-matched native executable and an unprivileged process wrapper; unavailable host capacity is a prerequisite issue, not a product refusal."
+  ],
+  "resources": [
+    "One fresh private temporary root per invocation",
+    "Approximately 45 seconds for the proposed default-format check in each intended host setup"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {
+        "arguments": [
+          "generatePassphrase"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "snapshot-before",
+      "action": "Record an in-memory manifest of all entries beneath the private root, including relative paths, entry types, permissions and regular-file contents. Exclude access times. Capture this manifest as baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "generate-default",
+      "action": "Propose launching /product/lurker with the variant arguments on Linux, or the revision-matched native executable with the identical argument vector on another supported host. Supply closed stdin and capture stdout and stderr only in memory. Await process exit. Treat timeout or unavailable randomness as a failed prerequisite or execution result as appropriate, never as successful generation. Inspect the emitted Base64 payload without logging it; remove only a terminal line ending, not internal characters. Compute format validity and decoded byte count in memory, then discard generated and decoded bytes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "arguments"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "default-success",
+          "observed": "Completed child process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Record exit status and completion-versus-timeout classification, without stdout or credential-bearing diagnostics.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "default-format",
+          "observed": "Whether the payload is a valid URL-safe Base64 encoding using only A–Z, a–z, 0–9, '-' and '_', with canonical terminal padding if padding is present",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record only the alphabet, padding and decoding-validation booleans. Use an independent standard Base64 decoder, not Lurker generation code.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "default-decoded-size",
+          "observed": "Number of bytes obtained by independently decoding the generated payload",
+          "comparison": "eq",
+          "expected": 32,
+          "evidence": "Record only the decoded byte count. A malformed payload fails rather than being replaced with a default value.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-state",
+      "action": "After the child has exited and before cleanup, freshly enumerate the private root using the same manifest fields as snapshot-before. Compare the resulting manifest with baseline. This observation must precede any removal that could conceal leftover product state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "default-state",
+          "observed": "Fresh manifest of private working, home, XDG and temporary state",
+          "comparison": "eq",
+          "expected": {
+            "$output": "snapshot-before.baseline"
+          },
+          "evidence": "Record relative-path differences, if any, and the sentinel-preservation result. Do not retain generated credential material.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "On success or failure, stop and reap any child owned by this invocation, discard all in-memory generated material, and remove only the private temporary root after the state observation has been attempted.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always terminate and reap owned children and remove the disposable root after recording the completion and fresh-state observations. Never touch shared application state. Do not persist generated passwords or decoded bytes."
+}

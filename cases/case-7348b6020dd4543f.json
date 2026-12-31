@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "id": "case-7348b6020dd4543f",
+  "revision": 1,
+  "title": "Populate a credential using desktop Generate",
+  "suite_id": "credentials-01760c3e",
+  "obligation_ids": [
+    "obl_47a62ed069916739ce9f33aa6436d4c9"
+  ],
+  "guarantee": "The native Generate control populates its credential field and does not repeatedly substitute one fixed example. This observation does not establish the provenance or strength of randomness.",
+  "basis": "DIRECTIVES/SPECS/ARCHITECTURE.md:328 requires system randomness without a fixed-example fallback. actions/catalog.rs:62, actions/common.rs:108–110 and actions/route.rs:332 identify the generation action, but do not establish desktop option defaults or caller linkage. Assigned obligation obl_47a62ed069916739ce9f33aa6436d4c9 supplies the native consumer expectation.",
+  "risk": "The button is disconnected, leaving an empty field; alternatively it inserts a constant example on every click. Starting empty exposes disconnection at populated; a second click exposes a constant example at not-constant.",
+  "failure_check": "populated",
+  "open_questions": [
+    "Desktop caller linkage and the failure path are not supplied. These visible checks cannot establish system-randomness provenance or exclude a fallback used only when randomness fails."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Click the existing Generate control beside the credential field, without submitting any storage operation.",
+  "boundary": "Revision-matched native desktop application and its visible credential field. Use the real control, not a CLI substitute or private callback.",
+  "real_components": [
+    "Native desktop window, Generate control and credential field",
+    "Normal product generation path reached by that control"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "CLI character-policy defaults, which are not established for this control",
+    "Entropy or cryptographic-strength assessment",
+    "Fault injection into system randomness or a private desktop hook"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Budget approximately 180 seconds per native target. Open only an owned application window in a disposable profile. Navigate to the credential-entry view containing Generate, record the target OS and visible navigation route, and clear the credential field. Do not enter real credentials, select devices, or submit a storage operation. Reset to an empty field and a fresh owned window before another run.",
+  "prerequisites": [
+    "An assigned observer and disposable native graphical login session on a supported desktop target; native display is unavailable in the sandbox.",
+    "Revision-matched lurker-desktop and any normally required packaged helper. On a qualified Linux graphical host, launch /product/lurker-desktop; elsewhere use the revision-matched native installation.",
+    "The observer can reach the existing credential field and its Generate control without selecting a device or submitting a create/open operation. If this control cannot be reached, record an unavailable prerequisite rather than a product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "desktop",
+      "inputs": {
+        "control": "Generate",
+        "initial_field": ""
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "generate",
+      "action": "Confirm the field is empty, click Generate once, and inspect the field immediately after the UI finishes handling the click. If masked, use an existing reveal control only if available; otherwise record presence without copying its contents. Record observer, time, field occupancy and any visible error, without retaining the credential.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "control",
+        "initial_field"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "populated",
+          "observed": "Credential field immediately after the first click",
+          "comparison": "judgment",
+          "expected": "The field was empty before the click and contains a nonempty credential after it.",
+          "evidence": "Observer's before/after field-occupancy record and action timestamp; redact credential contents.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "generation-error",
+          "observed": "Visible result of the first Generate action",
+          "comparison": "judgment",
+          "expected": "No generation error is displayed in this prerequisite-qualified session.",
+          "evidence": "Observer's record of visible errors or their absence after UI completion.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "generate-again",
+      "action": "Without submitting the form, click Generate a second time. Compare the two values locally using the available field controls. If comparison cannot be observed, leave the check unverified rather than inferring it from masking or field length. Do not retain either value.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "not-constant",
+          "observed": "Credential values following the first and second Generate clicks",
+          "comparison": "judgment",
+          "expected": "Both observations contain a credential, and the second value differs from the first. This excludes an always-identical example in this interaction, not every possible fallback or randomness defect.",
+          "evidence": "Observer's attestation that both values were compared, with both action timestamps and only the equality result retained.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "clear-and-close",
+      "action": "On success or failure, clear the synthetic credential field before closing the owned window. Record that the field was cleared and the window closed; remove only the disposable profile after recording these release observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always clear generated values, close the owned window without submitting the form, and then remove the disposable profile. Retain only redacted observations, target identity and timestamps."
+}
