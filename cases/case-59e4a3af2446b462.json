@@ -1,0 +1,470 @@
+{
+  "schema_version": 1,
+  "id": "case-59e4a3af2446b462",
+  "revision": 1,
+  "title": "Render conservative session authority",
+  "suite_id": "session-view-ae9b9ad4",
+  "obligation_ids": [
+    "obl_055ee081e6e98785d869bdfa3bdbe58f"
+  ],
+  "guarantee": "The JSON session renderer reports authority only for the explicit mountpoint/backend/mode mapping and preserves the supplied mode and backend meaning.",
+  "basis": "lurker/crates/lurker-core/src/actions/route.rs:39-48 defines none, login-user, administrator and unknown mappings; :272-293 identifies Request::sessions(&self, mut list: Vec<ActiveVolume>) -> AppResult<String> and JSON rendering. Supplied Q9 evidence at :293-298 establishes backend, effective_mode and filesystem_authority JSON fields.",
+  "risk": "The renderer labels every privileged record administrator, including absent or unrecognized backends, or infers authority from a VeraCrypt-looking display path. The missing-backend and unlisted-backend rows make that shortcut fail.",
+  "failure_check": "authority",
+  "open_questions": [],
+  "actor": "Session-view API caller",
+  "operation": "Call Request::sessions with a supplied one-record list and JSON enabled, without single-target filtering.",
+  "boundary": "Formatter return over supplied synthetic ActiveVolume records; no discovery, process authority verification, mount acquisition or closure.",
+  "real_components": [
+    "Request::sessions formatter",
+    "ActiveVolume JSON representation and authority mapping"
+  ],
+  "replacements": [
+    "Caller-supplied synthetic ActiveVolume list replaces real discovery input only."
+  ],
+  "exclusions": [
+    "No claim of inventory freshness, access authorization or actual mount absence.",
+    "No invocation of tracking::sessions as a replacement formatter.",
+    "No /dev resolution or native storage operations."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "mountpoint_present",
+      "mode",
+      "backend"
+    ],
+    "rows": [
+      {
+        "backend": "lurker-luks",
+        "mode": "Unprivileged",
+        "mountpoint_present": false
+      },
+      {
+        "backend": "cryptsetup",
+        "mode": "Privileged",
+        "mountpoint_present": false
+      },
+      {
+        "backend": "display-only",
+        "mode": "Privileged",
+        "mountpoint_present": false
+      },
+      {
+        "backend": "lurker-luks",
+        "mode": "Unprivileged",
+        "mountpoint_present": true
+      },
+      {
+        "backend": "lurker-veracrypt",
+        "mode": "Unprivileged",
+        "mountpoint_present": true
+      },
+      {
+        "backend": "cryptsetup",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      {
+        "backend": "cryptsetup-tcrypt",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      {
+        "backend": "tcplay",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      {
+        "backend": "veracrypt-md",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      {
+        "backend": "veracrypt-vnd",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      {
+        "backend": "lurker-luks",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      {
+        "backend": "lurker-veracrypt",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      {
+        "backend": "cryptsetup",
+        "mode": "Unprivileged",
+        "mountpoint_present": true
+      },
+      {
+        "backend": "cryptsetup-tcrypt",
+        "mode": "Unprivileged",
+        "mountpoint_present": true
+      },
+      {
+        "backend": "tcplay",
+        "mode": "Unprivileged",
+        "mountpoint_present": true
+      },
+      {
+        "backend": "veracrypt-md",
+        "mode": "Unprivileged",
+        "mountpoint_present": true
+      },
+      {
+        "backend": "veracrypt-vnd",
+        "mode": "Unprivileged",
+        "mountpoint_present": true
+      },
+      {
+        "backend": null,
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      {
+        "backend": "display-only",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      }
+    ]
+  },
+  "setup": "For each row construct a fresh record with source /synthetic/session-a.img, mapper path /synthetic/mapper-a, mapper name session-a and mountpoint /synthetic/session-a when present, otherwise None. Use harmless type-correct values for other required fields once their declaration is supplied. Keep all such fields identical across rows. A VeraCrypt-looking display string may be held constant in the supplied display field if one exists; do not invent that field. Set the backend Option to the row value and privilege_mode to the named enum variant. Construct a Request with only the session command path, so paths.len() is one, and has(json) true. No paths need exist. Budget approximately 30 seconds for all rows per prepared native build.",
+  "prerequisites": [
+    "Resolve Request construction, JSON option representation and visibility of the evidenced Request::sessions method. Its complete method signature is supplied, but an externally callable construction/access route is not. Do not invent an export or private runnable hook.",
+    "Supply the complete ActiveVolume declaration and supported construction of all required fields, including backend, mountpoint and privilege_mode.",
+    "Confirm the declared serialized spelling of effective_mode and bind its decoder to PrivilegeMode variants independently of the formatter result. Checks below compare enum meaning, not a guessed wire spelling.",
+    "Use an importable native build on each declared supported host family; native toolchains unavailable here remain prerequisites, not passed coverage."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "no-point-user",
+      "inputs": {
+        "backend": "lurker-luks",
+        "mode": "Unprivileged",
+        "mountpoint_present": false
+      },
+      "expected": {
+        "authority": "none",
+        "backend-preserved": "lurker-luks"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "no-point-admin",
+      "inputs": {
+        "backend": "cryptsetup",
+        "mode": "Privileged",
+        "mountpoint_present": false
+      },
+      "expected": {
+        "authority": "none",
+        "backend-preserved": "cryptsetup"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "no-point-unknown",
+      "inputs": {
+        "backend": "display-only",
+        "mode": "Privileged",
+        "mountpoint_present": false
+      },
+      "expected": {
+        "authority": "none",
+        "backend-preserved": "display-only"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "user-luks",
+      "inputs": {
+        "backend": "lurker-luks",
+        "mode": "Unprivileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "login-user",
+        "backend-preserved": "lurker-luks"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "user-veracrypt",
+      "inputs": {
+        "backend": "lurker-veracrypt",
+        "mode": "Unprivileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "login-user",
+        "backend-preserved": "lurker-veracrypt"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "admin-cryptsetup",
+      "inputs": {
+        "backend": "cryptsetup",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "administrator",
+        "backend-preserved": "cryptsetup"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "admin-tcrypt",
+      "inputs": {
+        "backend": "cryptsetup-tcrypt",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "administrator",
+        "backend-preserved": "cryptsetup-tcrypt"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "admin-tcplay",
+      "inputs": {
+        "backend": "tcplay",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "administrator",
+        "backend-preserved": "tcplay"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "admin-md",
+      "inputs": {
+        "backend": "veracrypt-md",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "administrator",
+        "backend-preserved": "veracrypt-md"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "admin-vnd",
+      "inputs": {
+        "backend": "veracrypt-vnd",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "administrator",
+        "backend-preserved": "veracrypt-vnd"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-mode-luks",
+      "inputs": {
+        "backend": "lurker-luks",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "unknown",
+        "backend-preserved": "lurker-luks"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-mode-veracrypt",
+      "inputs": {
+        "backend": "lurker-veracrypt",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "unknown",
+        "backend-preserved": "lurker-veracrypt"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-mode-cryptsetup",
+      "inputs": {
+        "backend": "cryptsetup",
+        "mode": "Unprivileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "unknown",
+        "backend-preserved": "cryptsetup"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-mode-tcrypt",
+      "inputs": {
+        "backend": "cryptsetup-tcrypt",
+        "mode": "Unprivileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "unknown",
+        "backend-preserved": "cryptsetup-tcrypt"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-mode-tcplay",
+      "inputs": {
+        "backend": "tcplay",
+        "mode": "Unprivileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "unknown",
+        "backend-preserved": "tcplay"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-mode-md",
+      "inputs": {
+        "backend": "veracrypt-md",
+        "mode": "Unprivileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "unknown",
+        "backend-preserved": "veracrypt-md"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-mode-vnd",
+      "inputs": {
+        "backend": "veracrypt-vnd",
+        "mode": "Unprivileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "unknown",
+        "backend-preserved": "veracrypt-vnd"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "missing-backend",
+      "inputs": {
+        "backend": null,
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "unknown",
+        "backend-preserved": "unknown"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unlisted-backend",
+      "inputs": {
+        "backend": "display-only",
+        "mode": "Privileged",
+        "mountpoint_present": true
+      },
+      "expected": {
+        "authority": "unknown",
+        "backend-preserved": "display-only"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "render-json",
+      "action": "Construct the fresh synthetic record and Request as specified. Call the evidenced Request::sessions method with a one-record Vec. Require a successful result containing a JSON array of exactly one object, then inspect that object's fields. Decode effective_mode using the independently confirmed enum serialization mapping.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mountpoint_present",
+        "mode",
+        "backend"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "authority",
+          "observed": "Successful JSON array's sole object.filesystem_authority",
+          "comparison": "eq",
+          "evidence": "Record the complete returned string, parsed array shape and authority field; errors or a non-singleton array fail rather than supplying a fabricated field.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "backend-preserved",
+          "observed": "Successful JSON array's sole object.backend",
+          "comparison": "eq",
+          "evidence": "Returned JSON backend string; an absent input backend must render unknown as defined by session_details.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "mode-preserved",
+          "observed": "Successful JSON array's sole object.effective_mode decoded to PrivilegeMode variant name",
+          "comparison": "eq",
+          "expected": {
+            "$input": "mode"
+          },
+          "evidence": "Returned effective_mode plus the independently bound enum decoding; reject a missing or unrecognized value.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "Pure formatter case: no cleanup is required. Drop fresh in-process values between rows; no files, sessions or native resources are created."
+}

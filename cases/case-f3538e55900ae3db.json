@@ -1,0 +1,437 @@
+{
+  "schema_version": 1,
+  "id": "case-f3538e55900ae3db",
+  "revision": 1,
+  "title": "Render session lists and single-target details",
+  "suite_id": "session-view-ae9b9ad4",
+  "obligation_ids": [
+    "obl_8180e901bebbd264ab0b526e81cecf1c"
+  ],
+  "guarantee": "Request::sessions returns JSON arrays for lists and one JSON object for a unique target, includes the assigned detail fields, renders the empty-text notice and single-target text details, and preserves caller-owned state and disposable source contents.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/route.rs:272-288 establishes list versus target selection and JSON selection; supplied assignment obl_8180e901bebbd264ab0b526e81cecf1c and area answers identify output fields and text behavior at route.rs:293-318. session_details at route.rs:39-43 establishes none without a mountpoint and login-user for unprivileged lurker-luks records. Confirmed signature: pub fn sessions(&self, mut list: Vec<ActiveVolume>) -> AppResult<String>.",
+  "risk": "A formatter that collapses every singleton JSON list into an object makes the json-one row indistinguishable from target mode. The output-shape check rejects that implementation even though the selected identity remains correct.",
+  "failure_check": "output-shape",
+  "open_questions": [],
+  "actor": "Session-view API caller",
+  "operation": "Call Request::sessions with synthetic ActiveVolume records and explicit text/JSON and list/target settings.",
+  "boundary": "Real in-process session formatter return; no session acquisition, native mounts or CLI dispatch.",
+  "real_components": [
+    "Request::sessions",
+    "session_details and the formatter's actual serialization and text rendering"
+  ],
+  "replacements": [
+    "Only session acquisition is replaced by caller-supplied synthetic records, as permitted by the formatter signature."
+  ],
+  "exclusions": [
+    "No freshness, ownership filtering, authorization, real mount presence or successful closure claim.",
+    "No ambiguous-target, untracked-target or macOS /dev-resolution rows; these are outside the assigned output-shape obligation.",
+    "Because the list argument is consumed by value, retained caller records can be compared but the consumed vector cannot be inspected after return."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "format",
+      "selection",
+      "population"
+    ],
+    "rows": [
+      {
+        "format": "json",
+        "population": "empty",
+        "selection": "list"
+      },
+      {
+        "format": "json",
+        "population": "one",
+        "selection": "list"
+      },
+      {
+        "format": "json",
+        "population": "many",
+        "selection": "list"
+      },
+      {
+        "format": "json",
+        "population": "many",
+        "selection": "target"
+      },
+      {
+        "format": "text",
+        "population": "empty",
+        "selection": "list"
+      },
+      {
+        "format": "text",
+        "population": "one",
+        "selection": "list"
+      },
+      {
+        "format": "text",
+        "population": "many",
+        "selection": "list"
+      },
+      {
+        "format": "text",
+        "population": "many",
+        "selection": "target"
+      }
+    ]
+  },
+  "setup": "For each independently runnable variant, create a fresh private root containing regular files source-a and source-b with exact UTF-8 bytes session-a-marker\n and session-b-marker\n, and empty directories point-a and point-b. Construct independent records a and b using their respective source paths and distinct mapping labels mapper-a and mapper-b, with filesystem btrfs where the actual record declaration represents it. Both records use VolumeType::Luks, PrivilegeMode::Unprivileged and backend lurker-luks. Record a has no mountpoint; record b has the synthetic point-b path as its mountpoint. This supplied path is not an actual mount. Populate all other required record fields with documented neutral synthetic values after resolving the declaration. Population empty means [], one means [a], and many means [a,b]. Retain the original records and pass a clone to the formatter. Target mode selects b by its source path. JSON mode sets the actual json flag; text mode omits it. No credentials are needed.",
+  "prerequisites": [
+    "Bind the confirmed Request::sessions signature through the real lurker_core::actions::Request type. Request construction, flag representation and the full ActiveVolume declaration are not supplied; obtain those definitions before binding rather than inventing constructors or fields.",
+    "Bind the synthetic mapping, filesystem and identity values to the actual ActiveVolume fields. Text detail labels and JSON identity field names are not fully supplied; resolve their actual representation before writing the semantic projections below. Do not add a product export or substitute a formatter.",
+    "A target request must have exactly two Request paths, with the second equal to row b's source path. A list request must not have two paths. The catalog identifies list/status vocabulary, but parser-to-Request construction is not supplied."
+  ],
+  "resources": [
+    "Fresh private temporary directory per variant; no account runtime directories or native services.",
+    "Estimated formatter and comparison execution: 30 seconds for all rows, excluding unresolved binding and build preparation."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "json-empty",
+      "inputs": {
+        "format": "json",
+        "population": "empty",
+        "selection": "list"
+      },
+      "expected": {
+        "detail-fields": [],
+        "empty-notice": null,
+        "output-shape": "json-array",
+        "rendered-values": [],
+        "selected-identities": []
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "json-one",
+      "inputs": {
+        "format": "json",
+        "population": "one",
+        "selection": "list"
+      },
+      "expected": {
+        "detail-fields": [
+          "backend",
+          "effective_mode",
+          "filesystem_authority",
+          "kind",
+          "state"
+        ],
+        "empty-notice": null,
+        "output-shape": "json-array",
+        "rendered-values": [
+          {
+            "authority": "none",
+            "backend": "lurker-luks",
+            "identity": "a",
+            "mode": "unprivileged"
+          }
+        ],
+        "selected-identities": [
+          "a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "json-many",
+      "inputs": {
+        "format": "json",
+        "population": "many",
+        "selection": "list"
+      },
+      "expected": {
+        "detail-fields": [
+          "backend",
+          "effective_mode",
+          "filesystem_authority",
+          "kind",
+          "state"
+        ],
+        "empty-notice": null,
+        "output-shape": "json-array",
+        "rendered-values": [
+          {
+            "authority": "none",
+            "backend": "lurker-luks",
+            "identity": "a",
+            "mode": "unprivileged"
+          },
+          {
+            "authority": "login-user",
+            "backend": "lurker-luks",
+            "identity": "b",
+            "mode": "unprivileged"
+          }
+        ],
+        "selected-identities": [
+          "a",
+          "b"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "json-target",
+      "inputs": {
+        "format": "json",
+        "population": "many",
+        "selection": "target"
+      },
+      "expected": {
+        "detail-fields": [
+          "backend",
+          "effective_mode",
+          "filesystem_authority",
+          "kind",
+          "state"
+        ],
+        "empty-notice": null,
+        "output-shape": "json-object",
+        "rendered-values": [
+          {
+            "authority": "login-user",
+            "backend": "lurker-luks",
+            "identity": "b",
+            "mode": "unprivileged"
+          }
+        ],
+        "selected-identities": [
+          "b"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "text-empty",
+      "inputs": {
+        "format": "text",
+        "population": "empty",
+        "selection": "list"
+      },
+      "expected": {
+        "detail-fields": [],
+        "empty-notice": "no active sessions",
+        "output-shape": "text",
+        "rendered-values": [],
+        "selected-identities": []
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "text-one",
+      "inputs": {
+        "format": "text",
+        "population": "one",
+        "selection": "list"
+      },
+      "expected": {
+        "detail-fields": [],
+        "empty-notice": null,
+        "output-shape": "text",
+        "rendered-values": [],
+        "selected-identities": [
+          "a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "text-many",
+      "inputs": {
+        "format": "text",
+        "population": "many",
+        "selection": "list"
+      },
+      "expected": {
+        "detail-fields": [],
+        "empty-notice": null,
+        "output-shape": "text",
+        "rendered-values": [],
+        "selected-identities": [
+          "a",
+          "b"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "text-target",
+      "inputs": {
+        "format": "text",
+        "population": "many",
+        "selection": "target"
+      },
+      "expected": {
+        "detail-fields": [
+          "authority",
+          "backend",
+          "filesystem",
+          "mapping",
+          "mode"
+        ],
+        "empty-notice": null,
+        "output-shape": "text",
+        "rendered-values": [
+          {
+            "authority": "login-user",
+            "backend": "lurker-luks",
+            "identity": "b",
+            "mode": "unprivileged"
+          }
+        ],
+        "selected-identities": [
+          "b"
+        ]
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Build the request and selected population from the variant and shared setup. Capture baseline as a structural snapshot of retained caller records plus temporary-root entry names, file types and file bytes. Exclude access timestamps.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "format",
+        "selection",
+        "population"
+      ],
+      "captures": [
+        "baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "render",
+      "action": "Call the real Request::sessions once with the cloned population. Retain its AppResult and complete returned string. Any error is a failed render for these deliberately unique, valid rows. Parse JSON only in JSON mode. For comparisons, identify rows by their distinct synthetic source or mapping identities, not by array position.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "format",
+        "selection",
+        "population"
+      ],
+      "captures": [
+        "result"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "output-shape",
+          "observed": "Successful formatter result classified as json-array, json-object or text according to the actual returned value.",
+          "comparison": "eq",
+          "evidence": "AppResult and complete returned string, including parsed JSON top-level type.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "selected-identities",
+          "observed": "Sorted identities represented in the returned output, with source-a mapped to a and source-b mapped to b; exclude headings and notices.",
+          "comparison": "eq",
+          "evidence": "Returned text or parsed JSON and the corresponding synthetic source identities.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "detail-fields",
+          "observed": "For nonempty JSON output, sorted intersection of the five assigned keys present in every returned record. For single-target text, sorted subset of mapping, filesystem, backend, mode and authority whose labeled values are visibly rendered. For empty JSON or list text, return [] for this projection; this does not assert that list text lacks details.",
+          "comparison": "eq",
+          "evidence": "Each JSON record's actual keys, or the complete single-target text showing its labeled detail fields.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "rendered-values",
+          "observed": "For nonempty JSON and single-target text, identity-sorted projection of identity, backend, mode and authority; map effective_mode/filesystem_authority or their text equivalents to mode/authority. Otherwise [].",
+          "comparison": "eq",
+          "evidence": "Actual backend, effective mode and authority values in each applicable output record.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "empty-notice",
+          "observed": "For empty-text mode only, the case-folded phrase no active sessions extracted from the returned notice, or null if absent. For other modes this projection is null.",
+          "comparison": "eq",
+          "evidence": "Complete returned empty-text string; do not replace missing wording with a generated notice.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-state",
+      "action": "Before cleanup, repeat the baseline snapshot of retained caller records and disposable files after formatter return, including error returns.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unchanged-state",
+          "observed": "Retained-record and disposable-file structural snapshot after the call.",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare.baseline"
+          },
+          "evidence": "Before-and-after retained records, directory entries, file types and exact bytes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On success or failure, release in-process values and remove only the variant's private temporary root after retaining comparison evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Remove the owned temporary root on every outcome after the state observation. No native sessions or mounts are created."
+}

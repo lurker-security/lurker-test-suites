@@ -1,0 +1,424 @@
+{
+  "schema_version": 1,
+  "id": "case-7020b42061083c52",
+  "revision": 1,
+  "title": "Resolve only unique session targets",
+  "suite_id": "session-view-ae9b9ad4",
+  "obligation_ids": [
+    "obl_662c7d2138d78ee1f2f734586ef927ff"
+  ],
+  "guarantee": "Exactly two Request paths select the second path using all evidenced match routes; zero and multiple matching records return the specified errors instead of an arbitrary selection, without modifying supplied records or files.",
+  "basis": "lurker/crates/lurker-core/src/actions/route.rs:26-37 matches path equality and device/inode equality against session source, mountpoint and mapper path, plus mapper-name equality. :272-288 defines Request::sessions(&self, mut list: Vec<ActiveVolume>) -> AppResult<String>, exactly-two-path selection, Target is untracked. and Ambiguous session target. errors. Supplied Q2 confirms single-target JSON is one object.",
+  "risk": "A renderer using first-match selection returns record A from an ambiguous list. Every many row contains two independently distinguishable matching records, so target-result must reject rather than accept either one.",
+  "failure_check": "target-result",
+  "open_questions": [],
+  "actor": "Session-view API caller",
+  "operation": "Call Request::sessions with JSON enabled and exactly two paths, targeting the second path.",
+  "boundary": "Single-target formatter selection over synthetic supplied records and real disposable regular-file identity. Not session discovery or native /dev resolution.",
+  "real_components": [
+    "Request::sessions and matches_session",
+    "Native filesystem metadata for regular files and hard-link aliases"
+  ],
+  "replacements": [
+    "Synthetic supplied ActiveVolume records replace discovery data only."
+  ],
+  "exclusions": [
+    "macOS /dev resolution is not exercised; its behavior is not supplied.",
+    "No parser aliases, excess-path validation, freshness, mount ownership or real session lifecycle claims.",
+    "No private hook is assumed runnable."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "route",
+      "match_count"
+    ],
+    "rows": [
+      {
+        "match_count": 0,
+        "route": "source"
+      },
+      {
+        "match_count": 1,
+        "route": "source"
+      },
+      {
+        "match_count": 2,
+        "route": "source"
+      },
+      {
+        "match_count": 0,
+        "route": "mountpoint"
+      },
+      {
+        "match_count": 1,
+        "route": "mountpoint"
+      },
+      {
+        "match_count": 2,
+        "route": "mountpoint"
+      },
+      {
+        "match_count": 0,
+        "route": "mapper-path"
+      },
+      {
+        "match_count": 1,
+        "route": "mapper-path"
+      },
+      {
+        "match_count": 2,
+        "route": "mapper-path"
+      },
+      {
+        "match_count": 0,
+        "route": "mapper-name"
+      },
+      {
+        "match_count": 1,
+        "route": "mapper-name"
+      },
+      {
+        "match_count": 2,
+        "route": "mapper-name"
+      },
+      {
+        "match_count": 0,
+        "route": "inode"
+      },
+      {
+        "match_count": 1,
+        "route": "inode"
+      },
+      {
+        "match_count": 2,
+        "route": "inode"
+      }
+    ]
+  },
+  "setup": "Reset all files and records for each row. Use a unique private workspace W. Create a.img containing literal alpha-v1 followed by a newline, b.img containing beta-v1 followed by a newline, and decoy.img containing decoy-v1 followed by a newline. Create alias.img as a hard link to a.img. Base record A has source W/a.img, mountpoint W/mount-a, mapper path W/mapper-a and mapper name mapper-a. Base B has source W/b.img, mountpoint W/mount-b, mapper path W/mapper-b and mapper name mapper-b. Decoy D has source W/decoy.img, mountpoint W/mount-decoy, mapper path W/mapper-decoy and mapper name mapper-decoy. Other required fields are type-correct, fixed and harmless; distinguish A and B by their mountpoints except in the mountpoint route, where mapper names remain distinct. For source route the target is W/a.img; only for the two-match row change B's source to W/a.img. For mountpoint route the target is W/mount-a; only for two matches change B's mountpoint to W/mount-a. For mapper-path route target W/mapper-a; only for two matches change B's mapper path to W/mapper-a. For mapper-name route target is the relative string mapper-a; only for two matches change B's mapper name to mapper-a. Ensure this relative name does not exist in the isolated working directory. For inode route target W/alias.img; for two matches replace b.img with a hard link to a.img before snapshots, retaining B's distinct source path. In zero-match rows supply only D; in one-match rows supply D, A and the unchanged nonmatching B; in two-match rows supply D, A and the adjusted B. Never duplicate records verbatim. Ensure non-identity route paths are nonexistent, preventing accidental inode matches. Request has exactly the session command path and the target path, in that order, with has(json) true. Budget approximately 60 seconds for all rows per prepared native build.",
+  "prerequisites": [
+    "Resolve Request construction and the callable access route for its evidenced sessions(&self, Vec<ActiveVolume>) -> AppResult<String> method. Request construction and visibility are not supplied; tracking::sessions is not an equivalent substitute.",
+    "Supply the complete ActiveVolume declaration and source() representation so synthetic records, distinct serialized identities and immutable snapshots can be constructed without guessing fields.",
+    "Bind JSON single-record identity and AppError message extraction to the actual declared interfaces. The normalized result in this plan is a test-side observation, not an invented product return type.",
+    "Use an isolated writable temporary directory supporting regular-file hard links. All target paths must be outside /dev. Available Linux workers can host these files; other declared hosts require an importable native build before execution."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "source-zero",
+      "inputs": {
+        "match_count": 0,
+        "route": "source"
+      },
+      "expected": {
+        "target-result": {
+          "kind": "error",
+          "message": "Target is untracked."
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "source-one",
+      "inputs": {
+        "match_count": 1,
+        "route": "source"
+      },
+      "expected": {
+        "target-result": {
+          "kind": "selected",
+          "record": "A"
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "source-many",
+      "inputs": {
+        "match_count": 2,
+        "route": "source"
+      },
+      "expected": {
+        "target-result": {
+          "kind": "error",
+          "message": "Ambiguous session target."
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mountpoint-zero",
+      "inputs": {
+        "match_count": 0,
+        "route": "mountpoint"
+      },
+      "expected": {
+        "target-result": {
+          "kind": "error",
+          "message": "Target is untracked."
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mountpoint-one",
+      "inputs": {
+        "match_count": 1,
+        "route": "mountpoint"
+      },
+      "expected": {
+        "target-result": {
+          "kind": "selected",
+          "record": "A"
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mountpoint-many",
+      "inputs": {
+        "match_count": 2,
+        "route": "mountpoint"
+      },
+      "expected": {
+        "target-result": {
+          "kind": "error",
+          "message": "Ambiguous session target."
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mapper-path-zero",
+      "inputs": {
+        "match_count": 0,
+        "route": "mapper-path"
+      },
+      "expected": {
+        "target-result": {
+          "kind": "error",
+          "message": "Target is untracked."
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mapper-path-one",
+      "inputs": {
+        "match_count": 1,
+        "route": "mapper-path"
+      },
+      "expected": {
+        "target-result": {
+          "kind": "selected",
+          "record": "A"
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mapper-path-many",
+      "inputs": {
+        "match_count": 2,
+        "route": "mapper-path"
+      },
+      "expected": {
+        "target-result": {
+          "kind": "error",
+          "message": "Ambiguous session target."
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mapper-name-zero",
+      "inputs": {
+        "match_count": 0,
+        "route": "mapper-name"
+      },
+      "expected": {
+        "target-result": {
+          "kind": "error",
+          "message": "Target is untracked."
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mapper-name-one",
+      "inputs": {
+        "match_count": 1,
+        "route": "mapper-name"
+      },
+      "expected": {
+        "target-result": {
+          "kind": "selected",
+          "record": "A"
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mapper-name-many",
+      "inputs": {
+        "match_count": 2,
+        "route": "mapper-name"
+      },
+      "expected": {
+        "target-result": {
+          "kind": "error",
+          "message": "Ambiguous session target."
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "inode-zero",
+      "inputs": {
+        "match_count": 0,
+        "route": "inode"
+      },
+      "expected": {
+        "target-result": {
+          "kind": "error",
+          "message": "Target is untracked."
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "inode-one",
+      "inputs": {
+        "match_count": 1,
+        "route": "inode"
+      },
+      "expected": {
+        "target-result": {
+          "kind": "selected",
+          "record": "A"
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "inode-many",
+      "inputs": {
+        "match_count": 2,
+        "route": "inode"
+      },
+      "expected": {
+        "target-result": {
+          "kind": "error",
+          "message": "Ambiguous session target."
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-and-snapshot",
+      "action": "Construct the route-specific files, records and Request exactly as specified. Record a deep snapshot of the caller-owned records, and a file snapshot of bytes, existence, device/inode, mode and link count for the disposable files. Pass a cloned record list to sessions because its signature takes ownership. Exclude access timestamps from comparisons. Verify the planned equalities and non-equalities from setup without calling the matching function under test.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "route",
+        "match_count"
+      ],
+      "captures": [
+        "records_before",
+        "files_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "resolve-target",
+      "action": "Call Request::sessions once with the prepared Request and cloned supplied list. Normalize an error to kind error plus its exact message. For success require a JSON object, not an array, and identify its record using the predeclared A/B/D source, mountpoint and mapper identity tuple; normalize the uniquely identified object to kind selected and record A, B or D. Preserve the raw result as evidence. Then inspect caller-owned records and disposable files again before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "target-result",
+          "observed": "Normalized formatter result, requiring the correct JSON object shape on success",
+          "comparison": "eq",
+          "evidence": "Raw return or error, target path, supplied record order and independent identity tuple for every supplied record. Reject an unidentified or malformed object rather than assigning it an identity.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "records-unchanged",
+          "observed": "Deep snapshot of caller-owned supplied records after formatter return",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-and-snapshot.records_before"
+          },
+          "evidence": "Before and after snapshots, including order and all fields; passing a clone reflects the by-value method signature.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "files-unchanged",
+          "observed": "Disposable file bytes, existence, device/inode, mode and link counts after formatter return",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-and-snapshot.files_before"
+          },
+          "evidence": "Independent before/after filesystem snapshots, excluding atime; include all hard-link names.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-files",
+      "action": "Remove only the unique disposable workspace and restore the prior working directory on both success and failure. Do not operate on paths outside that workspace.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always restore process working directory and remove only the variant's disposable files, hard links and private workspace after post-call observations. No mounts or provider processes are created."
+}
