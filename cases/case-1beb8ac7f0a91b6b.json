@@ -1,0 +1,265 @@
+{
+  "schema_version": 1,
+  "id": "case-1beb8ac7f0a91b6b",
+  "revision": 1,
+  "title": "Check reachable navigation layout boundaries",
+  "suite_id": "desktop-navigation-c1fc03e0",
+  "obligation_ids": [
+    "obl_9eab7b1c6ad2f490e33c17465e8a7fac"
+  ],
+  "guarantee": "At each publicly reachable requested width, the tab selector appears only below 470*z logical pixels; drawer navigation replaces the persistent rail only below (details_open ? 1028 : 890)*z logical pixels. Equality takes the non-below branch.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/app-window.slint:149 defines the drawer predicate; :226–230 define the selector/tab-strip predicate; :48 sets an 800-pixel minimum width; :251–255 expose zoom reset and 0.1 steps clamped to 0.8–2.5; :214–224 define the visible drawer entry and :152 defines rail width.",
+  "risk": "An implementation using <= instead of < for the drawer predicate retains drawer navigation at equality. In drawer-details-off, zoom 1 and width 890, the required persistent-rail observation would fail even though the below-boundary observation passes.",
+  "failure_check": "drawer-branch",
+  "open_questions": [
+    "Which catalog hosts and native display backends are supported desktop qualification targets?",
+    "What is the authorized public procedure for preparing a disposable session and exposing its details? Details-on variants remain unavailable until supplied."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Resize the public Lurker desktop window and use its public zoom controls.",
+  "boundary": "Real native window layout and rendered navigation, measured in client-area logical pixels. No injected UI properties or private model hooks. For each variant, normalize width as W/(threshold*z); the branch boundary is 1, with equality excluded from the below branch. Test the nearest client widths one logical pixel below, at and above threshold*z where attainable.",
+  "real_components": [
+    "Native Lurker desktop window",
+    "Public minus, percentage-reset and plus zoom controls",
+    "Native window-manager resizing and public navigation controls"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Backend action routing and execution",
+    "Blocking states and close-all behavior",
+    "Widths forbidden by public window constraints",
+    "Claims that every catalog host supports the desktop"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": false,
+    "limit": 1,
+    "unit": "ratio of client-area logical width to variant threshold multiplied by zoom, W/(threshold*z)"
+  },
+  "setup": "Use an isolated desktop profile containing only synthetic workspace/session data. Arrange the variant's details state through public controls; leave busy, session-dialog and bulk activity inactive. Record initial window geometry, zoom and any owned session/resource identities. Keep height large enough to avoid the short-layout branch: verify actual height is at least 510*z at every tested zoom. Allow approximately 90–150 minutes per native configuration for all four variants and their measurement evidence, excluding prerequisite provisioning; record actual duration. Each variant starts independently from this baseline.",
+  "prerequisites": [
+    "Authorized native desktop installation from the assigned revision, with a populated synthetic workspace and an assigned observer; desktop host support must be confirmed separately.",
+    "A non-invasive way to measure actual client-area logical dimensions and distinguish them from outer-window or physical-pixel dimensions.",
+    "Both details visibility states must be attainable through ordinary public session controls using disposable state. The supplied fragments do not identify the session preparation procedure; obtain that procedure before running details-on variants. Do not substitute an injected model or a private hook."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "tabs-details-off",
+      "inputs": {
+        "details_open": false,
+        "offsets": [
+          -1,
+          0,
+          1
+        ],
+        "threshold": 470,
+        "zooms": [
+          0.8,
+          0.9,
+          1,
+          1.1,
+          1.2,
+          1.3,
+          1.4,
+          1.5,
+          1.6,
+          1.7,
+          1.8,
+          1.9,
+          2,
+          2.1,
+          2.2,
+          2.3,
+          2.4,
+          2.5
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "tabs-details-on",
+      "inputs": {
+        "details_open": true,
+        "offsets": [
+          -1,
+          0,
+          1
+        ],
+        "threshold": 470,
+        "zooms": [
+          0.8,
+          0.9,
+          1,
+          1.1,
+          1.2,
+          1.3,
+          1.4,
+          1.5,
+          1.6,
+          1.7,
+          1.8,
+          1.9,
+          2,
+          2.1,
+          2.2,
+          2.3,
+          2.4,
+          2.5
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "drawer-details-off",
+      "inputs": {
+        "details_open": false,
+        "offsets": [
+          -1,
+          0,
+          1
+        ],
+        "threshold": 890,
+        "zooms": [
+          0.8,
+          0.9,
+          1,
+          1.1,
+          1.2,
+          1.3,
+          1.4,
+          1.5,
+          1.6,
+          1.7,
+          1.8,
+          1.9,
+          2,
+          2.1,
+          2.2,
+          2.3,
+          2.4,
+          2.5
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "drawer-details-on",
+      "inputs": {
+        "details_open": true,
+        "offsets": [
+          -1,
+          0,
+          1
+        ],
+        "threshold": 1028,
+        "zooms": [
+          0.8,
+          0.9,
+          1,
+          1.1,
+          1.2,
+          1.3,
+          1.4,
+          1.5,
+          1.6,
+          1.7,
+          1.8,
+          1.9,
+          2,
+          2.1,
+          2.2,
+          2.3,
+          2.4,
+          2.5
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Establish the variant's details_open state through the prerequisite public procedure. Close any open navigation drawer. Reset zoom with the percentage control. Identify the selector, four-tab strip, Open navigation button and persistent rail visually before beginning.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "details_open"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "measure-boundaries",
+      "action": "For each zoom in zooms, use only the public zoom buttons to reach that displayed percentage. For each offset in offsets, in order -1, 0, +1, request client width W=threshold*z+offset logical pixels. These are the adjacent one-logical-pixel observations around normalized boundary 1. Measure the actual width and height. Do not override minimum size or host constraints. Mark an unattainable target unavailable with its requested and actual dimensions; it is not a passing observation. At every attained target, wait for resizing to finish and two consecutive visual observations to show the same layout, then immediately record both required checks. Keep details_open unchanged. Record a separate evidence row for every target, including requested width, actual width, zoom, details state, rendered controls and timestamp. Abort further interaction if unexpected activity begins.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "details_open",
+        "threshold",
+        "offsets",
+        "zooms"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "tab-branch",
+          "observed": "Rendered selector versus four-tab strip at each attained width",
+          "comparison": "judgment",
+          "expected": "For measured client width W and displayed zoom z, show the selector and not the four-tab strip exactly when W < 470*z; otherwise show the four-tab strip and not the selector. In particular W=470*z uses the strip.",
+          "evidence": "Observer's dimension/zoom log and screenshot at each attained target, including equality whenever reachable. Unavailable targets remain explicitly unverified.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "drawer-branch",
+          "observed": "Rendered drawer entry versus persistent navigation rail at each attained width",
+          "comparison": "judgment",
+          "expected": "Let D=(details_open ? 1028 : 890)*z. With the drawer initially closed, W<D shows Open navigation without a persistent rail; W>=D shows the persistent rail rather than drawer-only navigation. Equality uses the persistent rail.",
+          "evidence": "Observer's dimension/zoom/details log and screenshot of the navigation region at each attained target. The drawer-details-off observation at z=1, W=890 is a decisive equality checkpoint when reachable.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "After recording all observations and any pre-existing owned resource identities, restore initial zoom, geometry and details visibility through public controls. Close any newly opened drawer. If prerequisite setup created disposable sessions, inspect their independently identified resources before closing them through the authorized setup procedure; record recovery completion. Remove only owned synthetic profile data once resources are released. Perform the same recovery after failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Restore public presentation settings on success or failure. Observe owned resource lifetime before cleanup can conceal a leak. Use the prerequisite setup procedure to release only resources created for this variant; never force-close unrelated sessions."
+}

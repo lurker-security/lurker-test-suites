@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "id": "case-82521e1e596252bc",
+  "revision": 1,
+  "title": "Dismiss navigation without changing the task",
+  "suite_id": "desktop-navigation-c1fc03e0",
+  "obligation_ids": [
+    "obl_d96af31bb7946d8d7948b95ae9f24540"
+  ],
+  "guarantee": "Clicking the drawer's outside overlay or pressing Escape closes the drawer without changing the current page, selected task or disposable form values.",
+  "basis": "Assigned obligation obl_d96af31bb7946d8d7948b95ae9f24540. Current UI behavior: lurker/crates/lurker-desktop/ui/app-window.slint:217–224 exposes Open navigation; :522 closes the drawer on overlay click; :528–531 focuses navigation and handles Escape; :566 separates entry selection from dismissal. This checks visible outcomes, not callback counts or backend completion.",
+  "risk": "An overlay dismissal handler could also choose a default action, replacing the active task and discarding its unsubmitted values. Starting with a distinguishable edited form makes that mistake visible immediately after dismissal.",
+  "failure_check": "values-preserved",
+  "open_questions": [
+    "Which catalog hosts and graphical backends are supported for lurker-desktop? Collect this case only on confirmed desktop builds; do not infer support from available workers."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Open compact navigation and dismiss it without selecting an entry",
+  "boundary": "Real lurker-desktop window, rendered navigation overlay, native pointer and keyboard events, and visible task/form state. No callback replacement or private state inspection.",
+  "real_components": [
+    "lurker-desktop executable and its registered task UI",
+    "Native window resizing, pointer input and keyboard focus"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No task submission, credential entry, storage operation, device access, mount, network operation or elevated service.",
+    "No assertions about disabled navigation, busy/session/bulk gating, callback arguments or callback ordering."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Launch the real lurker-desktop executable in the disposable user's native graphical session; on a provisioned Linux host the supplied executable is /product/lurker-desktop. Do not add undocumented flags. Start each variant independently with no running task, modal prompt, session dialog or bulk operation. Use the public 100% zoom control, keep details closed, and resize to approximately 820 logical pixels wide and at least 560 high. Confirm Open navigation is visible and the drawer is closed. On a suitable current task, enter the sentinel into a non-secret text field without submitting. Record the actual task heading, selected navigation entry, field label and every visible form value. To establish the selected entry, briefly open navigation, photograph the highlight, then close it through Open navigation's drawer overlay and verify the edited form remains intact before beginning the measured steps. A failure during this preparation is recorded separately, not counted as a completed test. Retain baseline evidence for the measured run.",
+  "prerequisites": [
+    "An authorized isolated native graphical desktop with a working build from source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165. The sandbox's lack of a display is an unavailable prerequisite, not a product refusal.",
+    "A disposable OS user/profile and populated real action list. A non-session task must expose an editable, non-secret text field that accepts the sentinel without submitting any operation.",
+    "Confirm the desktop build is supported on the selected host; the supplied product host catalog does not establish the desktop support matrix."
+  ],
+  "resources": [
+    "One isolated native desktop and assigned observer; approximately 180 seconds for both variants, excluding environment provisioning."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "overlay-dismissal",
+      "inputs": {
+        "dismiss_route": "outside-overlay",
+        "sentinel": "airstrike-navigation-keep"
+      },
+      "expected": {},
+      "setup": "Fresh disposable starting state; execute the complete setup and measured steps independently.",
+      "required": true
+    },
+    {
+      "id": "escape-dismissal",
+      "inputs": {
+        "dismiss_route": "Escape",
+        "sentinel": "airstrike-navigation-keep"
+      },
+      "expected": {},
+      "setup": "Fresh disposable starting state; execute the complete setup and measured steps independently.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-drawer",
+      "action": "Confirm the sentinel is still present. Activate the header button with accessible label Open navigation using the pointer. Record the open drawer and its selected-entry highlight. Do not choose an entry.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sentinel"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "drawer-open",
+          "observed": "Navigation drawer and outside overlay visibly present",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Timestamped screenshot after activating Open navigation, identifying the selected entry and visible overlay.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dismiss-drawer",
+      "action": "For outside-overlay, click a point on the overlay to the right of the navigation panel, away from navigation entries and submission controls. For Escape, press Escape once immediately after opening the drawer, without moving keyboard focus elsewhere. Wait for the drawer transition to settle, then inspect the page and form before any other input. Record the post-dismissal screenshot. Use the five-second observation bound as a test wait, not as a claimed product latency guarantee.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "dismiss_route"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "drawer-closed",
+          "observed": "Navigation drawer and its dimming overlay visibly present",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Timestamped screenshot after the selected dismissal route, showing the unobscured page.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "page-preserved",
+          "observed": "Current task heading and visible form identity after dismissal",
+          "comparison": "judgment",
+          "expected": "The heading and form identity after dismissal must equal those recorded before the measured drawer opening.",
+          "evidence": "Paired baseline and post-dismissal screenshots; observer records both headings and identifies the same form.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "values-preserved",
+          "observed": "All baseline form values after dismissal, including the edited sentinel field",
+          "comparison": "judgment",
+          "expected": "Every recorded form value must remain equal to its baseline value, including the exact sentinel in the identified field; no edit, reset or submission is permitted during dismissal.",
+          "evidence": "Paired baseline and post-dismissal form evidence with field labels and literal non-secret values transcribed by the observer.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-selection",
+      "action": "Reopen navigation through Open navigation solely to inspect the selected-entry highlight. Compare it with the baseline and measured open-drawer evidence before selecting anything.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selection-preserved",
+          "observed": "Highlighted navigation entry after reopening",
+          "comparison": "judgment",
+          "expected": "The highlighted navigation entry must equal the entry recorded before dismissal; reopening must not select a different task.",
+          "evidence": "Baseline, measured open-drawer and reopened-drawer screenshots identifying the highlighted entry in each.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "After preserving all observations, close only the test-owned application window using the native window close control. Record whether the window closes before removing disposable profile state. Remove only the disposable profile created for this variant. On failure, preserve evidence first; if the window does not close, record recovery as incomplete and do not delete state still in use.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve timestamped observations before closing the owned window and removing its disposable profile. Do not interact with other installations or user data. Reset independently before the other variant; neither variant depends on the other passing."
+}

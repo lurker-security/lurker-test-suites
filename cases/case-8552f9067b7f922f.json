@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "id": "case-8552f9067b7f922f",
+  "revision": 1,
+  "title": "Navigate idle desktop workspaces and tasks",
+  "suite_id": "desktop-navigation-c1fc03e0",
+  "obligation_ids": [
+    "obl_b7dbe16e69d890100f5982eab85fcece"
+  ],
+  "guarantee": "In the publicly reachable wide and drawer presentations, each of the four workspace tabs selects its corresponding workspace; every offered rail entry prepares its corresponding task. Drawer selection closes the drawer and leaves the resulting form usable without submitting work.",
+  "basis": "Current behavior: app-window.slint:228 maps Vault, Directory, File and the fourth tab to indices 0–3; :246 forwards wide tab selection; :566 closes the drawer and forwards item.name. navigation.rs:188–208 populates the selected workspace and selects its first action. navigation.rs:56–87 establishes workspace action grouping, and :193–201 establishes displayed rail titles. These are UI-routing expectations, not claims of completed backend work.",
+  "risk": "The rail highlights the chosen displayed title but routes that title instead of the underlying action identity, leaving a different operation prepared. Visiting every offered action and inspecting the resulting task-specific controls, rather than only the highlight, exposes this mistake.",
+  "failure_check": "actions-route",
+  "open_questions": [
+    "The supplied facts do not establish whether the compact tab selector below 470 scaled pixels is reachable through supported public zoom and native window constraints. Qualify that presentation separately if it is reachable; these rows cover wide tabs with persistent rail and with drawer navigation.",
+    "The native desktop build/support matrix and display-backend readiness require qualification on the catalog hosts; available Linux CLI workers do not establish desktop support."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Select workspace tabs and rail entries using the public desktop controls; inspect the resulting task without submitting it.",
+  "boundary": "Real /product/lurker-desktop native window, Slint navigation controls and real controller consumption. No replacement callbacks or private automation hooks.",
+  "real_components": [
+    "Native desktop executable and window system",
+    "Public tab controls, Open navigation control, rail and task forms",
+    "Real navigation controller and platform-filtered action catalog"
+  ],
+  "replacements": [
+    "Only user state is replaced with disposable synthetic state; navigation and controller behavior remain real."
+  ],
+  "exclusions": [
+    "No task submission, credential installation, privileged operation or backend-effect claim.",
+    "No busy, session-dialog or bulk-mode blocking policy is inferred.",
+    "The below-470-scaled-pixel selector branch is not asserted reachable by these two rows."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently, start a fresh disposable desktop profile and launch the native desktop executable. Use the public 100% zoom control, close details, and set the variant window dimensions. Confirm idle state and absence of blocking dialogs. Record OS, build revision, display backend, dimensions, zoom and observer identity. Enumerate the visible four tab labels and the offered rail entries in each workspace as planned observation evidence; do not infer unavailable actions. Allow approximately 480 seconds for this workflow in the intended prepared native environment, excluding environment provisioning.",
+  "prerequisites": [
+    "An assigned observer has a confirmed supported native desktop build from the assigned revision, a graphical display and populated public actions. The sandbox cannot provide this environment.",
+    "Use a disposable desktop profile with no live sessions, blocking dialog, busy operation or bulk selection. Do not attach devices or supply credentials.",
+    "The native window manager must permit the variant's window size at the public 100% zoom setting. An unavailable presentation is an unmet prerequisite, not a routing refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "wide",
+      "inputs": {
+        "height_px": 820,
+        "presentation": "persistent rail",
+        "width_px": 1160
+      },
+      "expected": {
+        "drawer-closed": "The persistent rail remains visible and no drawer overlay intercepts the task area."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "compact-drawer",
+      "inputs": {
+        "height_px": 820,
+        "presentation": "drawer opened through Open navigation",
+        "width_px": 820
+      },
+      "expected": {
+        "drawer-closed": "After every rail selection the drawer and its overlay are absent."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-presentation",
+      "action": "Start the independent disposable profile, apply the input dimensions at 100% zoom with details closed, and confirm the input presentation. In the drawer variant use the button whose accessible label is Open navigation whenever the rail must be reopened. Record a screenshot of the prepared layout.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "width_px",
+        "height_px",
+        "presentation"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "visit-tabs",
+      "action": "Select the four visible workspace tabs in order, then return through them in reverse order. After every selection record the selected tab, initial rail selection, task heading and visible task controls before selecting another tab.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "tabs-route",
+          "observed": "Selected workspace and initial task after each tab selection",
+          "comparison": "judgment",
+          "expected": "Vault selects workspace 0 and its Sessions page; Directory selects workspace 1 and its Sessions page; File selects workspace 2 and its initial Encrypt task; the fourth tab selects workspace 3 and its initial Scramble task. The selected tab and the visible workspace contents agree at every checkpoint.",
+          "evidence": "Observer-identified, timestamped screenshots for each selection, including selected tab, rail and task area; compare with navigation.rs:56–87 and :188–208.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "visit-actions",
+      "action": "For each workspace, enumerate its offered rail entries and select every entry once, reopening Open navigation before each choice in the drawer variant. After each choice inspect the selected rail item, heading, operation or group selector, and task-specific controls. For grouped entries, inspect the offered group controls without submitting an operation. Record each checkpoint before choosing the next entry.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "actions-route",
+          "observed": "Resulting task identity and task-specific controls for every selected rail entry",
+          "comparison": "judgment",
+          "expected": "Each selected entry prepares the operation named by that entry, or its explicitly displayed operation group, rather than another entry's task. Keys and Metadata are grouped task pages; Digital Signature prepares signature actions; Generate prepares passphrase generation; Shredder prepares file destruction. Sessions prepares session management. For other offered entries the operation named by the entry agrees with both the heading or operation selector and the task-specific controls. Highlight agreement alone is insufficient.",
+          "evidence": "A per-workspace entry checklist with before-selection and resulting-task screenshots. Include selected label, heading, group selection where present, and controls demonstrating operation identity. Use navigation.rs:193–201 for grouped-title interpretation.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "drawer-closed",
+          "observed": "Rail, drawer and overlay immediately after each action selection",
+          "comparison": "judgment",
+          "evidence": "Timestamped post-selection screenshots for every offered action, before any additional dismissal input.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "use-resulting-form",
+      "action": "Immediately after each action checkpoint, perform one harmless available interaction in the resulting task area: focus an editable control without entering credentials, move task scrolling where available, or select a non-submitting task control. Never activate Submit, confirmation, destruction or execution controls. Record the interaction and its visible response before returning to navigation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "form-reachable",
+          "observed": "Input response in the resulting task area",
+          "comparison": "judgment",
+          "expected": "The intended task control receives the interaction and displays its normal focus, selection or scroll response; an invisible drawer overlay does not intercept it. No operation is submitted.",
+          "evidence": "Observer action log and screenshots showing the chosen task control before and after the harmless interaction for each offered entry.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-owned-window",
+      "action": "On success or failure, retain checkpoint evidence, close only the test-owned desktop window, and remove its disposable profile. If unexpected work started, do not hide it by deleting state: record it and follow the owned-work recovery process before removing the profile.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "For every exit, preserve evidence first, close the owned window and remove only the disposable profile. No mounts, mappings or worker processes should have been created because this case never submits work. Record any unexpected operation before recovery."
+}
