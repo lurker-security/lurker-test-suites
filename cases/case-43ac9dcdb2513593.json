@@ -1,0 +1,216 @@
+{
+  "schema_version": 1,
+  "id": "case-43ac9dcdb2513593",
+  "revision": 1,
+  "title": "Close stale session details after inventory replacement",
+  "suite_id": "session-inventory-c96b6ca2",
+  "obligation_ids": [
+    "obl_9bb05c680ea50c09981c6953d52eb598"
+  ],
+  "guarantee": "Refreshing Sessions closes the open details panel when another identity replaces its selected row; the old panel's controls must not transfer to that identity.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/src/sessions.rs:219-236 compares live status, kind, source and method at the selected index and closes details on identity change. sessions.rs:325-328 binds the public refresh action. sessions/rows.rs:110-133 places observed live rows before retained drafts.",
+  "risk": "An implementation retains the selected row index without comparing identity. Removing the first of two live sessions moves the surviving session into that index, leaving the removed session's details controls attached to the survivor.",
+  "failure_check": "details-closed",
+  "open_questions": [],
+  "actor": "Desktop user and assigned manual observer",
+  "operation": "Refresh Sessions after externally closing the selected disposable session",
+  "boundary": "Real desktop Sessions page, public session Close and Refresh actions, and independent resource observations. No internal install function or private timing hook is called.",
+  "real_components": [
+    "Desktop Sessions refresh, details selection and row merge",
+    "Actual session inventory and selected storage adapter",
+    "Public session closure"
+  ],
+  "replacements": [
+    "Only vault contents, names and credentials are disposable fixtures; no listing or desktop component is replaced."
+  ],
+  "exclusions": [
+    "Asynchronous completion-order testing",
+    "Other sessions, physical devices and shared data",
+    "Proof of backend support for unspecified adapter combinations"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "In a disposable account, place a.vault and b.vault beneath a uniquely allocated temporary directory. Supply credentials at runtime using a non-secret fixture profile such as credential_profile=viewer; never record credentials. Provision and open these two sessions using that environment's established public workflow. Keep unrelated sessions absent and remove unrelated drafts from this disposable account. Launch the matching lurker-desktop application; on supplied Linux installations its executable is /product/lurker-desktop. Open Sessions in both instances and refresh. In the primary instance designate the first live row as A and the second as B, recording each full source, kind, method and destination. Open A's row details using its details control. Reset to this starting state for every run. Session creation syntax and adapter qualification are prerequisites, not assertions of this case.",
+  "prerequisites": [
+    "An intended native desktop environment with the matching product build, usable adapter, and permission to open and close two owned disposable file-backed sessions. Native display and mounts are unavailable in the sandbox.",
+    "A second independent desktop instance can list and close the same owned sessions through its public Sessions page. Establish this capability before the test; otherwise report the prerequisite unavailable.",
+    "The observer has an OS-native mount/mapping viewer and process viewer appropriate to the fixture adapter and can identify resources belonging to these two sessions.",
+    "Run in each supported host environment with qualified fixtures: the six catalog Linux distributions on x86-64, Apple-silicon macOS, and FreeBSD, OpenBSD, NetBSD and DragonFly on x86-64. Do not infer adapter readiness from worker availability."
+  ],
+  "resources": [
+    "Two owned disposable file-backed sessions",
+    "Two independently operated desktop instances",
+    "Approximately 900 seconds per qualified intended setup, including release checks"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "identity-change",
+      "inputs": {
+        "fixture_names": [
+          "a.vault",
+          "b.vault"
+        ]
+      },
+      "expected": {},
+      "setup": "Exactly two distinguishable observed live sessions; A is the first live row, B the second, and A's details are open in the primary instance.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-selection",
+      "action": "On the primary Sessions page record row positions, both full identities and A's open details. Independently refresh Sessions in the second instance and record the same two live identities. Do not record credentials.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "initial-identities",
+          "observed": "Primary rows and selected details compared with the second instance's fresh inventory",
+          "comparison": "judgment",
+          "expected": "Both inventories show exactly the two fixture sessions. The primary first row and its open details identify A; the second live row identifies distinct B.",
+          "evidence": "Timestamped screenshots of both inventories and A's details showing source, kind and method; observer's A/B identity ledger.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-selected",
+      "action": "In the second instance locate A by its recorded full identity, invoke that row's Close action, await completion, and refresh its Sessions page. Independently inspect A's mount, mapping and owned worker resources before any cleanup. Keep the primary instance untouched. If its inventory or details changed before the planned refresh, re-establish the starting state or report the controlled starting condition unavailable.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-released",
+          "observed": "Fresh second-instance inventory and independent A resource observations",
+          "comparison": "judgment",
+          "expected": "A is absent and its owned live resources have been released. B remains present with its recorded identity. Closure acceptance alone is insufficient.",
+          "evidence": "Close completion result, refreshed second-instance inventory, and timestamped OS resource observations for A and B before cleanup.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "refresh-primary",
+      "action": "With A's old details still open in the primary instance, invoke the Sessions Refresh control. Wait for its busy indication to finish, then immediately inspect the panel and rows without activating another row control.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "details-closed",
+          "observed": "Primary details panel immediately after refresh completion",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Before-refresh screenshot showing A's details and after-completion screenshot showing no open details panel; record observer and timestamps.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "fresh-rows",
+          "observed": "Primary live rows after completed refresh",
+          "comparison": "judgment",
+          "expected": "Exactly B remains live and occupies the first live row formerly occupied by A. Its source, kind and method equal B's setup identity and the second instance's fresh inventory. A is not live.",
+          "evidence": "Primary post-refresh rows, setup identity ledger and second-instance post-close inventory.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "select-survivor",
+      "action": "Only after recording the immediate post-refresh state, deliberately open the surviving row's details. Compare its identity with B's setup record; do not use any stale panel to issue an operation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "survivor-details",
+          "observed": "Identity displayed after explicit selection of B",
+          "comparison": "judgment",
+          "expected": "Newly opened details identify B by the recorded source, kind and method, not A. Evidence must distinguish this explicit selection from the earlier refresh checkpoint.",
+          "evidence": "Screenshot of B's newly opened details together with the setup identity ledger and refresh checkpoint.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-final-release",
+      "action": "Close B through its identity-confirmed public session control. Await completion, obtain fresh inventories and inspect both sessions' owned mounts, mappings and worker resources before deleting any fixture files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-release",
+          "observed": "Fresh inventory and independent resource state for both owned sessions",
+          "comparison": "judgment",
+          "expected": "Neither fixture session remains live, mounted or mapped, and no session-owned worker remains. An empty inventory alone does not establish release.",
+          "evidence": "Completion result, fresh inventory and timestamped OS resource observations for both recorded identities, before file cleanup.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-fixtures",
+      "action": "On success or failure, preserve evidence first. Recover and close any surviving owned fixture session through its established public workflow; verify release independently. Exit the disposable desktop instances and delete only the allocated fixture directory after release. Record unresolved release failures and retain affected fixtures for recovery rather than forcing deletion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always preserve the immediate refresh and pre-cleanup release observations. Close only the two owned fixture sessions, verify their resources are released, exit the disposable instances, and then remove their temporary files. Never use blanket close or unrelated device actions."
+}

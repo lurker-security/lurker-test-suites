@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "id": "case-c8c2ab4fde5981a4",
+  "revision": 1,
+  "title": "Retain session edits across two inventory refreshes",
+  "suite_id": "session-inventory-c96b6ca2",
+  "obligation_ids": [
+    "obl_6c853086e4f4b13399a555af96bf5ef3"
+  ],
+  "guarantee": "Two sequential refreshes preserve an unmatched draft and an applicable destination edit on an unchanged unmounted session. Closing A and then B changes the observed inventory without counting the retained draft as live or transferring edits between identities.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/src/sessions.rs:26–49 refreshes inventory after an operation; :219–236 merges rows and sets live_count from live.len(). sessions/rows.rs:110–133 retains unmatched drafts and copies destination edits for matching unmounted kind/source identities. Public bindings are sessions.rs:263–308 (Close), :325–343 (refresh, add and edit). Independent public read entry point: lurker_core::list_active_volumes() -> AppResult<Vec<ActiveVolume>>, lib.rs:417–418. Assignment obl_6c853086e4f4b13399a555af96bf5ef3 supplies the cumulative checkpoint requirement.",
+  "risk": "A refresh rebuilds rows solely from the latest live inventory, or carries only changes made during that refresh. After A closes the first checkpoint may look correct, but after B closes the earlier draft or C destination edit disappears or moves to another identity. The final checkpoint deliberately does not reapply either edit.",
+  "failure_check": "cumulative-merge",
+  "open_questions": [
+    "The supplied evidence does not identify the exact supported setup selecting each native versus other desktop listing route. The environment owner must qualify and name each route before separate collection.",
+    "Complete public provisioning instructions and adapter-specific read-only resource observers for the intended host are not supplied. These are prerequisites, not permission to introduce private hooks or privileged sandbox operations."
+  ],
+  "actor": "Assigned desktop reviewer using a dedicated disposable account; a separate test writer prepares the read-only inventory observer and intended host setup.",
+  "operation": "Use the real Sessions page to edit rows, close A, refresh, close B and refresh again; compare each completed refresh with an independent public inventory read.",
+  "boundary": "Real desktop, real inventory routing, and actual supported session adapter. Only credentials, files, paths and account state are disposable. No substitute helper, synthetic inventory response, private callback invocation or forced completion ordering. This is an intended-environment manual test, not a sandbox mount test.",
+  "real_components": [
+    "lurker-desktop Sessions page and real session-operation binding",
+    "Selected real helper/native or other supported listing route",
+    "Selected adapter and its owned mounts, mappings and workers",
+    "Independent public inventory reader"
+  ],
+  "replacements": [
+    "Only user content, credentials and session names are synthetic; no product dependency is replaced."
+  ],
+  "exclusions": [
+    "No listing-error injection, details-selection race, force-close or busy-close contract is asserted.",
+    "No durable draft persistence across application restart is asserted.",
+    "No claim that one qualified listing setup covers every supported OS or inventory route."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Exclusively create /tmp/lurker-inventory-c8c2ab4fde5981a4; if it already exists, stop rather than reuse or remove it. Prepare only synthetic A.vault, B.vault and C.vault below it, using the prerequisite supported provisioning instructions. Mount A and B at distinct owned empty directories; leave C unlocked, unmounted and not suspended. Record their complete inventory identities and owned adapter resources before editing. Start the real desktop in the dedicated account and open Sessions. Record a fresh independent inventory showing exactly A, B and C. Each run starts from this state; do not reuse the previous run's rows or resources.",
+  "prerequisites": [
+    "Native graphical desktop and the supported adapter, tools and authorization needed for the selected disposable file-backed sessions. These facilities are unavailable in the supplied sandbox; absence is an unavailable prerequisite, not a product refusal.",
+    "Identify and record the host, adapter, authority, desktop/helper revisions and actual listing route before collection. Repeat independently for each separately qualified native or other listing setup; do not infer route support from worker availability.",
+    "Provide three independently identified disposable vault-file sessions: A and B mounted, C unlocked but unmounted and not suspended. Their source paths must differ. The supplied material does not include complete provisioning syntax; the intended-environment owner must supply supported public provisioning instructions before this fixture is prepared.",
+    "The separate writer must provide a read-only observer linked to the selected lurker_core build. It calls the existing public zero-argument list_active_volumes() and displays the returned identities and fields or error, without modifying state. Confirm beforehand that its account and visibility scope cover the same A/B/C sessions as the selected desktop listing route. If not, an equivalent authorized public inventory read for that route is required before this variant is runnable.",
+    "Use a dedicated account with no unrelated live sessions. Supply disposable credentials at runtime under credential_profile viewer; never include credential values in evidence."
+  ],
+  "resources": [
+    "Dedicated disposable desktop account and exclusive scratch directory",
+    "Three prepared disposable file-backed sessions and their ownership manifest",
+    "Screenshots, inventory transcripts and native read-only resource observations",
+    "Approximately 1500 seconds per qualified setup once provisioning prerequisites are ready"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "cumulative-merge",
+      "inputs": {
+        "a_source": "/tmp/lurker-inventory-c8c2ab4fde5981a4/A.vault",
+        "b_source": "/tmp/lurker-inventory-c8c2ab4fde5981a4/B.vault",
+        "c_source": "/tmp/lurker-inventory-c8c2ab4fde5981a4/C.vault",
+        "credential_profile": "viewer",
+        "draft_point": "/tmp/lurker-inventory-c8c2ab4fde5981a4/D-destination",
+        "draft_source": "/tmp/lurker-inventory-c8c2ab4fde5981a4/D-not-open.vault",
+        "edited_point": "/tmp/lurker-inventory-c8c2ab4fde5981a4/C-edited-destination"
+      },
+      "expected": {},
+      "setup": "A and B are mounted; C is unlocked, unmounted and not suspended. D is an unmatched draft only. Do not create or open a session at draft_source. Create the destination directories as empty disposable directories where required by the native picker.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "On Sessions, activate the refresh control bound to session_action refresh. Wait until its busy indication clears. Obtain a fresh independent public inventory read and record both observations, identifying rows by source and kind rather than screen index. Stop as an unavailable prerequisite if the required initial states or common visibility scope are absent.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "a_source",
+        "b_source",
+        "c_source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline",
+          "observed": "Completed refresh rows, live count and independent inventory",
+          "comparison": "judgment",
+          "expected": "Exactly A, B and C are live in both observations; live count is 3. A and B are mounted. C is unmounted and not suspended.",
+          "evidence": "Reviewer identity, host/route, timestamp, complete inventory transcript and Sessions screenshot with source identities and count.",
+          "required": true,
+          "manual_by": "Assigned desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "establish-edits",
+      "action": "Use the Sessions add-row control to add a Vault File draft D. Set its source and destination to draft_source and draft_point without opening it. Use C's destination editor, available while C is unmounted and not suspended, to set edited_point. Leave all dialogs dismissed and the page ready. Record these literal values before any closure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "draft_source",
+        "draft_point",
+        "edited_point",
+        "c_source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "edits-established",
+          "observed": "D source/destination, C destination and live count",
+          "comparison": "judgment",
+          "expected": "D is a non-live Vault File draft with the supplied draft_source and draft_point. C retains its identity and shows edited_point. Live count remains 3.",
+          "evidence": "Screenshots of both edited rows and count, with the supplied literal paths legible.",
+          "required": true,
+          "manual_by": "Assigned desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-a-refresh",
+      "action": "Identify A by its recorded source, choose its real Close action and wait for operation completion and the resulting inventory refresh. Record the operation outcome separately from the inventory. Then explicitly use Sessions refresh and wait for busy to clear. Obtain a new independent public inventory read. Do not edit D or C again. Record any error; do not substitute force-close or clean up before observation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "a_source",
+        "b_source",
+        "c_source",
+        "draft_source",
+        "draft_point",
+        "edited_point"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-inventory",
+          "observed": "Fresh independent inventory after closing A",
+          "comparison": "judgment",
+          "expected": "A is absent; B remains mounted and C remains unlocked, unmounted and not suspended. Exactly B and C are live.",
+          "evidence": "Close outcome and timestamped fresh inventory transcript identifying all returned sessions.",
+          "required": true,
+          "manual_by": "Assigned desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "first-merge",
+          "observed": "Sessions rows and count after the completed explicit refresh",
+          "comparison": "judgment",
+          "expected": "Observed live rows are B and C, live count is 2, D remains non-live with the supplied draft_source and draft_point, and the unchanged C row retains edited_point. No edit appears on B or another identity.",
+          "evidence": "Completed-refresh screenshot showing identities, retained literal edits and live count; independent inventory from the same checkpoint.",
+          "required": true,
+          "manual_by": "Assigned desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-b-refresh",
+      "action": "Without reapplying D or C edits, identify B by source and choose Close. Wait for operation completion and its inventory refresh. Record the operation outcome separately. Explicitly refresh Sessions again and wait for busy to clear. Obtain another fresh independent public inventory read. Do not recreate A, modify C or open D.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "a_source",
+        "b_source",
+        "c_source",
+        "draft_source",
+        "draft_point",
+        "edited_point"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-inventory",
+          "observed": "Fresh independent inventory after closing B",
+          "comparison": "judgment",
+          "expected": "A and B are absent. C is the sole live session and remains unlocked, unmounted and not suspended.",
+          "evidence": "B close outcome and timestamped complete fresh inventory transcript.",
+          "required": true,
+          "manual_by": "Assigned desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "cumulative-merge",
+          "observed": "Final completed-refresh rows, literal edits and live count",
+          "comparison": "judgment",
+          "expected": "C is the sole live row and live count is 1. A remains absent. D remains non-live with the original supplied draft_source and draft_point, and C still shows edited_point. Neither edit was reapplied after its initial entry, and neither has transferred to another identity.",
+          "evidence": "Evidence from edit establishment, first refresh and final refresh, including source identities, literal D/C edits and counts. Reviewer compares all three checkpoints explicitly.",
+          "required": true,
+          "manual_by": "Assigned desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "Before any cleanup, inspect the intended host's read-only mount, mapping and process views against the ownership manifest. Record surviving resources for A, B and C separately. Use native observers appropriate to the qualified adapter; absence from a success dialog is not a release observation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release-before-cleanup",
+          "observed": "Owned A/B/C resources before cleanup",
+          "comparison": "judgment",
+          "expected": "A and B have no remaining owned mounts, mappings or adapter workers. C has only the resources appropriate to its still-open unmounted state. Unrelated resources have not been selected or modified.",
+          "evidence": "Named native observers, timestamped resource observations, ownership manifest and attribution to each disposable session. Record observations before closing C or terminating the desktop.",
+          "required": true,
+          "manual_by": "Assigned desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On every exit, preserve evidence first. Close only surviving owned sessions through their supported public Close actions, including C and any A/B left after failure. Inspect their resource release before removing any backing file. Remove draft D, quit the disposable desktop and inventory observer, and remove only exclusively created scratch data after all owned resources are released. If closure fails, leave backing files intact, record the residual ownership and hand recovery to the intended-environment owner; do not force-close or touch unrelated storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run the cleanup step after success, failure or timeout. Never delete a backing file while its session or resources remain open. Restore the dedicated account to its initial state and record cleanup completion or residual owned resources."
+}
