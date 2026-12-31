@@ -1,0 +1,242 @@
+{
+  "schema_version": 1,
+  "id": "case-51ef03aa53b9c6db",
+  "revision": 1,
+  "title": "Retire only after release and outer detach, then replay",
+  "suite_id": "session-retire-3c455155",
+  "obligation_ids": [
+    "obl_395d5eda5b6f096b0f64f2af34b5322d"
+  ],
+  "guarantee": "After authoritative release and independently confirmed outer-storage detach, retirement returns RETIRED and advances the transition sequence once. A second request echoes its new nonce without advancing that sequence, and the owned native service remains until separately closed.",
+  "basis": "Assigned obligation obl_395d5eda5b6f096b0f64f2af34b5322d. lurker/native/shared/lkl/guardian-protocol.h:21 defines RETIRE; :4-6 requires live peer, nonce and binding verification. guardian-runtime.h:311-314 requires native authentication and confirmed outer detach, and states that RETIRED remains replayable until explicit service closure. :334-348 advances only the first retirement and echoes each request nonce. Shipping public invocations are not supplied.",
+  "risk": "The real consumer or service performs a new retirement transition for every retry. The first retirement succeeds, but repeating it with a different nonce increments the sequence again; replay-sequence must expose that mistake before cleanup closes the service.",
+  "failure_check": "replay-sequence",
+  "open_questions": [
+    "Which shipping OS/binding and public consumer expose this retirement workflow and its reply fields?",
+    "What binding-specific native observations constitute authoritative outer-storage detach and explicit service closure?"
+  ],
+  "actor": "Assigned session-owning native-host observer using the real authenticated session consumer",
+  "operation": "Release the owned synthetic session, detach its outer storage, retire, repeat retirement, and separately close the owned service.",
+  "boundary": "Real supported session consumer, authoritative live guardian replies, independently observed outer-storage detach and remaining native-service lifetime.",
+  "real_components": [
+    "Confirmed shipping native binding and its authenticated public session consumer",
+    "Real owned guardian service and binding-specific outer-storage lifecycle",
+    "Native mount, process and storage-identity observations"
+  ],
+  "replacements": [
+    "Synthetic disposable session and backing data replace user storage. No synthetic frames, private lfgr_reply invocation or status-file-only substitute establishes this workflow."
+  ],
+  "exclusions": [
+    "Pre-release refusal, sticky-failure injection, restart recovery and migration are not assigned to this success-and-replay workflow.",
+    "RETIRE is not a detach operation and is not evidence that outer storage was detached."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Using the qualified public interface, establish one disposable session containing only synthetic data. Record observer, time, revision, OS/binding, initial mount/source identity, exact session binding, authenticated guardian identity and owned service identity. Record the initial ownership inventory and the recovery route. Do not use unrelated mounts, services or devices. Retain all live request/reply evidence without secrets. Every run starts with a newly owned session.",
+  "prerequisites": [
+    "A separately authorized disposable native host, confirmed shipping binding, assigned observer and required native permissions are necessary. These native resources are unavailable in the sandbox.",
+    "The writer must resolve the documented real public creation, release, outer-detach, retirement and explicit service-close actions for that binding. CLI session commands alone do not establish a route to these headers.",
+    "A real supported consumer must expose or provide legitimate observation of live reply state, sequence, request nonce, exact binding and native-peer authentication. It must allow two distinct retirement request nonces. No private testing hook or invented command may substitute.",
+    "Binding-specific independent observations must identify the owned outer source, mount identities and guardian service before work, and confirm detach and continued service ownership without relying on retirement or status-file bytes.",
+    "A documented recovery path for only the owned synthetic session is required before starting."
+  ],
+  "resources": [
+    "One owned disposable native session, synthetic backing data and its remaining guardian service. Estimate 600 seconds after host and interface qualification."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "native-end-to-end",
+      "inputs": {
+        "nonce_a": "00000000000000000000000000000001",
+        "nonce_b": "00000000000000000000000000000002"
+      },
+      "expected": {},
+      "setup": "Use guardian protocol version 2 and the confirmed shipping binding. The two strings denote distinct non-secret 16-byte request nonces; use the real consumer's documented representation, not an invented CLI flag.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "release",
+      "action": "Perform the real public release action for the recorded owned session. Wait for its documented completion signal. Record the live reply, sequence and evidence that the consumer authenticated the native peer, correlated a fresh request nonce and verified the exact original binding. Do not treat request acceptance or a persisted status record as completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release-authority",
+          "observed": "Authoritative live release outcome for the owned session",
+          "comparison": "judgment",
+          "expected": "The live authenticated, fresh-nonce-correlated, exactly bound reply establishes successful RELEASED_CLEAN completion, not provisional status bytes or request acceptance.",
+          "evidence": "Public release action and completion evidence, authenticated peer/binding verification, request/reply correlation and release sequence, with observer and time.",
+          "required": true,
+          "manual_by": "Assigned native session observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "detach",
+      "action": "Only after authoritative release, perform the binding's documented outer-storage detach action. Await its documented completion and independently inspect native storage and mount state for the recorded identities. Do not send RETIRE if detach is unknown or incomplete.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "outer-detached",
+          "observed": "Independent native outer-source and mount state after detach, before RETIRE",
+          "comparison": "judgment",
+          "expected": "The exact owned outer source is detached according to the binding's documented proof; the relevant captured mount identity is absent globally, not merely missing at its former pathname. Unknown or busy state does not count as detached.",
+          "evidence": "Original source/mount identities, completed detach action and independent native observations obtained before the first retirement request.",
+          "required": true,
+          "manual_by": "Assigned native session observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "retire-first",
+      "action": "Through the real authenticated consumer, send RETIRE for the same binding with nonce_a. Await and record its completed live reply before sending any retry or closing the service.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "nonce_a"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-retired",
+          "observed": "First retirement reply state, binding and echoed nonce",
+          "comparison": "judgment",
+          "expected": "A live reply from the same authenticated service for the exact original binding is RETIRED and echoes nonce_a exactly.",
+          "evidence": "First retirement request and complete live reply together with original binding and peer verification.",
+          "required": true,
+          "manual_by": "Assigned native session observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "retirement-advance",
+          "observed": "First retirement transition sequence relative to the successful release reply",
+          "comparison": "judgment",
+          "expected": "The first retirement reply sequence is exactly one greater than the successful release reply sequence recorded in release. No intervening transition-producing action was performed.",
+          "evidence": "Both release and first retirement live replies, their sequences and the ordered action log.",
+          "required": true,
+          "manual_by": "Assigned native session observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "retire-repeat",
+      "action": "Without closing the service or changing the binding, repeat RETIRE through the same real consumer using nonce_b. Await the live reply and inspect service lifetime before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "nonce_b"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "replay-state",
+          "observed": "Repeated retirement live reply",
+          "comparison": "judgment",
+          "expected": "The same authenticated service replies RETIRED for the exact original session binding.",
+          "evidence": "Second request/reply, verified binding and native peer identity.",
+          "required": true,
+          "manual_by": "Assigned native session observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "replay-sequence",
+          "observed": "Sequence in first and repeated retirement replies",
+          "comparison": "judgment",
+          "expected": "The repeated reply sequence equals the sequence in the first retirement reply. Retrying does not perform another transition.",
+          "evidence": "Both retirement live replies with their sequence values and ordered timestamps.",
+          "required": true,
+          "manual_by": "Assigned native session observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "replay-nonce",
+          "observed": "Repeated retirement reply request_nonce",
+          "comparison": "eq",
+          "expected": {
+            "$input": "nonce_b"
+          },
+          "evidence": "Second request and live reply, with the consumer's documented nonce representation; compare decoded 16-byte values.",
+          "required": true,
+          "manual_by": "Assigned native session observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "service-remains",
+          "observed": "Owned native service lifetime before explicit closure",
+          "comparison": "judgment",
+          "expected": "The originally owned native service remains live and replayable after retirement; the second live reply and independent identity-aware native service observation refer to that same service, not a replacement.",
+          "evidence": "Initial and current service identities, second live reply and independent process/service observation taken before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native session observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-owned-service",
+      "action": "After preserving the release, detach, replay and service-lifetime evidence, invoke the documented explicit closure action for only the owned service. Confirm its termination using the recorded native identity. On failure, use only the prequalified recovery procedure; do not infer safe detach or closure from a RETIRED record.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    },
+    {
+      "id": "remove-owned-state",
+      "action": "After independent confirmation that the owned service and storage resources are released, remove only disposable session state and backing data. Record cleanup completion or retain and identify unreleased owned state for authorized recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit retain independent lifetime and storage observations before they can be concealed by recovery. Use the documented owned-session recovery path, explicitly close the owned native service, confirm release and then remove only disposable state. Never force-close an unverified or unrelated resource."
+}
