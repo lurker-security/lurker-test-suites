@@ -1,0 +1,259 @@
+{
+  "schema_version": 1,
+  "id": "case-e5a1bc6d363373ca",
+  "revision": 1,
+  "title": "Native BSD snapshot matches stable native inventory",
+  "suite_id": "mount-inventory-fc1a37ab",
+  "obligation_ids": [
+    "obl_30e06c5e0f845628fb5e619a2e7327bd"
+  ],
+  "guarantee": "On its matching native ABI, a successful observer emits the correct header and every returned native record, exits zero only after complete serialization, and does not alter mount inventory.",
+  "basis": "lurker/native/netbsd/lkl/mount-observer.c:16-23 calls netbsd_mounts_get, emits NETBSD_MOUNT_WIRE_MAGIC, sizeof(struct statvfs) and list.count, writes all records and frees the snapshot. lurker/native/openbsd/lkl/mount-observer.c:15-22 does the corresponding operation with OB_MOUNT_WIRE_MAGIC and struct statfs. Both entry points are int main(void), with binary stdout and no parsed user arguments.",
+  "risk": "The worker emits a correct header and exits zero after writing only the first record. A stable reference inventory containing at least two records ensures that the completion-length check detects this rather than accepting the header as a complete snapshot.",
+  "failure_check": "snapshot-length",
+  "open_questions": [
+    "Which native inventory fields and enumeration order do the unseen inventory helpers return? This determines the exact independently comparable record representation.",
+    "Can a sufficiently stable complete native inventory be observed over the invocation interval? If not, a stronger independent observation capability is needed; synthetic records cannot establish native inventory accuracy."
+  ],
+  "actor": "Inventory-consuming program under an authorized nonprivileged account",
+  "operation": "Invoke the matching native mount observer with no arguments and collect binary stdout, stderr and process completion status.",
+  "boundary": "The actual native observer executable's process streams and exit status on NetBSD or OpenBSD. This is a producer interoperability check, not an assertion about an unidentified downstream consumer.",
+  "real_components": [
+    "Matching native observer executable built from the authorized revision",
+    "Native mount inventory API and matching native ABI",
+    "Actual stdout serialization"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No mount, unmount, privilege escalation or device access.",
+    "No Linux substitution for either native ABI and no interchange of statvfs/statfs decoders.",
+    "No receiver rejection, timeout cleanup or write-fault injection claims.",
+    "No exact comparison of unspecified native struct padding bytes."
+  ],
+  "method": "reference",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "fields": [
+      "magic",
+      "record_size",
+      "count",
+      "payload_length",
+      "decoded_native_records"
+    ],
+    "normalization": "none",
+    "reference": "Independent native inventory and reviewed wire definitions for the matching producer ABI",
+    "tolerance": "exact"
+  },
+  "setup": "Budget approximately 600 seconds across the two native variants after prerequisites are available. Run each variant independently on its matching host in a private working directory with explicit nonprivileged environment. Keep stdout binary and separate from stderr. Obtain an authorized reference inventory with at least two records. Do not create or change mounts to obtain that count. No shared installation state is modified.",
+  "prerequisites": [
+    "Authorized nonprivileged NetBSD and OpenBSD execution hosts and matching native observer artifacts are missing in the sandbox.",
+    "Resolve each installed executable path to the supplied int main(void) producer before binding. The installed names and launcher registration are not supplied; lurker-helper list-native is not established as this binary snapshot interface.",
+    "Matching reviewed netbsd-observer.h/openbsd-observer.h wire definitions and native ABI layouts are required to derive numeric magic, header size, field offsets and native record size. They are not supplied.",
+    "A separately implemented, authorized read-only native inventory reference is required. Its record field mapping and enumeration order must be reviewed against the matching helper's returned inventory semantics without invoking the worker under test as its oracle.",
+    "A stable inventory of at least two records and no concurrent inventory-changing activity is required. Establish this without creating mounts. Reference fields must remain stable for exact comparison; volatile or unmapped fields must not silently be dropped to obtain a pass."
+  ],
+  "resources": [
+    "Private disposable directory airstrike-mount-inventory containing binary captures and non-secret reference observations",
+    "No owned mounts or devices"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "netbsd",
+      "inputs": {
+        "magic_symbol": "NETBSD_MOUNT_WIRE_MAGIC",
+        "platform": "NetBSD",
+        "record_type": "struct statvfs"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd",
+      "inputs": {
+        "magic_symbol": "OB_MOUNT_WIRE_MAGIC",
+        "platform": "OpenBSD",
+        "record_type": "struct statfs"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-reference",
+      "action": "On the matching native host, derive expected magic, header size and record size from reviewed ABI definitions independently of worker output. Obtain the stable native reference inventory in the confirmed helper enumeration order and preserve every compared named field. Record the independently known count and records. Do not use stdout under test to choose expected values.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "platform",
+        "record_type",
+        "magic_symbol"
+      ],
+      "captures": [
+        "magic",
+        "header_size",
+        "record_size",
+        "count",
+        "records"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-observer",
+      "action": "Invoke the resolved matching native observer executable with no arguments. Capture stdout bytes and stderr separately, drain both streams, and wait for process completion before decoding. Preserve status, full stream lengths and capture files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "stdout",
+        "stderr",
+        "status"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "snapshot-status",
+          "observed": "Completed observer process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Process completion status, with separately retained stderr.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "validate-snapshot",
+      "action": "Decode invoke-observer.stdout using only the reviewed matching ABI. A decoding or truncation error fails the corresponding checks, rather than supplying default fields. Compare named header fields and decoded records. Compute exact total length as prepare-reference.header_size plus prepare-reference.count times prepare-reference.record_size; also verify the payload length equals decoded count times decoded record size. Do not accept trailing bytes or merely a successful header write.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "snapshot-magic",
+          "observed": "Decoded native header magic",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-reference.magic"
+          },
+          "evidence": "Raw header bytes, matching ABI decoder identity and decoded magic.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "snapshot-record-size",
+          "observed": "Decoded native header record size",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-reference.record_size"
+          },
+          "evidence": "Decoded field and independent native sizeof result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "snapshot-count",
+          "observed": "Decoded native header record count",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-reference.count"
+          },
+          "evidence": "Decoded count and independent native inventory count.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "snapshot-length",
+          "observed": "Both independently calculated total length and decoded-header payload-length equations hold, with no trailing bytes",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Actual stdout length, independent header/record sizes and count, decoded sizes/count, and both length calculations.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "snapshot-records",
+          "observed": "Ordered decoded native records with all confirmed named fields and without unspecified padding",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-reference.records"
+          },
+          "evidence": "Decoded records and separately preserved native reference records; no ABI conversion or field-value normalization.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-native-after",
+      "action": "Before removing captures, obtain a fresh independent native inventory using the same reference reader. Compare the complete confirmed record representation with prepare-reference.records. If external activity made the reference unstable, retain the evidence and classify the accuracy comparison as inconclusive; repeat from a new independent baseline, never relax the expected values.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inventory-unchanged",
+          "observed": "Fresh independently read native inventory records",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-reference.records"
+          },
+          "evidence": "Before/after independent inventory observations and timestamps, obtained before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-captures",
+      "action": "Confirm the owned observer process has completed and its stream handles are closed before deleting disposable captures. On failure retain evidence first, stop and reap only an owned unfinished child if necessary, close owned handles and remove the private directory. Never release mounts based on a snapshot.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "No native mount cleanup is required or permitted. Preserve process completion and before/after inventory evidence, then close owned capture handles and delete only the private directory; on failure recover only owned child processes and files."
+}

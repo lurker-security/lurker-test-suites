@@ -1,0 +1,210 @@
+{
+  "schema_version": 1,
+  "id": "case-2083dafa4e45aabb",
+  "revision": 1,
+  "title": "Successful empty native snapshot is header-only",
+  "suite_id": "mount-inventory-fc1a37ab",
+  "obligation_ids": [
+    "obl_25840552594e078e7733e8161a6b7b19"
+  ],
+  "guarantee": "When inventory retrieval succeeds with zero records, the matching native producer exits zero and emits exactly one native header with the correct magic, native record size and zero count, with no payload or trailing bytes.",
+  "basis": "Current behavior in lurker/native/netbsd/lkl/mount-observer.c:19-23 and lurker/native/openbsd/lkl/mount-observer.c:18-22: after successful retrieval, each wrapper emits a header using list.count and writes count times record size. For count zero, write_all processes zero payload bytes. Entry points are int main(void), with no parsed user arguments.",
+  "risk": "A producer treats count zero as retrieval failure and returns one instead of serializing a valid empty snapshot. A supported successful-empty retrieval setup distinguishes that regression from an actual retrieval failure.",
+  "failure_check": "empty-status",
+  "open_questions": [],
+  "actor": "Inventory-consuming program under an authorized nonprivileged account",
+  "operation": "Invoke the matching native observer with a supported successful-empty retrieval setup and inspect its complete process output.",
+  "boundary": "Actual matching native observer executable stdout, stderr and completion status. Only inventory retrieval may be controlled by an established supported setup mechanism; serialization and process behavior remain real.",
+  "real_components": [
+    "Native NetBSD or OpenBSD observer executable",
+    "Matching native header ABI",
+    "Real serializer, stdout writes and process exit"
+  ],
+  "replacements": [
+    "A supported mechanism supplying successful retrieval with an empty record list is required but not established. No hook or invocation is proposed or assumed."
+  ],
+  "exclusions": [
+    "Do not unmount host filesystems or assume ordinary native inventory is empty.",
+    "Do not invent a private hook, environment flag, replacement executable or export.",
+    "Do not interpret retrieval failure as successful emptiness.",
+    "Native header padding has no supplied byte-value contract; validate every defined field and account for all bytes without requiring padding to be zero."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Budget approximately 180 seconds across both variants after native and empty-retrieval prerequisites are available. Reset the supported mechanism independently for each variant and verify successful zero-record retrieval before invocation using its established evidence. Use an explicit nonprivileged environment and no real-device or mount changes. The absence of the required mechanism is a prerequisite failure and cannot satisfy any behavior check.",
+  "prerequisites": [
+    "Matching native NetBSD/OpenBSD hosts and producer artifacts are unavailable in the sandbox; installed executable paths must be resolved to the supplied main(void) entry points.",
+    "Reviewed matching native wire headers, numeric magic constants, field offsets, header size and native record sizes are required and not supplied.",
+    "A supported, authorized mechanism must demonstrably make the producer's inventory helper return success with count zero. No such mechanism is supplied. Until one is established this is a specified but unavailable test, not a runnable public-interface test.",
+    "The writer must verify that the empty-retrieval mechanism applies to this exact executable/configuration and preserves the real serializer. A different public listing returning no tracked entries does not establish empty retrieval at this boundary."
+  ],
+  "resources": [
+    "Private disposable directory airstrike-empty-inventory for separate binary stdout and stderr captures",
+    "Only disposable state owned by the established empty-retrieval mechanism"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "netbsd",
+      "inputs": {
+        "magic_symbol": "NETBSD_MOUNT_WIRE_MAGIC",
+        "platform": "NetBSD",
+        "record_count": 0,
+        "record_type": "struct statvfs",
+        "retrieval_success": true
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd",
+      "inputs": {
+        "magic_symbol": "OB_MOUNT_WIRE_MAGIC",
+        "platform": "OpenBSD",
+        "record_count": 0,
+        "record_type": "struct statfs",
+        "retrieval_success": true
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-empty-reference",
+      "action": "Using reviewed matching native definitions, independently derive expected magic, record size and complete native header size. Establish the supported successful-empty retrieval setup and retain evidence of success with count zero. Do not derive these expectations from worker output.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "platform",
+        "record_type",
+        "magic_symbol",
+        "retrieval_success",
+        "record_count"
+      ],
+      "captures": [
+        "magic",
+        "record_size",
+        "header_size"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-empty-observer",
+      "action": "Invoke the resolved matching native observer with no arguments under the established setup. Drain binary stdout and stderr separately and wait for process completion. Preserve the full streams and status; do not stop after reading a header.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "stdout",
+        "stderr",
+        "status"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "empty-status",
+          "observed": "Completed observer process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Completion status, separate stderr and evidence that retrieval was configured to succeed rather than fail.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-empty-snapshot",
+      "action": "Decode invoke-empty-observer.stdout with the reviewed matching native ABI. Compare all defined header fields independently and inspect the entire stream length. Invalid or incomplete decoding fails the relevant check. Account for ABI padding within the header but do not invent expected padding contents.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "empty-magic",
+          "observed": "Decoded native header magic",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-empty-reference.magic"
+          },
+          "evidence": "Raw header, matching decoder identity and decoded magic.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "empty-record-size",
+          "observed": "Decoded native header record size",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-empty-reference.record_size"
+          },
+          "evidence": "Decoded field and independent native record size.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "empty-count",
+          "observed": "Decoded native header count",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Decoded count from the emitted native header.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "empty-header-only",
+          "observed": "Total stdout byte length",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-empty-reference.header_size"
+          },
+          "evidence": "Entire binary stdout capture and independently reviewed native header size; equality excludes records and trailing bytes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reset-empty-setup",
+      "action": "After recording completion and stream evidence, confirm the owned child has completed and close its handles. Reset only the supported mechanism's disposable state and remove private captures. On failure retain evidence before recovery, stop/reap only an owned unfinished child, and perform no host mount changes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Restore only disposable state owned by the supported empty-retrieval setup and delete private capture files after preserving evidence. Confirm child completion before cleanup; no native mounts may be released or modified."
+}
