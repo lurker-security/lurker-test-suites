@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "id": "case-7dcc19eb73d75564",
+  "revision": 1,
+  "title": "Save and independently validate GELI recovery metadata",
+  "suite_id": "backup-recovery-3af18270",
+  "obligation_ids": [
+    "obl_d70ff814a7a12040884acb7cbcfd80a2"
+  ],
+  "guarantee": "A completed GELI backup publishes independently readable native recovery metadata matching the disposable source, without changing source identity or content.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/freebsd.rs:121–127 requires output, stages /sbin/geli backup, validates the staged header and then publishes. Lines 141–151 compare salt and geometry and explicitly distinguish metadata matching from credential verification. Assignment obl_d70ff814a7a12040884acb7cbcfd80a2 requires a fresh read of the final artifact.",
+  "risk": "An implementation could publish an empty, unrelated or truncated staging file and still return the saved message. A completion-message check alone would pass; independently opening the final artifact and comparing it with the pre-backup source metadata exposes this mistake.",
+  "failure_check": "artifact-valid",
+  "open_questions": [],
+  "actor": "Recovery owner and assigned FreeBSD observer",
+  "operation": "Save recovery metadata using the confirmed public GELI backup operation, with the disposable source and a new output path.",
+  "boundary": "Real public backup entry point through product dispatch to actual FreeBSD GELI tools and final filesystem output. Native tools, staging and publication remain real.",
+  "real_components": [
+    "Lurker backup dispatch and staging/publication",
+    "FreeBSD GELI native metadata operations",
+    "Disposable source provider and final recovery file"
+  ],
+  "replacements": [
+    "Synthetic source contents and runtime disposable credentials replace user material only."
+  ],
+  "exclusions": [
+    "No shared provider or physical device.",
+    "No restore, credential verification, publication atomicity, collision handling or interruption guarantee is asserted."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "In the authorized native environment, reserve a new private temporary directory named for this case, refusing to reuse an existing directory. Prepare one file-backed GELI source containing a small filesystem and payload file with literal contents GELI recovery case payload v1. Close the plaintext view and quiesce the source before measurements. Use a never-existing recovery.geli output path in the private directory. Record the backing-file identity, provider association, full backing bytes or a retained byte-for-byte baseline, source native metadata, payload contents and initial owned mount/mapping/process/file inventory. Keep baseline evidence outside the destination being tested. Use credential_profile viewer supplied at runtime. Estimate 900 seconds in this preconfigured setup, excluding environment provisioning.",
+  "prerequisites": [
+    "Separately authorized FreeBSD x86-64 native environment with tools and authority for an exclusively owned file-backed GELI provider; unavailable in the supplied sandbox.",
+    "Supply the exact public backup invocation and binding for source, GELI method and output before writing executable instructions. Request::geli_provider in freebsd.rs is an implementation path, not an asserted public command.",
+    "Supply native read-only inspection operations that independently read the final backup and report its salt, provsize, sectorsize, ealgo and keylen. The excerpt does not provide their command syntax.",
+    "Provide a way to inventory this operation's temporary files and owned native attachments before cleanup. If staging location cannot be observed through supported host observation, leave that check unverified rather than introducing a private product hook."
+  ],
+  "resources": [
+    "One exclusively owned disposable file-backed GELI source",
+    "One new recovery output path under a private temporary directory",
+    "Runtime credential profile viewer; no credential values in evidence"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "geli",
+      "inputs": {
+        "credential_profile": "viewer",
+        "output_name": "recovery.geli",
+        "payload": "GELI recovery case payload v1",
+        "source_label": "exclusive file-backed GELI source in the case directory"
+      },
+      "expected": {},
+      "setup": "Start from a newly prepared, quiescent disposable source and absent output. This variant is standalone.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Record the source's native identity and metadata, retain its complete backing-file baseline, confirm the payload during setup, and record that the requested output does not exist. Record the observer and time.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_label",
+        "output_name",
+        "payload",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-backup",
+      "action": "Invoke the confirmed public GELI recovery-backup operation for the recorded source and new output. Record the actual public invocation and all non-secret results. Distinguish request acceptance from completion; wait for the public operation to finish.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_label",
+        "output_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 300000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "backup-completed",
+          "observed": "public backup completion result",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Timestamped invocation, terminal or UI result, and completion status. Pass only when the public operation has completed successfully, not merely accepted the request. The timeout is an observation budget, not a documented product latency promise.",
+          "required": true,
+          "manual_by": "Assigned FreeBSD observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-final-artifact",
+      "action": "After completion, open the requested final output afresh with the independent read-only native inspection operation, not the retained staging handle or completion message. Compare its metadata with the baseline source metadata.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "output_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "artifact-valid",
+          "observed": "fresh native validation and final backup metadata",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Record final path, file identity, size and independent native inspection result. Pass only if a regular final artifact independently parses as GELI metadata and its salt, provsize, sectorsize, ealgo and keylen equal the source values recorded before backup. Record both sets of values. Metadata validation does not establish credential verification.",
+          "required": true,
+          "manual_by": "Assigned FreeBSD observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-source-and-resources",
+      "action": "Before removing any files or releasing attachments, re-read source identity, provider association and backing bytes; compare them with the baseline. Inventory final and temporary files, mounts, mappings and operation workers, including any survivors. Record the inventory even if an earlier check failed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "post-backup source identity and content",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Evidence of both source observations and an independent byte-for-byte comparison. Pass only if backing identity, provider association, native metadata and complete backing contents equal the pre-backup baseline.",
+          "required": true,
+          "manual_by": "Assigned FreeBSD observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "resources-recorded",
+          "observed": "pre-cleanup owned-resource inventory",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Timestamped inventory of requested output, observable staging locations, mounts, mappings and workers, with baseline and survivors identified. Pass only if recorded before external cleanup. This is an observation-completeness check, not an unsupported no-leak guarantee.",
+          "required": true,
+          "manual_by": "Assigned FreeBSD observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "After preserving evidence, release only this case's owned native attachments using the environment's authorized recovery procedure. Remove its source, recovery artifact, temporary survivors and private directory. Record successful release or unresolved owned survivors; do not touch unrelated state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or timeout, first preserve the source comparison and pre-cleanup resource inventory. Then release only owned native resources and remove disposable files. Record cleanup completion and any resource that could not be released."
+}

@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "id": "case-3dce4fc2527f0a00",
+  "revision": 1,
+  "title": "Follow VeraCrypt's staged recovery-backup prompt",
+  "suite_id": "backup-recovery-3af18270",
+  "obligation_ids": [
+    "obl_4ac0a25b666aa28694b2d18faace574a"
+  ],
+  "guarantee": "The public backup workflow directs the operator to its temporary native destination, and the real vendor interaction creates the native backup there without changing the source.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/veracrypt.rs:128–138 acquires staging and a temporary directory, constructs canonical temporary-directory/headers, prints the destination and invokes the vendor --backup-headers terminal operation. Lines 22–27 recognize regular external-header backups of 1024 or 131072 bytes. Assignment obl_4ac0a25b666aa28694b2d18faace574a limits this case to the staged interaction, not final-publication semantics.",
+  "risk": "The product could print the requested final output or an unrelated temporary path instead of its acquired native destination. The operator could complete the vendor interaction elsewhere while no backup exists at the path the product intends to consume.",
+  "failure_check": "native-artifact",
+  "open_questions": [],
+  "actor": "Recovery owner and assigned native-terminal observer",
+  "operation": "Request VeraCrypt recovery backup and complete the real vendor prompt using the product-displayed temporary destination.",
+  "boundary": "Confirmed public Lurker backup route, real interactive VeraCrypt console and its temporary filesystem artifact. No substituted vendor output.",
+  "real_components": [
+    "Public backup dispatch and printed staging instruction",
+    "Real supported VeraCrypt console",
+    "Actual temporary directory and staged native backup"
+  ],
+  "replacements": [
+    "Disposable synthetic VeraCrypt source and runtime credentials replace user material only."
+  ],
+  "exclusions": [
+    "Final publication, overwrite rules, restore and credential verification are outside this assignment.",
+    "No cancellation-cleanup guarantee is inferred.",
+    "NetBSD and DragonFly console routes are excluded: veracrypt.rs:16–19 reports the Unix console unavailable."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reserve a new private case directory without reusing existing state. Prepare a disposable VeraCrypt file source containing payload VC recovery case payload v1, verify it, then close its plaintext view and quiesce it. Record source identity and retain complete baseline bytes. Choose an absent recovery.headers output path. Record the baseline directory, temporary-file, attachment and process inventory. Arrange read-only observation of the product-created temporary directory during the native interaction. Estimate 900 seconds in a preconfigured native setup, excluding provisioning. Repeat independently on each confirmed native console configuration; do not infer support from available workers.",
+  "prerequisites": [
+    "A separately authorized interactive native environment with a working VeraCrypt console and supported Lurker route. The excerpt supplies console program selection for Linux, macOS, FreeBSD and OpenBSD, not proof of installed-tool readiness.",
+    "Supply the exact public backup invocation and source/output binding. The internal MetadataBackup branch and vendor --backup-headers argument are not a public Lurker command spelling.",
+    "Provide supported host observation of the newly acquired temporary directory and native file while the vendor interaction is active, before product continuation may remove it. If the vendor offers no observation interval, an independent observer capable of recording file creation and a fresh file read before removal is required. No such observer is supplied here.",
+    "Record the actual native console prompts and normal completion signal before binding the manual instructions; do not invent vendor controls."
+  ],
+  "resources": [
+    "One disposable file-backed VeraCrypt source",
+    "A private output directory and absent recovery destination",
+    "Runtime credential profile viewer",
+    "Native terminal and independent staging observer"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "veracrypt",
+      "inputs": {
+        "credential_profile": "viewer",
+        "output_name": "recovery.headers",
+        "payload": "VC recovery case payload v1",
+        "source_label": "exclusive disposable VeraCrypt source in the case directory"
+      },
+      "expected": {},
+      "setup": "Use fresh source and output state; no artifact or state from the GELI case is reused.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Record the observer, host, console version, source identity, retained source bytes, verified payload and baseline owned resources. Confirm the requested output is absent.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_label",
+        "output_name",
+        "payload",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "start-native-backup",
+      "action": "Invoke the confirmed public backup operation. Record its destination instruction and the real vendor backup prompt before supplying a destination. Independently record the newly acquired temporary directory. Do not interpret launching the console as successful backup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_label",
+        "output_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 300000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "staged-prompt",
+          "observed": "product instruction and acquired native destination",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Timestamped transcript and independent directory observation. Pass only if the instructed destination is the headers child of the newly acquired canonical temporary directory and is distinct from the requested final output. Record the literal displayed and observed paths. Timeout is an observation budget, not a product timing contract.",
+          "required": true,
+          "manual_by": "Assigned native-terminal observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "complete-and-inspect-native-backup",
+      "action": "Enter exactly the recorded product-displayed temporary destination at the vendor backup-file prompt. Supply disposable credentials interactively and perform the vendor backup. Have the independent observer read and inspect the created file at that exact path before product continuation can remove it. Record vendor completion and subsequent product result separately; never label an unfinished prompt as saved.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 300000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "native-artifact",
+          "observed": "native backup produced at instructed staged path",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Record the entered path, vendor interaction and completion, file-creation observation and fresh file inspection. Pass only if the vendor backup completes and creates a readable regular native external-header backup at exactly the previously recorded instructed destination, of size 1024 or 131072 bytes. Record both path observations. A public success message alone is insufficient.",
+          "required": true,
+          "manual_by": "Assigned native-terminal observer with staging observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-source-and-resources",
+      "action": "Before external cleanup, independently compare source identity and all backing bytes with baseline. Record requested output and all observable staged files, directories, attachments and vendor/product workers after the interaction, including survivors on failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "source identity and complete content after native backup",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Record before and after identity and independent byte-for-byte comparison. Pass only if the source identity and complete backing contents equal the baseline.",
+          "required": true,
+          "manual_by": "Assigned native-terminal observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "resources-recorded",
+          "observed": "owned files and native resources before external cleanup",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Timestamped baseline and post-interaction inventory, including final destination, native temporary path and worker/attachment survivors. Pass only if recorded before external cleanup; no unspecified absence-of-survivors contract is asserted.",
+          "required": true,
+          "manual_by": "Assigned native-terminal observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "After recording evidence, finish or cancel any remaining native prompt using its supported controls. Release only owned workers and attachments, remove the disposable source/output and temporary survivors, and record cleanup completion or unresolved owned resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On any exit preserve prompt, file and source-comparison evidence first. Then recover only this case's owned terminal/process state, release its attachments and remove its private files. Never use unrelated volumes or credentials."
+}
