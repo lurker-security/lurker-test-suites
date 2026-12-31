@@ -1,0 +1,248 @@
+{
+  "schema_version": 1,
+  "id": "case-f7f30203a28383b0",
+  "revision": 1,
+  "title": "Describe one session consistently in text and JSON",
+  "suite_id": "session-inspect-c5622a57",
+  "obligation_ids": [
+    "obl_5f3fa3b830a6c77e67992301abcfc09c"
+  ],
+  "guarantee": "Public single-target status identifies the independently established session in text and returns one JSON object with its identity, state, kind, effective mode, backend field and conservative unknown filesystem authority.",
+  "basis": "actions/catalog.rs:52 specifies session [list | status TARGET] and json. cli.rs:237 calls req.sessions(cli_sessions(native_sessions)?). actions/route.rs:290–304 serializes the selected ActiveVolume and adds state, kind, effective_mode, backend and filesystem_authority, returning an object for single selection. session.rs:30–48 defines Opened for an unsuspended row without a mountpoint and Vault for a non-directory backend. route.rs:41–48 is identified by the supplied Q9 evidence as preserving unknown authority for unrecognized combinations; its full literal mapping is not supplied.",
+  "risk": "The public status formatter accidentally uses list serialization and emits a one-element JSON array. The same synthetic session can still appear correct in text, but json-object fails. Independent field checks also expose dropping status fields or deriving filesystem authority from mapping mode.",
+  "failure_check": "json-object",
+  "open_questions": [
+    "What exact backend value does session_details report for an unrecognized synthetic backend? Its implementation is absent. The required backend-field presence check remains independent; no unsupported exact fallback value is asserted."
+  ],
+  "actor": "CLI user or JSON consumer",
+  "operation": "Inspect the same uniquely tracked target through the public text and JSON session status operations.",
+  "boundary": "Built executable, real parser and frontend collector, and public status output. Fixture identity and semantic expectations are established independently, not learned from the text or JSON under test.",
+  "real_components": [
+    "Built lurker executable, real frontend collector and status formatter"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No assertion about unspecified text column layout or the full JSON schema.",
+    "No filesystem privileges are inferred from effective mode or a display path.",
+    "No mounted filesystem, authentication or native lifecycle outcome is claimed."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reset to one independently established, quiescent synthetic tracked row. In a fresh disposable directory session-inspect-format, create a.img containing format-fixture-alpha. The row's source is that file's absolute path; its mapper path is a distinct absolute synthetic path ending mapper-format-a, and its mapper name is mapper-format-a. It has no mountpoint, suspended=false, method=session-inspect-unrecognized and backend=session-inspect-unrecognized; neither name denotes a recognized directory backend. Set an independently known mapping privilege mode supported by the fixture, recording its contract-defined serialized spelling before either invocation. Select a mode whose value is distinguishable from the conservative unknown filesystem-authority result: the unknown backend combination must not acquire authority from mapping mode. Record the full independent row manifest and expected mode spelling. Confirm exactly one source-path match through fixture readback, not by using the tested status output as an oracle. Paths below are bound relative to this fresh disposable root. Budget 90 seconds for the two invocations and comparisons after fixture establishment; environment and missing fixture establishment costs are additional and unquantified.",
+  "prerequisites": [
+    "A revision-matched executable and an isolated account/environment whose inventory cannot include unrelated sessions. Account-home behavior must be respected; HOME-only redirection is insufficient.",
+    "An authorized, safe collector fixture capable of presenting the single synthetic row described in setup through the real public frontend collector. No public row-injection interface or complete storage schema is supplied. Do not replace the executable collector with a direct Request::sessions call or invent a private hook.",
+    "The collector fixture must support an unrecognized backend/method combination without treating its optional observation as authority. Its actual admission and collection must be independently established before testing output. If it cannot present this row, this setup remains unavailable rather than being treated as a product refusal.",
+    "Bind the evidenced session status TARGET operation and --json option to the actual parser; accepted option placement is not shown.",
+    "Before implementing semantic string comparisons, resolve the confirmed serialization of the fixture's privilege mode and the conservative unknown filesystem-authority value from the relevant declarations or written contract. Those literal encodings are absent from the supplied excerpts. Never derive them from the status output being checked."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "status-formats",
+      "inputs": {
+        "mapper_leaf": "mapper-format-a",
+        "source_leaf": "a.img"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Independently read the established row and record the absolute source path, absolute mapper path and predeclared effective-mode spelling. Verify the specified no-mountpoint, unsuspended, unrecognized-backend setup before invoking either format.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_leaf",
+        "mapper_leaf"
+      ],
+      "captures": [
+        "source_path",
+        "mapper_path",
+        "mode_spelling"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "text-status",
+      "action": "Invoke the built executable's session status operation targeting the independently recorded source_path, without the json option. Wait for completion and retain stdout, stderr and exit status.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "text-success",
+          "observed": "completed text-status process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Argument vector, complete stdout/stderr and numeric exit status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "text-identity",
+          "observed": "text identifies the fixture by its independently recorded source path or mapper identity, rather than an unrelated row",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Complete text output and independent row manifest. Require a complete distinguishing source path, mapper path or mapper name; do not require unspecified column ordering.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "json-status",
+      "action": "In a fresh process invoke the same public session status operation targeting source_path, requesting the json option. Wait for completion, retain stdout/stderr and parse stdout as exactly one JSON document. Compare with the independent baseline, not with values copied from text output.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "json-success",
+          "observed": "completed JSON-status process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Argument vector, complete stdout/stderr and numeric exit status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "json-object",
+          "observed": "parsed JSON root type",
+          "comparison": "eq",
+          "expected": "object",
+          "evidence": "Raw stdout and parsed root; a one-element array is not accepted.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "json-source",
+          "observed": "JSON source_path",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.source_path"
+          },
+          "evidence": "Parsed field and independent source-path manifest.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "json-mapper",
+          "observed": "JSON mapper_path",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.mapper_path"
+          },
+          "evidence": "Parsed field and independent mapper-path manifest.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "json-state",
+          "observed": "JSON state",
+          "comparison": "eq",
+          "expected": "Opened",
+          "evidence": "Parsed state field; independent setup has no mountpoint and suspended=false.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "json-kind",
+          "observed": "JSON kind",
+          "comparison": "eq",
+          "expected": "Vault",
+          "evidence": "Parsed kind field; fixture backend is not a recognized directory method.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "json-effective-mode",
+          "observed": "JSON effective_mode",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.mode_spelling"
+          },
+          "evidence": "Parsed effective_mode and the fixture's predeclared contract encoding; do not infer it from output.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "json-backend-present",
+          "observed": "JSON object has its own backend field",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Parsed object key membership, distinguishing an absent key from a present null or other contract value.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "json-unknown-authority",
+          "observed": "filesystem_authority is present and equals the contract-defined conservative unknown value for the unrecognized backend combination",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Parsed field and independently confirmed unknown encoding. Reject absence or attribution of user/administrator filesystem authority based on effective_mode.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Preserve both completed-process outputs and independently inspect remaining fixture-owned state before teardown. Release only fixture-owned resources and remove disposable synthetic files on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Retain text, raw JSON, parsed fields and the independent row manifest before removing the fixture. Remove only isolated fixture-owned observations and files. If fixture creation required native resources, independently observe their release before deleting their bookkeeping; no native lifecycle claim is part of this case."
+}

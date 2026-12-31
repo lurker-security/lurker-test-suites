@@ -1,0 +1,229 @@
+{
+  "schema_version": 1,
+  "id": "case-312b021ee3e2e58d",
+  "revision": 1,
+  "title": "Refuse unresolved session targets",
+  "suite_id": "session-inspect-c5622a57",
+  "obligation_ids": [
+    "obl_0651669b08f0fe332804b14a4f1f5ea9"
+  ],
+  "guarantee": "Public session status refuses zero or multiple matches, emits no selected session, and leaves tracked-session storage unchanged in text and JSON modes.",
+  "basis": "Current behavior: actions/catalog.rs:52 specifies session [list | status TARGET] and the json option; actions/route.rs:273–286 filters the supplied inventory and returns Target is untracked. or Ambiguous session target.; cli.rs:237 supplies the frontend inventory; cli/main.rs:13–15 reports errors and exits with their error status. PLATFORMS.md:120–122 distinguishes optional rows from storage authority.",
+  "risk": "A formatter selects the first matching row instead of rejecting ambiguity. Two independently established rows share the requested mapper name but have different sources; selecting either row would fail lookup-refused and no-selected-output.",
+  "failure_check": "lookup-refused",
+  "open_questions": [],
+  "actor": "CLI user",
+  "operation": "Inspect one target through the built lurker executable's session status interface.",
+  "boundary": "Real executable, parser, frontend session acquisition and status formatter. The collection must be established independently of the invocation, not passed directly to Request::sessions.",
+  "real_components": [
+    "Built lurker executable and its real session collector",
+    "Actual isolated tracked-session storage"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No authority, mount lifecycle or global absence claim is made from these inventory refusals.",
+    "No malformed-parser-input or native device-alias test is included."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "match_count",
+      "output_format"
+    ],
+    "rows": [
+      {
+        "match_count": 0,
+        "output_format": "text"
+      },
+      {
+        "match_count": 0,
+        "output_format": "json"
+      },
+      {
+        "match_count": 2,
+        "output_format": "text"
+      },
+      {
+        "match_count": 2,
+        "output_format": "json"
+      }
+    ]
+  },
+  "setup": "Reset the isolated inventory before every variant. Create a disposable directory named session-inspect-refusals containing distinct synthetic source files a.img and b.img with contents alpha and beta. For zero-match variants independently establish exactly one tracked row for a.img and verify that the string session-inspect-absent matches no source, mountpoint, mapper path or mapper name. For ambiguous variants independently establish exactly two tracked rows: different source paths a.img and b.img and different mapper paths, but both mapper names session-inspect-collision. Establish these rows only through an authorized fixture mechanism whose collector applicability is confirmed. Quiesce fixture writers before observation. Record a pre-invocation manifest of session-file names, contents, relevant ownership/modes and row identities; exclude access times from the comparison. These are synthetic observations, never authority to operate on storage. Intended invocation and comparison budget is 120 seconds across the four rows after shared environment establishment; native session establishment time is additional and presently unquantified.",
+  "prerequisites": [
+    "A supported, isolated account/environment with no unrelated sessions. Changing HOME alone is insufficient: ARCHITECTURE.md:268–273 says the product uses the account home.",
+    "A safe, authorized way to establish actual frontend-visible tracked rows with the specified identities, including two rows matching one mapper name. No public controlled-collection interface or complete record format is supplied. Do not invent a collector hook, create arbitrary registry files, or use shared account records.",
+    "Bind the catalog-evidenced session status TARGET operation and json option to the executable parser, confirming accepted --json placement before implementing the wrapper. Use /product/lurker on supplied Linux workers and a revision-matched native executable elsewhere.",
+    "Independent read access to the isolated session storage and a complete manifest of the files and identities that the collector uses. Native mounts or elevation, if needed to establish rows, require a separately authorized intended environment and are unavailable in the sandbox."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "zero-text",
+      "inputs": {
+        "match_count": 0,
+        "output_format": "text",
+        "target": "session-inspect-absent"
+      },
+      "expected": {
+        "refusal-reason": "Target is untracked."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "zero-json",
+      "inputs": {
+        "match_count": 0,
+        "output_format": "json",
+        "target": "session-inspect-absent"
+      },
+      "expected": {
+        "refusal-reason": "Target is untracked."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ambiguous-text",
+      "inputs": {
+        "match_count": 2,
+        "output_format": "text",
+        "target": "session-inspect-collision"
+      },
+      "expected": {
+        "refusal-reason": "Ambiguous session target."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ambiguous-json",
+      "inputs": {
+        "match_count": 2,
+        "output_format": "json",
+        "target": "session-inspect-collision"
+      },
+      "expected": {
+        "refusal-reason": "Ambiguous session target."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Independently verify the required match count and identities from the established fixture, then record the isolated inventory storage manifest before invoking the product. A missing or incorrectly collected fixture is an unavailable prerequisite, not a successful refusal test.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "match_count",
+        "target"
+      ],
+      "captures": [
+        "inventory_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "status",
+      "action": "Invoke the built executable's session status TARGET operation using target and the selected output_format. Request the json option only for JSON rows. Wait for process completion and record stdout, stderr and exit status; do not substitute a formatter call.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target",
+        "output_format"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "lookup-refused",
+          "observed": "completed process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Executable identity, argument vector, process completion and numeric exit status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-reason",
+          "observed": "stderr",
+          "comparison": "contains",
+          "evidence": "Complete captured stderr; permit the evidenced lurker: prefix without requiring an otherwise unspecified layout.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-selected-output",
+          "observed": "stdout contains a selected-session row or JSON selected-session object",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Complete stdout together with both independent row identities; distinguish a diagnostic from a returned session.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread",
+      "action": "After process completion, independently reread the same inventory storage, including file membership, contents, relevant ownership/modes and row identities. Compare with inventory_before before any cleanup or fixture reconciliation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inventory-unchanged",
+          "observed": "fresh isolated inventory storage manifest",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.inventory_before"
+          },
+          "evidence": "Before and after manifests and byte comparisons; record any additional, deleted or modified inventory file.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After retaining comparison evidence, release only fixture-owned sessions using the fixture's authorized teardown and remove the disposable files. Apply this on success, failure or timeout; never close a session merely because a refused lookup printed its identity.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Observe and preserve the post-invocation inventory before teardown. Release only independently identified fixture resources and remove the disposable state. If ownership or release is uncertain, retain the isolated environment for authorized recovery instead of forcing a close."
+}

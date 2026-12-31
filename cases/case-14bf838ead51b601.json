@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "id": "case-14bf838ead51b601",
+  "revision": 1,
+  "title": "BSD Sessions combines native and login-user inventory",
+  "suite_id": "session-inspect-c5622a57",
+  "obligation_ids": [
+    "obl_694e884d14dd7bfdb173cd27ded939eb"
+  ],
+  "guarantee": "After a completed authorized frontend refresh, both the independently identified native session and the login-user directory session remain visible, even though the separate ordinary-user native-only observation is empty.",
+  "basis": "Current behavior: bsd.rs:1883–1896 returns an empty native list for an ordinary user; supplied Q4 cites api.rs:337–338 for frontend merging with independent login-user directory sessions. Assignment obl_694e884d14dd7bfdb173cd27ded939eb requires the visible combined consumer check. session.rs:30–47 defines displayed state and category.",
+  "risk": "The frontend replaces the combined inventory with the ordinary native-only empty result, hiding both live sessions or dropping the directory session.",
+  "failure_check": "merged-identities",
+  "open_questions": [],
+  "actor": "Assigned BSD desktop observer using a disposable login-user profile and separately authorized native inventory",
+  "operation": "Refresh the desktop Sessions inventory",
+  "boundary": "Real lurker-desktop Sessions consumer, real authorized native-list transport and separate login-user directory inventory on each admitted BSD host.",
+  "real_components": [
+    "lurker-desktop Sessions frontend",
+    "Native BSD inventory and authorized transport",
+    "Login-user directory-session inventory",
+    "Host mount and process observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Authorization-denial UI behavior is not specified and is not asserted.",
+    "Do not use registry injection, mocked inventory or arbitrary physical devices.",
+    "The native-only empty result does not establish absence of directory or native sessions globally."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently, use a fresh disposable profile with no unrelated sessions. Through confirmed public product operations, provision one native session backed by disposable storage named airstrike-native and one separate login-user directory session named airstrike-directory. Put only synthetic marker data in them. Use runtime credential_profile=viewer; do not record credential values. Independently record each source, mount identity, backend and owning user, with native and directory identities distinct. Keep both sessions live throughout both inventory checkpoints. Record observer, host, revision and time. Do not reuse another variant's state.",
+  "prerequisites": [
+    "An assigned observer and isolated disposable native desktop environment on each of FreeBSD, OpenBSD, NetBSD and DragonFly BSD; these are unavailable in the supplied sandbox.",
+    "Confirm Sessions registration, its actual refresh action and its observable refresh-completion indication before binding the steps; no control label or completion signal is supplied.",
+    "Confirm the public authorized native-list transport and the separate ordinary-user native-only observation route. The evidenced list_active_volumes() -> AppResult<Vec<ActiveVolume>> is not by itself a public executable invocation.",
+    "Provide admitted public provisioning and closing routes for one synthetic native session and one synthetic directory session on each host, backed only by disposable storage. Confirm the applicable directory adapter, including DragonFly prerequisites.",
+    "Provide independent native and directory identity observations and the owned resource-release observations. Never replace these with the merged display being tested."
+  ],
+  "resources": [
+    "Four independent BSD environments; approximately 600 seconds per variant, 2400 seconds total once provisioned"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd",
+      "inputs": {
+        "host": "FreeBSD 15.2-RELEASE amd64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd",
+      "inputs": {
+        "host": "OpenBSD 8.0 amd64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd",
+      "inputs": {
+        "host": "NetBSD 11.1 amd64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly",
+      "inputs": {
+        "host": "DragonFly 6.4-RELEASE x86_64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-live-sessions",
+      "action": "On the selected host, record independent evidence of both live sessions and their distinct identities before opening Sessions. Preserve this evidence for comparison; manual observations are not automated captures.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "ordinary-native-checkpoint",
+      "action": "As the ordinary login user, use the confirmed native-only observation route, without administrator authorization. Record its scope, result and caller identity while independently confirming both sessions remain live.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "ordinary-native-empty",
+          "observed": "Ordinary-user native-only listing",
+          "comparison": "judgment",
+          "expected": "The native-only result is empty and is recorded as limited native visibility, not as global absence. Independent evidence still shows both sessions live.",
+          "evidence": "Native-only result, caller identity and contemporaneous independent evidence of both live sessions",
+          "required": true,
+          "manual_by": "Assigned BSD desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "refresh-combined",
+      "action": "Open the registered desktop Sessions frontend, obtain native observations through the confirmed authorized transport and request the actual combined refresh. Wait for its confirmed completion indication, then record all visible rows without closing either session.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "merged-identities",
+          "observed": "Completed combined Sessions inventory",
+          "comparison": "judgment",
+          "expected": "The completed inventory contains both the native identity and directory identity recorded before refresh. Neither is omitted or replaced by an empty-global-inventory result because the ordinary native-only checkpoint was empty.",
+          "evidence": "Completed-refresh indication, screenshot or row transcript, and both independent setup identity observations",
+          "required": true,
+          "manual_by": "Assigned BSD desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-owned-resources",
+      "action": "After retaining the inventory evidence, close only the two owned sessions through their confirmed public product routes. Before deleting backing data, independently inspect their mounts, attachments and session workers.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "owned-release",
+          "observed": "Owned native and directory resources after close",
+          "comparison": "judgment",
+          "expected": "Neither owned session retains a mount, attachment or session worker. Record any remaining owned resource before recovery or deletion could conceal it.",
+          "evidence": "Public close results and independent post-close mount, attachment and process observations",
+          "required": true,
+          "manual_by": "Assigned BSD desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "On success or failure, preserve observations first, close only owned sessions and record independent release evidence before removing disposable files or profiles. If normal close fails, retain the environment for the assigned observer's documented owned-resource recovery; do not detach arbitrary devices or delete backing files while attached. Record recovery completion."
+}

@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "id": "case-a4d568d8d2d8e44d",
+  "revision": 1,
+  "title": "Ordinary BSD listing avoids privileged registry access",
+  "suite_id": "session-inspect-c5622a57",
+  "obligation_ids": [
+    "obl_2b2aad5dbb854f3dee04b6fda3cdc3d3"
+  ],
+  "guarantee": "On each documented BSD adapter, a caller with nonzero effective UID receives a successful empty native-volume list without opening or changing the privileged registry.",
+  "basis": "bsd.rs:1883–1884 declares pub fn list_active_volumes() -> AppResult<Vec<ActiveVolume>> and delegates to selected_volumes(&[]). Lines 1888–1896 return Ok(Vec::new()) for nonzero effective UID before state lookup and Registry::open(). lib.rs:4–10 enables the private bsd module only on FreeBSD, OpenBSD, NetBSD and DragonFly.",
+  "risk": "An implementation moves Registry::open() before the effective-UID guard, then discards its rows. An empty return and unchanged bytes could both pass; observing registry-not-opened exposes the unwanted access.",
+  "failure_check": "registry-not-opened",
+  "open_questions": [],
+  "actor": "Native-volume API consumer running with ordinary effective identity",
+  "operation": "Directly call bsd::list_active_volumes() with no arguments on the matching native build.",
+  "boundary": "The real BSD implementation, real effective identity and real registry access boundary. This is a focused internal component test, not a claim that the private bsd module is publicly importable.",
+  "real_components": [
+    "Native bsd::list_active_volumes and selected_volumes",
+    "Real nonzero effective UID",
+    "Isolated registry storage and independent access observation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No frontend inventory merge or global session absence claim.",
+    "No root listing, mount discovery, elevation, live device or cryptographic operation."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently provision a fresh, authorized disposable native environment with no unrelated registry activity. Establish a valid isolated synthetic registry containing one distinguishable synthetic record for session-inspect-bsd-a.img, using the confirmed registry fixture mechanism rather than an invented file format. Do not attach a device or mount storage. Arrange independent owner-side readback of this registry and record its file membership, bytes and relevant metadata. Run the API caller as an ordinary identity, record its effective UID, and verify that it has not been replaced by a privileged helper. Prepare an observer scoped to this caller and registry, excluding baseline and post-call fixture reads. Reset between variants. Estimated intended test budget is 600 seconds total across four already prepared native builds; native provisioning and missing observer establishment are additional, unquantified prerequisites.",
+  "prerequisites": [
+    "Revision-matched native builds and an ordinary, nonzero-effective-UID test process on each of FreeBSD, OpenBSD, NetBSD and DragonFly; these execution environments are not supplied by Linux workers.",
+    "A crate-local native test caller for bsd::list_active_volumes(): lib.rs declares mod bsd privately, so an external import is not an established interface. The writer must resolve native test placement without adding a product export or claiming a public hook exists.",
+    "An authorized isolated registry fixture and confirmed registry location/format, established without touching the host's real privileged registry. No safe redirection mechanism is supplied. If none exists, this registry-backed setup remains unavailable; do not substitute a shared registry or elevate the test.",
+    "An access observer capable of recording registry open attempts, including failed attempts, by the ordinary test process during the call. It must cover relevant registry paths and descendants without changing the implementation or identity. No such observer is supplied; unchanged bytes alone do not satisfy registry-not-opened.",
+    "Independent before/after read access to the disposable registry fixture, possibly through its authorized fixture owner, without granting the caller privileged identity."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd",
+      "inputs": {
+        "effective_identity": "ordinary-nonzero",
+        "host": "FreeBSD"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd",
+      "inputs": {
+        "effective_identity": "ordinary-nonzero",
+        "host": "OpenBSD"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd",
+      "inputs": {
+        "effective_identity": "ordinary-nonzero",
+        "host": "NetBSD"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly",
+      "inputs": {
+        "effective_identity": "ordinary-nonzero",
+        "host": "DragonFly"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Verify host and real effective identity, independently snapshot the isolated registry, and establish the observer's exact registry coverage. Record the pre-call registry manifest. Failure to obtain observer coverage is a missing prerequisite, not proof of no access.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "effective_identity"
+      ],
+      "captures": [
+        "registry_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "list",
+      "action": "Start the scoped access observation, directly invoke bsd::list_active_volumes() once with no arguments, and record its complete AppResult and any returned rows. End the observation only after the function returns; do not include independent fixture readbacks in the access window.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "registry_accesses"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "native-list-success",
+          "observed": "AppResult is Ok",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Native build identity, actual effective UID and recorded return variant; an access-denied error is not the specified successful empty list.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "native-rows-empty",
+          "observed": "returned ActiveVolume vector",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Complete returned vector from the ordinary-identity call.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "registry-not-opened",
+          "observed": "number of registry open attempts during the API call, including failed attempts",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Complete scoped access trace and its registry path coverage, correlated with call entry and return.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread",
+      "action": "After ending the call-scoped observation, independently reread the isolated registry before teardown and compare all file membership, bytes and relevant metadata with registry_before.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "registry-unchanged",
+          "observed": "fresh isolated registry manifest",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.registry_before"
+          },
+          "evidence": "Independent before/after manifests and byte comparison; do not infer no-open from this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Release the observer and caller handles after preserving their evidence, then remove only the disposable registry fixture and test environment. Apply the same teardown on a failed call.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "End access observation and retain the return, trace and registry readback before deleting disposable state. Release caller and observer resources and remove only the authorized synthetic registry fixture; never repair or modify a real privileged registry."
+}
