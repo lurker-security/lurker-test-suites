@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "id": "case-2a4cd2125cae4425",
+  "revision": 1,
+  "title": "Keep Scramble target unchanged while confirmation waits",
+  "suite_id": "file-disposal-4dde5e31",
+  "obligation_ids": [
+    "obl_db236d1d3b65124bc4e15b336aa964a5"
+  ],
+  "guarantee": "During a recorded five-second pre-confirmation interval, the owned Scramble target remains present with its original bytes at every independent read; afterward the exact advertised action-name reply passes confirmation. This is not an unlimited-wait or erasure guarantee.",
+  "basis": "lurker/crates/lurker-cli/src/cli.rs:28–35 advertises FILE syntax and terminal action-name confirmation for Scramble. Supplied File disposal Q4 answer cites cli.rs:97,117 for exact trimmed action-name confirmation. cli.rs:196 and main.rs:12–15 establish the public executable route; actions/route.rs:331 selects Route::Shredder. Assignment obl_db236d1d3b65124bc4e15b336aa964a5 specifies the pre-confirmation wait checkpoint. Complete parser spelling, prompt recognition and public acceptance evidence are not supplied.",
+  "risk": "Scramble starts transforming the file while its confirmation prompt is pending. The test sends no reply until after independent reads at the prompt and throughout the delay; an early persistent transformation fails pending-target-bytes.",
+  "failure_check": "pending-target-bytes",
+  "open_questions": [],
+  "actor": "CLI user represented by an owned pseudo-terminal driver",
+  "operation": "Invoke the public Scramble action on one synthetic file, withhold terminal input, independently read it during a timed interval, then send the exact action-name reply.",
+  "boundary": "Real lurker executable, parser, terminal confirmation and owned filesystem target. No direct confirmation helper or substituted shredder is used.",
+  "real_components": [
+    "lurker executable",
+    "CLI parsing and terminal confirmation",
+    "Real local filesystem reads of the synthetic target"
+  ],
+  "replacements": [
+    "Only the user terminal input and target data are synthetic; no product dependency is replaced."
+  ],
+  "exclusions": [
+    "Scramble transformation details, physical erasure, post-confirmation recovery and unlimited prompt lifetime are not asserted.",
+    "Periodic independent reads establish preservation at recorded checkpoints, not absence of every possible transient write between reads."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Start each run in a fresh private temporary directory with target.bin containing exactly the UTF-8 bytes in original_bytes and no trailing newline. Resolve its absolute path. Use a fresh owned pseudo-terminal as the child controlling terminal and stdin; keep it open without sending input until the reply step. Use an isolated environment and disposable application state. No device paths, shared files, privileges, credentials or network are involved. A complete run has a 120-second planning budget, including the five-second wait and owned-process cleanup; harness deadlines are not product timeout requirements.",
+  "prerequisites": [
+    "Bind the Scramble operation to its exact public action spelling and FILE invocation using the product's action registration/help. Supplied help confirms the interface shape but not spec.name's literal value; do not guess a command or add flags.",
+    "Identify the actual confirmation prompt and the exact advertised action-name reply token before binding the terminal driver. Terminal echo alone is not evidence of acceptance.",
+    "Identify a supported public output or process transition that distinguishes passing confirmation from refusal. No acceptance marker or success semantics are supplied; do not invent a marker or substitute a private hook.",
+    "The intended host must provide an owned controlling pseudo-terminal, independent local file reads and monotonic timing. Use /product/lurker for available Linux builds; other declared OS builds and runners are prerequisites for their coverage. Missing capabilities are blocked prerequisites, not product refusals."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "delayed-answer",
+      "inputs": {
+        "action_label": "Scramble",
+        "original_bytes": "AIRSTRIKE-SCRAMBLE-OWNED-TARGET-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+        "sample_interval_ms": 100,
+        "target_name": "target.bin",
+        "wait_ms": 5000
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "launch-to-prompt",
+      "action": "Invoke the prerequisite-confirmed public action identified by action_label on the absolute owned target_name through the real executable and controlling pseudo-terminal. Send no reply. At the identified confirmation prompt, independently read the target and start the monotonic wait record. Capture the owned child handle as child.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "action_label",
+        "target_name",
+        "original_bytes"
+      ],
+      "captures": [
+        "child"
+      ],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "prompt-target-preserved",
+          "observed": "Fresh target bytes when the confirmation prompt is reached",
+          "comparison": "eq",
+          "expected": {
+            "$input": "original_bytes"
+          },
+          "evidence": "Timestamped prompt transcript and independent full-byte read decoded as UTF-8 without normalization.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "wait-without-answer",
+      "action": "Keep the pseudo-terminal open and send no input for wait_ms measured from prompt recognition. Independently open and read the owned target immediately, at sample_interval_ms intervals, and at the end. Record actual read times and actual elapsed interval. Check existence with each read; count a missing file as a preservation failure rather than skipping it. At the end verify the identified confirmation wait is still pending before sending anything.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "wait_ms",
+        "sample_interval_ms",
+        "original_bytes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pending-target-bytes",
+          "observed": "Every independent read during the recorded interval equals original_bytes, without normalization",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Timestamped complete read results, comparison against the literal input bytes, and monotonic start/end times; report actual tested duration.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "pending-target-present",
+          "observed": "Target exists as the owned regular file at every recorded checkpoint",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent path/file metadata accompanying each read, including failures.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "confirmation-still-pending",
+          "observed": "Identified confirmation wait remains pending at the end of the recorded interval, before any reply",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Terminal transcript and the prerequisite-established public wait observation; process liveness alone is insufficient.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "answer-exactly",
+      "action": "Only after all pending-state observations, send the prerequisite-confirmed exact action-name token and newline to child through its terminal. Observe the independently established public indication that confirmation passed; do not equate input echo or mere request delivery with acceptance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "exact-reply-accepted",
+          "observed": "Public confirmation progression indicates the exact terminal reply passed confirmation",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Timestamped sent reply and the prerequisite-confirmed public acceptance/progression observation. Record later execution errors separately without interpreting them as confirmation refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-run",
+      "action": "Preserve the transcript and pre-confirmation filesystem evidence first. If child or its owned descendants remain, stop only those processes, reap them and close owned pseudo-terminal handles. Record whether any owned child remains before removing the disposable directory and application state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, retain the pre-confirmation evidence before cleanup. Stop and reap only owned processes, close terminal/file handles, then remove the private directory even if Scramble changed target.bin. Do not interpret harness termination as a product release result."
+}

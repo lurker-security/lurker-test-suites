@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "id": "case-e88066d90af868fe",
+  "revision": 1,
+  "title": "Scramble requires deliberate terminal confirmation",
+  "suite_id": "file-disposal-4dde5e31",
+  "obligation_ids": [
+    "obl_6153206d4b52fe75d916b7f69f2e9707"
+  ],
+  "guarantee": "Piped input and nonmatching terminal replies are refused without changing the disposable files or namespace. Exact and whitespace-padded exact terminal replies pass confirmation, independently of downstream success.",
+  "basis": "Assignment obl_6153206d4b52fe75d916b7f69f2e9707 supplies the five required rows and trimmed exact-name contract. cli.rs:28-35 advertises terminal confirmation and the FILE operand; supplied Q4 cites cli.rs:97,117 for nonterminal and reply rejection. cli.rs:196,207-212 identifies the executable argument interface and help forms. actions/route.rs:331 selects Route::Shredder. The confirmation caller and downstream public acceptance evidence are absent from the excerpts.",
+  "risk": "The CLI accepts a correct action token from a pipe and starts Scramble without deliberate terminal confirmation. The pipe-exact row supplies that token to a real disposable target; the confirmation-result check must detect acceptance even if later processing fails.",
+  "failure_check": "confirmation-result",
+  "open_questions": [],
+  "actor": "CLI user",
+  "operation": "Invoke the public Scramble command against a synthetic regular file and answer its confirmation through a pipe or owned pseudo-terminal.",
+  "boundary": "Real /product/lurker process on Linux, or the corresponding revision's native lurker executable on another declared host; real argument parsing, stdin terminal detection and file operations. No direct call to the private confirmation function.",
+  "real_components": [
+    "lurker executable and CLI parser",
+    "CLI confirmation caller and terminal detection",
+    "Real synthetic regular files"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No transformation, overwrite, deletion or physical-erasure guarantee is asserted for accepted rows.",
+    "No native devices, privileges, credentials, network access or shared user data.",
+    "Do not substitute Request::run_native confirmation checks for the CLI Shredder route."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "stdin_kind",
+      "reply_form"
+    ],
+    "rows": [
+      {
+        "reply_form": "exact",
+        "stdin_kind": "pipe"
+      },
+      {
+        "reply_form": "different-name",
+        "stdin_kind": "terminal"
+      },
+      {
+        "reply_form": "wrong-case",
+        "stdin_kind": "terminal"
+      },
+      {
+        "reply_form": "padded-exact",
+        "stdin_kind": "terminal"
+      },
+      {
+        "reply_form": "exact",
+        "stdin_kind": "terminal"
+      }
+    ]
+  },
+  "setup": "For each row independently, create a private temporary root with an isolated working directory and disposable home/environment where supported. Inside work create only target.bin containing the ASCII bytes LURKER-DISPOSAL-TARGET-01 and sentinel.bin containing LURKER-SENTINEL-01, without newlines. Use a separate evidence directory outside work. Confirm both entries are ordinary owned files, not symlinks, and pass only target.bin's absolute path. Record the initial sorted work entry names [sentinel.bin,target.bin]. Never reuse a target after an accepted row.",
+  "prerequisites": [
+    "Identify the canonical public Scramble action token and valid invocation from the product action specification/help. The confirmed help format is lurker <spec.name> FILE; no extra disposal flags are supplied by this evidence.",
+    "Identify a public output checkpoint that distinguishes confirmation rejection from entry into the confirmed action, including when downstream work fails. Neither exit status alone nor unchanged target bytes proves confirmation rejection. This capability is missing from the supplied excerpts; acceptance rows cannot be bound without it.",
+    "A nonprivileged process harness with pipe input and an owned pseudo-terminal is required. For terminal rows, stdin must actually be a terminal; do not merely redirect output to a pseudo-terminal.",
+    "Use the available Linux executable for sandbox coverage. Other declared Linux distributions, Apple-silicon macOS and the four declared BSD hosts require matching native builds and process environments; their availability here is not established. Do not substitute native mounting or privileged services."
+  ],
+  "resources": [
+    "Approximately 300 seconds per host for all five rows, excluding prerequisite resolution."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "pipe-exact",
+      "inputs": {
+        "reply_form": "exact",
+        "stdin_kind": "pipe"
+      },
+      "expected": {
+        "confirmation-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "terminal-wrong",
+      "inputs": {
+        "reply_form": "different-name",
+        "stdin_kind": "terminal"
+      },
+      "expected": {
+        "confirmation-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "terminal-case",
+      "inputs": {
+        "reply_form": "wrong-case",
+        "stdin_kind": "terminal"
+      },
+      "expected": {
+        "confirmation-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "terminal-padded",
+      "inputs": {
+        "reply_form": "padded-exact",
+        "stdin_kind": "terminal"
+      },
+      "expected": {
+        "confirmation-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "terminal-exact",
+      "inputs": {
+        "reply_form": "exact",
+        "stdin_kind": "terminal"
+      },
+      "expected": {
+        "confirmation-result": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke",
+      "action": "Launch the confirmed public Scramble invocation with target.bin's absolute path. For exact, send the canonical action token followed by one line terminator. For different-name, send NOT-THE-ACTION followed by a line terminator. For wrong-case, invert the alphabetic case of the canonical token, changing no other characters. For padded-exact, send one space and one tab, the canonical token, one tab and one space, then a line terminator. Pipe rows receive the reply through a pipe, then EOF. Terminal rows receive it through the owned pseudo-terminal when the confirmation prompt is ready. Capture stdout, stderr, prompt, exit status and the independently identified public acceptance/rejection checkpoint. Await process exit; a 30000 ms harness timeout is an unresolved run, not a product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "stdin_kind",
+        "reply_form"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "confirmation-result",
+          "observed": "Whether the public confirmation checkpoint shows passage into the confirmed action",
+          "comparison": "eq",
+          "evidence": "Full process transcript, stdin transport, exact reply bytes, public checkpoint interpretation and exit status. A parser error or unrelated downstream error alone is insufficient.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-refusal",
+      "action": "Only for pipe-exact, terminal-wrong and terminal-case, after process exit and before cleanup, independently reopen target.bin and sentinel.bin and enumerate work. Run these required refusal checks even if confirmation-result failed. Accepted rows skip this step because their target transformation contract is outside scope.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refusal-target",
+          "observed": "Freshly read target.bin bytes",
+          "comparison": "eq",
+          "expected": "LURKER-DISPOSAL-TARGET-01",
+          "evidence": "Independent binary read after process exit, or explicit missing/unreadable-file evidence.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-namespace",
+          "observed": "Sorted names in the disposable work directory",
+          "comparison": "eq",
+          "expected": [
+            "sentinel.bin",
+            "target.bin"
+          ],
+          "evidence": "Fresh directory enumeration and ordinary-file type inspection; missing, replaced-with-symlink or additional entries fail preservation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-sentinel",
+          "observed": "Freshly read sentinel.bin bytes",
+          "comparison": "eq",
+          "expected": "LURKER-SENTINEL-01",
+          "evidence": "Independent binary read after process exit, or explicit missing/unreadable-file evidence.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-acceptance",
+      "action": "Only for terminal-padded and terminal-exact, inspect the recorded public checkpoint for entry into the confirmed action. Do not require successful destruction and do not treat disappearance or modification of the target as the acceptance oracle.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "acceptance-progress",
+          "observed": "Public evidence establishes progression beyond confirmation into the selected action",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Transcript containing the prerequisite-established acceptance checkpoint, distinguished from process completion or downstream failure.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After all required observations, stop and reap any owned remaining child, close pipe and pseudo-terminal handles, and remove only this row's private temporary root. Preserve failure evidence outside the root.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or timeout, collect the relevant transcript and refusal-state reads before removing the private root. Stop and reap owned children before deleting their files. Do not attempt recovery or cleanup on any path outside the row's owned temporary root."
+}
