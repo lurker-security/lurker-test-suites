@@ -1,0 +1,304 @@
+{
+  "schema_version": 1,
+  "id": "case-5c000bb7868bf524",
+  "revision": 1,
+  "title": "Check both measured path-preview fit boundaries",
+  "suite_id": "edit-form-dbdd4d3a",
+  "obligation_ids": [
+    "obl_e65e43e0b897fab44d8731918f476b14"
+  ],
+  "guarantee": "A full path remains unshortened at equality and while it fits. In shortened mode, prefix display is enabled at basename width plus 23 × zoom and above, not below. Refocusing always exposes the original full editable path.",
+  "basis": "lurker/crates/lurker-desktop/ui/path-preview.slint:13 uses measured full width > available width; 26-30 uses Paths.filename(path,false) and basename width + 23px × Style.z <= available width for prefix eligibility; 35-45 specifies prefix/tail rendering. controls.slint:372-379 separates unfocused preview and focused editable content. Assigned preview-fit-boundaries contract supplies both threshold observations. The actual filename callback implementation is absent.",
+  "risk": "An off-by-one comparison shortens the full path at equality or hides the prefix at its inclusive threshold. Equality rows distinguish these mistakes; the refocus check independently detects replacing the editable path with display text.",
+  "failure_check": "preview-rule",
+  "open_questions": [],
+  "actor": "Authorized desktop observer with independent layout measurement capability",
+  "operation": "Resize the actual reachable path field around its two measured fit thresholds, blur to preview and refocus to inspect identity.",
+  "boundary": "Real public desktop form, actual renderer and display-only PathPreview layout; no substituted component host or private callback probe.",
+  "real_components": [
+    "Actual desktop Editor, PathPreview, Paths.filename binding, renderer, fonts and zoom"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Exact fallback filename shortening when the basename itself cannot fit",
+    "Numeric form limits, backend submission, mounts, elevated operations and durable saving"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 0,
+    "unit": "logical renderer pixels of available width minus required width"
+  },
+  "setup": "Budget approximately 300 seconds for the boundary matrix after measurement qualification. Use an isolated disposable profile and owned synthetic file and directory. Bind disposable-root to a literal owned absolute path before execution. Choose long distinct prefixes and short distinct basenames. Keep font, renderer, theme, scaling and zoom fixed within each run. Establish independently measured full width F and basename width B for each path using the actual rendered font, fallback and size, and zoom z. Define P=B+23z. Require F>P+q, where q is the nearest independently controllable positive preview-width increment. For full-threshold rows required width is F; for prefix-threshold rows it is P. Reset the form and path before each row; every row runs independently.",
+  "prerequisites": [
+    "Qualified native desktop, authorized observer and actual reachable file/folder path field. The real screen navigation and labels are missing; writer must resolve these before binding.",
+    "Independent measurement of actual rendered full-text width F, basename width B, zoom z and PathPreview's available width W, together with public layout control capable of setting W exactly at F and P and at the immediately adjacent representable widths. These capabilities are not supplied. Window outer width is not a substitute for measured preview width.",
+    "Record the smallest controllable increment q in logical renderer pixels and demonstrate exact equality is attainable. If it is not, leave equality rows unverified rather than relabeling a nearby width as equality.",
+    "Confirm the real filename callback returns the intended basename for the supplied synthetic file and directory paths before deriving B. Its implementation is missing; do not invent fallback shortening output.",
+    "Native display is unavailable in the sandbox. Qualify desktop artifacts and windowing support on each intended host instead of inferring support from workers."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "file-full-below",
+      "inputs": {
+        "kind": "file",
+        "offset_quanta": -1,
+        "path": "<disposable-root>/file-distinct-prefix/long-component/longer-component/fit-file.bin",
+        "threshold": "full"
+      },
+      "expected": {
+        "preview-rule": "W=F-q: full path uses shortened rendering, not the unshortened full-text branch."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-full-at",
+      "inputs": {
+        "kind": "file",
+        "offset_quanta": 0,
+        "path": "<disposable-root>/file-distinct-prefix/long-component/longer-component/fit-file.bin",
+        "threshold": "full"
+      },
+      "expected": {
+        "preview-rule": "W=F: full path is displayed unshortened."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-full-above",
+      "inputs": {
+        "kind": "file",
+        "offset_quanta": 1,
+        "path": "<disposable-root>/file-distinct-prefix/long-component/longer-component/fit-file.bin",
+        "threshold": "full"
+      },
+      "expected": {
+        "preview-rule": "W=F+q: full path is displayed unshortened."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-prefix-below",
+      "inputs": {
+        "kind": "file",
+        "offset_quanta": -1,
+        "path": "<disposable-root>/file-distinct-prefix/long-component/longer-component/fit-file.bin",
+        "threshold": "prefix"
+      },
+      "expected": {
+        "preview-rule": "W=P-q and W<F: shortened rendering gives the prefix zero width; no leading path prefix is displayed."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-prefix-at",
+      "inputs": {
+        "kind": "file",
+        "offset_quanta": 0,
+        "path": "<disposable-root>/file-distinct-prefix/long-component/longer-component/fit-file.bin",
+        "threshold": "prefix"
+      },
+      "expected": {
+        "preview-rule": "W=P and W<F: shortened rendering reserves a prefix area and displays the slash-plus-basename tail."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-prefix-above",
+      "inputs": {
+        "kind": "file",
+        "offset_quanta": 1,
+        "path": "<disposable-root>/file-distinct-prefix/long-component/longer-component/fit-file.bin",
+        "threshold": "prefix"
+      },
+      "expected": {
+        "preview-rule": "W=P+q and W<F: shortened rendering reserves a prefix area and displays the slash-plus-basename tail."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-full-below",
+      "inputs": {
+        "kind": "folder",
+        "offset_quanta": -1,
+        "path": "<disposable-root>/directory-distinct-prefix/long-component/longer-component/fit-directory",
+        "threshold": "full"
+      },
+      "expected": {
+        "preview-rule": "W=F-q: full path uses shortened rendering, not the unshortened full-text branch."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-full-at",
+      "inputs": {
+        "kind": "folder",
+        "offset_quanta": 0,
+        "path": "<disposable-root>/directory-distinct-prefix/long-component/longer-component/fit-directory",
+        "threshold": "full"
+      },
+      "expected": {
+        "preview-rule": "W=F: full path is displayed unshortened."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-full-above",
+      "inputs": {
+        "kind": "folder",
+        "offset_quanta": 1,
+        "path": "<disposable-root>/directory-distinct-prefix/long-component/longer-component/fit-directory",
+        "threshold": "full"
+      },
+      "expected": {
+        "preview-rule": "W=F+q: full path is displayed unshortened."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-prefix-below",
+      "inputs": {
+        "kind": "folder",
+        "offset_quanta": -1,
+        "path": "<disposable-root>/directory-distinct-prefix/long-component/longer-component/fit-directory",
+        "threshold": "prefix"
+      },
+      "expected": {
+        "preview-rule": "W=P-q and W<F: shortened rendering gives the prefix zero width; no leading path prefix is displayed."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-prefix-at",
+      "inputs": {
+        "kind": "folder",
+        "offset_quanta": 0,
+        "path": "<disposable-root>/directory-distinct-prefix/long-component/longer-component/fit-directory",
+        "threshold": "prefix"
+      },
+      "expected": {
+        "preview-rule": "W=P and W<F: shortened rendering reserves a prefix area and displays the slash-plus-basename tail."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-prefix-above",
+      "inputs": {
+        "kind": "folder",
+        "offset_quanta": 1,
+        "path": "<disposable-root>/directory-distinct-prefix/long-component/longer-component/fit-directory",
+        "threshold": "prefix"
+      },
+      "expected": {
+        "preview-rule": "W=P+q and W<F: shortened rendering reserves a prefix area and displays the slash-plus-basename tail."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-measurements",
+      "action": "Reset the real form, choose the field matching kind and enter the literal path. Record its complete value. Independently measure F, B, z, q and available preview width using the qualified measurement capability. Record renderer/backend, actual font and fallback, display scale and theme. Confirm F>P+q without deriving any expected threshold from the preview's observed transition.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "path",
+        "kind"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "set-width-observe",
+      "action": "Using the independently established measurements, set preview available width W to F+offset_quanta×q for threshold=full, or P+offset_quanta×q for threshold=prefix. Blur by keyboard and wait until the visible layout settles. Record exact W and inspect the rendered preview against the variant's expected rule. For prefix rows verify W<F. If the target cannot be set or measured exactly, record the prerequisite failure and leave the check unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "threshold",
+        "offset_quanta"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "preview-rule",
+          "observed": "Preview rendering at the independently measured target width",
+          "comparison": "judgment",
+          "evidence": "Timestamped screenshot of the settled preview and independent measurements F, B, z, q, P and W, including units and measurement resolution. Record visible prefix and basename/tail; do not use the observed transition as the measurement oracle.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "refocus-identity",
+      "action": "Keyboard-refocus the path without editing, widen only if needed to inspect its full content, and compare the complete editable string with path before cancellation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "original-path",
+          "observed": "Complete editable path after boundary preview",
+          "comparison": "eq",
+          "expected": {
+            "$input": "path"
+          },
+          "evidence": "Focused-field screenshot and complete synthetic value transcription or public copy.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-owned",
+      "action": "Cancel without submission and close the owned form/application. Preserve all measurements and screenshots before removing only the disposable profile and synthetic paths. On interruption or failure use the same recovery and record any residual owned state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "After evidence retention, cancel all owned dialogs without submission, close the owned instance and remove only the synthetic root and isolated profile. Record completion or residual state."
+}

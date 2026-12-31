@@ -1,0 +1,225 @@
+{
+  "schema_version": 1,
+  "id": "case-9966e928a6f70b3c",
+  "revision": 1,
+  "title": "Preserve earlier edits through a final separate-field update",
+  "suite_id": "edit-form-dbdd4d3a",
+  "obligation_ids": [
+    "obl_b16af6414f0eb01d9fdf0cc7ca7b6de9"
+  ],
+  "guarantee": "After path, flag and text updates in that order, nonmutating public review retains all three values, including the full path rather than its preview.",
+  "basis": "Assigned cumulative-value contract, variant earlier-edits-survive. Editor.edit(string), initialization and field synchronization: lurker/crates/lurker-desktop/ui/controls.slint:302,309-312; flag mapping:327-328; text forwarding:385-388; preview visibility:372-379. path-preview.slint:7-8 states that editable value and selection remain independent of preview. Parent form and review bindings are not supplied.",
+  "risk": "A parent replaces its form model with only the last text-field update, losing the earlier path and flag. The final update deliberately supplies neither earlier contribution; final review of the exact long path exposes that replacement.",
+  "failure_check": "review-path",
+  "open_questions": [],
+  "actor": "Authorized desktop observer",
+  "operation": "Use the actual application form backed by Editor.edit(string), then its nonmutating public review route.",
+  "boundary": "Real desktop editing, parent form state and public review; not a standalone component or callback recorder.",
+  "real_components": [
+    "Actual Lurker desktop renderer, focus handling, Editor and parent form model",
+    "Actual nonmutating review interface"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Privileged submission, mounts, device access, backend creation and durable save/reload",
+    "Numeric validation and stepping; callback definitions are not supplied"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan approximately 300 seconds after qualification. Use an isolated disposable desktop profile with no existing sessions or credentials. Establish a real form with independently editable file-path, flag and text fields. Initial flag value is empty; initial text is original-note. Initial path is an owned synthetic file original.bin. Prepare a different synthetic file under a sufficiently long owned prefix so its preview shortens at a normal narrow width. Resolve the literal absolute paths under the disposable root before starting; record original and replacement values. Do not submit a storage operation.",
+  "prerequisites": [
+    "A qualified native graphical desktop and authorized observer are required; no native display is available in the sandbox.",
+    "Writer must identify the actual application navigation, field labels and callback bindings for a form containing all three independent fields, and a confirmed nonmutating review/back route. No such route or labels are supplied. Editor is the confirmed component interface, not a runnable public entry point.",
+    "Provide an owned disposable root and bind path to its full absolute synthetic replacement filename before the run; it must differ from the initial path and fit the real form's accepted path domain.",
+    "Confirm desktop artifact and supported renderer/windowing environment for each intended host before scheduling. Product host catalog membership alone does not establish desktop support."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "earlier-edits-survive",
+      "inputs": {
+        "flag": "yes",
+        "path": "<disposable-root>/cumulative/earlier-path-contribution/long-distinct-directory/replacement-target.bin",
+        "text": "final-text-only-731"
+      },
+      "expected": {},
+      "setup": "Resolve the disposable-root placeholder to a literal owned absolute path. Reset the real form to its stated original values before this variant.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "edit-path",
+      "action": "Through the real path editor, replace only the original path with path. Blur until the native preview has settled, then refocus using keyboard navigation and inspect the complete editable string. Record both preview and full-value evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "path-first",
+          "observed": "Full editable path after the first edit and preview",
+          "comparison": "eq",
+          "expected": {
+            "$input": "path"
+          },
+          "evidence": "Timestamped full-value transcription or public copy of the synthetic field plus focused and blurred screenshots.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "edit-flag",
+      "action": "Click the initially unchecked flag box once. Inspect the checked state, then keyboard-refocus the path without editing it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "flag",
+        "path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "flag-second",
+          "observed": "Flag box checked state",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Screenshot of the flag after the single toggle.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "path-second",
+          "observed": "Full editable path after the flag edit",
+          "comparison": "eq",
+          "expected": {
+            "$input": "path"
+          },
+          "evidence": "Full synthetic path transcription and focused-field screenshot after the toggle.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "edit-text-review",
+      "action": "Edit only the separate text field to text. Do not reapply the path or flag. Follow the confirmed nonmutating review route, wait for its visible transition to complete, and inspect all three reviewed values.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "text",
+        "path",
+        "flag"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "review-path",
+          "observed": "Full path in public review",
+          "comparison": "eq",
+          "expected": {
+            "$input": "path"
+          },
+          "evidence": "Review screenshot and complete path transcription; expose all characters through public review facilities if necessary.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "review-flag",
+          "observed": "Public review flag value",
+          "comparison": "judgment",
+          "expected": "Review represents the selected yes choice, not the original empty choice.",
+          "evidence": "Record the review label/value and its confirmed yes/empty representation alongside the earlier checked-state screenshot.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "review-text",
+          "observed": "Text in public review",
+          "comparison": "eq",
+          "expected": {
+            "$input": "text"
+          },
+          "evidence": "Review text screenshot or transcription.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "return-path",
+      "action": "Return through the confirmed nonmutating back route and keyboard-refocus the path without editing it. Inspect the complete value before closing the form.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "path-final",
+          "observed": "Full editable path after final review",
+          "comparison": "eq",
+          "expected": {
+            "$input": "path"
+          },
+          "evidence": "Focused field screenshot and complete synthetic value transcription.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-owned",
+      "action": "Cancel the form and close owned review windows, dialogs and application instance without submitting. Preserve observation evidence before removing disposable profile and synthetic files. On failure use the same cancellation and removal sequence, recording anything left open or not removed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or interruption, cancel without submission, close only owned windows and application, then remove only the disposable profile and synthetic root. Record cleanup completion or residual owned state."
+}

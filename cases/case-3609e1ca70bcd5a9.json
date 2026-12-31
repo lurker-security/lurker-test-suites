@@ -1,0 +1,317 @@
+{
+  "schema_version": 1,
+  "id": "case-3609e1ca70bcd5a9",
+  "revision": 1,
+  "title": "Review full form values and compare mount editing availability",
+  "suite_id": "edit-form-dbdd4d3a",
+  "obligation_ids": [
+    "obl_0c0c9ce1457cd023ddd2820820044c2e"
+  ],
+  "guarantee": "Text and full file/directory paths survive editing, preview, resizing and public review. Flag box and hint produce consistent toggles. An unchecked mount editor cannot change its value through typing or browse; the checked configuration allows the comparison edit.",
+  "basis": "Assigned public-consumer contract. lurker/crates/lurker-desktop/ui/controls.slint:300-306 declares Editor and edit(string)/browse callbacks; 315-316 establishes mount enablement and browseability; 327-337 maps flag and hint toggles; 372-388 separates preview from editable content and forwards text; 395 gates browse by enabled. path-preview.slint:7-8,13,41 describes display-only shortening. Public form/review routes and browse dispatcher are not supplied.",
+  "risk": "The form consumer stores a shortened preview instead of the full path, producing a convincing basename while review targets a different file. Long prefixes and distinct file/directory basenames make this visible at full-value and public-summary checkpoints. A separate risk is an unchecked mount permitting typing or browse.",
+  "failure_check": "summary-paths",
+  "open_questions": [],
+  "actor": "Authorized desktop observer",
+  "operation": "Use real Editor text, file, folder, flag and mount fields and the actual nonmutating review route.",
+  "boundary": "Actual application editor, native focus/resize/selection, browse dialog and public review. No privileged submission or private callback observation.",
+  "real_components": [
+    "Real Editor and parent form bindings",
+    "Actual desktop focus, selection, resize, native browse dialog and review"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Numeric grammar, limits, stepping, unit conversion and backend submission",
+    "Durable saving/reloading, real devices, credentials, mounts and elevated operations"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Budget approximately 600 seconds per independently reset configuration after qualification. Use an isolated disposable desktop profile. Prepare owned synthetic original.bin, a replacement file under alpha-long-distinct-prefix/another-long-component/target-file.bin, a separate beta-long-distinct-prefix/another-long-component/target-directory, and empty original-mount and replacement-mount directories. Bind every disposable-root placeholder to a literal absolute owned path. Start ordinary text at original-note, flag at empty, and mount at original-mount. Reset the form and profile to these values before each variant. File and folder fields must both be reachable, possibly through separate instances of the same confirmed public form; inspect each field's real review consumer.",
+  "prerequisites": [
+    "Qualified native desktop, authorized observer and actual desktop artifact; sandbox native display is unavailable.",
+    "Writer must identify actual navigation, visible field labels, Editor bindings and a nonmutating review/back route exposing the complete values. No public form labels or route are supplied; do not replace these with a custom component host.",
+    "Confirm a public way to obtain checked and unchecked mount configurations and the real browse action/dialog. A missing route is an unavailable prerequisite, not a passing refusal.",
+    "Public review must expose complete path values for inspection; a preview alone cannot establish full-value forwarding.",
+    "Qualify supported desktop OS/backend combinations separately; supplied Slint features name X11, Wayland and software rendering but do not establish desktop support on every catalog host."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "public-consumer-unchecked",
+      "inputs": {
+        "directory_path": "<disposable-root>/beta-long-distinct-prefix/another-long-component/target-directory",
+        "file_path": "<disposable-root>/alpha-long-distinct-prefix/another-long-component/target-file.bin",
+        "mount_checked": false,
+        "mount_original": "<disposable-root>/original-mount",
+        "mount_replacement": "<disposable-root>/replacement-mount",
+        "text": "synthetic-note-482"
+      },
+      "expected": {
+        "mount-availability": "Mount typing and browse are unavailable; attempted activation opens no browse dialog.",
+        "mount-value": "<disposable-root>/original-mount"
+      },
+      "setup": "Fresh form with mount checked=false. Resolve placeholders consistently in inputs and expected values before observation.",
+      "required": true
+    },
+    {
+      "id": "public-consumer-checked",
+      "inputs": {
+        "directory_path": "<disposable-root>/beta-long-distinct-prefix/another-long-component/target-directory",
+        "file_path": "<disposable-root>/alpha-long-distinct-prefix/another-long-component/target-file.bin",
+        "mount_checked": true,
+        "mount_original": "<disposable-root>/original-mount",
+        "mount_replacement": "<disposable-root>/replacement-mount",
+        "text": "synthetic-note-482"
+      },
+      "expected": {
+        "mount-availability": "Mount typing is enabled and activating browse opens the actual directory chooser.",
+        "mount-value": "<disposable-root>/replacement-mount"
+      },
+      "setup": "Fresh form with mount checked=true. Resolve placeholders consistently in inputs and expected values before observation.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "edit-text-paths",
+      "action": "Enter text into the ordinary text field. Enter file_path and directory_path into their respective real fields. For each path, use a public full-value view or copy to inspect all characters. Select the basename using keyboard selection and record that selection before leaving focus.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "text",
+        "file_path",
+        "directory_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "text-value",
+          "observed": "Ordinary text editor value",
+          "comparison": "eq",
+          "expected": {
+            "$input": "text"
+          },
+          "evidence": "Focused text screenshot and literal transcription.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "preview-resize-refocus",
+      "action": "For each path field, blur by keyboard, narrow the window until its preview shortens, then widen until the full path fits. Do not edit the path. Return focus by keyboard, inspect the complete editable value and compare the selection with the selection recorded before blur. Record native backend, zoom, font and window widths; exact threshold measurements belong to the separate boundary case.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "file_path",
+        "directory_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "path-values",
+          "observed": "Full editable file and directory values after preview and resize",
+          "comparison": "judgment",
+          "expected": "File value equals file_path exactly and directory value equals directory_path exactly; neither equals a shortened display string.",
+          "evidence": "For both fields, blurred narrow/wide screenshots and complete refocused values.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "selection-independent",
+          "observed": "Path selection before and after preview-only resizing",
+          "comparison": "judgment",
+          "expected": "For each field, keyboard refocusing exposes the same selected substring and selection extent recorded before blur; preview-only layout has not rewritten the input or its selection.",
+          "evidence": "Before/after focused selection screenshots and selected substring transcriptions, with keyboard navigation recorded.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "review-values",
+      "action": "Open the confirmed nonmutating public summary for the edited fields, wait for the visible transition to complete and inspect full paths and text. Return without submission.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "text",
+        "file_path",
+        "directory_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "summary-paths",
+          "observed": "Public summary file and directory paths",
+          "comparison": "judgment",
+          "expected": "The full reviewed file path equals file_path and the full reviewed directory path equals directory_path, including every prefix component.",
+          "evidence": "Complete reviewed path transcriptions and summary screenshots for both real consumers.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "summary-text",
+          "observed": "Public summary text",
+          "comparison": "eq",
+          "expected": {
+            "$input": "text"
+          },
+          "evidence": "Summary screenshot and literal text transcription.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "toggle-box",
+      "action": "From the initially empty flag value click the flag box once. Inspect its state, open nonmutating review, inspect the flag representation and return.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "box-checked",
+          "observed": "Flag checked state after box click",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Flag screenshot after box activation.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "box-review",
+          "observed": "Reviewed flag after box click",
+          "comparison": "judgment",
+          "expected": "Public review represents yes, corresponding to the checked flag.",
+          "evidence": "Review label/value screenshot with confirmed yes/empty representation.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "toggle-hint",
+      "action": "Click the flag hint once, without clicking the box. Inspect the unchecked state, open nonmutating review, inspect the flag representation and return.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "hint-unchecked",
+          "observed": "Flag checked state after hint click",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Flag screenshot after hint activation.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "hint-review",
+          "observed": "Reviewed flag after hint click",
+          "comparison": "judgment",
+          "expected": "Public review represents the empty/unselected choice, not yes.",
+          "evidence": "Review label/value screenshot after hint activation.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "mount-edit",
+      "action": "Use the variant's fresh mount configuration. Attempt to replace mount_original with mount_replacement by typing. Attempt to activate the mount browse icon. If checked, select the owned replacement-mount directory in the actual chooser and complete only the choice; if unchecked, observe that no chooser opens. Inspect the full mount value through the editor or nonmutating public review. Do not mount or submit.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mount_checked",
+        "mount_original",
+        "mount_replacement"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mount-availability",
+          "observed": "Mount typing and browse availability",
+          "comparison": "judgment",
+          "evidence": "Record configuration, attempted input, disabled/enabled appearance and whether a chooser opens; retain chooser screenshot when enabled.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "mount-value",
+          "observed": "Full mount value after typing and browse attempts",
+          "comparison": "eq",
+          "evidence": "Complete value transcription and editor/review screenshot after attempts.",
+          "required": true,
+          "manual_by": "Authorized desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-owned",
+      "action": "Cancel any chooser without further selection, cancel forms and reviews without submission, and close only the owned application instance. Preserve evidence before deleting owned synthetic files and disposable profile. Perform the same recovery after failure or interruption and record residual state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Close owned dialogs and application without submission; remove only owned synthetic paths and isolated profile after evidence is retained. Record completion or any residual owned state."
+}
