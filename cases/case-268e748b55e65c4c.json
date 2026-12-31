@@ -1,0 +1,243 @@
+{
+  "schema_version": 1,
+  "id": "case-268e748b55e65c4c",
+  "revision": 1,
+  "title": "Bulk-close countdown in compact and wide layouts",
+  "suite_id": "close-all-7ed585d1",
+  "obligation_ids": [
+    "obl_6a0302cae2f67fac983fdb28702fa722"
+  ],
+  "guarantee": "Ordinary and force activation enter a five-second pending countdown in both layouts. Repeating ordinary activation during that countdown neither restarts it nor changes it to force. Expiry clears pending.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/close-all.slint:9 defines the five-second remaining display; :15-22 permits starting only while idle, except force expedition; :24-31 clears pending on expiry; :59-75 defines Cancel and the ordinary/force controls. Layout threshold is at :11. Assignment input supplies an authorized native observer and disposable-session prerequisites, but not the public screen route.",
+  "risk": "A wrong implementation calls finish immediately on activation instead of entering pending. On each row's first activation, the Cancel control and countdown would never appear; pending-visible would fail before any reset or cleanup.",
+  "failure_check": "pending-visible",
+  "open_questions": [
+    "What is the real public navigation route and supported disposable-session preparation procedure for the screen containing CloseAll?",
+    "Does that public screen keep the close-bar presentation observable through expiry, allowing the required pending-clear observation without internal instrumentation?"
+  ],
+  "actor": "Assigned native-desktop observer acting as a desktop session user",
+  "operation": "Activate the public Close All or FORCE Close All control and observe its countdown through expiry",
+  "boundary": "Real native desktop controls, rendered countdown and UI timer in compact and wide layouts. Observe product behavior through the public screen, not by instantiating CloseAll or invoking its internal functions.",
+  "real_components": [
+    "Revision-matched lurker-desktop native application",
+    "Public Close All and FORCE Close All controls",
+    "Native UI event loop and five-second timer"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Callback boolean instrumentation, backend force semantics and session-release correctness are outside this assignment.",
+    "Cancellation, force expedition, disabling during countdown and exact expiry ties are outside this assignment.",
+    "No browser replacement, direct screen-definition call, privileged automation or private test hook."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "layout",
+      "control",
+      "repeat_ordinary"
+    ],
+    "rows": [
+      {
+        "control": "Close All",
+        "layout": "compact",
+        "repeat_ordinary": true
+      },
+      {
+        "control": "FORCE Close All",
+        "layout": "compact",
+        "repeat_ordinary": false
+      },
+      {
+        "control": "Close All",
+        "layout": "wide",
+        "repeat_ordinary": true
+      },
+      {
+        "control": "FORCE Close All",
+        "layout": "wide",
+        "repeat_ordinary": false
+      }
+    ]
+  },
+  "setup": "Before each variant, independently restore disposable sessions and an enabled, idle close-all control. Record the public screen route, host, display scale, close-bar dimensions, session inventory and idle screenshot. Use no unrelated sessions or user data. Start a timestamped screen recording before activation and keep the event loop responsive. Budget approximately 600 seconds for the four variants in an already prepared native environment.",
+  "prerequisites": [
+    "An authorized native desktop on a product-supported host, with an assigned observer and revision-matched build; the sandbox's lack of a display does not invalidate this manual plan.",
+    "Identify and document the real public navigation route to the session screen containing these named controls. That route is not supplied; do not invent a menu or exported function.",
+    "Prepare only disposable sessions through supported public actions and document their setup and recovery. Session preparation instructions are not supplied.",
+    "Establish the application's displayed scale so the close bar can be placed below 440 times Style.z pixels for compact and at least 540 times Style.z pixels for wide. Keep the layout unchanged during each countdown.",
+    "The real public screen must permit observation of the pending controls through expiry. If the screen unmounts the control before that observation, do not infer the internal pending value or substitute a private hook."
+  ],
+  "resources": [
+    "Native desktop observer",
+    "Timestamped screen recording with sufficient detail to distinguish the countdown and control labels",
+    "Disposable sessions and isolated application state"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "compact-ordinary",
+      "inputs": {
+        "control": "Close All",
+        "layout": "compact",
+        "repeat_ordinary": true
+      },
+      "expected": {
+        "pending-mode": "Cancel and the ordinary Close All countdown are visible; FORCE Close All is absent and no force warning is displayed.",
+        "pending-sequence": "At approximately two seconds after first activation, activate Close All again. The ordinary countdown continues without resetting or showing force mode. Its expiry remains associated with the first activation's five-second countdown, not a new countdown from the repeat."
+      },
+      "setup": "Resize the actual close bar below the compact threshold, then verify the named ordinary control is enabled and idle.",
+      "required": true
+    },
+    {
+      "id": "compact-force",
+      "inputs": {
+        "control": "FORCE Close All",
+        "layout": "compact",
+        "repeat_ordinary": false
+      },
+      "expected": {
+        "pending-mode": "Cancel and the FORCE Close All countdown are visible; ordinary Close All is absent and the warning Unsaved changes may be lost. is displayed.",
+        "pending-sequence": "Do not reactivate force. The force countdown stays pending before its original five-second expiry, with no additional activation."
+      },
+      "setup": "Resize the actual close bar below the compact threshold, then verify the named force control is enabled and idle.",
+      "required": true
+    },
+    {
+      "id": "wide-ordinary",
+      "inputs": {
+        "control": "Close All",
+        "layout": "wide",
+        "repeat_ordinary": true
+      },
+      "expected": {
+        "pending-mode": "Cancel and the ordinary Close All countdown are visible; FORCE Close All is absent and no force warning is displayed.",
+        "pending-sequence": "At approximately two seconds after first activation, activate Close All again. The ordinary countdown continues without resetting or showing force mode. Its expiry remains associated with the first activation's five-second countdown, not a new countdown from the repeat."
+      },
+      "setup": "Resize the actual close bar to at least the wide warning-layout threshold, then verify the named ordinary control is enabled and idle.",
+      "required": true
+    },
+    {
+      "id": "wide-force",
+      "inputs": {
+        "control": "FORCE Close All",
+        "layout": "wide",
+        "repeat_ordinary": false
+      },
+      "expected": {
+        "pending-mode": "Cancel and the FORCE Close All countdown are visible; ordinary Close All is absent and the warning Unsaved changes may be lost. is displayed.",
+        "pending-sequence": "Do not reactivate force. The force countdown stays pending before its original five-second expiry, with no additional activation."
+      },
+      "setup": "Resize the actual close bar to at least the wide warning-layout threshold, then verify the named force control is enabled and idle.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "activate",
+      "action": "On the prepared public session screen in the selected layout, activate the control named by control exactly once. Record the first activation time and the immediately following pending presentation, before expiry.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "layout",
+        "control"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pending-visible",
+          "observed": "A rendered Cancel control and active countdown appear following the first activation, before expiry",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Timestamped recording showing the enabled idle control, activation and subsequent pending controls.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "pending-mode",
+          "observed": "Rendered pending controls and force warning immediately after first activation",
+          "comparison": "judgment",
+          "evidence": "Recording and screenshot identifying the active countdown label, Cancel, hidden alternative mode and presence or absence of the warning.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-sequence",
+      "action": "If repeat_ordinary is true, activate the still-visible Close All control again approximately two seconds after the first activation, leaving time before expiry. Otherwise make no further activation. Record the countdown immediately before and after that point and continue recording through expiry. Judge the stated five-second countdown from the first activation; do not impose an invented tighter scheduling tolerance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "repeat_ordinary"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pending-sequence",
+          "observed": "Countdown continuity, mode and expiry timing relative to the first activation and any ordinary repeat",
+          "comparison": "judgment",
+          "evidence": "Continuous timestamped recording containing first activation, pre-expiry state, any repeated ordinary activation, countdown immediately on both sides of the repeat, and expiry. A late scheduling observation alone is not evidence of a restarted timer.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-finish",
+      "action": "After the original five-second timer is serviced by the responsive native event loop, inspect the public close-bar presentation before resetting sessions or closing the screen. Record the completion time. If the control is no longer publicly observable, leave this check unverified rather than inferring its internal state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "expiry-clears-pending",
+          "observed": "The pending presentation ends: Cancel and the active countdown are absent, and the observable close bar has returned to its non-pending presentation",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Timestamped before-and-after frames showing the still-observable close bar across expiry, recorded before cleanup. Completion signal is the transition out of the pending presentation after the five-second timer fires.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "After collecting expiry evidence, or on failure, cancel any remaining pending request using visible Cancel or Escape. Recover and close only the prepared disposable sessions through supported public actions, restore the starting layout and remove disposable application state. Record recovery completion and any unrecovered state; do not touch unrelated sessions.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Perform restore on success or failure only after recording the original pending/expiry observations. Preserve the recording and report any inability to recover disposable sessions. Recreate an independent starting state before the next variant."
+}
