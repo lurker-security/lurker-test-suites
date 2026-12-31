@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "id": "case-a8985921b2a97a7b",
+  "revision": 1,
+  "title": "Benchmark selection and truthful failure reporting",
+  "suite_id": "benchmark-methods-deceb55d",
+  "obligation_ids": [
+    "obl_904f8c0c881c60cbb1fd456f9ded0e7c"
+  ],
+  "guarantee": "Explicit unavailable or failed benchmarks report an error. Default selection skips unavailable methods and reports attempted failures without presenting either as successful measurements.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/catalog.rs:84–85 names benchmark with method and json options; actions/route.rs:333 routes it to Benchmark. actions/workflows.rs:244–268, including supplied Q9, distinguishes explicit availability errors, default skips and attempted failures. lurker-cli/src/main.rs:12–15 invokes cli::run and reports errors; cli.rs:196–209 confirms public help routing.",
+  "risk": "The default loop silently drops an attempted failure or labels an unavailable method as measured. Profiles containing both an age success and an unavailable or failing provider make these mistakes visible in the completed comparison.",
+  "failure_check": "classification",
+  "open_questions": [],
+  "actor": "Assigned benchmark reviewer with access to a disposable supported host",
+  "operation": "Public lurker benchmark action, explicitly selected or with method omitted, using JSON output",
+  "boundary": "Real public CLI through benchmark selection, real provider availability and real attempted workloads; no replacement availability function or private callback.",
+  "real_components": [
+    "Target-native lurker executable",
+    "Actual installed providers and dependencies",
+    "Operating-system mount and process inventories where relevant"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No performance threshold or cryptographic strength assessment",
+    "No native or default benchmark execution in the supplied sandbox",
+    "No tests of provider internals or arbitrary devices"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "selection",
+      "provider_profile"
+    ],
+    "rows": [
+      {
+        "provider_profile": "ready",
+        "selection": "explicit"
+      },
+      {
+        "provider_profile": "unavailable",
+        "selection": "explicit"
+      },
+      {
+        "provider_profile": "attempt-fails",
+        "selection": "explicit"
+      },
+      {
+        "provider_profile": "unavailable-present",
+        "selection": "default"
+      },
+      {
+        "provider_profile": "attempt-failure-present",
+        "selection": "default"
+      }
+    ]
+  },
+  "setup": "Use an isolated synthetic workspace, private runtime/preferences and disposable host state. Independently record provider availability and failure cause for each profile before invoking Lurker. Record initial owned process, mount, session and backing-path inventories. Reset the profile before each variant; variants run independently. Budget about 2400 seconds for the five rows after profiles are prepared; preparation and native recovery time cannot be estimated from supplied evidence. Use a disposable login account rather than assuming a changed HOME isolates product runtime state.",
+  "prerequisites": [
+    "A separately authorized disposable host and observer for each catalog-supported host configuration being covered: six x86-64 Linux distributions, Apple-silicon macOS and four x86-64 BSDs. Record availability per host; do not infer it from worker access.",
+    "Bind the catalogued benchmark action and method/json options using public help, available through lurker help benchmark. Exact option-value syntax is not supplied; do not guess it.",
+    "Prepare profiles with an independent availability inventory showing age ready and every other catalog method unavailable, except where OpenSSL is specified ready. Distinguish unsupported-host methods from missing prerequisites. If this inventory cannot be established with actual providers, record the profile as unavailable rather than substituting availability results.",
+    "For failure rows, supply a documented, publicly reachable disposable profile in which OpenSSL passes actual availability checks but its benchmark attempt fails. No controlled public failure trigger or prepared profile is supplied. These rows remain blocked until that capability exists; do not substitute a private callback.",
+    "Provide independent process/mount/session/backing-path observations before cleanup, including ownership identification and safe native recovery if needed."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "explicit-ready",
+      "inputs": {
+        "expected_errors": [],
+        "expected_successes": [
+          "age"
+        ],
+        "provider_profile": "ready",
+        "ready_methods": [
+          "age"
+        ],
+        "result_rule": "The command succeeds and reports only a successful age measurement.",
+        "selected_method": "age",
+        "selection": "explicit"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "explicit-unavailable",
+      "inputs": {
+        "expected_errors": [
+          "gnupg"
+        ],
+        "expected_successes": [],
+        "provider_profile": "unavailable",
+        "ready_methods": [
+          "age"
+        ],
+        "result_rule": "The command fails with an availability error for selected gnupg; no measurement is reported for it.",
+        "selected_method": "gnupg",
+        "selection": "explicit"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "explicit-failure",
+      "inputs": {
+        "expected_errors": [
+          "openssl"
+        ],
+        "expected_successes": [],
+        "provider_profile": "attempt-fails",
+        "ready_methods": [
+          "age",
+          "openssl"
+        ],
+        "result_rule": "The command fails with the selected OpenSSL benchmark error; the failed attempt is not a successful measurement.",
+        "selected_method": "openssl",
+        "selection": "explicit"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "default-unavailable",
+      "inputs": {
+        "expected_errors": [],
+        "expected_successes": [
+          "age"
+        ],
+        "provider_profile": "unavailable-present",
+        "ready_methods": [
+          "age"
+        ],
+        "result_rule": "The JSON array contains the age success. All unavailable catalog methods are skipped, not measured and not attempted-failure rows.",
+        "selected_method": null,
+        "selection": "default"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "default-failure",
+      "inputs": {
+        "expected_errors": [
+          "openssl"
+        ],
+        "expected_successes": [
+          "age"
+        ],
+        "provider_profile": "attempt-failure-present",
+        "ready_methods": [
+          "age",
+          "openssl"
+        ],
+        "result_rule": "The JSON array preserves the age success and an OpenSSL attempted-failure error. All unavailable methods are skipped. Do not require an unspecified default-mode exit status.",
+        "selected_method": null,
+        "selection": "default"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "profile",
+      "action": "Prepare the variant's independent provider profile and record actual readiness, initial resources and, for failure rows, the documented failure cause. Do not proceed when a prerequisite is unavailable.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "provider_profile",
+        "ready_methods"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke",
+      "action": "Invoke the public benchmark action with JSON output in the isolated workspace. For selection explicit, select selected_method using the confirmed public option syntax. For selection default, omit the method option; selected_method null is a test input indicating omission, not a literal CLI argument. Record the exact bound command, host, observer, time and exit status. Wait for process completion; leave observations unverified if completion is unavailable.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selection",
+        "selected_method"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect",
+      "action": "At process completion inspect report and diagnostics against the independent profile; preserve complete non-secret evidence of successes, errors and skipped identities.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "expected_successes",
+        "expected_errors",
+        "result_rule"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selection",
+          "observed": "Selected and attempted method identities relative to the independently recorded readiness profile",
+          "comparison": "judgment",
+          "expected": "An explicit selection attempts only its selected method when available. Default selection attempts the ready methods and skips every unavailable method. Record evidence of the profile and completed report/diagnostics.",
+          "evidence": "Observer, readiness inventory, exact invocation, exit status, completed JSON/report and diagnostic transcript",
+          "required": true,
+          "manual_by": "Assigned benchmark reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "classification",
+          "observed": "Completed success/error method sets and per-variant result rule",
+          "comparison": "judgment",
+          "expected": "Successful method identities equal expected_successes, error identities equal expected_errors, and result_rule holds. Skipped methods must never appear as successful measurements. Default successful output is an array; explicit errors must not be presented as successful measurements.",
+          "evidence": "Independent profile, variant expectations and complete completed output with exit status",
+          "required": true,
+          "manual_by": "Assigned benchmark reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inventory",
+      "action": "Before deleting anything, independently inventory owned mounts, processes, session records and backing paths. Record the release result and any retained recovery path.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release-inventory",
+          "observed": "Post-completion owned resources and preservation after failed close",
+          "comparison": "judgment",
+          "expected": "Successful completion leaves no owned active benchmark mount or worker. If close failed, its failure and session path are reported and backing storage remains available for recovery; do not delete it to hide the failure. Compare against initial inventory and record all remaining resources.",
+          "evidence": "Before/after independent resource inventories, completion output and backing-path observations taken before cleanup",
+          "required": true,
+          "manual_by": "Assigned benchmark reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After retaining release evidence, use supported close/recovery operations for identified owned resources. Remove only detached disposable data; preserve unresolved backing storage and recovery information. Record cleanup completion or unresolved ownership/release conditions.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure inspect release before cleanup. Close only owned sessions through supported interfaces, then remove detached disposable state. Never recursively remove a mounted path or delete backing storage after failed close."
+}
