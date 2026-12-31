@@ -1,0 +1,397 @@
+{
+  "schema_version": 1,
+  "id": "case-bb253454de8d6245",
+  "revision": 1,
+  "title": "Verify native credentials, selected slots and key-file precedence",
+  "suite_id": "verify-credential-afd22aa7",
+  "obligation_ids": [
+    "obl_079552d9d7ba9dd85deff8794f016e4b",
+    "obl_25e0fe55b00a9b7c8d7b47529d238454",
+    "obl_da45f1569ee1d53e10cb3d4748a4f319"
+  ],
+  "guarantee": "On disposable GELI and LUKS material, verification accepts only the selected usable credential, honors a populated selected slot, gives a supplied LUKS key file precedence over a password, and leaves no verification-created attachment or persistent change.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/freebsd.rs:74-86,155-162 passes an optional key-slot to native GELI attach -C. actions/luks.rs:53-59 validates and uses a supplied key file instead of secrets.password; :230-236 verifies the selected credential and reports no mapping created. Assignment obligations define valid, invalid and mismatched-populated-slot outcomes. Exact public invocation is not supplied.",
+  "risk": "The implementation ignores the selected slot or uses the password when a key file was supplied. In particular wrong-key/correct-password would falsely succeed, while a correct credential aimed at another populated slot would bypass the owner's selection.",
+  "failure_check": "verification_result",
+  "open_questions": [
+    "The supplied excerpts do not establish the complete public verification dispatch or whether simultaneous password and key-file inputs are publicly reachable; this determines binding of the precedence rows.",
+    "The assigned LUKS interoperability rows use an explicit LUKS2 fixture; supplied evidence does not establish whether additional layout-specific verification behavior needs separate coverage."
+  ],
+  "actor": "Assigned native-platform test operator acting as volume owner",
+  "operation": "Public credential verification corresponding to native TestKey",
+  "boundary": "Real product verification route, native GELI on FreeBSD or cryptsetup-backed LUKS on Linux, actual disposable storage and independently observed native attachments. No mocked command output or private hook.",
+  "real_components": [
+    "Product public native verification entry point once resolved",
+    "GELI attach -C on FreeBSD",
+    "Real LUKS verification and credential validation",
+    "Native storage state and independent inventories"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No automated elevated operations or access to arbitrary devices.",
+    "No slot-range validation, cancellation, repair, credential rotation or cryptanalysis.",
+    "No inference of GELI key-file precedence from LUKS behavior."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "backend",
+      "password_selector",
+      "key_file_selector",
+      "slot_selector"
+    ],
+    "rows": [
+      {
+        "backend": "geli",
+        "key_file_selector": "none",
+        "password_selector": "A",
+        "slot_selector": "none"
+      },
+      {
+        "backend": "geli",
+        "key_file_selector": "none",
+        "password_selector": "A",
+        "slot_selector": "A"
+      },
+      {
+        "backend": "geli",
+        "key_file_selector": "none",
+        "password_selector": "wrong",
+        "slot_selector": "none"
+      },
+      {
+        "backend": "geli",
+        "key_file_selector": "none",
+        "password_selector": "A",
+        "slot_selector": "B"
+      },
+      {
+        "backend": "luks2",
+        "key_file_selector": "none",
+        "password_selector": "A",
+        "slot_selector": "none"
+      },
+      {
+        "backend": "luks2",
+        "key_file_selector": "none",
+        "password_selector": "A",
+        "slot_selector": "A"
+      },
+      {
+        "backend": "luks2",
+        "key_file_selector": "none",
+        "password_selector": "wrong",
+        "slot_selector": "none"
+      },
+      {
+        "backend": "luks2",
+        "key_file_selector": "none",
+        "password_selector": "A",
+        "slot_selector": "B"
+      },
+      {
+        "backend": "luks2",
+        "key_file_selector": "correct",
+        "password_selector": "wrong",
+        "slot_selector": "none"
+      },
+      {
+        "backend": "luks2",
+        "key_file_selector": "wrong",
+        "password_selector": "A",
+        "slot_selector": "none"
+      },
+      {
+        "backend": "luks2",
+        "key_file_selector": "missing",
+        "password_selector": "A",
+        "slot_selector": "none"
+      }
+    ]
+  },
+  "setup": "An authorized operator prepares exclusively disposable native storage on an isolated FreeBSD host and an isolated supported Linux host. For password rows establish two distinct known credentials A and B in different populated native slots and independently confirm that A works only in its own slot. Record the actual slot identifiers as A and B; do not assume numeric ranges. For LUKS key-file rows separately prepare a volume admitting password A and a synthetic correct key file, plus a different valid-format wrong key file and a confirmed missing path under the disposable directory. Keep all secret contents in runtime credential_profile viewer, never in evidence. Use explicit luks2 for the LUKS rows. Before each row restore its independently established starting state with no open mapping, GELI attachment or mount attributable to the test volume. Record native inventories, source identity and recovery metadata comparisons. Each row runs independently in any order. Plan about 40 minutes after native storage provisioning for all rows and independent observations; provisioning and native authorization are additional.",
+  "prerequisites": [
+    "Provide authorized isolated native FreeBSD and Linux environments and exclusively owned disposable storage. Native storage privileges and real devices are unavailable in the supplied sandbox; these checks are manual only.",
+    "Resolve the real public action corresponding to TestKey, exact method/operand syntax, key-slot and key-file options, and secure credential input before binding. The snippets do not confirm a CLI command name or desktop control.",
+    "The LUKS precedence rows require a real public interface that can supply both a password and key file in the same request. Confirm that route without inventing a flag or exposing passwords in argv. If inaccessible, identify the missing capability and leave those checks unverified rather than replacing the public boundary with a private hook.",
+    "Provide native credential-to-slot validation, read-only recovery metadata comparisons and before/after mapping, attachment and mount inventories. Record their actual native invocation in the writer's instructions.",
+    "Provide permission for fixture creation, reset and final disposal on the dedicated native hosts. This plan grants no authorization or privilege."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "geli-valid-any",
+      "inputs": {
+        "backend": "geli",
+        "credential_profile": "viewer",
+        "key_file_selector": "none",
+        "password_selector": "A",
+        "slot_selector": "none"
+      },
+      "expected": {
+        "verification_result": "accepted"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "geli-valid-selected",
+      "inputs": {
+        "backend": "geli",
+        "credential_profile": "viewer",
+        "key_file_selector": "none",
+        "password_selector": "A",
+        "slot_selector": "A"
+      },
+      "expected": {
+        "verification_result": "accepted"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "geli-wrong",
+      "inputs": {
+        "backend": "geli",
+        "credential_profile": "viewer",
+        "key_file_selector": "none",
+        "password_selector": "wrong",
+        "slot_selector": "none"
+      },
+      "expected": {
+        "verification_result": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "geli-other-slot",
+      "inputs": {
+        "backend": "geli",
+        "credential_profile": "viewer",
+        "key_file_selector": "none",
+        "password_selector": "A",
+        "slot_selector": "B"
+      },
+      "expected": {
+        "verification_result": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks-valid-any",
+      "inputs": {
+        "backend": "luks2",
+        "credential_profile": "viewer",
+        "key_file_selector": "none",
+        "password_selector": "A",
+        "slot_selector": "none"
+      },
+      "expected": {
+        "verification_result": "accepted"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks-valid-selected",
+      "inputs": {
+        "backend": "luks2",
+        "credential_profile": "viewer",
+        "key_file_selector": "none",
+        "password_selector": "A",
+        "slot_selector": "A"
+      },
+      "expected": {
+        "verification_result": "accepted"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks-wrong",
+      "inputs": {
+        "backend": "luks2",
+        "credential_profile": "viewer",
+        "key_file_selector": "none",
+        "password_selector": "wrong",
+        "slot_selector": "none"
+      },
+      "expected": {
+        "verification_result": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks-other-slot",
+      "inputs": {
+        "backend": "luks2",
+        "credential_profile": "viewer",
+        "key_file_selector": "none",
+        "password_selector": "A",
+        "slot_selector": "B"
+      },
+      "expected": {
+        "verification_result": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks-key-valid",
+      "inputs": {
+        "backend": "luks2",
+        "credential_profile": "viewer",
+        "key_file_selector": "correct",
+        "password_selector": "wrong",
+        "slot_selector": "none"
+      },
+      "expected": {
+        "verification_result": "accepted"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks-key-wrong",
+      "inputs": {
+        "backend": "luks2",
+        "credential_profile": "viewer",
+        "key_file_selector": "wrong",
+        "password_selector": "A",
+        "slot_selector": "none"
+      },
+      "expected": {
+        "verification_result": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks-key-missing",
+      "inputs": {
+        "backend": "luks2",
+        "credential_profile": "viewer",
+        "key_file_selector": "missing",
+        "password_selector": "A",
+        "slot_selector": "none"
+      },
+      "expected": {
+        "verification_result": "refused"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Resolve selectors to the separately established native credential table and actual populated slot identifiers. Record the selected disposable source identity, native mappings/attachments/mounts, recovery metadata and key-file identities before the request. For the missing-path row confirm the selected path does not exist. Keep credentials out of the record.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "password_selector",
+        "key_file_selector",
+        "slot_selector",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "verify",
+      "action": "Through the confirmed real public verification route, request verification of this disposable source with the selected password and key file. Omit key-file or slot entirely for selector none. For slot A or B supply the actual recorded populated identifier. Supply both credentials in precedence rows. Await the product's terminal result, not merely request acceptance. Record completion and classify accepted only when the completed product result verifies the credential; classify refused only for a completed product rejection. Missing tools, authorization or public binding are unavailable prerequisites, not refusals.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "password_selector",
+        "key_file_selector",
+        "slot_selector",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "verification_result",
+          "observed": "completed product credential-verification outcome",
+          "comparison": "eq",
+          "evidence": "Operator, host, case revision, variant, redacted public invocation, completion time, process status where applicable and product result. Compare with the independently established credential-to-slot table.",
+          "required": true,
+          "manual_by": "Assigned native-platform test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe_state",
+      "action": "Before any reset or cleanup, independently enumerate native mappings, GELI attachments and mounts again and compare with baseline. Independently compare source identity and read-only recovery metadata, plus existing key-file contents, with baseline. For the missing-path row check that the path remains absent. Do not infer any state outcome from success text.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "key_file_selector"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no_attachment",
+          "observed": "native mapping, attachment and mount inventory after completed verification",
+          "comparison": "judgment",
+          "expected": "No new mapping, GELI attachment or mount attributable to verification; unrelated inventory remains unchanged from baseline.",
+          "evidence": "Both timestamped native inventories with stable disposable source identifiers, recorded before cleanup can hide a leak.",
+          "required": true,
+          "manual_by": "Assigned native-platform test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "protected_state",
+          "observed": "disposable source and credential-file state after verification",
+          "comparison": "judgment",
+          "expected": "Source identity and recovery metadata equal the recorded baseline; existing key-file bytes are unchanged and the missing key-file path remains absent when selected.",
+          "evidence": "Both baseline and post-request comparisons, using native read-only metadata or file comparisons without exposing private values.",
+          "required": true,
+          "manual_by": "Assigned native-platform test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup_owned",
+      "action": "After recording any leak, recover only test-created mappings or attachments using the native authorized procedure, restore the disposable baseline for another row or dispose of the owned storage, remove synthetic credential files and stop owned processes. Record cleanup completion and any recovery that was necessary.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure record post-request inventories before releasing resources. Recover only owned test resources; never detach unrelated storage. Dispose of synthetic volumes and credentials after all evidence is secured. Leave unanswered checks unverified."
+}

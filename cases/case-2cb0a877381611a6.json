@@ -1,0 +1,263 @@
+{
+  "schema_version": 1,
+  "id": "case-2cb0a877381611a6",
+  "revision": 1,
+  "title": "Verify credentials without leaving native access resources",
+  "suite_id": "verify-credential-afd22aa7",
+  "obligation_ids": [
+    "obl_00243a7eaca4fe086c1d57dbf16877ad",
+    "obl_003ceffaec27091a5cfb35f23bff4f21",
+    "obl_1e201144954b2d01bee36b83cf3b479a"
+  ],
+  "guarantee": "Every completed valid or invalid credential-verification request produces the appropriate acceptance or refusal and leaves no new persistent native attachment or mapping.",
+  "basis": "Current behavior: actions/freebsd.rs:74-87,155-162 uses GELI attach -C; actions/luks.rs:53-59,230-236 selects key-file authentication when supplied and reports verification without mapping; actions/apple.rs:66-83 selects APFS unlockVolume with -verify. Paths are under lurker/crates/lurker-core/src/. Assigned operation op_7fd8407348c8d34aa8522e08 requires independent inventory, not inference from response text.",
+  "risk": "The verification adapter accidentally performs an ordinary attach/open/unlock, reports a correct credential result, and leaves an access resource behind. Comparing inventory immediately after each request exposes the leak before a later request or cleanup can hide it.",
+  "failure_check": "no-persistent-resource",
+  "open_questions": [],
+  "actor": "Volume owner, assisted by an authorized native-platform observer",
+  "operation": "Invoke the public credential-verification operation for GELI, LUKS or APFS on disposable encrypted material.",
+  "boundary": "Real product verification through the installed public interface, real backend tool execution, and independent native inventory. No replaced command output is acceptable evidence of resource lifetime.",
+  "real_components": [
+    "Product credential-verification dispatch and backend adapter",
+    "Native GELI, cryptsetup or diskutil verification",
+    "Independent native attachment/mapping inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Credential guessing, cryptanalysis and vulnerability research",
+    "Real user storage or shared devices",
+    "Cancellation and process-failure behavior, whose contracts are not supplied",
+    "Apple disk-image TestKey, which the supplied implementation refuses rather than treating as APFS"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Run each backend variant independently on a fresh test-owned source. Use a private run directory named airstrike-verify-credential and a unique source label. Provision only synthetic content. Record the source identity and baseline access state, including any resources strictly required to present the source; no verification-created mapping may exist initially. Inventory ownership and native resource lifetimes. Keep the host quiescent so unrelated inventory changes cannot be mistaken for test effects. Before every request restore the same baseline and take a new inventory. Intended observation time is approximately 900 seconds for GELI, 900 seconds for LUKS and 780 seconds for APFS, excluding installation and provisioning.",
+  "prerequisites": [
+    "A separately authorized disposable native environment and assigned observer; privileged/native storage actions are unavailable in the supplied sandbox.",
+    "Resolve the installed public invocation for the evidenced credential-verification operation, its backend selector, credential input channel and optional key-slot/key-file options. The supplied excerpts establish Request TestKey handling but do not supply CLI syntax; do not turn backend tool arguments into invented product flags.",
+    "Provision synthetic encrypted material through an authorized native setup. For GELI and LUKS selected-slot requests, confirm an occupied supported slot 0 with the test credential before binding this case. This case does not claim complete slot-range validation.",
+    "Disposable runtime credential profiles viewer-valid and viewer-invalid must supply distinct valid and known-nonmatching credentials without storing secret values in the record or evidence. LUKS profiles must also supply valid and nonmatching local key files.",
+    "An independent native inventory route must expose resource identities, source association, ownership and lifetime. Resolve its platform-specific invocation before binding; product success text is not that route."
+  ],
+  "resources": [
+    "Test-owned GELI provider, LUKS source or encrypted APFS test volume",
+    "Private local runtime key files for the LUKS key-file requests",
+    "Evidence directory containing redacted responses and before/after inventories, never credential values"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "geli-no-attachment",
+      "inputs": {
+        "backend": "GELI",
+        "credential_profile": "viewer",
+        "requests": [
+          {
+            "credential_kind": "password",
+            "credential_profile": "viewer-valid",
+            "expected_result": "accepted",
+            "selected_slot": null
+          },
+          {
+            "credential_kind": "password",
+            "credential_profile": "viewer-invalid",
+            "expected_result": "refused",
+            "selected_slot": null
+          },
+          {
+            "credential_kind": "password",
+            "credential_profile": "viewer-valid",
+            "expected_result": "accepted",
+            "selected_slot": 0
+          },
+          {
+            "credential_kind": "password",
+            "credential_profile": "viewer-invalid",
+            "expected_result": "refused",
+            "selected_slot": 0
+          }
+        ]
+      },
+      "expected": {},
+      "setup": "Use genuine FreeBSD x86-64 and an isolated synthetic GELI provider with the confirmed occupied test slot. Inventory GELI attachments independently.",
+      "required": true
+    },
+    {
+      "id": "luks-no-mapping",
+      "inputs": {
+        "backend": "LUKS",
+        "credential_profile": "viewer",
+        "requests": [
+          {
+            "credential_kind": "password",
+            "credential_profile": "viewer-valid",
+            "expected_result": "accepted",
+            "selected_slot": null
+          },
+          {
+            "credential_kind": "password",
+            "credential_profile": "viewer-invalid",
+            "expected_result": "refused",
+            "selected_slot": null
+          },
+          {
+            "credential_kind": "password",
+            "credential_profile": "viewer-valid",
+            "expected_result": "accepted",
+            "selected_slot": 0
+          },
+          {
+            "credential_kind": "password",
+            "credential_profile": "viewer-invalid",
+            "expected_result": "refused",
+            "selected_slot": 0
+          },
+          {
+            "credential_kind": "key-file",
+            "credential_profile": "viewer-valid",
+            "expected_result": "accepted",
+            "selected_slot": null
+          },
+          {
+            "credential_kind": "key-file",
+            "credential_profile": "viewer-invalid",
+            "expected_result": "refused",
+            "selected_slot": null
+          },
+          {
+            "credential_kind": "key-file",
+            "credential_profile": "viewer-valid",
+            "expected_result": "accepted",
+            "selected_slot": 0
+          },
+          {
+            "credential_kind": "key-file",
+            "credential_profile": "viewer-invalid",
+            "expected_result": "refused",
+            "selected_slot": 0
+          }
+        ]
+      },
+      "expected": {},
+      "setup": "Use disposable native Linux x86-64 storage with real cryptsetup. Independently provision the credential form used by each request in the selected occupied slot, resetting to a fresh baseline for each request. Repeat on the declared Arch, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo environments; do not infer native capability from the supplied unprivileged workers.",
+      "required": true
+    },
+    {
+      "id": "apfs-no-attachment",
+      "inputs": {
+        "backend": "APFS",
+        "credential_profile": "viewer",
+        "requests": [
+          {
+            "credential_kind": "password",
+            "credential_profile": "viewer-valid",
+            "expected_result": "accepted",
+            "selected_slot": null
+          },
+          {
+            "credential_kind": "password",
+            "credential_profile": "viewer-invalid",
+            "expected_result": "refused",
+            "selected_slot": null
+          }
+        ]
+      },
+      "expected": {},
+      "setup": "Use Apple-silicon macOS and an isolated encrypted APFS test volume. Preserve any baseline image attachment needed to present that volume; compare both attachment and mapping/access inventories against that baseline. Do not substitute an encrypted image-file TestKey request for APFS device verification.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "For each request in requests, first restore the variant's clean baseline and record a fresh independent native inventory, source identity, owner and lifetime. Record the request's expected result and selected credential profile without its secret contents. The following two steps form a per-request loop: finish both before beginning another request.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "requests"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "verify",
+      "action": "Using the resolved public credential-verification interface, submit the current request against the test source. An absent selected_slot means omit slot selection; it does not mean pass a null string. Use the runtime secret input channel or private key-file path as appropriate. Wait for that request's completed result, not merely request acceptance, and retain redacted output and completion status. If the environment cannot invoke the operation, mark the prerequisite unavailable rather than interpreting it as a credential refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "credential_profile",
+        "requests"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "credential-result",
+          "observed": "Completed verification outcome for the current request",
+          "comparison": "judgment",
+          "expected": "A viewer-valid credential is accepted; a viewer-invalid credential is refused. The result must match the current request's expected_result, not a tool-launch or authorization failure.",
+          "evidence": "Observer identity, platform, request kind and slot selection, redacted public response, completion status and runtime profile identity for every request.",
+          "required": true,
+          "manual_by": "Authorized native-platform test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-native-state",
+      "action": "Immediately after each completed request, and before another request or any cleanup, freshly enumerate native resources independently. Compare resource identities and source associations with that request's baseline. Identify the owner and lifetime of every added resource before releasing anything.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "requests"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-persistent-resource",
+          "observed": "Native attachments and mappings associated with the test source after each completed request",
+          "comparison": "judgment",
+          "expected": "No new persistent attachment or mapping exists relative to the recorded baseline, for either accepted or refused requests. Existing baseline resources remain distinguishable by identity; response text alone cannot satisfy this check.",
+          "evidence": "Both timestamped native inventories for each request, source/resource identities, ownership and lifetime evidence for any difference, and the redacted verification result.",
+          "required": true,
+          "manual_by": "Authorized native-platform test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-test-resources",
+      "action": "After preserving each request's inventory evidence, release only newly identified test-owned resources using authorized native recovery. Record release and a fresh inventory before resetting for another request. On success or failure, remove private runtime key files and synthetic sources only after their native resources have been released. Preserve redacted failure evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always observe possible leaks before cleanup. Never detach an unidentified or unrelated resource. If ownership or safe release is uncertain, stop further requests, retain the disposable environment for its authorized operator and record unresolved cleanup. Otherwise record release of test-owned resources and remove only test-owned synthetic material and runtime credentials."
+}

@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "id": "case-15de0203d5831a22",
+  "revision": 1,
+  "title": "Verify an APFS credential without unlocking storage",
+  "suite_id": "verify-credential-afd22aa7",
+  "obligation_ids": [
+    "obl_6e8a4efe61566d04217bffe30be8ee9d"
+  ],
+  "guarantee": "The native APFS verification route accepts the known valid credential and refuses an incorrect credential while leaving the disposable volume locked and without a new attachment or mount.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/apple.rs:66-83 uses diskutil apfs unlockVolume SOURCE -user disk -verify -stdinpassphrase for TestKey, with line-delimited credential input. Assigned obligation obl_6e8a4efe61566d04217bffe30be8ee9d requires valid/invalid credential interoperability. No selected-slot or APFS key-file contract is supplied.",
+  "risk": "The implementation reports verification success without authenticating the credential, so the incorrect-credential row falsely succeeds. Alternatively omitting native verification mode could unlock the volume despite the correct response.",
+  "failure_check": "verification_result",
+  "open_questions": [],
+  "actor": "Assigned Apple-silicon macOS test operator acting as volume owner",
+  "operation": "Public APFS credential verification corresponding to TestKey",
+  "boundary": "Real product public verification route and native diskutil on authorized disposable Apple-silicon macOS storage; independently observed APFS lock and mount state. No simulated diskutil output.",
+  "real_components": [
+    "Real public product APFS verification action once bound",
+    "Native diskutil APFS credential verification",
+    "Independent native APFS state and attachment inventories"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No APFS selected-slot or key-file support is inferred.",
+    "No other Apple image maintenance, credential rotation, cancellation or cryptanalysis.",
+    "No access to existing user volumes, arbitrary devices or automated privileged operations."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "credential_selector"
+    ],
+    "rows": [
+      {
+        "credential_selector": "correct"
+      },
+      {
+        "credential_selector": "incorrect"
+      }
+    ]
+  },
+  "setup": "On an isolated authorized Apple-silicon macOS host prepare exclusively owned synthetic encrypted APFS material with a known disk-user credential. Independently establish that the correct credential unlocks it and the distinct incorrect credential does not; then restore it to the locked baseline before each variant. Keep credential values only in runtime credential_profile viewer. Record native volume/container identifiers, ownership, APFS metadata, lock state and mount/attachment inventory. A disposable backing attachment needed to expose the APFS volume may remain in the baseline; verification must create no additional attachment. Each variant starts independently with the same locked baseline and can run in either order. Plan approximately 12 minutes after native provisioning for both rows, evidence and cleanup.",
+  "prerequisites": [
+    "An authorized isolated Apple-silicon macOS host with native diskutil and disposable APFS storage is required; this native environment and authorization are not available in the sandbox.",
+    "Resolve the product's real public APFS verification invocation and target selection from the public interface. The source excerpt confirms internal TestKey behavior, not an exact CLI spelling or desktop control. Do not invoke a private hook or substitute a direct diskutil call for the product action.",
+    "Provide the confirmed secure public credential-input route, and an operator able to distinguish completed verification from request acceptance.",
+    "Provide independent native observations for APFS locked/unlocked state, mounts, attachments and source metadata, bound to the recorded disposable identifiers.",
+    "Fixture creation and cleanup require separately authorized native capabilities; this plan grants none."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "apfs-valid",
+      "inputs": {
+        "credential_profile": "viewer",
+        "credential_selector": "correct"
+      },
+      "expected": {
+        "verification_result": "accepted"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "apfs-wrong",
+      "inputs": {
+        "credential_profile": "viewer",
+        "credential_selector": "incorrect"
+      },
+      "expected": {
+        "verification_result": "refused"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Confirm the owned APFS target matches the recorded native identifiers, is locked and is not mounted. Record independent lock, attachment, mount and recovery-metadata observations before the request. Restore the baseline before this variant if necessary, without involving unrelated storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "verify",
+      "action": "Invoke the confirmed product public APFS credential-verification operation for the recorded disposable target, providing only the selected runtime credential through the supported secure route. Do not provide slot or key-file options. Await the terminal product result and record acceptance or refusal. Missing authorization, tools or a public binding is an unavailable prerequisite rather than an incorrect-credential refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_selector",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "verification_result",
+          "observed": "completed product APFS credential-verification outcome",
+          "comparison": "eq",
+          "evidence": "Operator, host, case revision, variant, timestamp, redacted public action, terminal result and exit status if applicable, compared with the independently established credential.",
+          "required": true,
+          "manual_by": "Assigned Apple-silicon macOS test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe_state",
+      "action": "Before relocking, detaching or cleanup could hide an unwanted unlock, independently inspect the target's APFS lock state and native attachment/mount inventory. Compare source identity and recovery metadata with baseline. Record both observations; do not infer state from product output.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "still_locked",
+          "observed": "independently reported APFS target lock state after verification",
+          "comparison": "eq",
+          "expected": "locked",
+          "evidence": "Timestamped native state for the recorded target, taken before cleanup.",
+          "required": true,
+          "manual_by": "Assigned Apple-silicon macOS test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no_attachment",
+          "observed": "native attachments and mounts after completed verification",
+          "comparison": "judgment",
+          "expected": "The target remains unmounted and no verification-created attachment or mapping exists; the recorded baseline backing attachment, if any, and unrelated inventory are unchanged.",
+          "evidence": "Both timestamped baseline and post-request inventories keyed by native identifiers.",
+          "required": true,
+          "manual_by": "Assigned Apple-silicon macOS test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "protected_state",
+          "observed": "APFS target identity and recovery metadata after verification",
+          "comparison": "judgment",
+          "expected": "Target identity and recovery metadata equal the independently recorded baseline.",
+          "evidence": "Baseline and post-request read-only native comparisons, without secret contents.",
+          "required": true,
+          "manual_by": "Assigned Apple-silicon macOS test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup_owned",
+      "action": "After recording final state, recover any unintended test-owned unlock or mount, restore the locked baseline if another variant is planned, or dispose of only the owned APFS material and backing attachments. Remove synthetic credential state and record recovery and cleanup completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always observe lock and attachment state before cleanup. Recover only explicitly owned test resources, retain redacted evidence and dispose of synthetic credentials on both success and failure. Leave any unanswered check unverified."
+}
