@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "id": "case-fc938af62dfdad56",
+  "revision": 1,
+  "title": "Copy the current generated passphrase twice",
+  "suite_id": "copy-output-fb2c6836",
+  "obligation_ids": [
+    "obl_323daa81008414b885bb93952219b3f4"
+  ],
+  "guarantee": "For nonempty generated output while idle, Copy selects and transfers the entire current value to the native clipboard, including after the displayed value changes.",
+  "basis": "Current UI behavior: lurker/crates/lurker-desktop/ui/app-window.slint:470-481 binds the read-only Generated passphrase input to generated, enables Copy only for nonempty output while idle, and invokes select-all followed by copy. Assigned initial state supplies a native generation view and disposable output. Lines 320-335 expose the Secure Passphrase selector; line 514 identifies the form's primary action.",
+  "risk": "Copy retains a cached first result instead of copying the updated TextInput value. The first paste could pass; the second paste must be compared with a visibly different second result to expose this mistake. Copying only a preselected substring is another observable failure.",
+  "failure_check": "second-copy",
+  "open_questions": [
+    "Which catalog hosts and native display configurations are supported for the desktop build? The supplied catalog and Slint features do not establish the desktop support matrix."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Activate the visible Copy button and consume the clipboard through an independent native text application.",
+  "boundary": "Real desktop generation view, real Copy control, native clipboard, and independent disposable native text document. No callback interception or clipboard replacement.",
+  "real_components": [
+    "Lurker desktop generation view and Copy button",
+    "Native clipboard",
+    "Independent native text editor"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Passphrase randomness or cryptographic strength",
+    "Backend request conversion",
+    "Disabled Copy behavior, assigned separately",
+    "Unconfirmed desktop platform support"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use an isolated nonprivileged desktop account with disposable application state and no real credentials or storage targets. Open an unsaved plain-text document in an independent native application. Start at the assigned Secure Passphrase generation view with nonempty disposable output and no busy overlay. On Linux with the supplied build, launch /product/lurker-desktop in a native graphical session. Record the host, display backend, application revision and observer. Budget approximately 300 seconds once prerequisites are available.",
+  "prerequisites": [
+    "A native display and clipboard; these are unavailable in the supplied sandbox.",
+    "A runnable desktop build for the selected confirmed supported configuration and an independent native plain-text editor.",
+    "The assigned generation view must be reachable through the installed application's public navigation. Utilities and the visible Generate selector identify the intended view; choose Secure Passphrase when the selector is present. Do not inject Slint properties.",
+    "The public generation form must permit producing a second different disposable value. If it does not, record the unavailable prerequisite rather than substituting a private state-setting hook."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "native-copy",
+      "inputs": {
+        "clipboard_sentinel": "LURKER-COPY-SENTINEL-742"
+      },
+      "expected": {},
+      "setup": "Begin with a fresh disposable desktop application state, a nonempty generated value, an idle generation view and an empty independent document.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-first",
+      "action": "Record the complete first displayed Generated passphrase value by visual inspection, including horizontally hidden characters using native caret navigation if necessary. Do not obtain this reference through the Copy button or clipboard. If the full value cannot be established independently, leave the comparison unverified. In the independent document, type and copy clipboard_sentinel using the editor's native copy command; clear the document. Return to Lurker and leave only a small substring of the generated value selected, rather than all of it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "clipboard_sentinel"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "copy-first",
+      "action": "While the displayed value remains unchanged and the view is idle, click Lurker's Copy button once. Immediately switch to the independent document and paste using its native paste command. Record the pasted text before modifying the document.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-copy",
+          "observed": "Complete text pasted into the independent document after the first Copy activation",
+          "comparison": "judgment",
+          "expected": "The pasted text must equal the complete first displayed value recorded before Copy, character for character, with no sentinel, omission, added newline or truncation.",
+          "evidence": "Observer identity, time, screenshots or transcription of the complete first displayed value and first pasted text, and the Copy/paste action sequence. Include evidence covering any horizontally hidden characters.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "generate-second",
+      "action": "Return to the same Secure Passphrase generation form and use its visible primary generation action to request another disposable result. Do not navigate to any destructive action. Wait for the view to return to idle and dismiss a result message with Done only if one is present. Independently record the complete new displayed value without using the clipboard. It must differ from the first recorded value; if unchanged, request another result within the allotted session. If a different idle result cannot be obtained, report the second-copy prerequisite unavailable, not a successful Copy check. Keep the first pasted text as evidence and leave the clipboard holding the first copied value.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "copy-second",
+      "action": "Leave only a substring of the second displayed value selected. Click Copy once while idle. Paste into a new empty section of the independent document, retaining the first paste separately. Observe this result before cleanup can remove stale clipboard evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "second-copy",
+          "observed": "Complete text pasted after Copy is activated for the second displayed value",
+          "comparison": "judgment",
+          "expected": "The second pasted text must equal the independently recorded complete second displayed value character for character, without added newline or truncation. That displayed value must differ from the first recorded value; pasting the first value fails this check.",
+          "evidence": "Observer identity, time, both complete displayed-value records, both pasted results, and the second Copy/paste action sequence.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "clear-disposable-state",
+      "action": "After retaining both comparisons, replace the clipboard with empty text using the native editor's normal copy operation, clear the disposable document and close it without saving. Clear generated output through the visible Reset control while idle and close the disposable Lurker session. Remove only test-owned saved evidence or files according to the evidence-retention arrangement. Record cleanup completion or any remaining synthetic clipboard content.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or any failure, retain observation evidence before clearing it, clear synthetic clipboard content and document text, close the unsaved document, and reset or close only the disposable Lurker instance. Do not alter shared clipboard history settings or unrelated user data."
+}
