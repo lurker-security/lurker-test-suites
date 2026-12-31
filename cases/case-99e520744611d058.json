@@ -1,0 +1,292 @@
+{
+  "schema_version": 1,
+  "id": "case-99e520744611d058",
+  "revision": 1,
+  "title": "Dismiss native modals without approving or closing the underlying dialog",
+  "suite_id": "dismiss-modal-8fc8b12a",
+  "obligation_ids": [
+    "obl_2520829e2ec98ac96059825803ee3f17"
+  ],
+  "guarantee": "Done, Cancel and modal Escape hide the applicable presentation without approving pending work, changing its target or cancelling an underlying session dialog.",
+  "basis": "Current UI behavior: lurker/crates/lurker-desktop/ui/app-window.slint:112-119 clears dismissal state; :581-588 accepts modal Escape; :612 supplies selectable read-only message text for zero countdown; :621 routes Done or Cancel to dismissal. Callback implementations and public presentation recipes are not supplied.",
+  "risk": "Escape bubbles from selected message text into an underlying session dialog, or dismissal accidentally follows the approval path. A timed confirmation may remain armed after appearing to disappear.",
+  "failure_check": "no-approval",
+  "open_questions": [
+    "What exact public actions safely produce each presentation and an underlying session dialog?",
+    "Which desktop builds are supported, and what safe disposable device-picker setup is available?",
+    "Which public completion and target observers distinguish confirmation approval from pre-existing background work?"
+  ],
+  "actor": "Assigned native desktop observer",
+  "operation": "Dismiss a publicly produced result, error, confirmation or device picker through its native controls.",
+  "boundary": "Real Lurker desktop window, native focus routing and independently observable disposable target state. No direct calls to Slint dismiss(), property injection or callback replacements.",
+  "real_components": [
+    "MainWindow modal and native child text focus",
+    "Public action producing the presentation",
+    "Publicly observable target and underlying session dialog"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No claim that modal disappearance stops existing background work.",
+    "No direct inspection of internal dismissal properties, privileged operations or real devices.",
+    "No additional window-size or message-length coverage is claimed."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan approximately 420 seconds once prerequisites are available. Run each row independently in a fresh disposable desktop state. Create a private temporary directory and synthetic target target.txt containing MODAL-BASELINE. Use only a supplied safe public presentation recipe; any pending operation must have a distinguishable observable effect confined to this directory. Immediately after the modal appears, record its presentation, selected target, underlying session dialog identity and edited state, target content and relevant disposable output inventory. This post-presentation baseline, not the state before the producing action, is the dismissal baseline. For timed rows record the displayed remaining countdown and its observation time. Capture observer, platform/build, time and screenshots or notes for every check.",
+  "prerequisites": [
+    "Authorized native display and a desktop build for the selected platform; the sandbox lacks a display. On the supplied Linux build the launch interface is /product/lurker-desktop.",
+    "Supply public navigation and action recipes that produce each presentation against disposable state, including an observable pending operation for confirmations. These recipes are absent from the evidence; do not invent menus or use a private state setter.",
+    "For device-picker rows, provide a safe disposable device presentation without accessing real or arbitrary devices. No device setup recipe is supplied.",
+    "Provide a reachable underlying session dialog for focus-routing observations. For timed rows, the public countdown must leave enough time to dismiss before expiry.",
+    "Confirm desktop platform support separately; the product host catalog alone does not establish the desktop build matrix."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "result-button",
+      "inputs": {
+        "dismissal": "Done",
+        "presentation": "result",
+        "select_message": false,
+        "target": "target.txt",
+        "timed": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "result-escape",
+      "inputs": {
+        "dismissal": "Escape",
+        "presentation": "result",
+        "select_message": true,
+        "target": "target.txt",
+        "timed": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "error-button",
+      "inputs": {
+        "dismissal": "Done",
+        "presentation": "error",
+        "select_message": false,
+        "target": "target.txt",
+        "timed": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "error-escape",
+      "inputs": {
+        "dismissal": "Escape",
+        "presentation": "error",
+        "select_message": true,
+        "target": "target.txt",
+        "timed": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "confirmation-button",
+      "inputs": {
+        "dismissal": "Cancel",
+        "presentation": "untimed confirmation",
+        "select_message": false,
+        "target": "target.txt",
+        "timed": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "confirmation-escape",
+      "inputs": {
+        "dismissal": "Escape",
+        "presentation": "untimed confirmation",
+        "select_message": true,
+        "target": "target.txt",
+        "timed": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "timed-button",
+      "inputs": {
+        "dismissal": "Cancel",
+        "presentation": "positive-countdown confirmation",
+        "select_message": false,
+        "target": "target.txt",
+        "timed": true
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "timed-escape",
+      "inputs": {
+        "dismissal": "Escape",
+        "presentation": "positive-countdown confirmation",
+        "select_message": false,
+        "target": "target.txt",
+        "timed": true
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "picker-button",
+      "inputs": {
+        "dismissal": "Done",
+        "presentation": "nonempty device picker",
+        "select_message": false,
+        "target": "target.txt",
+        "timed": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "picker-escape",
+      "inputs": {
+        "dismissal": "Escape",
+        "presentation": "nonempty device picker",
+        "select_message": false,
+        "target": "target.txt",
+        "timed": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "present",
+      "action": "Follow the prerequisite public recipe to produce the specified presentation. Record the post-presentation baseline described in setup, including any underlying session dialog. Do not proceed with a different presentation if the required one is unavailable; report an unavailable prerequisite, not a product refusal or pass. For a timed row, ensure dismissal can occur before the recorded deadline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "presentation",
+        "timed",
+        "target"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "dismiss",
+      "action": "When select_message is true, select text in the modal's read-only message and leave that child focused. Click the specified Done or Cancel button, or press Escape exactly once. Do not click Confirm or the primary approval control. Positive-countdown message text is not the selectable TextInput; use the modal's initial focus for timed Escape. Immediately inspect the modal, selected target and underlying session dialog.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "dismissal",
+        "select_message",
+        "timed"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "modal-hidden",
+          "observed": "Whether the result, confirmation or picker overlay remains visible after the dismissal action",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Observer records action time and before/after screenshots, including selected text before Escape where applicable.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "target-retained",
+          "observed": "Selected target immediately after dismissal compared with the recorded post-presentation target",
+          "comparison": "judgment",
+          "expected": "The selected target identity must equal the target identity recorded immediately before dismissal.",
+          "evidence": "Both target observations and their identities; a hidden internal selected-file property is not substituted for a public observation.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "underlying-retained",
+          "observed": "Underlying session dialog after the single dismissal action",
+          "comparison": "judgment",
+          "expected": "The underlying session dialog must remain open with the same session identity and edited state recorded before dismissal; the same Escape must not cancel it.",
+          "evidence": "Before and after dialog identity and edited-state observations. If no safe recipe exposes an underlying dialog, leave this check unverified and report the prerequisite.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-final",
+      "action": "Before cleanup, freshly inspect the disposable target and operation outputs through the prerequisite public observer. For a timed row, wait until the originally recorded countdown deadline plus one second before this inspection; otherwise use the producing action's normal completion or settled-state signal. Record that signal and time. Distinguish work already accepted before the modal from new approval caused by dismissal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "timed"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-approval",
+          "observed": "Fresh target and output state, and pending-operation effects after dismissal",
+          "comparison": "judgment",
+          "expected": "No confirmation operation may have been approved by dismissal. For confirmation rows, the distinguishable pending-operation effect must be absent and the target must match its post-presentation baseline, including after the original timer deadline. For other rows, dismissal must not introduce an additional operation or target change. Independently accepted background work is not treated as cancelled.",
+          "evidence": "Post-presentation baseline, dismissal timestamp, completion/deadline observation and fresh target/output inspection. A hidden modal alone is insufficient evidence.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover",
+      "action": "After recording the final release observation, cancel any still-pending operation using its documented public recovery action. Close the disposable underlying dialog and desktop window. Remove only this row's private temporary data after any work finishes or is safely recovered. On failure, retain evidence before recovery and record cleanup completion; do not infer background cancellation from dismissal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply recover on success or failure. If unexpected work remains active, record it before cleanup, follow the prerequisite documented recovery, and do not delete data still in use."
+}
