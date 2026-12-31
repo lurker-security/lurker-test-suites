@@ -1,0 +1,319 @@
+{
+  "schema_version": 1,
+  "id": "case-d6d3211cf24c37a5",
+  "revision": 1,
+  "title": "Validate supplied credential slot boundaries",
+  "suite_id": "credential-change-e797e3ec",
+  "obligation_ids": [
+    "obl_98592840fcdb4bb86f1cfa73825f206a"
+  ],
+  "guarantee": "At the shared slot parsing boundary, supplied key-slot and new-key-slot values admit 0 and 31 and reject -1 and 32. Parser admission does not imply changeKey option applicability or backend support.",
+  "basis": "Assigned obligation and supplied Q3 cite lurker/crates/lurker-core/src/actions/mod.rs:328–333 for u8 parsing and inclusive range 0–31. Public entry is cli::run(args: &[OsString]) at cli.rs:196, called by main.rs:12–15. catalog.rs:58 lists changeKey SOURCE and key-slot but does not list new-key-slot; catalog.rs:54 lists new-key-slot for addKey. This applicability discrepancy must remain explicit.",
+  "risk": "A shared range check incorrectly admits 32 or rejects endpoint 31, allowing an unintended slot index or preventing valid parsing.",
+  "failure_check": "slot-parse",
+  "open_questions": [
+    "Does public changeKey expose new-key-slot to shared range validation before rejecting it as action-inapplicable? The assigned obligation includes it, but catalog.rs:58 omits it. Preserve these rows as unverified until the route is established; do not substitute addKey or treat unknown-option refusal as range rejection."
+  ],
+  "actor": "Vault owner",
+  "operation": "Submit each supplied slot option and boundary value through public changeKey parsing, separately for each option.",
+  "boundary": "Real built CLI and its shared parsing behavior, followed only by a confirmed nonmutating downstream refusal for admitted rows. No private parser hook or invented diagnostic interface.",
+  "real_components": [
+    "Public lurker executable and shared argument validation",
+    "Real adapter for original-credential testKey"
+  ],
+  "replacements": [
+    "Disposable source, synthetic payload and runtime credential profile only; no parser or adapter substitutes."
+  ],
+  "exclusions": [
+    "Backend support for all parsed slots, successful key changes and private parsing observations."
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 31,
+    "unit": "integer slot index"
+  },
+  "setup": "For every variant independently provision slot.vault with known original credential and synthetic payload, no active session, an independent byte snapshot, and runtime credential profile {\"credential_profile\":\"viewer\"}. Restore from an independent recoverable copy between variants. Use a confirmed downstream precondition that refuses before any credential write for parser-admitted rows; do not use a successful maintenance invocation as a parser test. Keep other applicable slot inputs valid and fixed so only the selected slot option varies.",
+  "prerequisites": [
+    "A public changeKey invocation and diagnostic sequence that distinguish shared slot-range rejection from later option applicability or backend refusal. Exact parsing diagnostics and ordering are absent from the excerpts; a generic failure is insufficient.",
+    "A confirmed nonmutating downstream refusal for admitted rows that occurs after slot parsing, not before it. No such concrete setup is supplied; the writer must establish it before binding these rows.",
+    "A real nonprivileged file-backed testKey route for baseline and post-command original-credential verification; native mount or elevated automation is excluded.",
+    "Isolated actual account-home runtime/session state, disposable source and runtime credential delivery that does not expose secrets in evidence."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "key-slot-minus-one",
+      "inputs": {
+        "credential_profile": "viewer",
+        "slot_option": "key-slot",
+        "slot_value": "-1",
+        "source_name": "slot.vault"
+      },
+      "expected": {
+        "slot-parse": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "key-slot-zero",
+      "inputs": {
+        "credential_profile": "viewer",
+        "slot_option": "key-slot",
+        "slot_value": "0",
+        "source_name": "slot.vault"
+      },
+      "expected": {
+        "slot-parse": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "key-slot-thirty-one",
+      "inputs": {
+        "credential_profile": "viewer",
+        "slot_option": "key-slot",
+        "slot_value": "31",
+        "source_name": "slot.vault"
+      },
+      "expected": {
+        "slot-parse": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "key-slot-thirty-two",
+      "inputs": {
+        "credential_profile": "viewer",
+        "slot_option": "key-slot",
+        "slot_value": "32",
+        "source_name": "slot.vault"
+      },
+      "expected": {
+        "slot-parse": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "new-key-slot-minus-one",
+      "inputs": {
+        "credential_profile": "viewer",
+        "slot_option": "new-key-slot",
+        "slot_value": "-1",
+        "source_name": "slot.vault"
+      },
+      "expected": {
+        "slot-parse": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "new-key-slot-zero",
+      "inputs": {
+        "credential_profile": "viewer",
+        "slot_option": "new-key-slot",
+        "slot_value": "0",
+        "source_name": "slot.vault"
+      },
+      "expected": {
+        "slot-parse": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "new-key-slot-thirty-one",
+      "inputs": {
+        "credential_profile": "viewer",
+        "slot_option": "new-key-slot",
+        "slot_value": "31",
+        "source_name": "slot.vault"
+      },
+      "expected": {
+        "slot-parse": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "new-key-slot-thirty-two",
+      "inputs": {
+        "credential_profile": "viewer",
+        "slot_option": "new-key-slot",
+        "slot_value": "32",
+        "source_name": "slot.vault"
+      },
+      "expected": {
+        "slot-parse": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "slot-baseline",
+      "action": "Read the complete source independently and capture source_bytes. Run a fresh public testKey with the original credential; continue only on successful baseline authentication.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "credential_profile"
+      ],
+      "captures": [
+        "source_bytes"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "slot-baseline-access",
+          "observed": "baseline testKey exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Completed baseline invocation and redacted result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "parse-slot",
+      "action": "Invoke public changeKey SOURCE with the selected slot option supplied separately using its exact string value and the confirmed safe downstream precondition. For -1 preserve the negative value as the option's value using confirmed parser syntax. Wait for completion. Classify admission only from confirmed public diagnostics distinguishing shared slot rejection from later refusal; do not infer admission merely from nonzero exit or absence of a particular message.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "slot_option",
+        "slot_value",
+        "source_name",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "slot-parse",
+          "observed": "public result establishes admission through shared slot-value validation",
+          "comparison": "eq",
+          "evidence": "Full redacted completed-command diagnostic and status, classified using the confirmed public diagnostic contract.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "command-refused",
+          "observed": "completed command exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Rejected rows must fail range parsing; admitted rows must reach the confirmed nonmutating downstream refusal. Record which diagnostic establishes the distinction.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "slot-fresh-source",
+      "action": "Freshly read the complete source after command completion and compare with slot-baseline.source_bytes. This check applies to admitted rows as well because their downstream setup must refuse without mutation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "slot-source-preserved",
+          "observed": "fresh source bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "slot-baseline.source_bytes"
+          },
+          "evidence": "Independent complete byte comparison; retain equality result without dumping credential metadata.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "slot-verify-access",
+      "action": "Use a separate public testKey invocation with only the original credential and wait for authentication completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "slot-original-access",
+          "observed": "fresh original-credential testKey exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Fresh process completion and redacted authentication result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "slot-release-observation",
+      "action": "Before cleanup, inspect fresh session inventory and operation-owned child lifetime; preserve evidence of any unexpected session or worker.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "slot-cleanup",
+      "action": "Resolve only operation-owned resources through their public interfaces, stop confirmed owned children, and remove this variant's disposable data after release inspection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Reset independently after every variant, including failed variants. Inspect release before removing owned state. Never delete unrelated runtime or session records."
+}
