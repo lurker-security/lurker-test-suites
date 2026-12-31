@@ -1,0 +1,265 @@
+{
+  "schema_version": 1,
+  "id": "case-3b8cee0b536a93da",
+  "revision": 1,
+  "title": "OpenBSD softraid credential admission",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_8f804d1b7ff420bcd202139308ac50c9"
+  ],
+  "guarantee": "OpenBSD softraid refuses each unsupported credential without modifying its target, unrelated data, or leaving a new attachment/session. The control passes credential admission only; it does not independently establish successful creation.",
+  "basis": "Assigned obligation obl_8f804d1b7ff420bcd202139308ac50c9 and supplied Q4 answer citing lurker/crates/lurker-core/src/bsd/openbsd.rs:55–61 define the credential restrictions. actions/catalog.rs:42 registers create SOURCE, softraid and key-file; cli.rs:67 documents file size. cli.rs:196 and main.rs:12–15 establish the CLI entry point. The exact credential transports are not supplied.",
+  "risk": "The adapter starts initialization before rejecting a delimiter-containing password, or silently treats a keyfile as an accepted password route. A refusal message alone would conceal changed target bytes or retained mappings.",
+  "failure_check": "target-state",
+  "open_questions": [],
+  "actor": "Assigned OpenBSD native-test observer with independently granted authority",
+  "operation": "Public create of disposable file-backed softraid storage, varying only credential admission",
+  "boundary": "Real target-native lurker CLI through its actual softraid adapter, native tools and session handling; independently observed source bytes and native resource inventory",
+  "real_components": [
+    "Target-native CLI and core from the authorized revision",
+    "OpenBSD softraid tools, mappings, backing-file attachment and session inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Physical devices and shared storage",
+    "Cryptographic strength or password guessing",
+    "Claiming full creation success from the positive credential control",
+    "Invented credential flags, private hooks or NUL in argv"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "credential_condition"
+    ],
+    "rows": [
+      {
+        "credential_condition": "empty password"
+      },
+      {
+        "credential_condition": "password containing NUL"
+      },
+      {
+        "credential_condition": "password containing CR"
+      },
+      {
+        "credential_condition": "password containing LF"
+      },
+      {
+        "credential_condition": "regular keyfile"
+      },
+      {
+        "credential_condition": "nonempty delimiter-free password"
+      }
+    ]
+  },
+  "setup": "Budget approximately 20 minutes once the native setup and channels are established. Each row starts independently in a new private disposable directory. Prepare an admitted synthetic target in the initial state permitted by the confirmed route; record its existence, identity, length and all bytes before the request. If the route requires an absent final pathname, record absence and the parent listing instead. Create an unrelated sentinel containing the literal bytes 'softraid-unrelated-sentinel-v1'. Record baseline mounts, mappings, backing attachments, relevant workers and public sessions. Use runtime-supplied disposable credential profiles only. Never record credential values. Do not use force against occupied storage.",
+  "prerequisites": [
+    "Separately authorized disposable OpenBSD environment and assigned native observer; unavailable in the supplied sandbox.",
+    "Confirmed admitted synthetic file-backed softraid route, installed native tools, sufficient disposable capacity and independently granted creation authority.",
+    "Identify the public credential input channel and its exact handling of empty input, CR and LF before binding. Sending a terminator is not evidence that it became part of the password.",
+    "The NUL row requires an established public file or structured credential channel that preserves NUL through to credential admission. No such channel is supplied; do not invent one or use argv.",
+    "Identify a public observation distinguishing the control passing credential admission from unrelated subsequent failure. If unavailable, leave the control unverified rather than infer gate passage from a generic failure.",
+    "Resolve native inventory commands and bind the documented CLI invocation without introducing unsupported options."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty",
+      "inputs": {
+        "credential_condition": "empty password",
+        "credential_profile": "softraid-empty"
+      },
+      "expected": {
+        "credential-gate": "The request explicitly refuses the empty credential; no successful creation is reported.",
+        "resource-state": "No new mapping, mount, backing attachment, live worker or session attributable to the refused request remains.",
+        "sentinel-state": "Sentinel identity and bytes equal the baseline.",
+        "target-state": "Target existence, identity, length and bytes equal the recorded baseline; an initially absent target remains absent."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nul",
+      "inputs": {
+        "credential_condition": "password containing NUL",
+        "credential_profile": "softraid-nul"
+      },
+      "expected": {
+        "credential-gate": "The request explicitly refuses a password containing NUL, supplied intact through the established public channel; no successful creation is reported.",
+        "resource-state": "No new mapping, mount, backing attachment, live worker or session attributable to the refused request remains.",
+        "sentinel-state": "Sentinel identity and bytes equal the baseline.",
+        "target-state": "Target existence, identity, length and bytes equal the recorded baseline; an initially absent target remains absent."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cr",
+      "inputs": {
+        "credential_condition": "password containing CR",
+        "credential_profile": "softraid-cr"
+      },
+      "expected": {
+        "credential-gate": "The request explicitly refuses a password containing CR, supplied as credential content rather than a prompt terminator; no successful creation is reported.",
+        "resource-state": "No new mapping, mount, backing attachment, live worker or session attributable to the refused request remains.",
+        "sentinel-state": "Sentinel identity and bytes equal the baseline.",
+        "target-state": "Target existence, identity, length and bytes equal the recorded baseline; an initially absent target remains absent."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "lf",
+      "inputs": {
+        "credential_condition": "password containing LF",
+        "credential_profile": "softraid-lf"
+      },
+      "expected": {
+        "credential-gate": "The request explicitly refuses a password containing LF, supplied as credential content rather than a prompt terminator; no successful creation is reported.",
+        "resource-state": "No new mapping, mount, backing attachment, live worker or session attributable to the refused request remains.",
+        "sentinel-state": "Sentinel identity and bytes equal the baseline.",
+        "target-state": "Target existence, identity, length and bytes equal the recorded baseline; an initially absent target remains absent."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "regular-keyfile",
+      "inputs": {
+        "credential_condition": "regular keyfile",
+        "credential_profile": "softraid-keyfile"
+      },
+      "expected": {
+        "credential-gate": "The request explicitly refuses the regular keyfile route without silently substituting password authentication; no successful creation is reported.",
+        "resource-state": "No new mapping, mount, backing attachment, live worker or session attributable to the refused request remains.",
+        "sentinel-state": "Sentinel identity and bytes equal the baseline.",
+        "target-state": "Target existence, identity, length and bytes equal the recorded baseline; an initially absent target remains absent."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "password-control",
+      "inputs": {
+        "credential_condition": "nonempty delimiter-free password",
+        "credential_profile": "softraid-control"
+      },
+      "expected": {
+        "credential-gate": "Public evidence establishes passage through the credential gate with a nonempty password containing no NUL, CR or LF; this is not a full-creation assertion.",
+        "resource-state": "Inventory differences are recorded and attributable only to this control operation, with any retained resources identified for recovery before cleanup.",
+        "sentinel-state": "Sentinel identity and bytes equal the baseline.",
+        "target-state": "Any target changes are confined to the identified disposable target and match the publicly reported operation outcome; no different target is initialized."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Establish the independent row setup. Record target and sentinel identity and bytes, initial parent contents and native/public resource inventories. Confirm the credential profile satisfies exactly the row condition without retaining its value.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_condition",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "create",
+      "action": "Use the confirmed public lurker create operation with method softraid, the admitted synthetic target and required file size. Supply the runtime credential through the confirmed channel; for the keyfile row use the registered key-file option pointing only to the disposable regular keyfile. Record the redacted invocation, selected channel, result and completion time. Observe the credential gate, not merely request acceptance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_condition",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "credential-gate",
+          "observed": "Public credential-admission result",
+          "comparison": "judgment",
+          "evidence": "Observer identity/time, redacted invocation, channel verification and completed public result; distinguish a missing transport prerequisite from a product refusal.",
+          "required": true,
+          "manual_by": "Assigned OpenBSD native-test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-before-cleanup",
+      "action": "After the request completes, independently reread the target and sentinel and inspect native mappings, mounts, attachments, relevant workers and a fresh public session listing. Collect this evidence before any recovery or cleanup could conceal a change or leak.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "target-state",
+          "observed": "Target state after credential processing compared with the baseline",
+          "comparison": "judgment",
+          "evidence": "Both before/after identities, lengths, byte comparisons or absence observations and directory listings.",
+          "required": true,
+          "manual_by": "Assigned OpenBSD native-test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-state",
+          "observed": "Unrelated sentinel after request",
+          "comparison": "judgment",
+          "evidence": "Before/after identity and complete byte comparison.",
+          "required": true,
+          "manual_by": "Assigned OpenBSD native-test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "resource-state",
+          "observed": "Native and public resource inventory after request",
+          "comparison": "judgment",
+          "evidence": "Baseline and fresh inventories with source ownership attribution, collected before cleanup.",
+          "required": true,
+          "manual_by": "Assigned OpenBSD native-test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After preserving observations, close only positively identified test-owned sessions through the public interface. Confirm release before removing backing files. If ownership or release is uncertain, retain the disposable environment for assigned recovery. Remove disposable credential files and test data only after release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply the cleanup step on success and failure. Record its completion or unresolved retained resources. Never detach an unrelated resource or delete an attached backing file."
+}

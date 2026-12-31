@@ -1,0 +1,358 @@
+{
+  "schema_version": 1,
+  "id": "case-5f49f4878991aded",
+  "revision": 1,
+  "title": "Create usable storage through desktop and helper",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_68e8a49983a8bac34f4708a0e1b7a5b7"
+  ],
+  "guarantee": "A supported desktop creation preserves the selected method, filesystem and authority route across the real helper boundary and produces storage whose marker survives ordinary close and fresh reopen. A helper lacking a required credential capability causes refusal without changing the target or silently escalating.",
+  "basis": "CATALOGS/PLATFORMS.md:3–5 establishes desktop-to-helper rather than CLI dispatch; :92–97 requires capability negotiation without dropped fields or silent escalation. ARCHITECTURE.md:214,218 establishes Linux LUKS2/Btrfs and macOS Apple/APFS defaults; :223 requires helper capability checks before keyfile requests. api.rs:9,47–69 supplies CommandAction::Create, CreateCommand and validate_filesystem(&self, os: &str) -> AppResult<()>; for_vault(os, method, target) at :135 filters choices but does not prove native success. PLATFORMS.md:124–128 defines owned-resource close behavior.",
+  "risk": "The desktop displays the chosen profile but the helper drops a filesystem or credential field, chooses another route, or reports success for unusable storage. Inspecting the actual resulting format and filesystem, then reading independently reopened bytes, detects success-looking misrouting; the unsupported-keyfile row detects refusal disguised as fallback.",
+  "failure_check": "profile-preserved",
+  "open_questions": [
+    "Which BSD desktop/file-container profiles are admitted, with which explicit filesystem and authority settings? The supplied defaults name GELI, CGD, softraid and DragonFly LUKS1 but do not establish complete desktop rows. BSD coverage remains unresolved and is not inferred from available targets.",
+    "Which authentic helper version/configuration exposes the documented unsupported-keyfile condition, and how is its capability absence reported publicly?"
+  ],
+  "actor": "Desktop storage user and assigned native desktop observer",
+  "operation": "Use the real desktop creation task, then desktop open, close and fresh reopen through lurker-helper; separately exercise an authentic unsupported required-keyfile capability.",
+  "boundary": "Real Slint desktop, negotiated lurker-helper, authorization where explicitly selected, actual storage adapter and mounted filesystem. The installed CLI is not a substitute.",
+  "real_components": [
+    "Native desktop display and real lurker-helper",
+    "Actual admitted file-container adapter, filesystem driver and mount tables",
+    "Independent storage-format, filesystem and process observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Real devices, shared data and destructive device creation",
+    "Protocol fault injection, fabricated helper replies and direct core calls",
+    "Crash persistence, busy-close recovery and upgrade compatibility"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each independent row, use a fresh owner-only scratch directory, absent desktop-create.img, empty mount directory, sibling.txt containing DESKTOP-SIBLING-v1 plus LF, isolated application state and an admitted native profile. Record baseline source absence, directory entries, sibling bytes, mounts, attachments and owned processes. Use runtime-only credentials with credential_profile viewer. Record chosen capacity, method, filesystem and authority route before submission. Unsupported-keyfile also records a byte-for-byte baseline of the complete destination directory and runtime inventories. All observations identify the observer, host, display backend, time and evidence.",
+  "prerequisites": [
+    "Provide authorized isolated native desktops, assigned observers, actual helpers and admitted regular-file profiles. Linux X11 and Wayland must use their real display backends, not an assumed headless substitute.",
+    "Confirm visible creation, open and close controls and their bindings before writing click instructions; their exact labels and layout are absent from supplied excerpts. Bind the evidenced CreateCommand interface through the desktop, not a fabricated export or helper invocation.",
+    "Confirm a supported capacity for each profile before binding capacity entry; the excerpts do not establish backend minimum sizes. Use a concrete disposable capacity recorded by the writer, not a boundary test.",
+    "Provide independent native identification of actual container format, inner filesystem, attachment ownership and worker release. No private request-inspection hook is assumed.",
+    "For unsupported-keyfile, provide an authentic helper configuration whose documented negotiation lacks a required keyfile capability, together with evidence that this desktop request would be admitted with a capable helper. Do not edit the protocol or invent a capability flag. Fixture supplies a disposable binary keyfile at runtime under credential_profile viewer; never persist its bytes in this record.",
+    "Confirm that the unsupported required-keyfile configuration reaches negotiation/refusal through the public desktop. If the UI prevents submission, record that public refusal instead; do not bypass it.",
+    "Budget approximately 5400 seconds for the represented whole workflow set, excluding environment provisioning. No native execution or helper capability fixture is available in the supplied sandbox."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "linux-x11",
+      "inputs": {
+        "authority": "explicitly authorized privileged file route",
+        "credential_profile": "viewer",
+        "credential_route": "password",
+        "display": "X11",
+        "filesystem": "btrfs",
+        "host": "supported Linux x86_64 distribution",
+        "marker": "DESKTOP-MARKER-v1\n",
+        "method": "luks2",
+        "outcome": "success",
+        "source_name": "desktop-create.img"
+      },
+      "expected": {},
+      "setup": "Use a documented supported Linux host with real X11 desktop, capable helper, required provider and explicitly granted authority.",
+      "required": true
+    },
+    {
+      "id": "linux-wayland",
+      "inputs": {
+        "authority": "explicitly authorized privileged file route",
+        "credential_profile": "viewer",
+        "credential_route": "password",
+        "display": "Wayland",
+        "filesystem": "btrfs",
+        "host": "supported Linux x86_64 distribution",
+        "marker": "DESKTOP-MARKER-v1\n",
+        "method": "luks2",
+        "outcome": "success",
+        "source_name": "desktop-create.img"
+      },
+      "expected": {},
+      "setup": "Use a documented supported Linux host with real Wayland desktop, capable helper, required provider and explicitly granted authority.",
+      "required": true
+    },
+    {
+      "id": "macos-apple",
+      "inputs": {
+        "authority": "login-session file-container route without new administrator authority",
+        "credential_profile": "viewer",
+        "credential_route": "password",
+        "display": "native macOS desktop",
+        "filesystem": "apfs",
+        "host": "Apple-silicon macOS",
+        "marker": "DESKTOP-MARKER-v1\n",
+        "method": "apple",
+        "outcome": "success",
+        "source_name": "desktop-create.img"
+      },
+      "expected": {},
+      "setup": "Use a native macOS desktop and capable helper with admitted Apple regular-file image creation; no device route.",
+      "required": true
+    },
+    {
+      "id": "unsupported-keyfile",
+      "inputs": {
+        "authority": "explicitly selected privileged file route; no alternate authority",
+        "credential_profile": "viewer",
+        "credential_route": "required keyfile",
+        "display": "X11",
+        "filesystem": "btrfs",
+        "host": "supported Linux x86_64 distribution",
+        "marker": "DESKTOP-MARKER-v1\n",
+        "method": "luks2",
+        "outcome": "refusal",
+        "source_name": "desktop-create.img"
+      },
+      "expected": {},
+      "setup": "Use the confirmed authentic helper lacking the required keyfile capability. Start with absent source and unchanged synthetic sibling; do not allow password fallback.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "submit",
+      "action": "Record host and display backend. In the real desktop creation task select the input method, regular-file source, filesystem and credential route, using the confirmed admitted capacity. Select the authority mode only where that interface exposes it; otherwise verify the documented fixed route. Record all displayed selections and submit, or record an explicit capability refusal that prevents submission. Observe actual helper use independently; never invoke the installed CLI to perform this task.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "display",
+        "method",
+        "filesystem",
+        "authority",
+        "credential_profile",
+        "credential_route",
+        "outcome",
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "helper-path",
+          "observed": "Desktop uses the actual helper and does not substitute the installed CLI; an early UI capability refusal is backed by actual helper negotiation",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Desktop selections, helper identity/capabilities and native process evidence. Record a pre-submission refusal separately from submitted work.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "request-result",
+          "observed": "Terminal desktop result agrees with the row's success or explicit required-capability refusal, rather than only request acceptance",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Timestamped terminal output or rendered result and the row outcome.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-result",
+      "action": "After the terminal result, independently inspect the destination and native resources. For success, identify the actual container method and inner filesystem against the selections, not just UI labels. For refusal, compare destination absence, directory entries, sibling bytes and identities against setup and check that no alternate credential or creation route ran. In all rows inspect actual authority use against the selected or fixed route.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "filesystem",
+        "authority",
+        "credential_route",
+        "outcome"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "profile-preserved",
+          "observed": "Successful storage actually has the selected method and filesystem; a refused required-keyfile request creates no fallback storage and does not drop the credential requirement",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Independent format/filesystem identification for success, or negotiation refusal plus unchanged destination and no fallback creation evidence for refusal; include the original selections.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-escalation",
+          "observed": "Actual authority and credential route does not exceed or replace the selected or documented fixed route",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Recorded selection/fixed-route contract, authorization interactions and process ownership; lack of a prompt alone is not proof.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refused-target-preserved",
+          "observed": "For refusal, source absence, destination entries, sibling bytes and identities equal setup; for success, sibling bytes and unrelated setup resources remain unchanged",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Both setup and post-result filesystem inventories and literal DESKTOP-SIBLING-v1 plus LF comparison. Do not apply refusal preservation to the intended successful output.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "open-write",
+      "action": "For success rows, use desktop Open on the newly created source and mount at the disposable mount directory. Wait for actual mount completion, write marker.txt with exactly the input marker through the mounted filesystem, close the file and reread it. For the refusal row, do not open or write; independently verify no usable mount or creation worker was introduced.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "outcome",
+        "marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "usable-mount",
+          "observed": "Success exposes the newly created source at the intended mount; refusal exposes no new usable mount or creation worker",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Actual mount/source identity and open completion for success, or native resource inventory for refusal.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "marker-written",
+          "observed": "Success marker.txt bytes equal the literal input marker; refusal has no marker or opened storage from this request",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Mounted-file byte read for success, or unchanged destination and absent mount evidence for refusal.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-first",
+      "action": "For success rows, close the session through the desktop and wait for completed close, then independently inspect mount, attachment and worker release before reopening. For refusal, issue no close on an unrelated session and retain evidence of absent owned resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "outcome"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-close",
+          "observed": "Success has completed ordinary close and released its owned mount, attachments and workers before reopening; refusal introduced none",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Desktop close result and independent mount, attachment and process observations before the fresh open.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-reopen",
+      "action": "For success, initiate a new desktop Open after the first close has completed, authenticate afresh, verify the reopened source identity and read marker.txt. Do not rely on an old mount, cached UI content or a Sessions row. For refusal, independently reread the destination and confirm no storage or marker has appeared later.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "outcome",
+        "marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reopened-marker",
+          "observed": "Success marker bytes read from the fresh mount equal the input marker; refusal still has no created source or marker",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "First-close evidence, fresh-open result, native mount/source identity and independent byte read; or fresh unchanged-destination evidence for refusal.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-final",
+      "action": "For success, close the freshly reopened session through the desktop. For every row, inspect owned mounts, attachments and workers before deleting any data. Compare against the original baseline and record terminal result separately from native release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owned-release",
+          "observed": "No mount, attachment or live worker owned by this workflow remains after completed final close or capability refusal",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Before-cleanup native inventories tied to the source and recorded resource identities, together with the final desktop result.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Preserve all result and release evidence. Recover only identity-checked resources owned by this workflow using the documented native procedure if a failure left resources active. Remove disposable source, required owned sidecars, mount directory and isolated application state only after safe release. Remove the fixture keyfile through its runtime fixture owner.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Reset completely between independent rows. On every exit, observe release before recovery or deletion; never force-unmount or terminate unrelated resources. Retain failure and partial-state evidence if safe cleanup cannot be established."
+}

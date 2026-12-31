@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "id": "case-5990603afbd270d6",
+  "revision": 1,
+  "title": "Cancel authorized macOS creation",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_c102d14543769cf83c66c52980b674af"
+  ],
+  "guarantee": "Cancelling an active authorized creation reaches its owned worker group; owned workers terminate and the group leader is reaped. Partial storage rollback is not assumed.",
+  "basis": "Assigned cancellation obligation; lurker/native/macos/openzfs/supervisor.h:19–25 establishes administrator-side supervision and preservation of the leader identity until the last group signal; lines 30–64 establish cancellation handling and group SIGTERM. The supplied Q8 answer also identifies subsequent reaping at supervisor.h:67. Public cancellation wiring is not supplied. Request::route(&self, secrets: &Secrets) -> AppResult<Route> at actions/route.rs:326,339–355 establishes creation routing, not cancellation completion.",
+  "risk": "The public frontend reports cancellation but only stops its login-user process, leaving the authorized creator group modifying the disposable source. Cancelling after the group is independently observed active, then inspecting that same group before cleanup, exposes this mistake.",
+  "failure_check": "workers-terminated",
+  "open_questions": [
+    "Which public creation route exposes cancellation wired to this authorized OpenZFS supervisor? If none exists, this proposed public integration is unavailable rather than proven by direct supervisor invocation.",
+    "What public terminal result denotes cancellation, and what completion signal or documented wait bound defines when termination and reaping must be assessed?"
+  ],
+  "actor": "Vault owner and assigned native macOS observer",
+  "operation": "Start creation through the confirmed public macOS OpenZFS creation route and invoke that route's public cancellation action while its authorized worker group is active.",
+  "boundary": "Real public frontend, authorization broker, signed OpenZFS creator, administrator-side supervisor and owned worker group on Apple-silicon macOS. No private supervisor invocation substitutes for the public action.",
+  "real_components": [
+    "Public macOS creation frontend and cancellation action",
+    "Real authorization broker, signed creator and matching OpenZFS tools/driver",
+    "Native process and storage observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Physical devices and user data",
+    "Legacy VM creation routes and the private UFS2 development launcher",
+    "Rollback guarantees, crash recovery and unrelated-process termination"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a dedicated disposable macOS login environment and a unique owner-only scratch directory. Select only an admitted regular-file profile after resolving prerequisites. Use synthetic names cancel-create.img and sibling.txt containing ASCII CANCEL-SIBLING-v1 followed by LF. Keep credentials runtime-only under credential_profile viewer. Record destination absence, sibling bytes, and baseline native mount, mapping and process inventories. Independently identify only resources created by this attempt. Do not start if any source resolves to a device or shared data. The observer records identity, time and evidence for every check.",
+  "prerequisites": [
+    "An authorized isolated Apple-silicon macOS environment and assigned observer; the Linux sandbox cannot execute this case.",
+    "Confirm the public frontend's exact creation and cancellation controls and their connection to OpenZFS supervisor.h before binding the steps. No public cancellation control is shown in the supplied fragments.",
+    "Provide the signed creator at /Library/Lurker/OpenZFS/zpool-create, its release receipt, and matching OpenZFSonOsX 2.4.1-p3 tools and driver, with independently granted authority.",
+    "Confirm an admitted disposable regular-file OpenZFS creation profile and capacity. The supplied excerpts do not establish the complete method/source/filesystem combination for this creator.",
+    "Provide independent native observation capable of attributing PID, birth identity, parent and process group to this creation, observing group membership and confirming leader reaping. A disappeared frontend alone is insufficient.",
+    "Provide an approved native recovery procedure for partial disposable creation. Reserve approximately 900 seconds for the whole workflow; no product cancellation deadline is established."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "authorized-cancellation",
+      "inputs": {
+        "credential_profile": "viewer",
+        "filesystem": "zfs",
+        "sibling_text": "CANCEL-SIBLING-v1\n",
+        "source_name": "cancel-create.img"
+      },
+      "expected": {},
+      "setup": "Start with no source and no owned creation workers or mappings; use the confirmed admitted OpenZFS regular-file profile.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "start",
+      "action": "Through the confirmed public creation interface, request the disposable ZFS source using the admitted profile and runtime credentials. Before cancelling, independently identify the authorized worker group's leader, birth identity, PGID and current members. Record the public active state and native evidence. If creation completes before this observation, the cancellation attempt is inconclusive; do not count normal completion as cancellation coverage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "filesystem",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "creation-active",
+          "observed": "Creation is still active and the independently attributed authorized worker group is present immediately before cancellation",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Timestamped public active state and native process identities tied to the disposable source.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cancel",
+      "action": "Invoke only the confirmed public cancellation action while the identified creation remains active. Record the immediate response separately from its eventual terminal result; do not signal processes directly as the test action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "cancel-result",
+          "observed": "Public terminal result truthfully distinguishes this cancelled attempt from successful completed creation",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Public cancellation action, immediate response and terminal output/state, interpreted using the confirmed cancellation contract. A request acknowledgement alone does not satisfy the check.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "At the confirmed cancellation completion signal, independently inspect the originally identified worker group and leader before any recovery or cleanup. Record final source bytes or file inventory, sibling bytes, mounts, mappings, creator processes and retained recovery state. If no completion signal or bound has been established, retain the evidence and leave completion checks unverified rather than inventing a timeout.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "workers-terminated",
+          "observed": "Remaining live workers attributable to the cancelled authorized creation group",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Before/after PID, birth identity, PGID and descendant observations; include any surviving descendants rather than relying on frontend disappearance.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "leader-reaped",
+          "observed": "Original owned group leader is reaped rather than remaining as a zombie",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent native process lifecycle evidence for the recorded leader identity.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "partial-state-recorded",
+          "observed": "Partial source, sibling, mount, mapping, process and retained recovery state have been recorded before cleanup without asserting rollback",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Timestamped post-cancellation inventory, source identity and content summary, and literal sibling comparison against CANCEL-SIBLING-v1 plus LF.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover",
+      "action": "After preserving release and partial-state evidence, use the confirmed native recovery procedure for only this attempt's identity-checked resources. If an owned worker survived, record the failure before authorized recovery. Never kill by broad process name or force-unmount unrelated storage. Remove the disposable source, owned sidecars and scratch directory only once safe release is confirmed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve observations before recovery. Recover only resources independently attributed to this attempt, then remove disposable data. If ownership or safe release is uncertain, stop and hand the recorded identities to the authorized observer; do not conceal a leak by deleting state first."
+}

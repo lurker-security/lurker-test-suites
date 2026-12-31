@@ -1,0 +1,277 @@
+{
+  "schema_version": 1,
+  "id": "case-32e206df2a05a590",
+  "revision": 1,
+  "title": "Retain and consume NetBSD CGD recovery parameters",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_4a1f76a9d87f98cb9973a7f68308e46c"
+  ],
+  "guarantee": "Successful CGD image creation retains a usable image/parameter pair with mode-0600 recovery parameters. Normally closed synthetic content survives a fresh public reopen. A companion-path collision refuses without replacing the pre-existing companion sentinel.",
+  "basis": "api.rs:9,47–65 establishes CommandAction::Create and CreateCommand, not a standalone transport. lib.rs:73 exposes run(command: CommandAction, output: Output), while PLATFORMS.md:3–5 confirms the CLI calls core. actions/catalog.rs:42,44,46,52 supplies public create/open/close/session operations. netbsd.rs:1–6,58–61,69–80 identifies mandatory recovery metadata, generated AES-XTS/Argon2id parameters and mapping-before-filesystem initialization. Supplied Q5 cites netbsd.rs:91–97 for mode 0600 and sync. Assignment obl_4a1f76a9d87f98cb9973a7f68308e46c supplies the companion-collision preservation expectation.",
+  "risk": "Creation publishes an image but omits or misplaces its recovery parameters. A plausible completion message and even access through the initial live mapping would pass; a fresh reopen using only the retained pair would fail. A second defect could overwrite an occupied companion path.",
+  "failure_check": "fresh-marker",
+  "open_questions": [
+    "The precise companion-collision error and timing, and permitted residual image/staging state after that refusal, are not supplied. Preserve independent refusal and sentinel checks without asserting an unestablished rollback outcome."
+  ],
+  "actor": "Assigned NetBSD native-test observer with independently granted authority",
+  "operation": "Public CGD image create, ordinary close and fresh reopen, followed by an independent occupied-companion create attempt",
+  "boundary": "Target-native public CLI through the real CGD adapter, native tools, filesystem and recovery metadata; no replacement adapters",
+  "real_components": [
+    "Target-native lurker CLI and core from the authorized revision",
+    "Native NetBSD vnode/CGD tools, filesystem drivers, mappings and recovery-parameter files"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Physical-device creation",
+    "Interruption, crash durability or atomic-pair guarantees not established by this ordinary workflow",
+    "Arbitrary cgdconfig input or cryptographic analysis"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Budget approximately 30 minutes in the prepared native environment. Create a private disposable workspace with absent success image 'pair.img', its absent documented companion path, and an empty mountpoint 'pair-mount'. Prepare a separate absent image 'collision.img'; at its documented companion pathname place a regular file containing exactly 'cgd-companion-sentinel-v1'. Record that file's identity, mode and bytes. Create unrelated sentinel 'unrelated.txt' containing 'cgd-unrelated-v1'. Record baseline native resources and public sessions. Keep the success and collision destinations distinct. Request a documented admitted image size, using 4GiB if admitted by the confirmed native profile, and omit filesystem only when that profile documents the default.",
+  "prerequisites": [
+    "Separately authorized disposable NetBSD native environment, assigned observer, installed tools, mount capability and independently granted authority; unavailable in the supplied sandbox.",
+    "Confirm the admitted CGD image/filesystem profile and supported size before binding the public invocation. Use AES, not an alternate cipher.",
+    "Identify the documented companion pathname and public reopen behavior that consumes the published parameters. These locations and exact credential prompts are not supplied; do not invent flags or regenerate missing parameters.",
+    "Bind native mount, vnode, CGD and worker inventory observations and the registered public session operation.",
+    "Provide runtime disposable credentials through credential_profile cgd-owner; do not store their values in evidence."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "netbsd-cgd",
+      "inputs": {
+        "credential_profile": "cgd-owner",
+        "marker_bytes": "cgd-reopen-marker-v1\n",
+        "marker_path": "persist/marker.txt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "create-pair",
+      "action": "Through the registered public create operation, request the success image with method cgd, AES, the confirmed admitted size/filesystem and runtime credentials. Record the exact redacted invocation and wait for the completed result, not merely acceptance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "create-completed",
+          "observed": "Completed creation result",
+          "comparison": "judgment",
+          "expected": "Creation completes successfully for the admitted profile; the final image is present.",
+          "evidence": "Observer identity/time, redacted request, completed result and fresh destination listing.",
+          "required": true,
+          "manual_by": "Assigned NetBSD native-test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-pair",
+      "action": "Independently inspect the published image and documented companion without modifying either. Inspect parameter contents locally against the generated profile; do not treat the parameters as a keyfile or submit arbitrary configuration to elevated tools.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "recovery-pair",
+          "observed": "Published image and recovery companion",
+          "comparison": "judgment",
+          "expected": "Both image and nonempty recovery parameters remain at their documented paired locations; parameter permission bits are exactly 0600 and contents describe the accepted generated AES-XTS/Argon2id profile.",
+          "evidence": "Fresh listing, identities, octal mode and observer's profile-validation record; do not retain credential values.",
+          "required": true,
+          "manual_by": "Assigned NetBSD native-test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "open-write",
+      "action": "Use public open SOURCE MOUNTPOINT on the published image and empty mountpoint, supplying the runtime credential. After actual mount completion, create the marker directory and file through the mounted filesystem and reread the marker.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "marker_path",
+        "marker_bytes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "initial-marker",
+          "observed": "Marker bytes read from the mounted filesystem",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker_bytes"
+          },
+          "evidence": "Completed open result, independent mount identification and marker read evidence.",
+          "required": true,
+          "manual_by": "Assigned NetBSD native-test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-first",
+      "action": "Use public close on the owned source or mountpoint and wait for completion. Before reopening, independently inspect mounts, CGD mappings, vnode attachments, relevant workers and fresh public sessions.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-release",
+          "observed": "Owned resources after ordinary close",
+          "comparison": "judgment",
+          "expected": "The test mount, decrypted mapping and owned backing attachment are released; no live test worker or active session remains. The image and recovery companion remain available.",
+          "evidence": "Completed close result and independent native/public inventory compared with baseline, before any cleanup.",
+          "required": true,
+          "manual_by": "Assigned NetBSD native-test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-reopen",
+      "action": "Start a fresh frontend and publicly reopen the retained image using its published companion and the same runtime credential. Do not reuse a live mapping, recreate metadata or supply unpublished staging files. After the mount completes, read the marker through the filesystem.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "marker_path",
+        "marker_bytes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "fresh-marker",
+          "observed": "Marker bytes from a fresh reopen consuming the retained pair",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker_bytes"
+          },
+          "evidence": "Fresh frontend invocation, successful completed open, independently identified new mount and exact marker read.",
+          "required": true,
+          "manual_by": "Assigned NetBSD native-test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-final",
+      "action": "Ordinarily close the reopened test storage. Independently inspect native resources and a fresh public session listing before deleting anything.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-release",
+          "observed": "Resources and retained pair after final close",
+          "comparison": "judgment",
+          "expected": "All resources owned by this workflow are released, baseline unrelated resources are unchanged, and both image and recovery parameters remain on disk.",
+          "evidence": "Completed close and fresh mount/mapping/attachment/worker/session inventories, plus pair listing, collected before cleanup.",
+          "required": true,
+          "manual_by": "Assigned NetBSD native-test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "companion-collision",
+      "action": "With the success image closed, issue a separate public CGD create for collision.img without force or replacement, using the same admitted profile. Wait for completion. Before cleanup independently reread the occupied companion and unrelated sentinel and inventory any residual resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "collision-refused",
+          "observed": "Completed create result for occupied companion destination",
+          "comparison": "judgment",
+          "expected": "The occupied companion destination causes refusal; the request does not report successful usable creation or silently select a different companion.",
+          "evidence": "Redacted invocation, completed result and destination listing.",
+          "required": true,
+          "manual_by": "Assigned NetBSD native-test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "collision-sentinel",
+          "observed": "Occupied companion and unrelated sentinel after refusal",
+          "comparison": "judgment",
+          "expected": "The companion sentinel retains its baseline identity, mode and exact bytes 'cgd-companion-sentinel-v1'; unrelated.txt retains its baseline identity and exact bytes 'cgd-unrelated-v1'.",
+          "evidence": "Before/after metadata and complete byte comparisons, recorded before recovery; include residual native/public inventory without assuming rollback semantics.",
+          "required": true,
+          "manual_by": "Assigned NetBSD native-test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Preserve all observations first. Publicly close only positively identified remaining test-owned resources and verify release. Remove the test images, published companions, mount directories, synthetic credentials and sentinels only after their resources are released. Retain the isolated environment for recovery if identity or release is uncertain.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run cleanup on every exit and record completion or retained resources. Never delete backing storage before release or remove an unrelated companion."
+}

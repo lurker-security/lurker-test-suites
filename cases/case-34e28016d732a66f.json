@@ -1,0 +1,276 @@
+{
+  "schema_version": 1,
+  "id": "case-34e28016d732a66f",
+  "revision": 1,
+  "title": "Refuse invalid file and directory creation options",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_809023996e7b73fd61f97cdf44189561"
+  ],
+  "guarantee": "A regular-file create without size and directory creates with size, alternate cipher or replacement refuse during validation, preserving the destination and sibling bytes without reaching providers, prompts or elevation.",
+  "basis": "cli.rs:67 documents lurker create --method METHOD [--size SIZE] SOURCE, required file size and forbidden directory size/force. actions/catalog.rs:42 supplies create's one-source vocabulary including method, size, cipher and force. CATALOGS/FOLDERS.md:25–27 forbids directory size, alternate cipher and replacement. ARCHITECTURE.md:214,216 confirms explicit directory methods and the alternate cipher twofish. cli::run(args: &[OsString]) -> AppResult<()> at cli.rs:196 is the confirmed CLI entry; main.rs:12–15 forwards arguments and reports AppError failures. Validation-before-dispatch ordering is not established by the partial Request::validate and Request::route excerpts.",
+  "risk": "Shared create parsing admits directory replacement or cipher options and dispatches to a backend. A generic backend failure could look like a valid refusal, so this table requires option-specific validation evidence and no provider dispatch, not merely a nonzero exit. Empty directory targets avoid an occupied-source refusal masking the forbidden option.",
+  "failure_check": "validation-reason",
+  "open_questions": [],
+  "actor": "Unprivileged CLI user through a proposed pytest process wrapper",
+  "operation": "Invoke /product/lurker create with exactly one invalid source-option condition per row.",
+  "boundary": "Built CLI executable through public argument parsing and validation, with independently inspected disposable filesystem state. No direct size_gib, Request::route or backend call substitutes for the CLI.",
+  "real_components": [
+    "/product/lurker argument parser, validation and error reporting",
+    "Real disposable filesystem entries and fresh filesystem reads"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Devices and device-force simulation",
+    "Provider execution, mounts, credentials and privileged services",
+    "Size conversion boundaries and unsupported-host method refusals"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "source_kind",
+      "method",
+      "size",
+      "cipher",
+      "force"
+    ],
+    "rows": [
+      {
+        "cipher": null,
+        "force": false,
+        "method": "luks2",
+        "size": null,
+        "source_kind": "file"
+      },
+      {
+        "cipher": null,
+        "force": false,
+        "method": "gocryptfs",
+        "size": "512MiB",
+        "source_kind": "directory"
+      },
+      {
+        "cipher": "twofish",
+        "force": false,
+        "method": "gocryptfs",
+        "size": null,
+        "source_kind": "directory"
+      },
+      {
+        "cipher": null,
+        "force": true,
+        "method": "gocryptfs",
+        "size": null,
+        "source_kind": "directory"
+      }
+    ]
+  },
+  "setup": "For each row create a new owner-only scratch root with isolated application state and sibling.txt containing exactly OPTION-SIBLING-v1 plus LF. For file-missing-size use an absent path new-vault.img; no --force is supplied, so an existing-file refusal cannot mask missing size. For directory rows use an existing empty directory new-folder selected explicitly by --method gocryptfs; do not put a marker inside it because an occupied-directory refusal could mask the tested option. Keep a sibling directory containing nested.txt with bytes OPTION-NESTED-v1 plus LF. Record lstat identities, entry types, complete relative entry inventory and file bytes. Do not follow symlinks. No credentials are supplied. Each row has a fresh root and may run independently in any order.",
+  "prerequisites": [
+    "Before automation, confirm from the authorized interface and dispatch ordering that these exact rows reject before provider startup, credential interaction, broker contact or elevation. The supplied excerpts do not prove this safety property; if it cannot be established, do not execute these rows.",
+    "Confirm --cipher and --force option spelling and value binding from the public interface. Their names are in the action vocabulary; complete parsing is not supplied. --method and --size syntax is explicitly shown in cli.rs:67.",
+    "Bind option-specific diagnostics to the semantic refusal reasons below using confirmed public output. Exact wording is not supplied. Preserve raw stdout/stderr; do not classify a provider, permission, unsupported-host or credential error as validation success.",
+    "Provide an isolated nonprivileged Linux worker with the target binary, synthetic local files and no real credentials or privileged-service access. Use an explicit disposable environment and working directory.",
+    "The proposed wrapper needs nonintrusive child-process observation to corroborate no provider or broker startup. This is not a product-private hook; if unavailable, retain that check as unverified rather than infer it from a nonzero exit.",
+    "Reserve approximately 180 seconds for all four independent rows, including setup and cleanup. A 10000 ms process watchdog is a harness safety limit, not a product refusal deadline."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "file-missing-size",
+      "inputs": {
+        "cipher": null,
+        "force": false,
+        "method": "luks2",
+        "reason": "file-size-required",
+        "size": null,
+        "source_kind": "file",
+        "source_name": "new-vault.img"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-size",
+      "inputs": {
+        "cipher": null,
+        "force": false,
+        "method": "gocryptfs",
+        "reason": "directory-size-forbidden",
+        "size": "512MiB",
+        "source_kind": "directory",
+        "source_name": "new-folder"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-cipher",
+      "inputs": {
+        "cipher": "twofish",
+        "force": false,
+        "method": "gocryptfs",
+        "reason": "directory-alternate-cipher-forbidden",
+        "size": null,
+        "source_kind": "directory",
+        "source_name": "new-folder"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-replacement",
+      "inputs": {
+        "cipher": null,
+        "force": true,
+        "method": "gocryptfs",
+        "reason": "directory-replacement-forbidden",
+        "size": null,
+        "source_kind": "directory",
+        "source_name": "new-folder"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Prepare this row's absent file or empty directory and synthetic siblings as specified. Independently snapshot the target's absence or lstat identity, type, entries and bytes as capture target, and the sibling identities, relative entries and bytes as capture siblings. Exclude access times and other read-induced metadata from equality comparisons.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_kind",
+        "source_name"
+      ],
+      "captures": [
+        "target",
+        "siblings"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke",
+      "action": "After satisfying the pre-provider safety prerequisite, invoke /product/lurker create --method METHOD SOURCE in the isolated environment. Add --size SIZE only when size is non-null, --cipher CIPHER only when cipher is non-null, and --force only when force is true. Thus the four commands respectively omit size for luks2, add --size 512MiB for gocryptfs, add --cipher twofish for gocryptfs, or add --force for gocryptfs. Bind SOURCE to the row's disposable path without shell interpolation. Record stdout, stderr, exit status and observed children. No credentials, prompt responses, or elevation are permitted. A watchdog expiry or attempted provider dispatch is a failure/incomplete observation, not a valid refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "size",
+        "cipher",
+        "force",
+        "source_name",
+        "reason"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refusal-exit",
+          "observed": "Exit status of the completed CLI process, excluding watchdog termination",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Raw process return code and completion record, separately from stdout and stderr.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "validation-reason",
+          "observed": "Semantic validation reason derived from confirmed public diagnostic wording; classify unrelated backend, credential, host-support and permission failures separately",
+          "comparison": "eq",
+          "expected": {
+            "$input": "reason"
+          },
+          "evidence": "Complete stdout/stderr and the documented diagnostic mapping that identifies this row's missing-size or forbidden-option refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-dispatch",
+          "observed": "Provider, credential prompt, authorization broker or elevation was reached",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Confirmed pre-dispatch validation path and nonintrusive process/output observations for this invocation. A missing observer does not justify marking this passed.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-after",
+      "action": "Once the CLI has completed, independently reread the target and siblings from the filesystem using the same comparison fields as baseline. Inspect complete target entries, not only sentinel bytes, to detect partial initialization or replacement. Compare absent-file state literally; compare directory identity and empty contents for directory rows. Perform these reads before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "target-preserved",
+          "observed": "Fresh target snapshot of absence or identity, type, entries and bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.target"
+          },
+          "evidence": "Baseline capture and independent post-process lstat, inventory and byte reads; new files, replaced directory identity or partial backend metadata fail equality.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "siblings-preserved",
+          "observed": "Fresh sibling identities, relative entry inventory and exact bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.siblings"
+          },
+          "evidence": "Baseline capture and post-process independent reads, including OPTION-SIBLING-v1 plus LF and OPTION-NESTED-v1 plus LF.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Preserve raw output, return status and before/after snapshots on every exit. Check for any owned child before cleanup; if one unexpectedly exists, record the violation and stop the unsafe test path. Stop only a proven owned unprivileged child when safe. Remove the disposable root only after release is confirmed; never operate on a device, shared path or privileged process.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Use a fresh scratch root for each row. Preserve all observation evidence before removal. On validation failure, timeout or unexpected dispatch, do not continue to further rows until safe release and the pre-provider prerequisite are re-established."
+}

@@ -1,0 +1,279 @@
+{
+  "schema_version": 1,
+  "id": "case-ef7653ee2fb991ef",
+  "revision": 1,
+  "title": "Create native storage and read a marker after reopening",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_ce1778c222630b7b5893bb2d68817a42"
+  ],
+  "guarantee": "An admitted file-container creation produces storage usable through a fresh public open; a normally closed marker write survives reopening, and final close releases test-owned resources.",
+  "basis": "lurker/crates/lurker-core/src/api.rs:9,47-65 defines CreateCommand and validation. lib.rs:73 exposes storage execution. actions/catalog.rs:42-53 names create, open, close and session operations. bsd/netbsd.rs:58-61 requires recovery parameters with the image. The assignment requires fresh consumer and release observations, not an acknowledgment-only publication claim.",
+  "risk": "Creation reports success after partial initialization or fails to retain CGD recovery parameters. A fresh frontend cannot reopen the published image, or reopened storage lacks the marker. Removing the backing files before inspecting release could conceal leaked resources.",
+  "failure_check": "marker-survived",
+  "open_questions": [
+    "Is the proposed CGD/AES/UFS2 256MiB file route admitted, and how does the registered public frontend retain and locate the published CGD recovery parameters? Confirm before binding this row."
+  ],
+  "actor": "Assigned native-storage observer with independently granted authority in a disposable NetBSD environment",
+  "operation": "Use the registered public frontend to create a CGD file container, open it, write a marker, close it, reopen in a fresh frontend, read the marker and finally close it.",
+  "boundary": "Real public frontend, native CGD and filesystem adapters, published image and recovery metadata, kernel resources and fresh session inventory. No simulated mappings or tool results.",
+  "real_components": [
+    "Registered public storage frontend",
+    "NetBSD CGD and vnode adapter",
+    "Native UFS2 filesystem",
+    "Published image and recovery parameters",
+    "Fresh frontend and native/session inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No physical-device creation",
+    "No interruption, rollback or crash-durability guarantee",
+    "No claim that provider availability establishes authority",
+    "No coverage claim for other host/method combinations"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "In a separately authorized disposable NetBSD environment, allocate a private test directory, an absent image path named review-cgd.img and an empty mountpoint named review-mount. Select CGD, AES and UFS2 with a proposed 256MiB file size, subject to confirmed admission before binding. Use runtime credential_profile=viewer. Record initial sessions, mounts, vnode/CGD mappings and relevant processes. Record the test's unique source and mountpoint paths. Do not use physical partitions or unrelated devices. Estimate 30 minutes in the intended prepared environment; this is not executable in the supplied sandbox.",
+  "prerequisites": [
+    "An assigned observer, disposable native NetBSD environment, independently granted required authority, native CGD/filesystem tools and a build of this revision are required. None of these native execution capabilities is supplied by the sandbox.",
+    "Confirm that CGD/AES/UFS2 file creation and the selected size are admitted in that environment. The excerpts establish CGD and the NetBSD UFS2 allowlist, but do not establish all route admission or minimum-size requirements. Resolve any mismatch before binding rather than interpreting setup refusal as creation failure.",
+    "Bind the real registered frontend. The evidenced CLI operations are create SOURCE with method, size, filesystem and cipher settings; open SOURCE MOUNTPOINT; close TARGET; and session list or session status TARGET. Confirm parser spellings and public recovery-parameter handling from the frontend before invoking. Do not invent a recovery flag or infer a callable creation interface from the command struct alone.",
+    "Identify native inventory commands and normal completion indications for this target. Observe actual resource ownership using source/mountpoint identities, not process names alone.",
+    "Profile viewer supplies disposable runtime material. No secret, key or literal credential field is included in the record."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "admitted-file-route",
+      "inputs": {
+        "cipher": "AES",
+        "credential_profile": "viewer",
+        "filesystem": "ufs2",
+        "host": "NetBSD",
+        "marker_name": "review-marker.txt",
+        "marker_text": "Lurker native reopen marker 01\n",
+        "method": "cgd",
+        "mountpoint_name": "review-mount",
+        "size": "256MiB",
+        "source_name": "review-cgd.img"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "create",
+      "action": "After confirming admission and public syntax, create only the absent test-owned image with the selected settings through the real frontend. Wait for reported completion. Record the image and published recovery metadata locations without recording runtime secrets.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "host",
+        "method",
+        "cipher",
+        "filesystem",
+        "size",
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "created",
+          "observed": "Creation completion and published artifacts",
+          "comparison": "judgment",
+          "expected": "The frontend reports successful completed creation and the test-owned image plus required recovery parameters are present; acknowledgment alone is insufficient.",
+          "evidence": "Observer identity, time, redacted frontend result and artifact listing",
+          "required": true,
+          "manual_by": "Assigned native-storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "open-and-write",
+      "action": "Open the published image through the public frontend, supplying only the supported runtime credential route and published recovery state. After successful mount, write review-marker.txt with exactly the supplied marker text, close the writing application and independently read it back.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "source_name",
+        "mountpoint_name",
+        "marker_name",
+        "marker_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "opened",
+          "observed": "Public open result and mounted filesystem",
+          "comparison": "judgment",
+          "expected": "Open completes successfully and the mounted filesystem belongs to the created image, as established by source and native mapping identities.",
+          "evidence": "Redacted open result, session status and native mount/mapping identity records",
+          "required": true,
+          "manual_by": "Assigned native-storage observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "marker-written",
+          "observed": "Fresh marker read before first close",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker_text"
+          },
+          "evidence": "Complete read of the closed marker file and its path",
+          "required": true,
+          "manual_by": "Assigned native-storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-first",
+      "action": "Close the test session normally through the public frontend. Wait for its reported completion, then obtain fresh session and native resource inventories before reopening or removing anything.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-close",
+          "observed": "First normal close result",
+          "comparison": "judgment",
+          "expected": "Close reports successful completed closure rather than timeout or acceptance only.",
+          "evidence": "Timestamped close result",
+          "required": true,
+          "manual_by": "Assigned native-storage observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "first-release",
+          "observed": "Resources after first close compared with baseline and open-state records",
+          "comparison": "judgment",
+          "expected": "No mount, vnode/CGD mapping, live adapter process or active session owned by this test remains; pre-existing resources remain unchanged.",
+          "evidence": "Baseline, open-state and fresh post-close session/native inventories identifying resource ownership",
+          "required": true,
+          "manual_by": "Assigned native-storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-reopen",
+      "action": "End the prior frontend invocation. Start a fresh public frontend and reopen the published image using retained recovery metadata and profile viewer. Independently read the complete marker from the reopened filesystem.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "source_name",
+        "mountpoint_name",
+        "marker_name",
+        "marker_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reopened",
+          "observed": "Fresh frontend open completion",
+          "comparison": "judgment",
+          "expected": "The fresh frontend successfully opens and mounts the same published image using retained recovery state, without recreating or reformatting it.",
+          "evidence": "Fresh invocation result, image identity recorded at creation and reopened source/mapping records",
+          "required": true,
+          "manual_by": "Assigned native-storage observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "marker-survived",
+          "observed": "Complete marker text read after fresh reopen",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker_text"
+          },
+          "evidence": "Timestamped complete marker read from the freshly reopened filesystem",
+          "required": true,
+          "manual_by": "Assigned native-storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-final",
+      "action": "Close the reopened test session through the public frontend. After completed close, inspect fresh session records, mounts, mappings and owned processes before deleting backing storage or recovery metadata.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-close",
+          "observed": "Final normal close result",
+          "comparison": "judgment",
+          "expected": "The public frontend reports successful completed closure.",
+          "evidence": "Timestamped final close result",
+          "required": true,
+          "manual_by": "Assigned native-storage observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "final-release",
+          "observed": "Final session/native inventory compared with baseline",
+          "comparison": "judgment",
+          "expected": "No active session, mount, vnode/CGD mapping or live adapter process belonging to the test remains, and pre-existing resources are unchanged.",
+          "evidence": "Baseline and final resource inventories with explicit source, mountpoint and ownership comparisons",
+          "required": true,
+          "manual_by": "Assigned native-storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-owned-files",
+      "action": "Only after release is independently established, remove the test-owned image, recovery metadata, mountpoint and private directory. Record cleanup completion. If close failed, preserve the files and ownership evidence and use authorized public recovery/close procedures before removal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, record remaining owned resources before cleanup. Close only identified test-owned sessions through supported public interfaces. Do not remove an image or recovery parameters while resources remain attached. If release cannot be established, retain disposable state for the authorized observer and record cleanup as incomplete; never detach unrelated resources."
+}
