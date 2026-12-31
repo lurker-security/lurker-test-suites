@@ -1,0 +1,293 @@
+{
+  "schema_version": 1,
+  "id": "case-b03d556f2f8ed5e3",
+  "revision": 1,
+  "title": "Bound the non-macOS timed-close budget",
+  "suite_id": "vault-close-6edf6c4d",
+  "obligation_ids": [
+    "obl_75b6ce76f0db9795aab12dc99a4344ea"
+  ],
+  "guarantee": "The timed wrapper chooses min(requested seconds,119,remaining shutdown deadline); absent deadline adds no constraint, invalid/non-text/elapsed deadlines give zero, and zero budget returns exit code 124 before spawn.",
+  "basis": "lurker/crates/lurker-cli/src/session_close.rs:65 declares timed(args: &[std::ffi::OsString], seconds: u64, output: &Output) -> AppResult<()>; :66 caps seconds at 119, :67 reads LURKER_SHUTDOWN_DEADLINE and :68 reads SystemTime. Supplied Q2/Q3 answers at :71-79 establish epoch-second deadline reduction and zero-budget exit 124 before spawn. main.rs:2-3 excludes this module on macOS. Assignment obl_75b6ce76f0db9795aab12dc99a4344ea defines the exact-budget observation objective.",
+  "risk": "The wrapper ignores the shutdown deadline after applying the 119-second cap. With request=120 and only 30 seconds remaining, it selects 119 rather than 30; selected-budget exposes this without waiting for a real timeout.",
+  "failure_check": "selected-budget",
+  "open_questions": [],
+  "actor": "Timed-close caller",
+  "operation": "Call the actual non-macOS session_close::timed wrapper using a fixed wall clock and observe its selected timeout and spawn boundary.",
+  "boundary": "Actual wrapper budget calculation and zero-budget early return, before external close work. No exported budget function or public CLI timeout flag is asserted to exist.",
+  "real_components": [
+    "Non-macOS timed wrapper budget and deadline parsing",
+    "Actual environment deadline representation",
+    "AppError exit code on zero budget"
+  ],
+  "replacements": [
+    "Fixed wall clock at exactly epoch second 2000000000 with zero fractional nanoseconds",
+    "Spawn-boundary observer preventing external process execution; a supported binding is missing"
+  ],
+  "exclusions": [
+    "macOS close lifecycle",
+    "Elapsed-time benchmarking, worker cancellation and continuing-close semantics",
+    "Log replay size and backend release",
+    "A reimplementation of the budget formula as the system under test"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 119,
+    "unit": "seconds"
+  },
+  "setup": "Use the same fixed instant, epoch 2000000000 seconds, for every independently reset row. The deadline input is either absent, decimal epoch seconds as text, invalid text, or raw non-text Unix bytes. Restore the prior LURKER_SHUTDOWN_DEADLINE after each row. The intended close target is a disposable session, but no child may execute in this focused budget test. Expected durations below are literal independent calculations from the fixed clock. Planning allowance: 45 runner seconds after the unavailable binding and observers are supplied; do not actually wait 119 seconds per row.",
+  "prerequisites": [
+    "Provide a callable supported test binding to the actual CLI-local timed wrapper; its function signature is known but the CLI module is not a supplied importable library.",
+    "Provide fixed-clock access at the wrapper's SystemTime read and observation of the selected timeout immediately before Instant deadline construction/spawn. No such hook is supplied; do not infer the chosen duration from flaky elapsed-time measurements.",
+    "Provide a supported spawn-boundary observer that records whether spawn is attempted without launching an external process. For positive-budget rows stop at that boundary; do not replace or duplicate the product's budget calculation.",
+    "Bind args to a valid disposable configured-close invocation once CLI registration is supplied. Exact public hook spelling and argument construction are missing; no flag or command is invented here.",
+    "Run environment-mutating rows serially in an isolated non-macOS process. For the non-text row construct the Unix OsString from byte 255, not a lossy Unicode conversion."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "request-zero",
+      "inputs": {
+        "deadline": null,
+        "seconds": 0
+      },
+      "expected": {
+        "selected-budget": 0,
+        "spawn-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "request-118",
+      "inputs": {
+        "deadline": null,
+        "seconds": 118
+      },
+      "expected": {
+        "selected-budget": 118,
+        "spawn-decision": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "request-119",
+      "inputs": {
+        "deadline": null,
+        "seconds": 119
+      },
+      "expected": {
+        "selected-budget": 119,
+        "spawn-decision": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "request-120",
+      "inputs": {
+        "deadline": null,
+        "seconds": 120
+      },
+      "expected": {
+        "selected-budget": 119,
+        "spawn-decision": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "deadline-past",
+      "inputs": {
+        "deadline": {
+          "text": "1999999999"
+        },
+        "seconds": 120
+      },
+      "expected": {
+        "selected-budget": 0,
+        "spawn-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "deadline-now",
+      "inputs": {
+        "deadline": {
+          "text": "2000000000"
+        },
+        "seconds": 120
+      },
+      "expected": {
+        "selected-budget": 0,
+        "spawn-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "deadline-next-second",
+      "inputs": {
+        "deadline": {
+          "text": "2000000001"
+        },
+        "seconds": 120
+      },
+      "expected": {
+        "selected-budget": 1,
+        "spawn-decision": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "deadline-shorter",
+      "inputs": {
+        "deadline": {
+          "text": "2000000030"
+        },
+        "seconds": 120
+      },
+      "expected": {
+        "selected-budget": 30,
+        "spawn-decision": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "deadline-longer",
+      "inputs": {
+        "deadline": {
+          "text": "2000000200"
+        },
+        "seconds": 120
+      },
+      "expected": {
+        "selected-budget": 119,
+        "spawn-decision": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "deadline-invalid",
+      "inputs": {
+        "deadline": {
+          "text": "not-an-epoch"
+        },
+        "seconds": 120
+      },
+      "expected": {
+        "selected-budget": 0,
+        "spawn-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "deadline-nontext",
+      "inputs": {
+        "deadline": {
+          "unix_bytes": [
+            255
+          ]
+        },
+        "seconds": 120
+      },
+      "expected": {
+        "selected-budget": 0,
+        "spawn-decision": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-clock-and-deadline",
+      "action": "Reset observers, fix the actual wall-clock read to epoch 2000000000 exactly, and set or remove LURKER_SHUTDOWN_DEADLINE using the input representation without lossy conversion. Prepare the confirmed valid wrapper args but prohibit external execution.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "seconds",
+        "deadline"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "calculate-budget",
+      "action": "Enter the actual timed wrapper with the input seconds and prepared args/Output. Observe the timeout after deadline reduction, including the zero-budget early-return branch. For positive rows observe and intercept the spawn boundary; do not wait for a close timeout.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "seconds"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-budget",
+          "observed": "actual wrapper timeout after applying the cap and deadline, in whole seconds",
+          "comparison": "eq",
+          "evidence": "Selected-duration observation paired with the fixed clock, requested seconds and exact deadline representation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": "seconds"
+        },
+        {
+          "id": "spawn-decision",
+          "observed": "wrapper attempts child spawn after selecting the budget",
+          "comparison": "eq",
+          "evidence": "Ordered spawn-boundary trace, including zero attempts for early-return rows.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "zero-budget-exit",
+          "observed": "for each zero-budget row the returned AppError has exit_code 124 and occurs before any spawn; positive-budget rows impose no eventual return-status expectation",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Actual zero-budget return and ordered spawn trace; positive rows end at the observed spawn boundary.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore-environment",
+      "action": "Restore or remove the deadline variable to its original state, release the fixed-clock and spawn observers and any disposable handles on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "No external worker should exist. Restore the environment and all controlled process state before the next independent variant; remove any disposable invocation data only after recording the budget and spawn evidence."
+}

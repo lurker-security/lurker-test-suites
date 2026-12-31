@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "id": "case-124c48934e740ba3",
+  "revision": 1,
+  "title": "Refuse independently invalid configured-close authority",
+  "suite_id": "vault-close-6edf6c4d",
+  "obligation_ids": [
+    "obl_0c463f8e4e321d993a6f5e5d9a3cd936"
+  ],
+  "guarantee": "Each invalid authority or platform row refuses before close starts and preserves the selected source and session.",
+  "basis": "Current behavior: supplied Q4 and lurker/crates/lurker-cli/src/session_close.rs:18-48 distinguish login-directory, Linux unprivileged and administrator routes. session_close.rs:62 delegates after validation to run_configured_close. The assigned obligation requires separate authority and Linux-only refusals. main.rs:2-3 excludes this adapter on macOS.",
+  "risk": "An omitted configured-close guard lets an otherwise valid request reach teardown. Each row supplies valid route and source metadata except for one authority/platform condition, preventing an unrelated validation error from masking the missing guard.",
+  "failure_check": "close-not-started",
+  "open_questions": [],
+  "actor": "Configured-close caller with controlled identity facts",
+  "operation": "Invoke the actual non-macOS session_close::close adapter with an UnmountCommand and Output.",
+  "boundary": "Real CLI configured-close adapter through its guard return and delegation boundary; not ordinary unmount or a reimplementation of a guard.",
+  "real_components": [
+    "session_close::close(command: UnmountCommand, output: &Output) -> AppResult<()>",
+    "lurker_core::run_configured_close(command: UnmountCommand, output: Output, observe: impl FnOnce(SessionUpdate)) -> AppResult<()>"
+  ],
+  "replacements": [
+    "Controlled identity/host facts and downstream start observers only through supported seams; no replacement authorization logic."
+  ],
+  "exclusions": [
+    "macOS, ordinary target-close authorization, successful teardown, privileged services and real mounts.",
+    "No claim of native adapter interoperability."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "host",
+      "route",
+      "authority"
+    ],
+    "rows": [
+      {
+        "authority": "login identity unavailable",
+        "host": "linux",
+        "route": "login-directory"
+      },
+      {
+        "authority": "login identity unavailable",
+        "host": "linux",
+        "route": "unprivileged-file"
+      },
+      {
+        "authority": "administrator authority absent",
+        "host": "linux",
+        "route": "native-file"
+      },
+      {
+        "authority": "valid login identity",
+        "host": "freebsd",
+        "route": "unprivileged-file"
+      }
+    ]
+  },
+  "setup": "For each variant use a new private temporary root containing source.bin with literal bytes 'authority-source-v1\n', and source-dir containing marker.txt with bytes 'authority-directory-v1\n'. Use isolated trusted-source/session records referring only to this root. Select source-dir for login-directory and source.bin otherwise. Keep force=false and assert_file_vault=false. Supply valid metadata, ownership, target resolution and all non-tested prerequisites so the named guard is reached. Reset observers and records between variants. No real credentials or devices are used.",
+  "prerequisites": [
+    "A supported callable adapter binding or registered public invocation reaching session_close::close is missing. The function is evidenced but main.rs declares a private module; do not expose or copy a private branch to make this runnable.",
+    "Supported control of caller/login/admin identity facts and host selection at the real adapter is missing. Non-Linux behavior requires the corresponding native build or an evidenced host seam, not a Linux request field pretending to change the OS.",
+    "A supported observation of downstream close delegation and worker-start count is missing. Absence of success text is insufficient.",
+    "Complete UnmountCommand construction, trusted-source/session record formats and independent fresh-reader bindings are missing. Resolve these before binding without changing the semantic inputs.",
+    "The nominal assigned execution allowance is 60 seconds after supported bindings and disposable state are available. Native provisioning duration is not established."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "login-directory-no-login",
+      "inputs": {
+        "authority": "login identity unavailable",
+        "backend": "Cryfs",
+        "host": "linux",
+        "privilege": "ordinary login-directory route",
+        "route": "login-directory",
+        "source_kind": "directory"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unprivileged-no-login",
+      "inputs": {
+        "authority": "login identity unavailable",
+        "backend": "VeraCrypt",
+        "host": "linux",
+        "privilege": "Unprivileged",
+        "route": "unprivileged-file",
+        "source_kind": "regular file"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-no-admin",
+      "inputs": {
+        "authority": "administrator authority absent",
+        "backend": "Luks",
+        "host": "linux",
+        "privilege": "Privileged",
+        "route": "native-file",
+        "source_kind": "regular file"
+      },
+      "expected": {},
+      "setup": "Provide valid login identity while withholding administrator authority; satisfy every other native-route prerequisite.",
+      "required": true
+    },
+    {
+      "id": "nonlinux-unprivileged",
+      "inputs": {
+        "authority": "valid login identity",
+        "backend": "VeraCrypt",
+        "host": "freebsd",
+        "privilege": "Unprivileged",
+        "route": "unprivileged-file",
+        "source_kind": "regular file"
+      },
+      "expected": {},
+      "setup": "Satisfy all other route prerequisites; the isolated invalid condition is requesting unprivileged mode on a non-Linux host.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Prepare the selected disposable source and session. Independently read source identity, bytes, ownership and permissions, and the complete selected session record. Capture these baselines and reset the actual downstream close-start observer.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "route",
+        "backend",
+        "privilege",
+        "authority",
+        "source_kind"
+      ],
+      "captures": [
+        "source_before",
+        "session_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-close",
+      "action": "Invoke the actual configured-close adapter once with this row's facts and selected source. Record its AppResult and diagnostic. At guard return record all downstream close starts, including any close-worker launch. Require the row's authority/platform refusal rather than an unavailable prerequisite or malformed source.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "route",
+        "backend",
+        "privilege",
+        "authority",
+        "source_kind"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "authority-refused",
+          "observed": "returned refusal identifies the independently invalid authority/platform condition",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Returned error and diagnostic correlated with the row and validated non-tested prerequisites.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "close-not-started",
+          "observed": "downstream close-start count at guard return",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Actual delegation/worker-start observer covering the complete invocation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-state",
+      "action": "After adapter return and before cleanup, independently reopen the source and freshly reload the selected session record; do not reuse cached adapter observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-preserved",
+          "observed": "fresh source identity, bytes, ownership and permissions",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.source_before"
+          },
+          "evidence": "Baseline and fresh filesystem observations, including directory marker bytes where applicable.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "session-preserved",
+          "observed": "fresh selected session record",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.session_before"
+          },
+          "evidence": "Baseline and independently reloaded disposable session record.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "Preserve refusal and state evidence, release handles and remove only owned temporary files and controlled records. If close unexpectedly started, first account for its completion and owned resources; deleting records must not conceal that failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure restore controlled process facts and release observers. Remove only disposable files after recording release/start observations. Never terminate unrelated processes or touch shared session state."
+}

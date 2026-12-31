@@ -1,0 +1,242 @@
+{
+  "schema_version": 1,
+  "id": "case-a47fd1a08fff2b49",
+  "revision": 1,
+  "title": "Bound timed-close diagnostic replay",
+  "suite_id": "vault-close-6edf6c4d",
+  "obligation_ids": [
+    "obl_24f24ec1fe6f33fe4f5f21063e2f4ec0"
+  ],
+  "guarantee": "On completed successful or failed workers, timed-close diagnostic replay reads at most 8192 bytes from the worker log. Replay is a prefix, not a guarantee that all diagnostics were delivered.",
+  "basis": "Current behavior: lurker/crates/lurker-cli/src/session_close.rs:65 declares timed(args: &[std::ffi::OsString], seconds: u64, output: &Output) -> AppResult<()>; supplied Q3 evidence at :154–155 establishes one bounded log read of at most 8192 bytes. :127–129 distinguishes completed worker status from timeout. main.rs:2–3 excludes this module on macOS. Public timed-hook registration and reproducible worker diagnostic generation are not supplied.",
+  "risk": "The wrapper replays the entire worker log, so an 8193-byte log exceeds the intended bound; callers may also mistake a truncated replay for complete delivery.",
+  "failure_check": "replay-bound",
+  "open_questions": [],
+  "actor": "Timed-close caller",
+  "operation": "Run the installed CLI's real non-macOS timed-close route and collect diagnostics after actual worker completion.",
+  "boundary": "Installed Lurker CLI process, real timed-close wrapper, actual installed CLI worker and its file-backed output. Do not replace current_exe or substitute a diagnostic-only child executable.",
+  "real_components": [
+    "Installed CLI timed-close route",
+    "Actual CLI worker",
+    "Wrapper log read and output replay",
+    "Worker completion-status propagation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "macOS, where this session-close module is excluded",
+    "Timeout duration, cancellation and shutdown-deadline limits",
+    "A universal diagnostic completeness promise",
+    "Native storage interoperability"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 8192,
+    "unit": "bytes"
+  },
+  "setup": "Run each variant alone with a fresh private working directory and isolated runtime/preferences locations. Use /product/lurker on the supplied Linux builds once the public route is bound. For other supported non-macOS hosts, require their matching installed CLI and a qualified intended environment; available workers do not define support. Prepare a known ASCII diagnostic log of log_bytes bytes by repeating 0123456789 and truncating at the requested byte count. Arrange the selected actual-worker completion kind. Ensure the tested log contains no secrets and no unrelated diagnostics; verify its exact bytes independently before evaluating replay. Never append a fabricated message directly to the wrapper's captured output.",
+  "prerequisites": [
+    "Confirm the public CLI invocation and argument construction that reaches session_close::timed; no command spelling or flag is established here.",
+    "Supply an isolated, nonprivileged way for the actual CLI worker to produce exactly the specified synthetic log bytes and complete successfully or unsuccessfully. Do not claim a private hook or replacement worker is a runnable public interface.",
+    "Supply independent access to the owned worker's completion status and pre-replay log contents, plus a way to identify replay bytes separately from wrapper-generated diagnostics.",
+    "Resolve replay output routing and encoding from the real Output integration before binding stdout/stderr extraction. Capture both streams regardless.",
+    "Provide a positive wrapper time budget sufficient for the worker to finish normally, without an inherited shutdown deadline. A timeout invalidates this setup rather than satisfying a byte-boundary row.",
+    "The supplied 60-second allowance is conditional on a reproducible output-producing setup; public invocation and setup costs remain unestablished."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "log-8191-success",
+      "inputs": {
+        "log_bytes": 8191,
+        "max_replay_bytes": 8191,
+        "worker_success": true
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "log-8192-success",
+      "inputs": {
+        "log_bytes": 8192,
+        "max_replay_bytes": 8192,
+        "worker_success": true
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "log-8193-success",
+      "inputs": {
+        "log_bytes": 8193,
+        "max_replay_bytes": 8192,
+        "worker_success": true
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "log-8191-failure",
+      "inputs": {
+        "log_bytes": 8191,
+        "max_replay_bytes": 8191,
+        "worker_success": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "log-8192-failure",
+      "inputs": {
+        "log_bytes": 8192,
+        "max_replay_bytes": 8192,
+        "worker_success": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "log-8193-failure",
+      "inputs": {
+        "log_bytes": 8193,
+        "max_replay_bytes": 8192,
+        "worker_success": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "run-timed-close",
+      "action": "Invoke the confirmed public timed-close command through the installed executable with explicit isolated environment and arguments. Allow the actual CLI worker to emit the known log and finish without timeout. Independently collect worker completion status and exact log bytes, and separately capture wrapper stdout, stderr and exit status. Wait for worker completion and wrapper process exit; the writer must set an outer watchdog appropriate to the confirmed setup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "log_bytes",
+        "worker_success"
+      ],
+      "captures": [
+        "worker_exit",
+        "worker_log",
+        "wrapper_stdout",
+        "wrapper_stderr",
+        "wrapper_exit",
+        "replay_bytes"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "worker-completion-kind",
+          "observed": "Actual owned worker exited successfully",
+          "comparison": "eq",
+          "expected": {
+            "$input": "worker_success"
+          },
+          "evidence": "Independent worker completion status and log showing exactly the requested bytes; an unavailable output generator is a prerequisite failure, not a product refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-replay",
+      "action": "Using the captured outputs from run-timed-close, isolate the worker-log replay according to the confirmed routing. Count raw replay bytes across both streams and compare them with the independently known synthetic log. Preserve wrapper-generated text separately. Do not require the one read to fill its entire allowance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "log_bytes",
+        "max_replay_bytes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "replay-bound",
+          "observed": "Total bytes replayed from the worker log",
+          "comparison": "le",
+          "expected": {
+            "$input": "max_replay_bytes"
+          },
+          "evidence": "Raw stdout/stderr captures, replay extraction and independently verified complete worker log. The 8193-byte variant must not deliver all 8193 log bytes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": "bytes"
+        },
+        {
+          "id": "replay-prefix",
+          "observed": "Replayed log bytes form a prefix of the independently constructed repeating-digit log",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Byte comparison against the known pattern and requested length, not against a reconstructed expectation from wrapper output.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "completion-status",
+          "observed": "Wrapper exit status captured by run-timed-close",
+          "comparison": "eq",
+          "expected": {
+            "$output": "run-timed-close.worker_exit"
+          },
+          "evidence": "Independent actual-worker and wrapper exit statuses after normal process completion; timeout is outside this case.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-worker-lifetime",
+      "action": "Before cleanup record that the owned worker has exited, enumerate any owned surviving descendants and inspect whether its output log still exists and remains open. Preserve this evidence without asserting undocumented log deletion or descendant-release semantics.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "lifetime_evidence"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cleanup-owned-processes",
+      "action": "After lifetime observations stop any surviving owned children safely, release test handles and remove only this variant's disposable log and directory. Apply the same cleanup after failure; never stop unrelated processes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Collect worker/log lifetime evidence before cleanup can conceal retained resources. Stop only owned children and remove disposable state on every exit."
+}

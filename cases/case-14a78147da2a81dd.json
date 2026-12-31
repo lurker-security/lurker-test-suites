@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "id": "case-14a78147da2a81dd",
+  "revision": 1,
+  "title": "Observe completed closure despite teardown or tracking errors",
+  "suite_id": "vault-close-6edf6c4d",
+  "obligation_ids": [
+    "obl_ffaf55982f400a68f65db2cf8e2990bb"
+  ],
+  "guarantee": "Both close orchestration routes consult post-close state after backend completion, including an error following actual release. Backend release, tracking persistence and the returned result are recorded separately.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/lib.rs:77 exposes run_observed(command: CommandAction, output: Output, observe: impl FnOnce(SessionUpdate)) -> AppResult<()>; :109–110 describes post-close observation despite a failed flush. :159 exposes run_configured_close(command: UnmountCommand, output: Output, observe: impl FnOnce(SessionUpdate)) -> AppResult<()>; supplied Q5 evidence references :160–161. The assigned obligation requires fresh inventory and a controlled tracking-write failure, but does not establish error precedence.",
+  "risk": "An implementation returns immediately on a backend error after successful release, skipping post-close inspection and leaving stale tracking that misleadingly suggests storage remains open.",
+  "failure_check": "fresh-inventory",
+  "open_questions": [
+    "What return value and diagnostic take precedence when backend completion and tracking persistence both report errors? No final-result assertion is selected until this is defined.",
+    "Which retained tracking fields and atomicity guarantees apply after a failed write? Record before/after evidence without asserting deletion, rollback or partial persistence."
+  ],
+  "actor": "Close caller",
+  "operation": "Close one synthetic owned session through ordinary or configured orchestration, then inspect observation and tracking effects.",
+  "boundary": "Real lurker_core::run_observed with CommandAction::Unmount, and real lurker_core::run_configured_close. Keep orchestration and tracking logic real; control only backend completion, inventory delivery and the tracking persistence failure at their dependency boundaries.",
+  "real_components": [
+    "Selected public close orchestration",
+    "Post-close tracking decision and SessionUpdate construction",
+    "Tracking persistence logic, once its supported binding is supplied"
+  ],
+  "replacements": [
+    "Controlled backend releases only the selected synthetic identity and returns the selected outcome",
+    "Controlled inventory neighbor supplies a fresh snapshot differing from stale tracking",
+    "Controlled persistence failure at the actual tracking-write boundary"
+  ],
+  "exclusions": [
+    "Native mount or adapter interoperability",
+    "Invented SessionUpdate fields or private callable exports",
+    "An assertion about final error precedence after tracking-write failure"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently create private disposable tracking state with two synthetic sessions, close-target-01 and unrelated-01. Stale tracking lists both as active. The controlled backend starts with both identities active; it releases only close-target-01. Its subsequent independent inventory contains only unrelated-01. Arrange a failure on the target update's tracking persistence attempt, without interfering with fresh inventory inspection. Use the fixture profile {\"credential_profile\":\"viewer\"} only if constructing the selected route requires runtime disposable credentials; retain no secrets.",
+  "prerequisites": [
+    "Supply supported backend-event and fresh-inventory hooks applicable to both selected entry points; none is established by the supplied fragments.",
+    "Supply the complete UnmountCommand and Output construction interfaces and SessionUpdate inspection/application semantics before binding the known function signatures.",
+    "Supply a tracking persistence failure facility and an independent reader of retained records. Preserve the real tracking logic rather than replacing it with a fake update implementation.",
+    "Provide an observer event trace that distinguishes backend completion, post-close inventory consultation and the attempted tracking write. This is an internal observation requirement, not an available public runnable hook.",
+    "Use isolated nonprivileged process state only. The assigned 90-second estimate is a planning allowance after these capabilities exist, not an execution claim."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "ordinary-success",
+      "inputs": {
+        "backend_outcome": "success",
+        "fresh_identities": [
+          "unrelated-01"
+        ],
+        "route": "run_observed",
+        "target_identity": "close-target-01",
+        "tracking_write": "fail"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ordinary-teardown-error",
+      "inputs": {
+        "backend_outcome": "error-after-release",
+        "fresh_identities": [
+          "unrelated-01"
+        ],
+        "route": "run_observed",
+        "target_identity": "close-target-01",
+        "tracking_write": "fail"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "configured-success",
+      "inputs": {
+        "backend_outcome": "success",
+        "fresh_identities": [
+          "unrelated-01"
+        ],
+        "route": "run_configured_close",
+        "target_identity": "close-target-01",
+        "tracking_write": "fail"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "configured-teardown-error",
+      "inputs": {
+        "backend_outcome": "error-after-release",
+        "fresh_identities": [
+          "unrelated-01"
+        ],
+        "route": "run_configured_close",
+        "target_identity": "close-target-01",
+        "tracking_write": "fail"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke-close",
+      "action": "Invoke the selected real orchestration entry point for the target with a recording observer preserving the normal tracking application path. At backend completion record its actual result and independently inspect released identity. Continue observation through post-close inventory consultation and tracking application. Capture the eventual orchestration return and diagnostics without assuming error precedence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "route",
+        "backend_outcome",
+        "target_identity",
+        "fresh_identities",
+        "tracking_write"
+      ],
+      "captures": [
+        "backend_result",
+        "final_result",
+        "diagnostics",
+        "callback_update",
+        "event_trace"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release-observed",
+          "observed": "Backend-neighbor identities actually released at completion",
+          "comparison": "eq",
+          "expected": [
+            "close-target-01"
+          ],
+          "evidence": "Independent backend state and completion event, including the backend result before tracking runs.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "post-close-order",
+          "observed": "Backend completion precedes post-close inventory consultation, which precedes the target tracking-write attempt",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Ordered dependency events from the real orchestration and tracking path; an absent post-close event fails this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "fresh-inventory",
+          "observed": "Identity list in the fresh inventory consulted by post-close tracking",
+          "comparison": "eq",
+          "expected": {
+            "$input": "fresh_identities"
+          },
+          "evidence": "Record the inventory-read event, supplied snapshot and inspected SessionUpdate interpretation. Stale tracking contains close-target-01, whereas this expected snapshot does not.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "tracking-failure-exercised",
+          "observed": "Target tracking-write attempt reached the controlled persistence failure",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Persistence-boundary failure event correlated with the target update; distinguish this from a setup failure.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-retained-state",
+      "action": "Before cleanup independently read retained tracking records and backend state. Retain both observations, the callback update, backend result and final return together. Do not interpret a remaining record as an active backend or a missing record as release proof.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "retained_tracking",
+        "backend_after_tracking"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "After release observations, remove only owned synthetic tracking data, release controlled handles and restore process state. Perform the same cleanup on assertion failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Inspect backend release and retained tracking before deleting evidence-bearing state. Remove only this variant's disposable data and reset controlled neighbors on every exit."
+}

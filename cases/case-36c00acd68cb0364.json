@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "id": "case-36c00acd68cb0364",
+  "revision": 1,
+  "title": "Distinguish timed-close expiry from worker completion",
+  "suite_id": "vault-close-6edf6c4d",
+  "obligation_ids": [
+    "obl_4f18ab4c53b1c568320963fb02edd9ac"
+  ],
+  "guarantee": "Zero budget returns 124 without spawning. A completed in-budget child yields completion, whereas expiry returns 124 and the continuing-work warning without terminating the installed CLI child.",
+  "basis": "Current behavior: session_close.rs:65 defines timed(args: &[OsString], seconds: u64, output: &Output) -> AppResult<()>; :66 caps the budget at 119 seconds and :67-79 applies LURKER_SHUTDOWN_DEADLINE. Supplied Q3/Q8 establish zero-budget 124 before spawn and expiry without child termination. :85-90 selects current_exe; :129-132 warns that close may still be running. main.rs:2-3 excludes this module on macOS.",
+  "risk": "The wrapper kills or loses its child at expiry, or reports expiry as completed closure. Holding the actual worker before completion until after wrapper return makes an accidental kill observable; allowing that same worker to finish later distinguishes timeout from cancellation.",
+  "failure_check": "child-live-at-return",
+  "open_questions": [],
+  "actor": "Timed-close caller and its test-owned installed CLI worker",
+  "operation": "Invoke the actual non-macOS timed wrapper with installed-CLI close arguments and controlled time/order.",
+  "boundary": "Real timed wrapper, installed current_exe CLI process, process identity and lifecycle observations. No replacement close implementation or synthetic executable may stand in for the installed CLI.",
+  "real_components": [
+    "session_close::timed(args: &[std::ffi::OsString], seconds: u64, output: &Output) -> AppResult<()>",
+    "Installed Lurker CLI selected by std::env::current_exe",
+    "Actual child process group and file-backed output handling"
+  ],
+  "replacements": [
+    "Supported clock control and lifecycle/checkpoint observers only; retain real process creation and the installed CLI worker."
+  ],
+  "exclusions": [
+    "macOS, 119-second cap boundary coverage, deadline parsing, diagnostic replay size limits, actual mount release and duplicate-close retry semantics."
+  ],
+  "method": "schedule",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "actors": [
+      "caller",
+      "installed CLI child"
+    ],
+    "allowed": "Zero budget creates no child; in-budget child completion is reported distinctly; expiry leaves the same child alive until it is allowed to complete.",
+    "orders": [
+      "caller observes zero budget; caller returns without spawn",
+      "caller spawns child; child completes successfully; caller returns before expiry",
+      "caller spawns child; child reaches pre-completion checkpoint; caller reaches expiry and returns; child is observed alive; child completes and is reaped"
+    ],
+    "pause": "Test-owned installed CLI child at an evidenced pre-completion checkpoint, only for the expiry row"
+  },
+  "setup": "For each row create a fresh private root and independently qualified synthetic close state requiring no mount, privilege or network. Run as the test's nonprivileged owner. Save and unset LURKER_SHUTDOWN_DEADLINE so the seconds input alone selects the budget. Reset lifecycle observers. The positive-budget rows use the same supported close configuration with a controlled successful worker completion; the expiry row holds that worker at the pre-completion checkpoint. Never issue a second close while the first worker is alive.",
+  "prerequisites": [
+    "A supported binding or public registration reaching the actual session_close::timed function is missing. Its module is private; do not invent a CLI flag, export or substitute wrapper.",
+    "An evidenced clock seam controlling the wrapper's monotonic clock and wait behavior is missing. If real time is used instead, the writer must retain the specified observable event order without inferring it from sleeps.",
+    "An evidenced installed-CLI checkpoint and safe disposable close invocation are missing. The worker must remain the actual installed CLI, operating only on synthetic state; a replacement executable cannot establish this boundary.",
+    "Supported observers for spawn, termination attempts, PID plus process-birth identity, child exit and final reap are missing. Observe the same child independently at wrapper return.",
+    "The public hook argument construction and LURKER_CLOSE_WORKER recursion-prevention wiring are not supplied. Resolve them before binding; do not guess arguments.",
+    "A nominal 60-second execution allowance assumes controlled time and supported checkpoints. No runnable invocation or grounded native setup-duration estimate is established."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "zero-budget",
+      "inputs": {
+        "order": "zero budget; return without spawn",
+        "seconds": 0
+      },
+      "expected": {
+        "child-completed": 0,
+        "child-live-at-return": false,
+        "child-reaped": 0,
+        "spawn-count": 0,
+        "termination-count": 0,
+        "warning-issued": false,
+        "wrapper-status": 124
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "in-budget-completion",
+      "inputs": {
+        "order": "spawn; child completes successfully at controlled elapsed 1 second; wrapper returns before 2 seconds",
+        "seconds": 2
+      },
+      "expected": {
+        "child-completed": 1,
+        "child-live-at-return": false,
+        "child-reaped": 1,
+        "spawn-count": 1,
+        "termination-count": 0,
+        "warning-issued": false,
+        "wrapper-status": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "expiry-with-live-worker",
+      "inputs": {
+        "order": "spawn; child checkpoint; budget expires; wrapper returns; independently observe child alive; release checkpoint; child completes",
+        "seconds": 2
+      },
+      "expected": {
+        "child-completed": 1,
+        "child-live-at-return": true,
+        "child-reaped": 1,
+        "spawn-count": 1,
+        "termination-count": 0,
+        "warning-issued": true,
+        "wrapper-status": 124
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "start-and-order",
+      "action": "Invoke the actual timed wrapper with the resolved installed-CLI arguments and seconds input. Enforce the selected order through supported clock and child signals. For a spawned child, capture PID and process-birth identity at spawn; capture null for the zero-budget row. For the expiry row keep the child at the checkpoint through the next step. For in-budget completion wait for the real successful child exit before the wrapper budget expires.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "seconds",
+        "order"
+      ],
+      "captures": [
+        "spawned_identity"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "observe-return",
+      "action": "At wrapper return, before releasing the expiry-row child or performing cleanup, inspect AppResult, Output, lifecycle event logs and independent child state. Normalize Ok to exit status 0 and Err to its AppError.exit_code. Identify the continuing-work warning by its statement that close may still be running and the instruction to inspect state before retry; an ordinary zero-budget diagnostic is not that warning.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "return_child_identity"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "wrapper-status",
+          "observed": "normalized wrapper exit status",
+          "comparison": "eq",
+          "evidence": "Returned AppResult and AppError.exit_code where applicable.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "warning-issued",
+          "observed": "continuing-work warning emitted",
+          "comparison": "eq",
+          "evidence": "Captured Output through wrapper return; for expiry also retain the PID-bearing diagnostic.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "spawn-count",
+          "observed": "installed CLI child spawn count",
+          "comparison": "eq",
+          "evidence": "Actual spawn events, not inferred from return status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "termination-count",
+          "observed": "wrapper termination attempts against its child or process group",
+          "comparison": "eq",
+          "evidence": "Lifecycle observer covering the complete wrapper invocation, including signals and kill requests.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "child-live-at-return",
+          "observed": "test-owned installed CLI child independently alive at wrapper return",
+          "comparison": "eq",
+          "evidence": "Independent process-state and birth-identity observation while the expiry checkpoint remains held.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "worker-identity",
+          "observed": "child identity accounted for at return, including exit/reap identity if already completed, or null if never spawned",
+          "comparison": "eq",
+          "expected": {
+            "$output": "start-and-order.spawned_identity"
+          },
+          "evidence": "Spawn identity, return-time process observation or completed-child exit identity; expiry diagnostic PID must refer to that same child.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "finish-and-reap",
+      "action": "Only after return-time evidence is secured, release the expiry-row checkpoint. Observe that same child complete successfully and account for its final reap through the supported lifecycle observer. For the in-budget row use its already observed completion and reap; for zero budget confirm no child existed. This is part of the required lifetime observation, not cleanup and not a second close.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "child-completed",
+          "observed": "successful completions of the exact spawned installed CLI child",
+          "comparison": "eq",
+          "evidence": "Child completion signal and successful exit, correlated with the captured spawn identity.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "child-reaped",
+          "observed": "final reaps accounted for the exact spawned child",
+          "comparison": "eq",
+          "evidence": "Wait/reap lifecycle evidence for the captured identity; no nonexistent child is counted.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "After final lifecycle observations, release observers, restore deadline environment and clock controls, close log handles, and remove only test-owned files. On failure keep diagnostics, release any test-owned checkpoint and safely account for the child before removal; never retry close blindly.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Restore process environment and controls on every path. Never signal an arbitrary PID; any exceptional cleanup must establish the captured test-owned process identity first. Preserve evidence of unexpected termination or surviving work before removing synthetic state."
+}

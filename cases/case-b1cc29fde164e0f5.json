@@ -1,0 +1,227 @@
+{
+  "schema_version": 1,
+  "id": "case-b1cc29fde164e0f5",
+  "revision": 1,
+  "title": "Retain macOS storage when consumer release is unsafe",
+  "suite_id": "vault-close-6edf6c4d",
+  "obligation_ids": [
+    "obl_3079892ea02a45a80d5d47750bab37ee"
+  ],
+  "guarantee": "An unsupported saved Btrfs VM protocol prevents encrypted-storage release; a still-mounted ZFS dataset prevents pool export and preserves recovery information identifying retained storage.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/lib.rs:73 exports run(CommandAction, Output) -> AppResult<()>; macos.rs:568-582 dispatches Unmount. macos/filesystems.rs:1511-1516 validates the image and rejects vm_protocol != Some(vm_filesystem::PROTOCOL). macos/zfs.rs:707-715 verifies the pool before refusing export when a matching ZFS mount remains. zfs.rs:1-6 describes retaining crypto and journal on error.",
+  "risk": "Close ignores the protocol gate or treats a mounted matching dataset as absent, then releases backing storage. Both rows keep identities valid so earlier identity validation cannot mask the unsafe-release error.",
+  "failure_check": "no-storage-release",
+  "open_questions": [],
+  "actor": "Close worker through public core dispatch",
+  "operation": "Call lurker_core::run(CommandAction::Unmount(command), output) once for the selected disposable session.",
+  "boundary": "Real macOS core dispatch and close logic with controlled VM, ZFS, mount-inventory and storage-release neighbors. Do not directly invoke private close_session or zfs::export functions.",
+  "real_components": [
+    "lurker_core::run(command: CommandAction, output: Output) -> AppResult<()>",
+    "macOS Unmount dispatch and filesystem close gates"
+  ],
+  "replacements": [
+    "Controlled native inventories and dependency peers using supported seams; observe storage release and export without affecting real devices."
+  ],
+  "exclusions": [
+    "Native mounting interoperability, successful close, guardian release, retry and protocol migration.",
+    "No inference about support for arbitrary historical protocol versions."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "backend",
+      "unsafe_condition"
+    ],
+    "rows": [
+      {
+        "backend": "Btrfs VM",
+        "unsafe_condition": "saved vm_protocol is null, not Some(PROTOCOL)"
+      },
+      {
+        "backend": "ZFS",
+        "unsafe_condition": "matching dataset remains mounted"
+      }
+    ]
+  },
+  "setup": "Use a new private temporary root for each row. Create source.bin with bytes 'retained-storage-v1\n', a disposable image identity, mountpoint directory and isolated recovery records referencing only this root. Give each session valid authority and matching source/image identities; use force=false and assert_file_vault=false. For Btrfs save vm_protocol=null, which differs from Some(PROTOCOL). For ZFS supply a valid recorded pool identity and sole vdev and a matching ZFS dataset that remains mounted at the export inventory check. Keep an unrelated synthetic session as a sentinel. Reset peer state and counters between rows.",
+  "prerequisites": [
+    "A qualified macOS build or supported component harness running real macOS dispatch is required; available Linux binaries cannot establish this behavior.",
+    "Supported dependency bindings for VM peers, mount inventory, ZFS inventory, encrypted-storage release and pool-export observers are missing. These must surround real dispatch rather than replace the tested gates.",
+    "Complete UnmountCommand and persisted session schemas, an independent recovery-record reader, and image/crypto identity setup are missing. Resolve these before constructing records; null vm_protocol must deserialize to the absent Option value rather than fail parsing.",
+    "ZFS inventory must pass verify_pool for the recorded GUID and sole vdev and present a matching mounted dataset at the export gate. A supported means of reaching that state through dispatch is required.",
+    "No real mounts, privileged tools or devices may be automated. Nominal assigned execution allowance is 60 seconds after harness setup; native provisioning duration is not supplied."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "unsupported-vm-protocol",
+      "inputs": {
+        "backend": "Btrfs VM",
+        "matching_dataset_mounted": false,
+        "saved_vm_protocol": null,
+        "unsafe_condition": "saved vm_protocol is null, not Some(PROTOCOL)"
+      },
+      "expected": {
+        "unsafe-close-refused": "Unsupported Btrfs VM session protocol; preserving encrypted storage."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mounted-zfs-dataset",
+      "inputs": {
+        "backend": "ZFS",
+        "matching_dataset_mounted": true,
+        "saved_vm_protocol": null,
+        "unsafe_condition": "matching dataset remains mounted"
+      },
+      "expected": {
+        "unsafe-close-refused": "ZFS datasets remain mounted; refusing export."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Construct the row's valid disposable session and controlled neighbors. Independently capture recovery identity information identifying source, image, owned backing storage and, for ZFS, recorded pool and vdev. Capture the unrelated sentinel record and backing bytes/identity. Reset encrypted-release and export counters. Confirm the chosen unsafe condition will be present at its actual gate. saved_vm_protocol applies only to the Btrfs record; it is not a ZFS protocol assertion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "unsafe_condition",
+        "saved_vm_protocol",
+        "matching_dataset_mounted"
+      ],
+      "captures": [
+        "recovery_identity_before",
+        "backing_before",
+        "sentinel_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-close",
+      "action": "Call lurker_core::run with CommandAction::Unmount for the selected session and capture Output. At dispatch return record the refusal and all encrypted-storage-release and actual pool-export requests; pool verification queries do not count as export requests.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unsafe-close-refused",
+          "observed": "returned diagnostic for the backend safety gate",
+          "comparison": "contains",
+          "evidence": "AppResult error and captured Output from real dispatch showing the selected gate was reached.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-storage-release",
+          "observed": "encrypted-storage-release request count",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Storage-release neighbor call log covering the complete dispatch invocation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-pool-export",
+          "observed": "actual pool-export request count",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "ZFS export observer separated from inventory and identity queries.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-retention",
+      "action": "Before cleanup independently reload recovery records and inspect controlled backing storage. Compare stable storage-identifying recovery information, not incidental status or timestamps. Reload the unrelated sentinel too.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "recovery-retained",
+          "observed": "fresh recovery identity information for selected storage",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.recovery_identity_before"
+          },
+          "evidence": "Baseline and fresh recovery reads proving the record still identifies retained storage.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "backing-retained",
+          "observed": "fresh backing presence, bytes and identity",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.backing_before"
+          },
+          "evidence": "Independent backing observation before cleanup, not inferred from a retained record.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-preserved",
+          "observed": "fresh unrelated sentinel record",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.sentinel_before"
+          },
+          "evidence": "Independent before/after sentinel reads.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "Preserve refusal and retention evidence, release controlled peers and handles, then remove only disposable files and records. Account for unexpected release/export before resetting observers.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Restore all harness state on success or failure. Remove synthetic state only after fresh retention observations. Do not attempt real export or detach as cleanup."
+}

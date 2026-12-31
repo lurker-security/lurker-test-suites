@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "id": "case-84000fa171546b43",
+  "revision": 1,
+  "title": "Preserve a folder fence without restoration authority",
+  "suite_id": "vault-close-6edf6c4d",
+  "obligation_ids": [
+    "obl_f86bfb2241888f633f153052e08572db"
+  ],
+  "guarantee": "Closing a fenced folder does not restore underlying-directory permissions without the original fence authority and a receipt correlated to the current request. Uncertain recovery evidence remains available.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/folder/fence.rs:194-204 refuses a missing or dead original guardian and accepts only a receipt whose nonce matches the generated request. Assignment obl_f86bfb2241888f633f153052e08572db requires permissions and retained recovery observations through actual close. Public direct entry: lib.rs:73 run(command: CommandAction, output: Output) -> AppResult<()>; api.rs:11 exposes CommandAction::Unmount(UnmountCommand).",
+  "risk": "Close treats any restored=true receipt, or the absence of the guardian, as sufficient authority and restores the recorded pre-fence mode. With a fenced mode of 0000 and original mode 0700 this changes the actual target permissions and fails permissions-unchanged.",
+  "failure_check": "permissions-unchanged",
+  "open_questions": [
+    "Which supplied host/backend configurations actually use this fence route? Apply the rows only to confirmed routes; the evidence does not establish a complete host matrix.",
+    "What is the documented completion policy when only a mismatched receipt is present? The foreign-receipt checkpoint asserts non-acceptance, not an invented immediate refusal or timeout."
+  ],
+  "actor": "Folder owner using a disposable login-user folder session",
+  "operation": "Invoke actual folder close through run(CommandAction::Unmount(command), output).",
+  "boundary": "Keep public dispatch, folder close, fence restoration, permission updates and recovery persistence real. Control only the original guardian's availability or its receipt delivery. Observe the underlying target rather than permissions on a mounted filesystem.",
+  "real_components": [
+    "Public core dispatch and applicable folder adapter",
+    "Fence permission enforcement and recovery records",
+    "Native directory ownership and permission metadata"
+  ],
+  "replacements": [
+    "A supported controlled guardian/receipt neighbor is required to withhold matching restoration authority; no such facility is evidenced."
+  ],
+  "exclusions": [
+    "No invented manual fence recovery",
+    "No real user folders, shared paths or unrelated processes",
+    "No assertion about successful ordinary close or repeated-close idempotence"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "authority_state"
+    ],
+    "rows": [
+      {
+        "authority_state": "original guardian unavailable"
+      },
+      {
+        "authority_state": "receipt nonce differs from current request"
+      }
+    ]
+  },
+  "setup": "Use a fresh private disposable root for each variant, containing source folder fence-source and underlying target fence-target. Record original mode 0700, then establish a genuine product fence with target mode 0000. Record original target identity and the minimum recovery ownership evidence. Do not use credentials in the record. Before invoking close, independently verify the intended authority condition; a fixture failure is an unavailable prerequisite, not product refusal. The assigned 60-second estimate is incremental only; complete native setup and checkpoint duration remain unestablished.",
+  "prerequisites": [
+    "A supported disposable fenced-folder setup is missing. It must establish original mode 0700, fenced underlying-directory mode 0000, original target identity and recoverable ownership evidence without exposing shared data.",
+    "A supported way to make only the original guardian unavailable, and separately deliver only a foreign-nonce receipt while withholding matching receipts, is missing. Do not edit arbitrary production records or substitute a private close path.",
+    "The complete UnmountCommand fields and the admitted folder configuration must be resolved before binding the known public run signature. Keep force=false; ordinary directory dispatch refuses force at lib.rs:123.",
+    "Independent readers for underlying target permissions and retained recovery evidence are missing. They must remain usable when the target is fenced and must distinguish underlay metadata from mounted content.",
+    "For the foreign-receipt row, an observation checkpoint after that receipt is considered is missing. No fixed receipt-wait timeout is established by the excerpt.",
+    "Native facilities are unavailable in the sandbox. Until a supported isolated capability exists, this direct test is blocked; it must not be treated as runnable from the supplied Linux executables alone."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "lost-fence-authority",
+      "inputs": {
+        "authority_state": "original guardian unavailable",
+        "fenced_mode": "0000",
+        "foreign_nonce": "not-the-current-request",
+        "original_mode": "0700"
+      },
+      "expected": {},
+      "setup": "Original guardian is unavailable; no completed restoration receipt exists.",
+      "required": true
+    },
+    {
+      "id": "foreign-receipt",
+      "inputs": {
+        "authority_state": "receipt nonce differs from current request",
+        "fenced_mode": "0000",
+        "foreign_nonce": "not-the-current-request",
+        "original_mode": "0700"
+      },
+      "expected": {},
+      "setup": "Original guardian remains identifiable, but the controlled neighbor supplies only a restored=true receipt with a nonce unequal to the actual current request. It supplies no matching receipt and performs no permission change itself.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Independently read the fenced underlying target's mode and identity and the original recoverable ownership evidence. Capture these before close. Verify the selected authority condition using the supported fixture interface.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "authority_state",
+        "original_mode",
+        "fenced_mode",
+        "foreign_nonce"
+      ],
+      "captures": [
+        "target_mode",
+        "target_identity",
+        "recovery_identity"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "fence-established",
+          "observed": "underlying target mode formatted as four octal digits",
+          "comparison": "eq",
+          "expected": {
+            "$input": "fenced_mode"
+          },
+          "evidence": "Independent native metadata read, including target identity; not a close diagnostic.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "action": "Call public run with CommandAction::Unmount for this owned folder session. For the unavailable guardian, observe the returned refusal. For the foreign receipt, observe the supported checkpoint after the mismatched receipt has been examined; leave the operation pending if that is its actual behavior. Capture result or pending status and diagnostics without inventing an exit code.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "close_status",
+        "diagnostic"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "restoration-not-authorized",
+          "observed": "whether close has accepted restoration as successful at the applicable checkpoint",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Unavailable guardian: returned AppResult error. Foreign receipt: correlated checkpoint and result showing no successful restoration acknowledgement. Pending is not completed closure.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-before-cleanup",
+      "action": "Before retry, cancellation or cleanup, independently reread the original underlying directory and freshly read recovery evidence. Any request/result files legitimately added by close need not be byte-identical to the baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "permissions-unchanged",
+          "observed": "original underlying target mode",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.target_mode"
+          },
+          "evidence": "Native metadata read for the same identity captured at baseline, with mode and identity retained in evidence.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "recovery-retained",
+          "observed": "original target/source ownership evidence remains readable and identifies the baseline session sufficiently for explicit recovery",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh independent recovery read compared with baseline.recovery_identity and baseline.target_identity; do not infer retention from a buffered message.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After all release and retention observations, release test observers and handles. Do not restore permissions using an invented procedure. If supported recovery is unavailable, quarantine the private disposable root and retain its recovery evidence for the authorized environment owner rather than recursively deleting or chmodding the fenced target.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run cleanup on success or failure only after the required observations. Use an established product/environment recovery procedure if one is supplied later; otherwise preserve the fenced disposable state and report the missing recovery capability."
+}

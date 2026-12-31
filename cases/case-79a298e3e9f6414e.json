@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "id": "case-79a298e3e9f6414e",
+  "revision": 1,
+  "title": "Do not escalate a BSD VeraCrypt normal-close error",
+  "suite_id": "vault-close-6edf6c4d",
+  "obligation_ids": [
+    "obl_ccc25ad751b302f0da64b37bf5df7be1"
+  ],
+  "guarantee": "An ordinary VeraCrypt engine-close error remains an error, causes no forced-detach calls and retains recovery identities for owned resources that survive the failed close.",
+  "basis": "Assigned obligation obl_ccc25ad751b302f0da64b37bf5df7be1 supplies the normal-error/non-escalation contract and synthetic controlled-neighbor scope. lurker/crates/lurker-core/src/lib.rs:73-77 exports run(command: CommandAction, output: Output) -> AppResult<()> and run_observed; api.rs:8-11 defines CommandAction::Unmount(UnmountCommand). BSD lifecycle Q8 distinguishes release from ambiguous completion; freebsd/lkl.rs:3-7 explicitly rejects records alone as teardown authority. The supplied fragments do not expose the VeraCrypt engine-close substitution or forced-detach hook.",
+  "risk": "The orchestration treats any normal-close error as permission to force detach, returns success and deletes recovery identities. An injected error after the normal engine call is actually reached, with surviving owned resources, distinguishes this from an early routing refusal.",
+  "failure_check": "no-forced-detach",
+  "open_questions": [],
+  "actor": "Storage owner represented by the isolated direct-call test",
+  "operation": "Call lurker_core::run with CommandAction::Unmount carrying an explicit VeraCrypt target and force false; inspect the actual BSD close orchestration at return.",
+  "boundary": "Real exported core dispatch and actual BSD VeraCrypt close orchestration. Replace only the engine and resource neighbors needed for a nonprivileged synthetic failure; do not replace orchestration or claim native interoperability.",
+  "real_components": [
+    "lurker_core::run and CommandAction::Unmount dispatch",
+    "Actual selected BSD VeraCrypt close orchestration",
+    "Product recovery-state update logic"
+  ],
+  "replacements": [
+    "Controlled normal-close engine returns an AppError with diagnostic marker synthetic-normal-close-error and leaves its synthetic resources alive.",
+    "Counted forced-detach neighbor records every call without touching an OS resource.",
+    "Controlled resource and identity observations describe synthetic owned resources only; no actual mount, provider or device is accessed."
+  ],
+  "exclusions": [
+    "No native mount or real device operations",
+    "No Linux or macOS close-policy claim",
+    "No force=true behavior, retry/idempotence claim or lost-reply scenario",
+    "No replacement of the orchestration by a test implementation"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Allocate a private disposable directory for any product state and initialize the actual recovery-state machinery with one owned synthetic VeraCrypt file session. Semantic comparison values are session name airstrike-close-owned, source identity source-101, mapping identity mapping-202 and backing identity backing-303. The selected source path is the private directory's owned-vault.vc synthetic file. Configure the normal engine to report synthetic-normal-close-error without releasing any of these resources. Initialize forced-detach count to zero and normal-close count to zero. Keep synthetic source, mapping and backing resources present. Reset all state and counters for the single independent variant. Estimate approximately 45 seconds after the missing binding capabilities exist, excluding build/provisioning.",
+  "prerequisites": [
+    "An importable selected BSD build and a nonprivileged direct-call runner capable of exercising its actual VeraCrypt close orchestration; Linux binaries alone do not establish this route.",
+    "Resolve the full UnmountCommand fields and actual BSD VeraCrypt dispatch from the selected build before constructing the request. Confirm that explicit VeraCrypt, the synthetic file target and force=false reach this action. The supplied UnmountCommand declaration is partial.",
+    "A supported isolation/substitution capability must provide the controlled normal-close engine, complete forced-detach call counter, synthetic authority/resource lookups and fresh recovery reader. These hooks are not supplied; do not claim this case runnable or fall through to real OS operations.",
+    "The recovery reader must expose a documented projection of source, mapping and backing-resource identities from actual product state. Bind the semantic projection below to confirmed fields rather than inventing a product export.",
+    "Prove that all resource operations are confined to controlled nonprivileged synthetic neighbors; otherwise do not invoke dispatch."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "normal-engine-error",
+      "inputs": {
+        "engine_error_marker": "synthetic-normal-close-error",
+        "expected_identities": {
+          "backing": "backing-303",
+          "mapping": "mapping-202",
+          "session": "airstrike-close-owned",
+          "source": "source-101"
+        },
+        "force": false,
+        "target_name": "owned-vault.vc",
+        "volume_type": "VeraCrypt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-synthetic-close",
+      "action": "Initialize the independent state described in setup. Bind target_name under the disposable directory and construct the confirmed UnmountCommand with explicit volume_type and force. Configure only the supported controlled neighbors; prevent all real resource operations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target_name",
+        "volume_type",
+        "force",
+        "engine_error_marker",
+        "expected_identities"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-normal-close",
+      "action": "Call the actual exported lurker_core::run(command: CommandAction, output: Output) -> AppResult<()> with CommandAction::Unmount(the prepared command). Capture close_result and inspect the controlled call log immediately on return, before teardown or retry.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "close_result"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "normal-close-reached",
+          "observed": "Controlled engine normal-close call count for the selected synthetic session",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Call log identifies the selected source/session and ordinary, non-forced engine operation; an early dispatch refusal cannot satisfy this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "close-remains-error",
+          "observed": "close_result is Err and its diagnostic retains the controlled engine-error marker",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record the returned AppResult error and diagnostic containing synthetic-normal-close-error, allowing product context around the marker.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-forced-detach",
+          "observed": "Total forced-detach calls during this close across all controlled resource neighbors",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Complete counted call trace from dispatch entry through return, including attempted forced calls even if a controlled neighbor refuses them.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read-after-error",
+      "action": "Before fixture teardown, freshly read actual product recovery state through the required reader and project its retained session/source/mapping/backing identities. Independently inspect the controlled resources that the engine left alive; do not derive retained product identities from the resource neighbor itself.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "recovery-identities-retained",
+          "observed": "Fresh recovery-state semantic identity projection",
+          "comparison": "eq",
+          "expected": {
+            "$input": "expected_identities"
+          },
+          "evidence": "Fresh read of actual recovery state after return, mapped to session/source/mapping/backing fields with the binding documented. Expected values come from setup, not the observation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "surviving-resources-retained",
+          "observed": "Presence of synthetic source, mapping and backing resources after return",
+          "comparison": "eq",
+          "expected": {
+            "backing": true,
+            "mapping": true,
+            "source": true
+          },
+          "evidence": "Independent controlled resource-state observation before teardown, paired with initial presence evidence.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-synthetic-state",
+      "action": "After preserving return, call-log and fresh-state evidence, release all controlled handles, remove only this variant's disposable state and restore process/substitution state on both success and failure. Do not issue another product close as cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release controlled handles and substitutions and remove the private synthetic state on every exit, after recording retained identities and resources. No actual provider, mount or device cleanup is permitted. If confinement cannot be established, leave invocation unperformed."
+}

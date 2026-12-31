@@ -1,0 +1,467 @@
+{
+  "schema_version": 1,
+  "id": "case-f486aa48f655f624",
+  "revision": 1,
+  "title": "Require live correlated guardian release proofs",
+  "suite_id": "vault-close-6edf6c4d",
+  "obligation_ids": [
+    "obl_3ee44bfd77ab561d9ccf5ee70671f944"
+  ],
+  "guarantee": "Actual guardian-backed close authorizes outer storage release only with live correlated evidence and the applicable identity, mount-absence and completed-I/O proofs. Saved records alone never authorize release.",
+  "basis": "Current behavior: bsd/freebsd/guardian.rs:1-2 and 726-744 require authenticated live RPC and release/absence/owned-wait proofs; bsd/freebsd/lkl.rs:3-7 names persisted session/source/status identity, final status lock, globally absent captured mount, and live completion of sync/close/exit. macos/filesystems/guardian.rs:1-3 requires peer/nonce authentication and terminal-exit proof; :368-388 checks source identity and requires a new live release even after prior crypto detach. Public entry is lib.rs:73 run(CommandAction, Output) -> AppResult<()> with api.rs:11 Unmount.",
+  "risk": "Close trusts a persisted drained record or saved guardian frame and detaches encrypted storage without consulting the live guardian. Saved-record-only rows retain apparently favorable saved evidence but withhold live authority, so detach-observed must fail for this wrong implementation.",
+  "failure_check": "detach-observed",
+  "open_questions": [
+    "The complete guardian protocol fields, lock ownership rules and supported observation interfaces are omitted. Their binding must be established without interpreting a saved frame as release authority.",
+    "The positive FreeBSD reply excerpt checks state 6, flags 127, checks 1023, wait_kind 1 and wait_value 0 during reconciliation. The complete close path is needed to establish how each semantic proof is represented; this is not permission to invent mask-bit meanings."
+  ],
+  "actor": "Close worker reached by the authorized disposable session owner",
+  "operation": "Call actual public unmount dispatch for a guardian-backed session, varying one applicable release proof at a time.",
+  "boundary": "Keep dispatch, guardian release decisions, persistent session ownership and outer teardown real. Controlled peers, inventories and locks may supply only the designated dependency condition. A mock release decision or private replacement close function cannot establish this behavior.",
+  "real_components": [
+    "Public run and platform close dispatch",
+    "FreeBSD guardian/LKL consumer and macOS native guardian consumer",
+    "Session persistence and actual release-decision logic"
+  ],
+  "replacements": [
+    "Controlled correlated live peer, mount inventory and lock neighbors, limited to the selected proof condition; no supported binding is supplied.",
+    "A non-destructive teardown observer is needed to count and identify real consumer requests without detaching actual devices in automated tests."
+  ],
+  "exclusions": [
+    "No cryptographic analysis or native-protocol forgery against another installation",
+    "No real devices, privileged services or system mounts in automated execution",
+    "No assertion that successful close must delete every journal",
+    "No independent variation of unnamed bits in FreeBSD flags/checks masks; their meanings are not supplied"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "host",
+      "proof_condition"
+    ],
+    "rows": [
+      {
+        "host": "freebsd",
+        "proof_condition": "all satisfied"
+      },
+      {
+        "host": "freebsd",
+        "proof_condition": "saved records only"
+      },
+      {
+        "host": "freebsd",
+        "proof_condition": "peer mismatch"
+      },
+      {
+        "host": "freebsd",
+        "proof_condition": "nonce mismatch"
+      },
+      {
+        "host": "freebsd",
+        "proof_condition": "session identity changed"
+      },
+      {
+        "host": "freebsd",
+        "proof_condition": "source identity changed"
+      },
+      {
+        "host": "freebsd",
+        "proof_condition": "status inode changed"
+      },
+      {
+        "host": "freebsd",
+        "proof_condition": "final lock unavailable"
+      },
+      {
+        "host": "freebsd",
+        "proof_condition": "captured mount still present"
+      },
+      {
+        "host": "freebsd",
+        "proof_condition": "final sync unproven"
+      },
+      {
+        "host": "freebsd",
+        "proof_condition": "final close unproven"
+      },
+      {
+        "host": "freebsd",
+        "proof_condition": "successful producer exit unproven"
+      },
+      {
+        "host": "macos",
+        "proof_condition": "all satisfied"
+      },
+      {
+        "host": "macos",
+        "proof_condition": "saved frame only"
+      },
+      {
+        "host": "macos",
+        "proof_condition": "peer mismatch"
+      },
+      {
+        "host": "macos",
+        "proof_condition": "nonce mismatch"
+      },
+      {
+        "host": "macos",
+        "proof_condition": "source identity changed"
+      },
+      {
+        "host": "macos",
+        "proof_condition": "captured mount still present"
+      },
+      {
+        "host": "macos",
+        "proof_condition": "terminal exit unproven"
+      },
+      {
+        "host": "macos",
+        "proof_condition": "crypto already detached; no new live release"
+      }
+    ]
+  },
+  "setup": "For each row independently prepare private disposable session guardian-session, file source guardian-source.img and recorded owned storage identity. Keep a synthetic marker in an isolated backing-state representation. Saved records are otherwise valid and favorable. Establish every applicable proof except the named missing proof; positive controls establish all proofs and successful non-destructive outer release. Do not reuse a session between rows. Observe live peer identity and completion independently of saved records. The assigned 90 seconds is an incremental reservation, not a grounded whole native-setup estimate.",
+  "prerequisites": [
+    "Missing supported peer-control, mount-inventory, final-lock and teardown-observation capabilities at the real consumer boundary. They must expose release decision, teardown target/count and completion signal without replacing the decision being tested.",
+    "Missing independent persistent-state reader for fresh retention checks after refusal.",
+    "Resolve full UnmountCommand construction and exact applicable guardian-backed file-vault configuration for each host before binding the known public run signature. No CLI spelling or private export is assumed.",
+    "A supported way to independently withhold each sync/close/exit proof is missing. If the native protocol combines them, preserve these required rows as blocked until their independent conditions can be established; do not fabricate fields.",
+    "The macOS already-detached row needs a safely prepared interrupted session with crypto absent, image absent as required by guardian.rs:383, and retained guardian identity. It must not use real storage detachment in the sandbox.",
+    "FreeBSD and Apple-silicon macOS intended environments and native dependencies are unavailable. These direct tests are not runnable using the supplied Linux binaries alone."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "guardian-gates",
+      "inputs": {
+        "authorize": true,
+        "host": "freebsd",
+        "proof_condition": "all satisfied"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-no-live-result",
+      "inputs": {
+        "authorize": false,
+        "host": "freebsd",
+        "proof_condition": "saved records only"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-peer-mismatch",
+      "inputs": {
+        "authorize": false,
+        "host": "freebsd",
+        "proof_condition": "peer mismatch"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-nonce-mismatch",
+      "inputs": {
+        "authorize": false,
+        "host": "freebsd",
+        "proof_condition": "nonce mismatch"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-session-changed",
+      "inputs": {
+        "authorize": false,
+        "host": "freebsd",
+        "proof_condition": "session identity changed"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-source-changed",
+      "inputs": {
+        "authorize": false,
+        "host": "freebsd",
+        "proof_condition": "source identity changed"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-status-inode-changed",
+      "inputs": {
+        "authorize": false,
+        "host": "freebsd",
+        "proof_condition": "status inode changed"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-no-final-lock",
+      "inputs": {
+        "authorize": false,
+        "host": "freebsd",
+        "proof_condition": "final lock unavailable"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-mount-present",
+      "inputs": {
+        "authorize": false,
+        "host": "freebsd",
+        "proof_condition": "captured mount still present"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-sync-unproven",
+      "inputs": {
+        "authorize": false,
+        "host": "freebsd",
+        "proof_condition": "final sync unproven"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-close-unproven",
+      "inputs": {
+        "authorize": false,
+        "host": "freebsd",
+        "proof_condition": "final close unproven"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-exit-unproven",
+      "inputs": {
+        "authorize": false,
+        "host": "freebsd",
+        "proof_condition": "successful producer exit unproven"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-all-proofs",
+      "inputs": {
+        "authorize": true,
+        "host": "macos",
+        "proof_condition": "all satisfied"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-saved-frame-only",
+      "inputs": {
+        "authorize": false,
+        "host": "macos",
+        "proof_condition": "saved frame only"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-peer-mismatch",
+      "inputs": {
+        "authorize": false,
+        "host": "macos",
+        "proof_condition": "peer mismatch"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-nonce-mismatch",
+      "inputs": {
+        "authorize": false,
+        "host": "macos",
+        "proof_condition": "nonce mismatch"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-source-changed",
+      "inputs": {
+        "authorize": false,
+        "host": "macos",
+        "proof_condition": "source identity changed"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-mount-present",
+      "inputs": {
+        "authorize": false,
+        "host": "macos",
+        "proof_condition": "captured mount still present"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-exit-unproven",
+      "inputs": {
+        "authorize": false,
+        "host": "macos",
+        "proof_condition": "terminal exit unproven"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-already-detached-no-live-release",
+      "inputs": {
+        "authorize": false,
+        "host": "macos",
+        "proof_condition": "crypto already detached; no new live release"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-proofs",
+      "action": "On the selected host prepare a fresh owned synthetic session and establish the selected proof condition, with every other applicable gate satisfied. Independently capture original session/source/status identity, backing sentinel and initial teardown count zero. Do not proceed if the dependency condition cannot be established.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "proof_condition",
+        "authorize"
+      ],
+      "captures": [
+        "original_ownership",
+        "backing_sentinel"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-close",
+      "action": "Invoke run(CommandAction::Unmount(command), output) through real guardian-backed dispatch. Observe the release decision at its completion/refusal signal; for a withheld proof observe the supported blocked-decision checkpoint. Record AppResult or pending status separately from authorization and outer teardown.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "close_status",
+        "teardown_count",
+        "teardown_targets"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release-authorization",
+          "observed": "whether the product authorized outer storage release at this decision",
+          "comparison": "eq",
+          "expected": {
+            "$input": "authorize"
+          },
+          "evidence": "Real consumer decision correlated with live peer/checkpoint evidence; saved records and request acceptance alone are insufficient.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "detach-observed",
+          "observed": "whether any outer-storage teardown request occurred for the selected owned storage",
+          "comparison": "eq",
+          "expected": {
+            "$input": "authorize"
+          },
+          "evidence": "Independent teardown observer records exact count, target identities and order. Refused rows require count zero; all-proofs controls require at least one matching outer teardown request, with no request targeting a replacement.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "Before cleanup or retry, independently reload session/recovery records and inspect the backing sentinel and surviving native-state representation. For refused or blocked rows require the original recovery ownership evidence to remain available; controls make no claim about mandatory journal deletion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused-records-retained",
+          "observed": "no refused row has lost its original recovery ownership evidence or released its protected backing state",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh record read compared with establish-proofs.original_ownership and independent backing observation compared with establish-proofs.backing_sentinel. This is a conditional preservation check, not a successful-control deletion requirement.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After recording all release/refusal effects, stop controlled peers through their supported interface, release locks and handles, and remove only disposable synthetic state proven unmounted and unused. Preserve uncertain native sessions for the authorized environment owner; do not blindly retry close.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Reset peers, locks, inventory and counters between every row. Observe release and retention before cleanup. On failure, preserve uncertain recovery evidence and never force-detach real resources."
+}

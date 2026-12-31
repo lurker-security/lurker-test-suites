@@ -1,0 +1,352 @@
+{
+  "schema_version": 1,
+  "id": "case-b8c6494454641a2a",
+  "revision": 1,
+  "title": "Refuse Linux close selection and file-vault assertion mismatches",
+  "suite_id": "vault-close-6edf6c4d",
+  "obligation_ids": [
+    "obl_b11f56e427a4d9da0c031db3e368c804"
+  ],
+  "guarantee": "Linux ordinary Unmount refuses the shown tag, source identity, method and file-vault assertion mismatches before final close; refusal preserves the selected and unrelated disposable state.",
+  "basis": "Assigned obligation obl_b11f56e427a4d9da0c031db3e368c804 establishes the required decisions. lurker/crates/lurker-core/src/lib.rs:73-74 supplies run(CommandAction, Output) -> AppResult<()>; api.rs:11 and :249 identify CommandAction::Unmount(UnmountCommand). linux_workflow.rs:194-198 holds the source-addressed inode lock. Supplied Q2/Q4 evidence at linux_workflow.rs:208-222 and linux.rs:22-31 describes tag/source checks and mountpoint assertion requirements. Full payload and resolver branches are not present.",
+  "risk": "A close implementation ignores one assertion and forwards the resolved mapping to final close. Each refusal row starts otherwise valid and violates its named condition, so final-close-count detects delegation even if the return is an error.",
+  "failure_check": "final-close-count",
+  "open_questions": [],
+  "actor": "Close caller through the core API",
+  "operation": "Invoke lurker_core::run(CommandAction::Unmount(command), output) on Linux using an ordinary target, not run_configured_close.",
+  "boundary": "Real core dispatch, Linux target resolution, assertion validation and source locking. Controlled native inventory and final-close neighbors only; no real mounts, devices, elevation or encrypted storage.",
+  "real_components": [
+    "lurker_core::run and CommandAction::Unmount",
+    "Linux close selection and assertion checks",
+    "Disposable source files and isolated session persistence"
+  ],
+  "replacements": [
+    "Controlled mount/mapper/slave inventory supplies only the specified synthetic relationships.",
+    "A final-close observer counts calls and returns success without touching native resources. Its availability is a prerequisite, not an existing product capability."
+  ],
+  "exclusions": [
+    "Final force behavior, physical detach and native interoperability",
+    "Configured-source close, userspace close and directory close",
+    "Unshown resolver branches and exact diagnostic wording"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "scenario"
+    ],
+    "rows": [
+      {
+        "scenario": "valid-file"
+      },
+      {
+        "scenario": "valid-mountpoint"
+      },
+      {
+        "scenario": "tag-mismatch"
+      },
+      {
+        "scenario": "source-mismatch"
+      },
+      {
+        "scenario": "method-mismatch"
+      },
+      {
+        "scenario": "assertion-target-scope"
+      },
+      {
+        "scenario": "mapper-prefix"
+      },
+      {
+        "scenario": "slave-count"
+      },
+      {
+        "scenario": "slave-kind"
+      }
+    ]
+  },
+  "setup": "For every variant create a fresh private temporary directory with selected.img containing ASCII selected-close-marker-01 and other.img containing ASCII unrelated-close-marker-02. Record each file's device/inode and exact bytes. Create separate selected and unrelated synthetic session records with distinct source identities, tags selected-tag and other-tag, and synthetic mapper identities. The selected method is LUKS. Valid inventory represents selected-tag, the selected source identity and mapper name lurker-selected, with a selected mountpoint and exactly one loop-backed slave tied to selected.img. The unrelated record and mapping use other.img. File and mountpoint controls assert an existing file vault; all rows use force=false and the qualified native Linux close route. Treat mapper/device names solely as controlled inventory, never as real /dev targets. Retain independent pre-call session snapshots. Reset all files, records, inventory and counters between rows. Planning allowance: 90 runner seconds after missing harness capabilities are supplied; not a native lifecycle estimate.",
+  "prerequisites": [
+    "Obtain the complete UnmountCommand declaration and routing requirements to bind target, tag, method, privilege, force=false and assert_file_vault=true. Do not invent field spellings or serialization.",
+    "A supported direct-test capability must supply synthetic Linux mount, mapper, source-identity and slave inventory to the actual resolver and count final-close calls without invoking privileged tools. No such injection interface is supplied.",
+    "Resolve isolated tracking/session storage and a fresh record reader, including whether the real run entry point can reach this native validation route in a nonprivileged direct harness. An earlier authority refusal is not the expected mismatch refusal.",
+    "The observer must distinguish refusal during selection/assertion validation from an unrelated startup failure. Exact error strings are not required."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "valid-file",
+      "inputs": {
+        "assert_file_vault": true,
+        "changed_condition": "none",
+        "requested_method": "LUKS",
+        "requested_tag": "selected-tag",
+        "scenario": "valid-file",
+        "target_form": "selected source file"
+      },
+      "expected": {
+        "close-result": false,
+        "final-close-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "valid-mountpoint",
+      "inputs": {
+        "assert_file_vault": true,
+        "changed_condition": "none",
+        "requested_method": "LUKS",
+        "requested_tag": "selected-tag",
+        "scenario": "valid-mountpoint",
+        "target_form": "selected mountpoint"
+      },
+      "expected": {
+        "close-result": false,
+        "final-close-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "tag-mismatch",
+      "inputs": {
+        "assert_file_vault": true,
+        "changed_condition": "requested tag disagrees with the selected active mapping",
+        "requested_method": "LUKS",
+        "requested_tag": "other-tag",
+        "scenario": "tag-mismatch",
+        "target_form": "selected mountpoint"
+      },
+      "expected": {
+        "close-result": true,
+        "final-close-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "source-mismatch",
+      "inputs": {
+        "assert_file_vault": true,
+        "changed_condition": "resolved mapper source identity is other.img instead of selected.img",
+        "requested_method": "LUKS",
+        "requested_tag": "selected-tag",
+        "scenario": "source-mismatch",
+        "target_form": "selected source file"
+      },
+      "expected": {
+        "close-result": true,
+        "final-close-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "method-mismatch",
+      "inputs": {
+        "assert_file_vault": true,
+        "changed_condition": "explicit requested method disagrees with the active LUKS session",
+        "requested_method": "VeraCrypt",
+        "requested_tag": "selected-tag",
+        "scenario": "method-mismatch",
+        "target_form": "selected mountpoint"
+      },
+      "expected": {
+        "close-result": true,
+        "final-close-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "assertion-target-scope",
+      "inputs": {
+        "assert_file_vault": true,
+        "changed_condition": "file-vault assertion has an out-of-scope target",
+        "requested_method": "LUKS",
+        "requested_tag": "selected-tag",
+        "scenario": "assertion-target-scope",
+        "target_form": "selected mapper target, neither file nor mountpoint"
+      },
+      "expected": {
+        "close-result": true,
+        "final-close-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mapper-prefix",
+      "inputs": {
+        "assert_file_vault": true,
+        "changed_condition": "mounted mapper name is foreign-selected rather than lurker-selected",
+        "requested_method": "LUKS",
+        "requested_tag": "selected-tag",
+        "scenario": "mapper-prefix",
+        "target_form": "selected mountpoint"
+      },
+      "expected": {
+        "close-result": true,
+        "final-close-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slave-count",
+      "inputs": {
+        "assert_file_vault": true,
+        "changed_condition": "mounted mapper has two loop-backed slaves instead of one",
+        "requested_method": "LUKS",
+        "requested_tag": "selected-tag",
+        "scenario": "slave-count",
+        "target_form": "selected mountpoint"
+      },
+      "expected": {
+        "close-result": true,
+        "final-close-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slave-kind",
+      "inputs": {
+        "assert_file_vault": true,
+        "changed_condition": "the sole mapper slave is not loop-backed",
+        "requested_method": "LUKS",
+        "requested_tag": "selected-tag",
+        "scenario": "slave-kind",
+        "target_form": "selected mountpoint"
+      },
+      "expected": {
+        "close-result": true,
+        "final-close-count": 0
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-row",
+      "action": "Build the setup baseline and apply only the variant's changed condition. Preserve independent snapshots of both source files and session records. Confirm the inventory resolves the intended selected mapping before the named validation condition is evaluated.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "scenario",
+        "target_form",
+        "requested_tag",
+        "requested_method",
+        "assert_file_vault",
+        "changed_condition"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-close",
+      "action": "Bind the evidenced UnmountCommand interface and call the actual lurker_core::run with CommandAction::Unmount and buffered Output. Capture the returned result and final-close calls; do not replace the validation code.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "close-result",
+          "observed": "returned AppResult is an error",
+          "comparison": "eq",
+          "evidence": "Return value and diagnostic identifying the validation refusal, or the successful control return.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "final-close-count",
+          "observed": "number of final-close calls during this invocation",
+          "comparison": "eq",
+          "evidence": "Call trace with target identities, count and ordering after validation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-preserved-state",
+      "action": "Before cleanup, freshly reopen both session records and source files. For refusal rows compare the selected record's identity and content to its pre-call snapshot. For controls do not require retention of the selected session after accepted close. In every row compare the unrelated session and both source files with their pre-call snapshots.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refusal-preserves-selected",
+          "observed": "every refusal row retains the selected session identity and contents; control rows impose no selected-record retention requirement",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Pre-call and freshly reopened selected records, labeled with the input scenario.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unrelated-preserved",
+          "observed": "unrelated session record and controlled mapping identity equal their pre-call values",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent pre-call snapshot and fresh record/inventory read.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sources-preserved",
+          "observed": "both source files retain their recorded device/inode and exact marker bytes",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Before/after file metadata and byte comparisons.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-test-state",
+      "action": "After collecting preservation evidence, release file locks, reset controlled neighbors and remove only this variant's temporary records and files, on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Never issue a real detach to clean up synthetic inventory. Release handles and locks before deleting the private temporary tree; restore process-local tracking configuration and neighbor state even after failure."
+}
