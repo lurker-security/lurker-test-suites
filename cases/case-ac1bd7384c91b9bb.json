@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "id": "case-ac1bd7384c91b9bb",
+  "revision": 1,
+  "title": "Preserve neighboring mounted writes across LUKS close and reopen",
+  "suite_id": "luks-use-640a082f",
+  "obligation_ids": [
+    "obl_4204b431a73ee11d0abc56670357d5f9"
+  ],
+  "guarantee": "Accepted distinct filesystem writes remain intact together after normal public close and fresh public reopen. A file larger than 128 KiB is usable, and every untouched byte remains unchanged for qualified 512-byte and supported 4096-byte cipher-unit profiles.",
+  "basis": "Assigned obligation obl_4204b431a73ee11d0abc56670357d5f9. DIRECTIVES/SPECS/CATALOGS/README.md:45 promises unprivileged LUKS1/LUKS2 files through lurker-luks. lurker/crates/lurker-cli/src/cli.rs:69, :70 and :93 describe public open/close, mount aliases and mode selection. lurker/native/linux/luks/storage.h:9-13 requires pinned locked storage, serialized requests and backing synchronization at barriers and before close. storage.c:22 defines the private 128 KiB request limit; it is not a public file-size limit. The public-to-private adapter route and qualified profiles remain unconfirmed.",
+  "risk": "Whole-unit read/modify/write loses an earlier neighboring update when later disjoint writes are processed. The first 512-byte update is followed by two neighboring writes and a separate large update; its unique bytes are never intentionally overwritten. A fresh reopen must still expose that first update alongside every later update.",
+  "failure_check": "first-write-persisted",
+  "open_questions": [
+    "Which qualified LUKS1/LUKS2 profiles provide the required 512-byte and supported 4096-byte units through the shipping assigned adapter?",
+    "What documented public evidence confirms actual adapter selection and completed session close on each qualified host?"
+  ],
+  "actor": "Assigned native Linux observer operating as the disposable vault owner and mounted-filesystem consumer",
+  "operation": "Publicly mount an owned LUKS file through the assigned backend, write synthetic filesystem ranges, close normally, reopen publicly and compare bytes.",
+  "boundary": "Built public CLI and actual assigned LUKS adapter through the real mounted filesystem to a fresh independent reader after close/reopen.",
+  "real_components": [
+    "Authorized-revision lurker executable and delivered lurker-luks adapter",
+    "Actual mounted filesystem and normal file I/O",
+    "Normal public close and fresh open, including the real backing synchronization and lock lifecycle"
+  ],
+  "replacements": [
+    "Only disposable prequalified vault files and synthetic payload replace user storage. Independent byte-generation/comparison tools act as consumers, not replacement adapters."
+  ],
+  "exclusions": [
+    "No cryptanalysis, raw devices, malformed encrypted profiles, private storage API calls or privileged effects in the sandbox.",
+    "Filesystem offsets do not prove underlying cipher-unit placement or deterministic internal interleaving. This is a public data-preservation check, not proof of a particular internal schedule.",
+    "Unlock-only behavior, refusal paths and a full format-by-mode matrix are not assigned here."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Apply this workflow on qualified supported Linux x86-64 distributions: Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo. Each variant starts from a fresh private copy of a qualified disposable vault with enough free space and no other owner. Its manifest identifies the actual format and cipher unit. The fixture supplies disposable credentials at runtime using credential_profile viewer; store no credentials in the record or evidence. Within the vault, payload.bin is exactly 266240 bytes with byte i equal to i modulo 251 for zero-based i. control.bin is exactly 8192 bytes with byte i equal to (7*i+11) modulo 256. Keep independent expected-byte descriptions outside the vault. Record owned source, mount and session identities. Only normal filesystem writes to these owned synthetic files are permitted.",
+  "prerequisites": [
+    "A separately authorized disposable native Linux x86-64 environment, assigned observer, actual mount capability and documented recovery path are required. System mounts and elevated operations are unavailable in the sandbox.",
+    "Confirm delivery and the real public route to the assigned lurker-luks backend. A requested mode label alone is insufficient because cli.rs:63 permits either label when only one mode exists. Establish route using documented product evidence, not an invented private probe.",
+    "Supply qualified existing-file profiles with manifests identifying LUKS version, cipher unit, filesystem, expected payload and runtime credential profile. A 4096-byte row requires a confirmed supported 4096-byte profile; absence is an unavailable prerequisite, not an expected refusal.",
+    "Secure-memory initialization, memory-lock allowance and the pinned backend build must meet the adapter requirements.",
+    "The writer must resolve mounted-open positional syntax, supported method selection from the profile manifest, credential entry and completed close/reopen observations from the real public interface. Known interfaces are lurker open, alias mount, lurker close, alias unmount, and --mode unprivileged. Do not use --no-mount for this mounted consumer check.",
+    "Independent consumer tools must support complete byte comparison, offset writes, completion/short-write reporting and two concurrent disjoint-range writers without truncating the file."
+  ],
+  "resources": [
+    "One fresh disposable vault copy, private mount directory, synthetic expected-byte data outside the vault and runtime credential profile viewer. Estimate 600 seconds per variant after qualification."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "unit-512",
+      "inputs": {
+        "cipher_unit_bytes": 512,
+        "credential_profile": "viewer"
+      },
+      "expected": {},
+      "setup": "Use a qualified existing LUKS1 or LUKS2 regular-file profile whose manifest confirms a 512-byte cipher unit and the assigned public backend route. Record the actual format.",
+      "required": true
+    },
+    {
+      "id": "unit-4096",
+      "inputs": {
+        "cipher_unit_bytes": 4096,
+        "credential_profile": "viewer"
+      },
+      "expected": {},
+      "setup": "Use a confirmed supported existing-file profile whose manifest confirms a 4096-byte cipher unit and the assigned public backend route. Record the actual LUKS version; do not manufacture an unsupported profile.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "mount-and-read",
+      "action": "Use the built public lurker executable to open the owned source in mounted unprivileged use through the confirmed assigned adapter, supplying credentials only through the qualified runtime mechanism. Wait for completed mounted access, record the actual session/mount identity and independently read both entire files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "cipher_unit_bytes",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "initial-control",
+          "observed": "Initial payload.bin and control.bin sizes and complete bytes through the actual mount",
+          "comparison": "judgment",
+          "expected": "payload.bin has exactly 266240 bytes with byte i = i modulo 251; control.bin has exactly 8192 bytes with byte i = (7*i+11) modulo 256. Both are readable through the owned mount using the qualified cipher-unit profile.",
+          "evidence": "Profile manifest, documented backend-route evidence, completed public open result, mount identity and independent initial full-file comparison.",
+          "required": true,
+          "manual_by": "Assigned native Linux storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "write-first",
+      "action": "Through normal mounted-file I/O, open the existing payload.bin without truncation and overwrite exactly bytes [4096,4608) with 512 bytes of value 161. Wait for the write to complete, check the complete requested byte count and close that consumer descriptor. Do not rewrite this range in any later action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "write-neighbors",
+      "action": "Using two ordinary consumer descriptors opened without truncation, start concurrent writes to disjoint ranges of the same payload.bin: [4608,5120) receives 512 bytes of value 178, and [5120,5632) receives 512 bytes of value 195. Join both consumers, retain each completed byte count and close both descriptors. Concurrency means overlapping consumer lifetimes; do not claim a forced backend interleaving.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "write-large",
+      "action": "After both neighboring writers have completed, overwrite exactly [65536,200704) of payload.bin with 135168 bytes whose byte j = (17*j+3) modulo 256 for zero-based j within this write. Use a normal filesystem consumer, without truncation, and wait for complete write and descriptor closure. This final write must leave all three earlier ranges outside its extent.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "writes-completed",
+          "observed": "Consumer write completion results and final file length before close",
+          "comparison": "judgment",
+          "expected": "The first write and each neighboring write report 512 bytes completed; the large write reports 135168 bytes completed. No writer reports an error or short write, all consumer descriptors are closed, and payload.bin remains exactly 266240 bytes.",
+          "evidence": "Ordered first-write, concurrent-writer and large-write completion records, offsets, lengths, descriptor-closure observations and file length. Request submission alone is insufficient.",
+          "required": true,
+          "manual_by": "Assigned native Linux storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-normally",
+      "action": "With all payload consumers closed, invoke the documented normal public lurker close action on the owned source or current mountpoint. Wait for documented completed closure, independently inspect owned mount/session state and source release before any cleanup or reopen. Do not add an external backing-file synchronization operation that could mask missing product close barriers.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "normal-close",
+          "observed": "Completed public close and independently observed owned mount/session release",
+          "comparison": "judgment",
+          "expected": "Normal close completes successfully; the owned mount is absent and the source/session is released according to the qualified public lifecycle. Acceptance, timeout or disappearance of a UI message alone is not completed closure.",
+          "evidence": "Public close result and identity-aware native mount/session/source observations obtained before reopen or recovery.",
+          "required": true,
+          "manual_by": "Assigned native Linux storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-and-compare",
+      "action": "Freshly reopen the same owned source through the real public mounted path and assigned adapter. Wait for completed mounted access. Use a newly opened independent reader to compare the entire payload.bin and control.bin against the setup formulas plus the four specified updates. Retain all comparisons before final cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-write-persisted",
+          "observed": "Fresh-reader payload.bin bytes [4096,4608)",
+          "comparison": "judgment",
+          "expected": "Every one of these 512 bytes is 161, despite the subsequent neighboring writes and final large update.",
+          "evidence": "Fresh public reopen result and complete independent comparison of this range against 512 literal bytes of value 161.",
+          "required": true,
+          "manual_by": "Assigned native Linux storage observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "adjacent-writes-persisted",
+          "observed": "Fresh-reader payload.bin bytes [4608,5632)",
+          "comparison": "judgment",
+          "expected": "Bytes [4608,5120) are all 178 and bytes [5120,5632) are all 195; both concurrent writes survive together.",
+          "evidence": "Complete independent comparisons for both ranges after fresh public reopen.",
+          "required": true,
+          "manual_by": "Assigned native Linux storage observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "large-write-persisted",
+          "observed": "Fresh-reader payload.bin bytes [65536,200704)",
+          "comparison": "judgment",
+          "expected": "All 135168 bytes match byte j = (17*j+3) modulo 256. The public file is not limited to the private 131072-byte request size.",
+          "evidence": "Full range comparison against independently generated expected bytes, after fresh public reopen.",
+          "required": true,
+          "manual_by": "Assigned native Linux storage observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "untouched-preserved",
+          "observed": "Fresh-reader file lengths, untouched payload ranges and complete control.bin",
+          "comparison": "judgment",
+          "expected": "payload.bin remains exactly 266240 bytes. In [0,4096), [5632,65536) and [200704,266240), every byte i remains i modulo 251. control.bin remains exactly 8192 bytes with byte i = (7*i+11) modulo 256.",
+          "evidence": "Complete independent comparison of every untouched payload byte, both file lengths and all control.bin bytes; not sampling or immediate readback.",
+          "required": true,
+          "manual_by": "Assigned native Linux storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-and-remove",
+      "action": "Close the fresh reader, normally close only the owned reopened session and independently confirm its mount, session and backing ownership are released. Preserve all comparisons and pre-cleanup release evidence. Remove only the private vault copy, mount directory and expected-byte scratch data after confirmed release. On any failure, use the documented owned-session recovery path and record unreleased state rather than force-detaching an uncertain resource.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, close owned consumer descriptors, preserve byte comparisons and observe resource release before cleanup could conceal a leak. Use normal public close and only the prequalified recovery path for the owned session. Delete disposable files only after confirmed release. Reset from a fresh qualified vault copy between variants."
+}

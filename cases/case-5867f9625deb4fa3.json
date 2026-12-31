@@ -1,0 +1,233 @@
+{
+  "schema_version": 1,
+  "id": "case-5867f9625deb4fa3",
+  "revision": 1,
+  "title": "Refuse public LUKS open without required secure memory",
+  "suite_id": "luks-use-640a082f",
+  "obligation_ids": [
+    "obl_7e61a7cd9f068a851fe3ac1762a57d09"
+  ],
+  "guarantee": "When the confirmed lurker-luks route cannot initialize required secure memory, public open refuses without source mutation or an unlocked/mounted session. The same public route succeeds in the ready control and releases owned resources after normal close.",
+  "basis": "Assigned obligation obl_7e61a7cd9f068a851fe3ac1762a57d09 supplies the public refusal contract. DIRECTIVES/SPECS/CATALOGS/README.md:45 identifies lurker-luks for unprivileged files; lurker/crates/lurker-cli/src/cli.rs:69,93 identifies public open and mode choices. lurker/native/linux/luks/storage.c:38-45 describes mandatory locking, and :241-245 shows lock acquisition followed by preparation failure propagation. storage.h:9-13 assigns descriptor, lock and synchronization ownership to the caller.",
+  "risk": "The public adapter converts secure-memory preparation failure into a successful session, or returns refusal while leaving a backing lock and misleading session state behind.",
+  "failure_check": "session-state",
+  "open_questions": [],
+  "actor": "Authorized observer on a separately authorized disposable native Linux host",
+  "operation": "Public CLI open on a synthetic LUKS file through the confirmed lurker-luks route",
+  "boundary": "Actual CLI-to-delivered-adapter route, native per-process prerequisite environment, disposable source bytes and public/native session ownership. No private storage invocation.",
+  "real_components": [
+    "Revision-matched Lurker CLI and delivered lurker-luks",
+    "Native secure-memory prerequisite enforcement",
+    "Public session inventory and native mount/process/lock observers"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No system-wide policy change, unrelated session, real device or user data",
+    "No invented fault-injection flag or private initialization hook",
+    "Missing environment control is an unavailable prerequisite, not an observed product refusal"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "secure_memory"
+    ],
+    "rows": [
+      {
+        "secure_memory": "unavailable"
+      },
+      {
+        "secure_memory": "ready"
+      }
+    ]
+  },
+  "setup": "Select one qualified native Linux host and public mounted-open configuration routed to lurker-luks. For each row independently restore a fresh copy of the same synthetic LUKS2 image containing marker.txt with exactly LURKER-CONTROL followed by LF. Keep an external full-byte baseline of the encrypted source. Record source identity, size, session list, native mounts and process/descriptor/lock ownership. Establish the row's secure-memory environment before starting a new adapter process so an already-ready process cannot mask failure. Estimate 300 seconds for the two rows after provisioning and resolution of prerequisites.",
+  "prerequisites": [
+    "Separately authorized disposable Linux x86-64 host with 4096-byte pages and the actual delivered backend; system mounts and prerequisite manipulation are unavailable in the supplied sandbox.",
+    "A qualified synthetic LUKS2 filesystem image and runtime credential_profile viewer, with a ready public route independently confirmed to select lurker-luks.",
+    "A safe supported per-process or disposable-environment configuration that demonstrably makes required secure-memory locking unavailable, together with a ready configuration differing only in that condition. The supplied evidence does not give this configuration; resolve it before binding, without changing global host policy.",
+    "Resolve mounted-open operand syntax and runtime credential delivery from public help. Use the same method, --mode unprivileged, source profile and mounted operation for both rows. Known public interfaces include open, close SOURCE, session list --json and session status SOURCE --json.",
+    "Independent attribution of the failed initialization to required secure memory, rather than bad credentials, unsupported profile or missing filesystem tools; the public diagnostic mapping is not supplied.",
+    "Native observations for source-wide byte comparison, owned mounts, processes, backing descriptors and exclusive-lock lifetime. No private probe is assumed."
+  ],
+  "resources": [
+    "Fresh identical synthetic image copy and private mount directory for each row",
+    "Runtime credential profile viewer",
+    "Non-secret whole-source baseline and native ownership inventories"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "secure-memory-refused",
+      "inputs": {
+        "secure_memory": "unavailable"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "secure-memory-ready",
+      "inputs": {
+        "secure_memory": "ready"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "attempt-open",
+      "action": "Invoke the same real public mounted-open operation on the row's fresh image using --method luks2 and --mode unprivileged with runtime credentials. Record the completed result, sanitized diagnostics and actual route. In the ready row additionally read marker.txt through the resulting filesystem mount. Do not interpret an acceptance message as completed initialization.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "secure_memory"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "public-result",
+          "observed": "Completed public open and diagnostic attribution",
+          "comparison": "judgment",
+          "expected": "Unavailable: open reports failure attributable to required secure-memory initialization and does not report unlocked or mounted success. Ready: the same route completes successfully and marker.txt reads exactly LURKER-CONTROL followed by LF.",
+          "evidence": "Observer, timestamps, sanitized invocation/result/diagnostics, independent prerequisite and adapter attribution, and ready-row read",
+          "required": true,
+          "manual_by": "Authorized native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-source",
+      "action": "After the open result and before any cleanup, inspect the same source identity and bytes. Preserve comparison evidence even if another check already failed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "secure_memory"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-preserved",
+          "observed": "Refused source identity, length and complete byte contents",
+          "comparison": "judgment",
+          "expected": "Unavailable: identity and length match setup and every byte equals the retained external baseline. Ready: record source identity and comparison without applying the refusal-only byte-invariance assertion.",
+          "evidence": "Setup and post-result source identity, lengths and complete byte-comparison result; ready-row distinction explicitly recorded",
+          "required": true,
+          "manual_by": "Authorized native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-state",
+      "action": "Before attempting close or other recovery, obtain fresh public session inventory and native mount inventory. Compare them with setup and attribute any new state to this open.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "secure_memory"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "session-state",
+          "observed": "Unlocked/mounted public sessions and actual mounts after open completion",
+          "comparison": "judgment",
+          "expected": "Unavailable: there is no new unlocked or mounted session and no mount for the refused source. Ready: the intended unlocked/mounted session and matching owned native mount exist. Unrelated baseline state is unchanged in both rows.",
+          "evidence": "Before/after public session and native mount inventories with owned identity",
+          "required": true,
+          "manual_by": "Authorized native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-owners",
+      "action": "Before cleanup can conceal a leak, inspect process, backing-descriptor and exclusive-lock ownership associated with the attempt. Do not acquire and retain an observation lock that would interfere with the ready session.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "secure_memory"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "attempt-ownership",
+          "observed": "Attempt-owned process, descriptor and lock lifetime",
+          "comparison": "judgment",
+          "expected": "Unavailable: failed preparation leaves no attempt-owned live adapter, backing descriptor or exclusive lock. Ready: ownership belongs to the live identified session, not an orphan; record it for comparison after normal close.",
+          "evidence": "Setup and post-result native ownership evidence, including source and process identities",
+          "required": true,
+          "manual_by": "Authorized native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-control",
+      "action": "For ready, close reader handles and invoke lurker close SOURCE normally, then inspect independent ownership after completed close. For unavailable, do not create a session just to clean up; repeat the refusal inventory before disposal. If refusal unexpectedly left live state, retain that failure evidence and use only supported recovery for the identified owned state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "secure_memory"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "control-release",
+          "observed": "Final session, mount, adapter and backing-lock state before deletion",
+          "comparison": "judgment",
+          "expected": "Ready: normal close completes and releases the recorded session, mount, adapter owners, descriptors and locks. Unavailable: no refused-attempt ownership exists. Unrelated setup state remains unchanged.",
+          "evidence": "Close result where applicable and final independent public/native inventories before cleanup",
+          "required": true,
+          "manual_by": "Authorized native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "Retain sanitized evidence. Once ownership release is proven, remove disposable image copies, mount directories and external byte baselines; restore only the per-process/disposable prerequisite configuration used for this row. On failure close known application handles and normally close only identified owned sessions. Preserve uncertain live resources for authorized recovery instead of deleting, force-unmounting or changing global policy. Record recovery completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Each row starts from a separate fresh image and adapter process. Dispose only after pre-cleanup release observations; leave unresolved ownership explicitly recorded rather than claiming successful cleanup."
+}
