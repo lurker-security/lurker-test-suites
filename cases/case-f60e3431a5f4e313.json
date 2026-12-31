@@ -1,0 +1,243 @@
+{
+  "schema_version": 1,
+  "id": "case-f60e3431a5f4e313",
+  "revision": 1,
+  "title": "Inspect primary-button gating without activating destruction",
+  "suite_id": "form-action-fcd20f36",
+  "obligation_ids": [
+    "obl_1ffd66325c5636d0e144854c72a136b9"
+  ],
+  "guarantee": "The visible primary control is enabled exactly when !busy && !mode-blocked && (!shredder || selected-file != empty string).",
+  "basis": "Current enabled expression in lurker/crates/lurker-desktop/ui/app-window.slint:514. This assignment covers inspection of gating, not submit(false) execution or callback conversion.",
+  "risk": "An implementation that gates only on busy enables the control in the blocked-only and empty-shredder rows, exposing an operation that should be unavailable.",
+  "failure_check": "primary-enabled",
+  "open_questions": [],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Inspect MainWindow's primary Press control after establishing each decision-table row through public desktop actions.",
+  "boundary": "Real lurker-desktop window and rendered primary control; no direct property injection, private callback invocation or replacement UI.",
+  "real_components": [
+    "lurker-desktop native window and primary Press control"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No primary activation in shredder mode.",
+    "No whitespace normalization, callback argument interpretation or completed-operation claims.",
+    "No privileged storage or real user files."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "busy",
+      "mode_blocked",
+      "shredder",
+      "selected_file"
+    ],
+    "rows": [
+      {
+        "busy": false,
+        "mode_blocked": false,
+        "selected_file": "",
+        "shredder": false
+      },
+      {
+        "busy": true,
+        "mode_blocked": false,
+        "selected_file": "",
+        "shredder": false
+      },
+      {
+        "busy": false,
+        "mode_blocked": true,
+        "selected_file": "",
+        "shredder": false
+      },
+      {
+        "busy": false,
+        "mode_blocked": false,
+        "selected_file": "",
+        "shredder": true
+      },
+      {
+        "busy": false,
+        "mode_blocked": false,
+        "selected_file": "synthetic-selection.bin",
+        "shredder": true
+      },
+      {
+        "busy": true,
+        "mode_blocked": true,
+        "selected_file": "",
+        "shredder": true
+      }
+    ]
+  },
+  "setup": "Use a disposable desktop account with no existing product sessions. Create synthetic-selection.bin containing the literal text Lurker gating fixture in an owned scratch directory. Record desktop host, display backend, product revision and observer. Before each variant restore an idle, unblocked, nonshredder baseline with an empty selection. Reserve 900 seconds per prepared desktop configuration; unavailable state-setting capabilities leave the affected rows unverified.",
+  "prerequisites": [
+    "An assigned observer and disposable login account on each supported native desktop configuration being qualified; Linux X11 and Wayland require separate prepared displays. Other declared desktop hosts require their native environment.",
+    "Documented public navigation and state-setting actions that establish each exact row, including mode-blocked alone and the combined gated row. These routes are absent from the supplied fragments; the writer must resolve them before binding the steps.",
+    "A safe public non-destructive operation that exposes busy long enough to inspect the control, and a public way to establish the required selection/mode state during that interval. Do not substitute an internal property setter or invented delay hook.",
+    "An evidenced visible or accessibility indication of the primary control's enabled state. If the rendering alone is ambiguous, supply a public observation route without activating a destructive action."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "idle-unblocked",
+      "inputs": {
+        "busy": false,
+        "mode_blocked": false,
+        "selected_file": "",
+        "shredder": false
+      },
+      "expected": {
+        "primary-enabled": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "busy-only",
+      "inputs": {
+        "busy": true,
+        "mode_blocked": false,
+        "selected_file": "",
+        "shredder": false
+      },
+      "expected": {
+        "primary-enabled": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "blocked-only",
+      "inputs": {
+        "busy": false,
+        "mode_blocked": true,
+        "selected_file": "",
+        "shredder": false
+      },
+      "expected": {
+        "primary-enabled": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "shredder-empty",
+      "inputs": {
+        "busy": false,
+        "mode_blocked": false,
+        "selected_file": "",
+        "shredder": true
+      },
+      "expected": {
+        "primary-enabled": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "shredder-selected",
+      "inputs": {
+        "busy": false,
+        "mode_blocked": false,
+        "selected_file": "synthetic-selection.bin",
+        "shredder": true
+      },
+      "expected": {
+        "primary-enabled": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "all-gates",
+      "inputs": {
+        "busy": true,
+        "mode_blocked": true,
+        "selected_file": "",
+        "shredder": true
+      },
+      "expected": {
+        "primary-enabled": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-row",
+      "action": "From the restored baseline use the documented public actions to establish the supplied busy, mode_blocked, shredder and selected_file values. Select the owned synthetic file only where requested. Do not press the destructive primary control. Record the actions and visible evidence establishing every condition; an unreachable row is an unavailable prerequisite, not a passing disabled result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "busy",
+        "mode_blocked",
+        "shredder",
+        "selected_file"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "row-established",
+          "observed": "Publicly established conditions at the inspection instant",
+          "comparison": "judgment",
+          "expected": "All four conditions match this variant; busy rows remain busy through inspection.",
+          "evidence": "Observer identity, timestamp, public action sequence and contemporaneous screen recording or screenshots documenting the state.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-primary",
+      "action": "Immediately inspect the enabled state of the form's primary Press control. In busy rows inspect before busy ends; record the Working… label where present. Do not infer disabled merely from an operation not completing and do not activate the control.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "primary-enabled",
+          "observed": "Visible primary-control enabled state",
+          "comparison": "eq",
+          "evidence": "Timestamped rendered or public accessibility enabled-state evidence at the established row, with observer's enabled/disabled transcription.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore-baseline",
+      "action": "Allow the owned benign operation to finish, or use its documented safe cancellation route. Restore idle, unblocked, nonshredder state with empty selection. Record any owned operation still active before final cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure finish or safely cancel only the owned benign operation, restore the idle baseline, close the disposable application instance and remove only the synthetic file and owned scratch directory after confirming no owned operation still uses them. Never invoke Shred or Scramble for cleanup."
+}
