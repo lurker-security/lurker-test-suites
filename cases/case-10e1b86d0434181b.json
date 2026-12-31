@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "id": "case-10e1b86d0434181b",
+  "revision": 1,
+  "title": "Refuse LUKS Remove on macOS",
+  "suite_id": "luks-access-1feeb0a0",
+  "obligation_ids": [
+    "obl_b5d2731b419fd01c9792080a71412fd9"
+  ],
+  "guarantee": "A syntactically valid public helper LUKS Remove request on Apple-silicon macOS returns the Linux-required refusal and preserves the disposable source and directory survivors.",
+  "basis": "Current behavior: macos.rs:568–583 matches CommandAction::Keyslots and returns AppError with 'LUKS keyslot management requires Linux.'. api.rs:263–287 defines Remove, source, optional u8 slot and credential fields. The assigned obligation requires public helper execution and fresh source/directory observations, independently of unknown Linux removal policy.",
+  "risk": "The macOS helper dispatches Remove as a supported mutation or reports success, potentially modifying the referenced file instead of returning the platform refusal.",
+  "failure_check": "unsupported-refused",
+  "open_questions": [],
+  "actor": "macOS volume operator through an isolated process test",
+  "operation": "Public helper execution of CommandAction::Keyslots with operation Remove",
+  "boundary": "Host-built helper on supported Apple-silicon macOS, real platform dispatch and owned synthetic files. No emulated platform branch or private hook.",
+  "real_components": [
+    "Host-built lurker-helper",
+    "Real macOS workflow dispatch",
+    "Disposable regular-file source and sibling sentinel"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No Linux removal semantics, credential validation, last-access safeguards or actual key removal are asserted.",
+    "The synthetic source need not be a valid encrypted volume: the evidenced macOS Keyslots branch refuses without inspecting its layout.",
+    "Process status is recorded, but no numeric status convention is inferred from the partial helper source.",
+    "No macOS artifact is claimed to be available or executed."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create a fresh private directory containing source.bin with exactly the ASCII bytes 'Lurker macOS refusal source\n' and sentinel.txt with exactly 'retain sibling\n'. Keep snapshots outside that directory and record its complete entry/type inventory. Isolate product writable environment directories from this source directory. Use credential_profile removal-refusal for disposable current credential material supplied only at runtime. Estimated complete procedure is 90 seconds in the intended macOS environment including preparation and cleanup.",
+  "prerequisites": [
+    "Provide a host-built helper from the assigned revision and an isolated unprivileged Apple-silicon macOS execution environment. The supplied Linux binaries cannot exercise this route.",
+    "Confirm the public helper execution selector, request transport and structured response envelope before binding. The supplied helper excerpt does not show the execution branch.",
+    "Confirm syntactically valid execution framing for the known KeyslotsCommand fields and ensure it reaches macOS platform dispatch rather than failing request parsing or unrelated authorization.",
+    "Provide independent complete-file and directory-survivor reads. No elevated services, real devices, network access or user data may be used."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "macos-remove-refusal",
+      "inputs": {
+        "credential_profile": "removal-refusal",
+        "operation": "remove",
+        "privilege_mode": "unprivileged",
+        "slot": 0,
+        "source": "source.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Read and retain the complete source bytes, sibling sentinel bytes and complete source-directory entry/type inventory before invoking the helper.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source"
+      ],
+      "captures": [
+        "source_bytes",
+        "sentinel_bytes",
+        "directory_inventory"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-remove",
+      "action": "Through the confirmed public helper execution framing, submit CommandAction::Keyslots with operation remove, the absolute owned source path, explicit slot 0, privilege_mode unprivileged and runtime current passphrase from the profile. Leave keyfile and replacement credential fields absent. Do not use --as-root. Wait for helper process exit; record its status, stdout and stderr and decode the completed structured response with credentials redacted.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "operation",
+        "slot",
+        "privilege_mode",
+        "credential_profile"
+      ],
+      "captures": [
+        "process_status",
+        "operation_response"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unsupported-refused",
+          "observed": "Decoded completed operation response: refusal flag and platform diagnostic",
+          "comparison": "eq",
+          "expected": {
+            "diagnostic": "LUKS keyslot management requires Linux.",
+            "ok": false
+          },
+          "evidence": "Completed structured response and relevant error/log entry, together with process status. Normalize only the confirmed envelope; parser errors, authorization failures or invalid-header errors are not the required platform refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After helper exit, independently reopen and read the complete source and sibling sentinel, then obtain a fresh complete entry/type inventory of their directory. Preserve observations before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Fresh complete source bytes including length",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.source_bytes"
+          },
+          "evidence": "Independent fresh read compared byte-for-byte with the retained baseline.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "survivors-unchanged",
+          "observed": "Fresh directory entry/type inventory and sentinel bytes",
+          "comparison": "eq",
+          "expected": {
+            "inventory": {
+              "$output": "baseline.directory_inventory"
+            },
+            "sentinel": {
+              "$output": "baseline.sentinel_bytes"
+            }
+          },
+          "evidence": "Compare the independently reread directory inventory and sibling sentinel to the respective baseline captures; no missing, replaced or added source-directory entries are permitted.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After preserving the response and fresh-read comparisons, stop and reap only owned helper children if necessary and remove the private source directory, external snapshots and isolated runtime credential material on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve before/after observations first, then remove only owned disposable files and isolated environment directories and release owned children. Leave unrelated host state untouched."
+}

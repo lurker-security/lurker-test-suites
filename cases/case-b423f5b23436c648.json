@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "id": "case-b423f5b23436c648",
+  "revision": 1,
+  "title": "Refuse LUKS addition on macOS",
+  "suite_id": "luks-access-1feeb0a0",
+  "obligation_ids": [
+    "obl_a1876dcd7737ac5f0692a253fd9adc59"
+  ],
+  "guarantee": "On Apple-silicon macOS, a syntactically valid public-helper LUKS Add request completes with the Linux-required refusal and leaves its disposable source and source-directory survivors unchanged.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/api.rs:263-287 defines the Add request fields. lurker/crates/lurker-core/src/macos.rs:568-583 handles CommandAction::Keyslots with Err(AppError::new(\"LUKS keyslot management requires Linux.\")), independent of source contents. The assignment requires the public helper boundary, structured result and fresh source/directory observations.",
+  "risk": "The macOS route could incorrectly dispatch keyslot work or return success. Using an owned existing source and checking both the completed refusal and fresh filesystem state exposes misleading success or observable mutation rather than accepting a generic parser failure.",
+  "failure_check": "macos-refusal",
+  "open_questions": [],
+  "actor": "macOS volume operator using disposable state",
+  "operation": "Submit a LUKS Keyslots Add command through the public helper execution request",
+  "boundary": "Revision-matched host-built lurker-helper process on Apple-silicon macOS, actual macOS dispatch and fresh local-filesystem reads.",
+  "real_components": [
+    "Host-built lurker-helper from the assigned revision",
+    "macOS CommandAction::Keyslots routing",
+    "Owned regular file and its private source directory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No simulated macOS route or backend substitution",
+    "No mounts, elevation, real devices, networks or real credentials",
+    "No claim about invisible backend invocation solely from unchanged files; this case observes refusal and filesystem effects"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create a private source directory containing only macos-add.img, a regular file containing exactly the UTF-8 bytes Lurker disposable macOS refusal source followed by one LF. It need not be a LUKS image because the evidenced macOS dispatch refuses Keyslots without inspecting it. Keep all logs and snapshots outside this directory. Do not use an arbitrary existing path. Estimate approximately 90 seconds for the complete procedure and cleanup on the intended host.",
+  "prerequisites": [
+    "Provide an isolated nonprivileged Apple-silicon macOS host and revision-matched helper artifact; neither is available in the assigned Linux sandbox.",
+    "Resolve the public helper execution verb, complete envelope, transport, response schema and process completion semantics before binding. The supplied helper argument-dispatch excerpt omits this branch.",
+    "Confirm a syntactically valid Keyslots Add payload reaches the macOS dispatcher without prior parser or authorization rejection.",
+    "Provide credential_profile macos-owner supplying disposable current and proposed-new passphrases at runtime, with no credential values stored in the record or evidence."
+  ],
+  "resources": [
+    "A private source directory and separate baseline/evidence directory",
+    "An isolated explicit process environment"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "macos-add-refusal",
+      "inputs": {
+        "credential_profile": "macos-owner",
+        "operation": "add",
+        "privilege_mode": "unprivileged",
+        "slot": 0,
+        "source_name": "macos-add.img"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Read and capture the entire disposable source as source_bytes. Capture the source directory's recursive relative-path and entry-type inventory as directory_entries. Keep evidence outside that directory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "source_bytes",
+        "directory_entries"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-add",
+      "action": "Invoke the host-built helper without elevation through the confirmed public execution interface. Submit CommandAction::Keyslots with the owned source, operation Add, explicit slot 0, Unprivileged intent and runtime current/new credentials from the profile; omit both keyfile options. Wait for the completed structured response and process termination. Collect status, stdout and stderr independently. Do not treat request acceptance or a malformed-request error as the required result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "operation",
+        "slot",
+        "privilege_mode",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "macos-refusal",
+          "observed": "Diagnostic in the completed structured failure response",
+          "comparison": "eq",
+          "expected": "LUKS keyslot management requires Linux.",
+          "evidence": "Preserve the structured response including its failure discriminator, stdout, stderr and process status. A success response or a parser/authorization refusal does not satisfy the check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After process termination and before cleanup, independently reopen the source and enumerate the source directory recursively, including hidden entries. Compare fresh observations with the baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Entire source bytes and length from a fresh read",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.source_bytes"
+          },
+          "evidence": "Record complete byte-comparison result and file length; a missing source is a failure, not an empty-file match.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "directory-unchanged",
+          "observed": "Fresh recursive relative-path and entry-type inventory of the source directory",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.directory_entries"
+          },
+          "evidence": "Preserve before and after inventories, including hidden survivors. This verifies directory survivors, not unobservable transient activity.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After recording filesystem observations, stop any owned helper children and remove only the disposable source directory, runtime credential material and separate baseline/evidence working data, retaining non-secret results as appropriate. Apply on both success and failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Remove only case-owned state after fresh-read. If host, artifact or execution framing is unavailable, mark the prerequisite unavailable rather than substituting Linux execution."
+}

@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "id": "case-0e441acdde8223a6",
+  "revision": 1,
+  "title": "Reject mismatched interactive Add confirmation",
+  "suite_id": "luks-access-1feeb0a0",
+  "obligation_ids": [
+    "obl_e749c52da69c06d63c54516329805282"
+  ],
+  "guarantee": "Interactive Add refuses distinct replacement and confirmation text without changing the disposable source or its slots.",
+  "basis": "Current behavior: supplied Q2 establishes interactive mismatch rejection in keyslots.rs:147–161. api.rs:265–287 defines Add and optional replacement credentials; linux_workflow.rs:40 delegates keyslot requests. Input assignment specifies a terminal, omitted replacement text, and complete before/after source comparison.",
+  "risk": "The prompt compares the wrong buffers and proceeds with the first replacement value despite a different confirmation, enrolling an unintended credential.",
+  "failure_check": "source-unchanged",
+  "open_questions": [],
+  "actor": "Authorized LUKS owner, observed by an assigned manual qualification reviewer",
+  "operation": "Public interactive Add with replacement passphrase omitted and new_keyfile absent",
+  "boundary": "Real public terminal action through Lurker and real cryptsetup on a detached disposable Linux file. No private prompt hook or replacement backend.",
+  "real_components": [
+    "Lurker public terminal credential handling",
+    "Linux keyslot workflow",
+    "Real cryptsetup and disposable LUKS headers"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Successful enrollment, removal, cancellation and last-access policy are outside this assignment.",
+    "No supported keyslot route is inferred for BSD or macOS from the general host catalog."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently create a private directory and a fresh detached source.luks of the stated version. Use credential_profile recovery-and-mismatch, which supplies a disposable valid recovery credential and two distinct nonempty replacement texts at runtime; do not store their values in the record or transcript. Independently verify recovery access, record the complete slot inventory, and retain an immutable complete-file baseline outside the product's working directory. Ensure a free destination slot and no concurrent reader or writer. Record observer, host, product revision and time. Estimated complete procedure is 480 seconds for both versions including preparation and cleanup on one intended host; qualify separately on each supported Linux distribution.",
+  "prerequisites": [
+    "Assign a human observer with a real interactive terminal on the intended supported Linux host.",
+    "Confirm the public interactive Add invocation and its mapping to KeyslotsCommand before binding these steps. Supplied parser excerpts do not establish its action spelling or credential flags. The selected route must actually prompt for replacement text and confirmation; buffered helper execution is not assumed to provide that interaction.",
+    "Provide real cryptsetup and a documented nonprivileged recipe for creating detached disposable LUKS1 and LUKS2 files with independently verified recovery access and a free slot.",
+    "Provide an independent read-only slot-report route and complete-file comparison capability. No mounts, devices, elevation or networks are permitted."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "interactive-confirmation-mismatch-luks1",
+      "inputs": {
+        "credential_profile": "recovery-and-mismatch",
+        "slot": null,
+        "source": "source.luks",
+        "version": 1
+      },
+      "expected": {},
+      "setup": "Fresh LUKS1 source with verified recovery access and at least one free slot.",
+      "required": true
+    },
+    {
+      "id": "interactive-confirmation-mismatch-luks2",
+      "inputs": {
+        "credential_profile": "recovery-and-mismatch",
+        "slot": null,
+        "source": "source.luks",
+        "version": 2
+      },
+      "expected": {},
+      "setup": "Fresh LUKS2 source with verified recovery access and at least one free slot.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "request-add",
+      "action": "At the real terminal invoke the confirmed public Add action for source with automatic slot selection. Supply the valid current credential from the runtime profile using the confirmed supported route. Omit replacement passphrase text and replacement keyfile so that Lurker requests replacement text interactively. Record the invocation with credentials redacted and evidence of reaching both replacement prompts. An unavailable invocation or missing prompt is a prerequisite failure, not evidence of mismatch refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "credential_profile",
+        "slot"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "mismatch",
+      "action": "Enter the profile's first replacement text at the replacement prompt and its distinct second text at confirmation. Observe the refusal and return of control to the terminal before any cleanup. Record the visible result and process status without recording credential values.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mismatch-refused",
+          "observed": "Terminal result after distinct replacement and confirmation entries",
+          "comparison": "judgment",
+          "expected": "The product visibly refuses the confirmation mismatch rather than reporting completed enrollment.",
+          "evidence": "Observer records the prompt sequence, the fact that the two supplied values differed, the refusal output and return of terminal control. Redact credential values.",
+          "required": true,
+          "manual_by": "Assigned manual qualification reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-source",
+      "action": "After the action has ended, independently reread the entire source and obtain a fresh slot inventory. Compare both against the setup observations before deleting anything.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Complete source after refusal versus immutable setup baseline",
+          "comparison": "judgment",
+          "expected": "The complete source length and every byte after refusal must equal the complete source recorded at setup.",
+          "evidence": "Retain evidence of both baseline and fresh complete-file observations and the independent byte-comparison result. A slot count alone is insufficient.",
+          "required": true,
+          "manual_by": "Assigned manual qualification reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "slots-unchanged",
+          "observed": "Fresh slot inventory versus setup inventory",
+          "comparison": "judgment",
+          "expected": "Slot identities and their reported states after refusal must equal those recorded at setup; neither mismatched value may be enrolled.",
+          "evidence": "Retain both independently obtained inventories and their comparison, together with the full-source equality evidence.",
+          "required": true,
+          "manual_by": "Assigned manual qualification reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After preserving the refusal and fresh-read evidence, stop only owned processes if necessary and remove the owned disposable source, baseline and credential material. Record cleanup completion on success or failure; do not delete evidence before the comparisons.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve observations first, then terminate only owned children and remove the private workspace and runtime credential material. No shared devices or files are involved."
+}

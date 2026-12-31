@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "id": "case-92cece3b2fcfcbaa",
+  "revision": 1,
+  "title": "Refuse Add at full LUKS slot capacity",
+  "suite_id": "luks-access-1feeb0a0",
+  "obligation_ids": [
+    "obl_320a4ccf6fc736920778766ba592c231",
+    "obl_427ab0855638b86810002100cee5706f"
+  ],
+  "guarantee": "Automatic-destination Add refuses a real file with 8 active LUKS1 slots or 32 active LUKS2 slots and preserves the entire source and slot inventory.",
+  "basis": "Current behavior: keyslots.rs:211–216 checks occupied explicit destinations first, then refuses layout.slots.len() >= 8 for version 1 or >=32 otherwise with 'All LUKS keyslots are occupied.'. api.rs:265–287 defines Add and optional slot and credentials; linux_workflow.rs:25–40 delegates Keyslots to the real implementation. Assigned obligations cover only full-capacity public requests.",
+  "risk": "An off-by-one capacity check allows Add at the full count and a later backend path changes a header or replaces existing access before returning a refusal.",
+  "failure_check": "source-unchanged",
+  "open_questions": [],
+  "actor": "Authorized LUKS owner through an isolated process test",
+  "operation": "Public lurker-helper execution of CommandAction::Keyslots with operation Add and automatic destination",
+  "boundary": "Built helper process, actual Linux keyslot workflow, real cryptsetup and a detached disposable regular file. Verify real persisted bytes, not prepared backend arguments.",
+  "real_components": [
+    "Revision-built /product/lurker-helper on Linux",
+    "Linux keyslot dispatch and validation",
+    "Real cryptsetup and complete synthetic source files"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "The parameters describe the LUKS2 upper exclusive admission limit of 32 active slots; the corresponding LUKS1 upper exclusive admission limit is 8, explicitly stated in its variant.",
+    "Only equality-at-capacity rows are assigned. Counts 7 and 31 are below this guard but their completed-enrollment contract is unresolved; no success row is inferred.",
+    "Counts 9 for LUKS1 and 33 for LUKS2 require unsupported internal layouts and are not fabricated as public source files.",
+    "No assertion is made about a numeric helper exit-code convention not supplied in the evidence."
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": false,
+    "limit": 32,
+    "unit": "active slots"
+  },
+  "setup": "Run each variant independently in a fresh private directory on the intended supported Linux distribution using the built helper and real cryptsetup. Create source.luks of the specified version with exactly active_count active slots. Use credential_profile full-layout-owner to obtain disposable credentials at runtime, including a valid current credential and a distinct proposed credential. Verify the active count and slot identities independently and verify existing access without mounting. Keep the source detached and quiescent. Retain a complete immutable snapshot outside the product working directory. The full procedure estimate is 1800 seconds for both variants including layout creation, observations and cleanup on one host; qualify independently on each supported Linux distribution.",
+  "prerequisites": [
+    "Confirm the public helper execution selector, request transport, response framing and process completion semantics before binding. The supplied helper main excerpt shows capability handling but omits the execution branch; do not invent a subcommand or invoke an internal function instead.",
+    "Confirm admission of an unprivileged file-source Add request using explicit runtime current and replacement credentials. The API fields are known, but the full frontend admission contract is not supplied.",
+    "Provide real cryptsetup and independent nonprivileged creation/reporting recipes for real LUKS1 files with 8 active slots and real LUKS2 files with 32 active slots. LUKS2 header and keyslot-area parameters must actually permit 32 active slots. If that layout cannot be produced, report the prerequisite unavailable, not a product refusal.",
+    "Provide isolated environment directories, complete-file snapshot/read capability and a read-only independent slot report. No root mode, system mounts, devices, networks or shared user data may be used."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "public-luks2-full",
+      "inputs": {
+        "active_count": 32,
+        "credential_profile": "full-layout-owner",
+        "operation": "add",
+        "privilege_mode": "unprivileged",
+        "slot": null,
+        "source": "source.luks",
+        "version": 2
+      },
+      "expected": {},
+      "setup": "Fresh real LUKS2 file with independently verified 32 active slots; automatic destination selection must reach the capacity check rather than explicit-slot occupancy validation.",
+      "required": true
+    },
+    {
+      "id": "public-luks1-full",
+      "inputs": {
+        "active_count": 8,
+        "credential_profile": "full-layout-owner",
+        "operation": "add",
+        "privilege_mode": "unprivileged",
+        "slot": null,
+        "source": "source.luks",
+        "version": 1
+      },
+      "expected": {},
+      "setup": "Fresh real LUKS1 file with independently verified 8 active slots; its capacity threshold is 8 active slots, with equality refused.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Independently verify the actual source version, exact active count and slot identities. A mismatch is a setup failure. Read the complete file into an immutable baseline and record the independently obtained slot identities and states. Retain both observations until after the fresh-read checks.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "version",
+        "active_count"
+      ],
+      "captures": [
+        "source_bytes",
+        "slot_inventory"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-add",
+      "action": "Using the confirmed public helper execution framing, submit CommandAction::Keyslots with operation add, source set to the owned absolute source path, privilege_mode unprivileged, and slot absent or null for automatic destination. Resolve passphrase and new_passphrase from the runtime credential profile; keyfile and new_keyfile are absent. Do not use --as-root. Wait for process exit and decode the completed operation response; record status, stdout and stderr with credentials redacted. Acceptance alone is not completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "operation",
+        "slot",
+        "privilege_mode",
+        "credential_profile"
+      ],
+      "captures": [
+        "process_status",
+        "operation_response"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "capacity-refused",
+          "observed": "Decoded completed operation response: refusal flag and capacity diagnostic",
+          "comparison": "eq",
+          "expected": {
+            "diagnostic": "All LUKS keyslots are occupied.",
+            "ok": false
+          },
+          "evidence": "Retain the completed structured response, relevant error/log entry and process status. Normalize only the documented response envelope to this pair; a malformed request, missing tool or generic backend error does not satisfy capacity refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After the request process exits, reread every byte of source independently and obtain a new slot report in a fresh process. Observe these before any cleanup or reset.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Fresh complete source bytes including length",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.source_bytes"
+          },
+          "evidence": "Independent complete-file comparison against the immutable pre-request baseline; preserve the result even if refusal output was correct.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "slots-unchanged",
+          "observed": "Fresh independently reported slot identities and states",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.slot_inventory"
+          },
+          "evidence": "Retain both reports and their comparison. A success-like process status or unchanged count alone cannot establish preservation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After fresh-read evidence is preserved, stop and reap only owned children and remove the owned source, baseline and disposable credential files. On timeout or failure preserve available state before removing it; an unfinished request cannot satisfy completed-refusal checks.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always release owned processes and remove only the isolated workspace and runtime credential material after recording source and inventory comparisons. Do not operate on arbitrary devices or shared directories."
+}

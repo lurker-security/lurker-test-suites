@@ -1,0 +1,221 @@
+{
+  "schema_version": 1,
+  "id": "case-4a0960f36d20c302",
+  "revision": 1,
+  "title": "Nonterminal Add refuses omitted credential text without changing source",
+  "suite_id": "luks-access-1feeb0a0",
+  "obligation_ids": [
+    "obl_83cf8c0d01e866b29c541df432c71242"
+  ],
+  "guarantee": "For admitted Linux file-source Add requests, omitting either required credential text with no corresponding keyfile and no terminal produces a credential-input refusal and leaves every source byte unchanged.",
+  "basis": "api.rs:7–12 declares the snake_case action-tagged CommandAction::Keyslots; api.rs:263–287 declares operation add, source, optional slot, passphrase, keyfile, new_passphrase and new_keyfile. linux_workflow.rs:25–40 dispatches Keyslots to the Linux implementation. Supplied Q2 cites keyslots.rs:147–161 for terminal-required prompting when text and keyfile are absent. keyslots.rs:250–270 obtains replacement credentials before command preparation completes. Assignment obl_83cf8c0d01e866b29c541df432c71242 requires refusal and full-source preservation at the public helper boundary.",
+  "risk": "The helper silently substitutes an empty credential for omitted current or replacement text and proceeds far enough to mutate the LUKS source before reporting failure.",
+  "failure_check": "source-unchanged",
+  "open_questions": [],
+  "actor": "Authorized owner of disposable detached LUKS files",
+  "operation": "Submit public helper keyslots Add requests with one credential text field omitted and nonterminal stdin",
+  "boundary": "Real /product/lurker-helper public execution request, real Linux dispatch and cryptsetup interoperability on ordinary disposable files; no terminal, device source or elevated operation.",
+  "real_components": [
+    "lurker-helper",
+    "CommandAction and KeyslotsCommand deserialization",
+    "Linux keyslot credential acquisition",
+    "Installed real cryptsetup",
+    "Disposable LUKS1 and LUKS2 files"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No cryptanalysis, password guessing or cryptographic-strength assessment.",
+    "No success-path Add, Remove, capacity, occupied-slot or mutation-serialization coverage in this case.",
+    "No physical devices, mounts, elevated execution or private prompt observer.",
+    "Do not substitute malformed request framing, nonexistent files or unavailable cryptsetup for the intended credential-input refusal."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "luks_version",
+      "omitted_credential"
+    ],
+    "rows": [
+      {
+        "luks_version": 1,
+        "omitted_credential": "current"
+      },
+      {
+        "luks_version": 1,
+        "omitted_credential": "replacement"
+      },
+      {
+        "luks_version": 2,
+        "omitted_credential": "current"
+      },
+      {
+        "luks_version": 2,
+        "omitted_credential": "replacement"
+      }
+    ]
+  },
+  "setup": "For each row independently, create a fresh detached regular file under an owned temporary directory named airstrike-keyslot-input. Use the requested LUKS version, a supported ordinary configuration, one verified recovery credential, at least one free slot and no active attachments or product session. Verify recovery access with the confirmed nonmounting credential-verification route before taking the baseline. Use runtime credential_profile=viewer for synthetic current and replacement values. Keep both keyfile fields absent. Select automatic slot placement by omitting slot. Avoid unrelated invalid fields, unsupported privilege values or full layouts. Snapshot the entire file, including length, after all fixture preparation and recovery verification. Reset from fresh verified state for every row, never from a previous row's result.",
+  "prerequisites": [
+    "Confirm the helper's public execution action, request framing and structured failure response schema. The supplied helper main.rs excerpt does not include that execution branch; do not invent an execute flag or assume raw CommandAction JSON is the whole transport.",
+    "Confirm the admitted Linux ordinary-file privilege configuration and request fields so that valid framing and source validation reach credential acquisition. Use no --as-root operation.",
+    "Provide real cryptsetup and a confirmed nonprivileged fixture-creation and recovery-verification procedure for detached LUKS1 and LUKS2 regular files. The evidence does not supply fixture commands.",
+    "Provide a runtime disposable credential profile supplying a known-valid current credential and a distinct nonempty replacement credential. Never serialize credential values into the case record or diagnostics.",
+    "Confirm the public structured error field and message or code identifying missing credential text requiring terminal input; exact serialized error wording is not supplied."
+  ],
+  "resources": [
+    "Isolated Linux unprivileged process runner and local files",
+    "Approximately 180 seconds for four rows once fixtures and public framing are available"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "luks1-missing-current",
+      "inputs": {
+        "credential_profile": "viewer",
+        "luks_version": 1,
+        "omitted_credential": "current"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks1-missing-new",
+      "inputs": {
+        "credential_profile": "viewer",
+        "luks_version": 1,
+        "omitted_credential": "replacement"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks2-missing-current",
+      "inputs": {
+        "credential_profile": "viewer",
+        "luks_version": 2,
+        "omitted_credential": "current"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks2-missing-new",
+      "inputs": {
+        "credential_profile": "viewer",
+        "luks_version": 2,
+        "omitted_credential": "replacement"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "snapshot-source",
+      "action": "After verifying the row's detached fixture and recovery access, read and preserve its complete bytes and length as source_snapshot. Ensure no fixture setup or verification operation remains active before submission.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "luks_version"
+      ],
+      "captures": [
+        "source_snapshot"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit-incomplete-add",
+      "action": "Build the confirmed public helper execution request for action keyslots and operation add on the owned source. For current omission, leave passphrase absent and supply only new_passphrase from the runtime profile; for replacement omission, supply passphrase and leave new_passphrase absent. Leave keyfile, new_keyfile and slot absent in both rows. Launch the real helper without a controlling terminal or terminal stdin, deliver only the confirmed transport framing, close its input at the required framing boundary, and wait for exit. Retain redacted response, stdout, stderr and status. A timeout or transport/source error is not the expected refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "omitted_credential",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "credential-refused",
+          "observed": "Completed structured response is a failed operation specifically because omitted credential text requires unavailable terminal input; no successful Add acknowledgement is present",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Confirmed-schema structured response, process exit status, redacted stdout/stderr, omission row and nonterminal launch configuration",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-source-read",
+      "action": "After helper exit, close any baseline read handles and independently reopen the source read-only. Read the entire file and compare bytes and length with snapshot-source.source_snapshot. This fresh read is required even when the helper correctly reports refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Fresh complete source bytes and length",
+          "comparison": "eq",
+          "expected": {
+            "$output": "snapshot-source.source_snapshot"
+          },
+          "evidence": "Independent post-exit complete file read, baseline snapshot and exact comparison result",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-observation",
+      "action": "Before deleting any fixture or terminating a remaining owned child, record whether the helper and every child created by this invocation have exited. Preserve evidence of any still-running owned process or open source handle; a still-running invocation is not completed refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "remove-disposable-state",
+      "action": "After preserving refusal, source-comparison and release evidence, stop and reap only remaining processes owned by this invocation if necessary. Close harness handles and remove only the owned disposable files, snapshots and temporary directory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or timeout, record source state and owned-process release evidence before recovery could conceal a mutation or leak. Stop and reap only owned children, close harness descriptors, then remove the disposable source and snapshot. Never restore the source before comparing it with its baseline. Retain no runtime credential values in logs."
+}

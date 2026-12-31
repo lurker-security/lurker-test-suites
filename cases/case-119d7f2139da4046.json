@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "id": "case-119d7f2139da4046",
+  "revision": 1,
+  "title": "Refuse an occupied LUKS destination slot",
+  "suite_id": "luks-access-1feeb0a0",
+  "obligation_ids": [
+    "obl_115f494dfb3324308df93a25dd1be95e"
+  ],
+  "guarantee": "For an admitted Linux file-source Add request explicitly targeting active slot 0, the public helper reports occupied-slot refusal and leaves the complete disposable source and active-slot inventory unchanged, for both LUKS1 and LUKS2.",
+  "basis": "Current behavior: api.rs:263-287 defines KeyslotOperation::Add and KeyslotsCommand fields; linux_workflow.rs:25-40 dispatches Keyslots to the real Linux implementation. lurker/crates/lurker-core/src/keyslots.rs:211-216 rejects an explicitly occupied slot before the full-layout check, with message Selected keyslot is already occupied. The assignment requires public-helper refusal and complete-source comparison, not a private preparation-helper test.",
+  "risk": "The implementation could ignore the explicit occupied slot, select another free slot and add access, or overwrite slot 0 before reporting refusal. Each variant deliberately has free capacity, so the requested slot—not full capacity—must cause refusal. Comparing the entire source exposes writes even if the final response reports the expected refusal.",
+  "failure_check": "source-unchanged",
+  "open_questions": [],
+  "actor": "Authorized LUKS owner represented by a disposable credential profile",
+  "operation": "Submit CommandAction::Keyslots with operation Add through the public lurker-helper execution request",
+  "boundary": "Actual helper process, Linux dispatch, real cryptsetup and an owned detached regular-file source; fresh on-disk observations after helper completion.",
+  "real_components": [
+    "Revision-matched /product/lurker-helper on Linux",
+    "Real cryptsetup and the product's source inspection and mutation path",
+    "Disposable detached LUKS1 or LUKS2 regular file"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No private keyslot preparation function or simulated cryptsetup",
+    "No block devices, mounts, elevated execution or real credentials",
+    "No successful addition, removal, capacity-boundary or cryptographic-strength testing"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently, provision a 64 MiB detached regular-file source of the specified LUKS format at source_name within its private directory. Establish exactly active slots 0 and 1, with the existing credential in slot 0 and a separately verified recovery credential in slot 1; leave the remaining slots free. Verify both credentials through the prerequisite non-mounting verification route. Use a distinct proposed-new credential. No other process may modify or attach the source. Keep snapshots and process logs outside its directory. The planned combined duration is approximately 180 seconds, including both variants and cleanup, once prerequisites are available.",
+  "prerequisites": [
+    "Resolve the public helper execution verb, payload transport, complete envelope, response fields and completion semantics. The supplied helper main.rs excerpt shows argument dispatch but omits the execution branch; do not invent a command or response field.",
+    "Confirm that an explicit Unprivileged file-source Add request reaches keyslots on the selected Linux host. A setup/admission failure is not occupied-slot refusal.",
+    "Provide real cryptsetup and a documented nonprivileged fixture-creation, fresh slot-inspection and credential-verification route that requires no mapping or mount.",
+    "Provide credential_profile luks-owner at runtime with distinct disposable existing, recovery and proposed-new credentials; do not store credential values in the case or evidence."
+  ],
+  "resources": [
+    "One private temporary directory per variant, with isolated environment and no shared source files",
+    "Read-only baseline and evidence storage outside the source directory"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "public-occupied-slot-luks1",
+      "inputs": {
+        "credential_profile": "luks-owner",
+        "format": "LUKS1",
+        "operation": "add",
+        "privilege_mode": "unprivileged",
+        "slot": 0,
+        "source_name": "occupied-luks1.img"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "public-occupied-slot-luks2",
+      "inputs": {
+        "credential_profile": "luks-owner",
+        "format": "LUKS2",
+        "operation": "add",
+        "privilege_mode": "unprivileged",
+        "slot": 0,
+        "source_name": "occupied-luks2.img"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "After validating the variant setup, snapshot the entire source into source_bytes and obtain a fresh real-cryptsetup active-slot inventory into active_slots. Confirm the setup inventory is exactly slots 0 and 1 before submitting the test request; otherwise report the prerequisite failure, not a product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "format",
+        "source_name",
+        "credential_profile"
+      ],
+      "captures": [
+        "source_bytes",
+        "active_slots"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-add",
+      "action": "Using the confirmed public execution framing, invoke /product/lurker-helper without elevation with CommandAction::Keyslots. Supply the variant source, operation Add, explicit slot 0 and Unprivileged intent. Supply the profile's existing and proposed-new passphrases at runtime; leave both keyfile options absent. Do not invoke a private Rust function. Wait for the helper's completed response and process termination; collect stdout, stderr and exit status independently. Check the structured completed result rather than interpreting process exit alone.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "operation",
+        "slot",
+        "privilege_mode",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "occupied-refusal",
+          "observed": "Completed helper response reports refusal, with the occupied-slot diagnostic rather than a parser, authorization, missing-tool or full-capacity error",
+          "comparison": "eq",
+          "expected": "Selected keyslot is already occupied.",
+          "evidence": "Preserve the complete structured response, its failure discriminator, stdout, stderr and process exit status. Extract the diagnostic using the confirmed response schema; a success response containing quoted error text does not satisfy this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After helper termination and before any cleanup, reopen the source independently and compare every byte, including length, with baseline.source_bytes. Obtain another active-slot inventory using real cryptsetup, independent of the helper response.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Complete source bytes from the fresh read",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.source_bytes"
+          },
+          "evidence": "Record source length and the result of a complete byte-for-byte comparison with the immutable baseline; preserve mismatch offsets if any.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "slots-unchanged",
+          "observed": "Fresh normalized active-slot inventory",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.active_slots"
+          },
+          "evidence": "Preserve both real-cryptsetup inventories and normalize only ordering; retain slot identities.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After preserving all post-completion observations, stop any owned child processes and remove only this variant's source, runtime credential material, baseline and temporary directories. On failure preserve non-secret diagnostics before removing disposable state. Never detach unrelated resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run cleanup-owned on success or failure, only after the fresh-read observations. If prerequisites fail, remove any partially provisioned owned data without classifying that failure as a tested refusal."
+}
