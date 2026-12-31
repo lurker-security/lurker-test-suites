@@ -1,0 +1,651 @@
+{
+  "schema_version": 1,
+  "id": "case-4ec1d1ec398b415b",
+  "revision": 1,
+  "title": "Admit only supported decryption credential choices",
+  "suite_id": "file-decrypt-18a405a5",
+  "obligation_ids": [
+    "obl_9752905af99b919f2b8f50128d8a8ea7"
+  ],
+  "guarantee": "Ambiguous age/CMS credential modes and backend-inappropriate credential files are refused without publishing output or changing input or a forced-existing destination. Supported controls publish the exact synthetic plaintext.",
+  "basis": "Assignment obl_9752905af99b919f2b8f50128d8a8ea7 and supplied Q2 establish credential admission. DIRECTIVES/SPECS/CATALOGS/FILES.md:31,35,44–50 defines the public operation and file options; actions/catalog.rs:50 lists decryption options; actions/route.rs:336–351 selects the file backend; file_crypto/operations.rs:94–107,148–159 forwards credentials and decryption; file_crypto/mod.rs:65 validates credentials before staging.",
+  "risk": "The CLI silently ignores an inappropriate file option or chooses one of several supplied credentials. With matching ciphertext this can successfully decrypt and replace the forced sentinel instead of refusing.",
+  "failure_check": "destination-bytes",
+  "open_questions": [],
+  "actor": "CLI user",
+  "operation": "Invoke lurker decrypt with explicit backend and the variant's credential choices.",
+  "boundary": "Real public executable, action parsing/routing, credential admission, selected real provider and disposable filesystem. No private forwarding observer substitutes for public outcomes.",
+  "real_components": [
+    "/product/lurker on available Linux workers; equivalent revision-matched native executable elsewhere",
+    "CLI run(args: &[OsString]) -> AppResult<()> and real file providers"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Header detection, malformed credential-file normalization, wrong-password behavior, recipient policy and cryptographic strength are outside this admission table.",
+    "No claim about backend-private cache writes; inspect product output/staging separately from isolated provider state."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "backend",
+      "credentials"
+    ],
+    "rows": [
+      {
+        "backend": "age",
+        "credentials": "password+private"
+      },
+      {
+        "backend": "openssl",
+        "credentials": "none"
+      },
+      {
+        "backend": "openssl",
+        "credentials": "password+shared"
+      },
+      {
+        "backend": "openssl",
+        "credentials": "password+private"
+      },
+      {
+        "backend": "openssl",
+        "credentials": "shared+private"
+      },
+      {
+        "backend": "openssl",
+        "credentials": "password+shared+private"
+      },
+      {
+        "backend": "age",
+        "credentials": "private+key-file"
+      },
+      {
+        "backend": "gnupg",
+        "credentials": "keyring+key-file"
+      },
+      {
+        "backend": "age",
+        "credentials": "private+passphrase-file"
+      },
+      {
+        "backend": "openssl",
+        "credentials": "private+passphrase-file"
+      },
+      {
+        "backend": "age",
+        "credentials": "password"
+      },
+      {
+        "backend": "age",
+        "credentials": "private"
+      },
+      {
+        "backend": "openssl",
+        "credentials": "password"
+      },
+      {
+        "backend": "openssl",
+        "credentials": "shared"
+      },
+      {
+        "backend": "openssl",
+        "credentials": "private"
+      },
+      {
+        "backend": "gnupg",
+        "credentials": "keyring"
+      },
+      {
+        "backend": "gnupg",
+        "credentials": "passphrase-file"
+      }
+    ]
+  },
+  "setup": "For each variant independently provision a private temporary tree and isolated backend homes. Plaintext bytes are hex 410042ff0a; sentinel bytes are hex 53454e54494e454c0a. Prepare compatible ciphertext using standard provider tooling and disposable credentials supplied at runtime by credential_profile viewer. For conflicting valid modes, prepare ciphertext admitting either mode individually: CMS can use mixed encryption credentials; for age use password ciphertext with an otherwise usable private identity. For inappropriate-option rows use ciphertext valid for the remaining supported mode, so ignoring the inappropriate option would decrypt successfully. Run each row twice in separate fresh trees: first with output absent and no force, then with output containing the sentinel and --force. Never reuse output from the first run.",
+  "prerequisites": [
+    "Bind the evidenced command lurker decrypt --method age|gnupg|openssl [CREDENTIALS] INPUT OUTPUT to the selected build. --passphrase is valueless; --force is established. Confirm remaining parser value syntax against public help before binding; do not invent aliases or secret-bearing flags.",
+    "Provide a pseudo-terminal for shared-passphrase prompts and supply runtime credentials there, never through arguments, environment or recorded transcripts. Redact terminal input from evidence.",
+    "Provide compatible synthetic ciphertext, matching age identity, isolated GnuPG keyring/agent, CMS private key and optional matching certificate, 32-byte CMS shared-key file, and a GnuPG first-line passphrase file. No credential values are stored in this record.",
+    "Install the selected real backend where required: GnuPG or OpenSSL 3+ with matching libcrypto. Embedded age needs neither executable. Provision native builds/runners for supported macOS and BSD targets; their absence is an unavailable prerequisite, not a product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "age-mixed",
+      "inputs": {
+        "backend": "age",
+        "credential_profile": "viewer",
+        "credentials": "password+private"
+      },
+      "expected": {
+        "admission": [
+          "credential-refusal",
+          "credential-refusal"
+        ],
+        "completion": [
+          false,
+          false
+        ],
+        "destination-bytes": [
+          null,
+          "53454e54494e454c0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-none",
+      "inputs": {
+        "backend": "openssl",
+        "credential_profile": "viewer",
+        "credentials": "none"
+      },
+      "expected": {
+        "admission": [
+          "credential-refusal",
+          "credential-refusal"
+        ],
+        "completion": [
+          false,
+          false
+        ],
+        "destination-bytes": [
+          null,
+          "53454e54494e454c0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-password-shared",
+      "inputs": {
+        "backend": "openssl",
+        "credential_profile": "viewer",
+        "credentials": "password+shared"
+      },
+      "expected": {
+        "admission": [
+          "credential-refusal",
+          "credential-refusal"
+        ],
+        "completion": [
+          false,
+          false
+        ],
+        "destination-bytes": [
+          null,
+          "53454e54494e454c0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-password-private",
+      "inputs": {
+        "backend": "openssl",
+        "credential_profile": "viewer",
+        "credentials": "password+private"
+      },
+      "expected": {
+        "admission": [
+          "credential-refusal",
+          "credential-refusal"
+        ],
+        "completion": [
+          false,
+          false
+        ],
+        "destination-bytes": [
+          null,
+          "53454e54494e454c0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-shared-private",
+      "inputs": {
+        "backend": "openssl",
+        "credential_profile": "viewer",
+        "credentials": "shared+private"
+      },
+      "expected": {
+        "admission": [
+          "credential-refusal",
+          "credential-refusal"
+        ],
+        "completion": [
+          false,
+          false
+        ],
+        "destination-bytes": [
+          null,
+          "53454e54494e454c0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-all",
+      "inputs": {
+        "backend": "openssl",
+        "credential_profile": "viewer",
+        "credentials": "password+shared+private"
+      },
+      "expected": {
+        "admission": [
+          "credential-refusal",
+          "credential-refusal"
+        ],
+        "completion": [
+          false,
+          false
+        ],
+        "destination-bytes": [
+          null,
+          "53454e54494e454c0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-key-file",
+      "inputs": {
+        "backend": "age",
+        "credential_profile": "viewer",
+        "credentials": "private+key-file"
+      },
+      "expected": {
+        "admission": [
+          "credential-refusal",
+          "credential-refusal"
+        ],
+        "completion": [
+          false,
+          false
+        ],
+        "destination-bytes": [
+          null,
+          "53454e54494e454c0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-key-file",
+      "inputs": {
+        "backend": "gnupg",
+        "credential_profile": "viewer",
+        "credentials": "keyring+key-file"
+      },
+      "expected": {
+        "admission": [
+          "credential-refusal",
+          "credential-refusal"
+        ],
+        "completion": [
+          false,
+          false
+        ],
+        "destination-bytes": [
+          null,
+          "53454e54494e454c0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-passphrase-file",
+      "inputs": {
+        "backend": "age",
+        "credential_profile": "viewer",
+        "credentials": "private+passphrase-file"
+      },
+      "expected": {
+        "admission": [
+          "credential-refusal",
+          "credential-refusal"
+        ],
+        "completion": [
+          false,
+          false
+        ],
+        "destination-bytes": [
+          null,
+          "53454e54494e454c0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-passphrase-file",
+      "inputs": {
+        "backend": "openssl",
+        "credential_profile": "viewer",
+        "credentials": "private+passphrase-file"
+      },
+      "expected": {
+        "admission": [
+          "credential-refusal",
+          "credential-refusal"
+        ],
+        "completion": [
+          false,
+          false
+        ],
+        "destination-bytes": [
+          null,
+          "53454e54494e454c0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-password",
+      "inputs": {
+        "backend": "age",
+        "credential_profile": "viewer",
+        "credentials": "password"
+      },
+      "expected": {
+        "admission": [
+          "success",
+          "success"
+        ],
+        "completion": [
+          true,
+          true
+        ],
+        "destination-bytes": [
+          "410042ff0a",
+          "410042ff0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-private",
+      "inputs": {
+        "backend": "age",
+        "credential_profile": "viewer",
+        "credentials": "private"
+      },
+      "expected": {
+        "admission": [
+          "success",
+          "success"
+        ],
+        "completion": [
+          true,
+          true
+        ],
+        "destination-bytes": [
+          "410042ff0a",
+          "410042ff0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-password",
+      "inputs": {
+        "backend": "openssl",
+        "credential_profile": "viewer",
+        "credentials": "password"
+      },
+      "expected": {
+        "admission": [
+          "success",
+          "success"
+        ],
+        "completion": [
+          true,
+          true
+        ],
+        "destination-bytes": [
+          "410042ff0a",
+          "410042ff0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-shared",
+      "inputs": {
+        "backend": "openssl",
+        "credential_profile": "viewer",
+        "credentials": "shared"
+      },
+      "expected": {
+        "admission": [
+          "success",
+          "success"
+        ],
+        "completion": [
+          true,
+          true
+        ],
+        "destination-bytes": [
+          "410042ff0a",
+          "410042ff0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-private",
+      "inputs": {
+        "backend": "openssl",
+        "credential_profile": "viewer",
+        "credentials": "private"
+      },
+      "expected": {
+        "admission": [
+          "success",
+          "success"
+        ],
+        "completion": [
+          true,
+          true
+        ],
+        "destination-bytes": [
+          "410042ff0a",
+          "410042ff0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-keyring",
+      "inputs": {
+        "backend": "gnupg",
+        "credential_profile": "viewer",
+        "credentials": "keyring"
+      },
+      "expected": {
+        "admission": [
+          "success",
+          "success"
+        ],
+        "completion": [
+          true,
+          true
+        ],
+        "destination-bytes": [
+          "410042ff0a",
+          "410042ff0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-passphrase-file",
+      "inputs": {
+        "backend": "gnupg",
+        "credential_profile": "viewer",
+        "credentials": "passphrase-file"
+      },
+      "expected": {
+        "admission": [
+          "success",
+          "success"
+        ],
+        "completion": [
+          true,
+          true
+        ],
+        "destination-bytes": [
+          "410042ff0a",
+          "410042ff0a"
+        ]
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Prepare and independently validate the two disposable ciphertext copies and runtime credentials described in setup. Map password to --passphrase, shared/key-file to --key-file FILE, private to --private-key FILE, passphrase-file to --passphrase-file FILE, and keyring to isolated GnuPG state without an explicit private-key option. In inappropriate-option rows add a readable runtime file of the specified type. Capture the complete original ciphertext bytes for each run and baseline output-directory inventory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "credentials",
+        "credential_profile"
+      ],
+      "captures": [
+        "original_inputs"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "decrypt",
+      "action": "For absent-output then forced-sentinel state, invoke the real explicit-method decryption command, supplying any requested password only through the terminal. Await process termination. Record exact exit status and sanitized stdout/stderr for each run. Classify a failed request as credential-refusal only when its diagnostic identifies the unsupported option or conflicting/missing credential modes; provider, fixture, permission and terminal errors do not qualify.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "credentials",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "completion",
+          "observed": "Process exit-status success booleans in absent, forced-sentinel order",
+          "comparison": "eq",
+          "evidence": "Exact exit codes and sanitized command/output for both completed invocations",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "admission",
+          "observed": "Completion diagnostic classifications in absent, forced-sentinel order",
+          "comparison": "eq",
+          "evidence": "Sanitized diagnostics identifying the credential problem for refusals; successful exit for admitted controls",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "After both invocations terminate and before deleting anything, independently reopen input and destination in each tree. Encode complete bytes as hex; represent an absent destination as null. Inventory the output directories against their baselines, excluding only the intended final output.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "destination-bytes",
+          "observed": "Fresh destination bytes in absent, forced-sentinel order",
+          "comparison": "eq",
+          "evidence": "Complete fresh-read byte comparisons or explicit absence, not CLI success text",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "input-bytes",
+          "observed": "Fresh input bytes in absent, forced-sentinel order",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare.original_inputs"
+          },
+          "evidence": "Original and post-operation complete ciphertext reads",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "leftovers",
+          "observed": "Unexpected new entries in the two output directories",
+          "comparison": "eq",
+          "expected": [
+            [],
+            []
+          ],
+          "evidence": "Before/after inventories including hidden .lurker-file- staging entries, captured before cleanup",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After recording observations, stop only owned agents/children, release terminal and file handles, and remove both owned trees and isolated backend state on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always release owned processes and handles and remove disposable credentials/files after the pre-cleanup inventory. Reset all state between variants. Plan approximately 600 seconds per fully provisioned host; backend provisioning is separate."
+}

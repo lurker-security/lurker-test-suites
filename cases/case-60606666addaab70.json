@@ -1,0 +1,334 @@
+{
+  "schema_version": 1,
+  "id": "case-60606666addaab70",
+  "revision": 1,
+  "title": "Preserve final files on staged decryption failure",
+  "suite_id": "file-decrypt-18a405a5",
+  "obligation_ids": [
+    "obl_670164cab0e455e94b9e5b546b38384a"
+  ],
+  "guarantee": "Wrong-credential refusal, provider failure after partial staging, and staged-file synchronization failure return an error without publication; the encrypted input and any existing final destination remain unchanged.",
+  "basis": "Current behavior: file_crypto/mod.rs:49 declares run(FileRequest, bool); :105–112 creates destination-directory staging and dispatches the selected provider. Supplied Q5 cites :116–124 for synchronization, revalidation and publication ordering. FILES.md:31 and actions/catalog.rs:50 expose decryption; operations.rs:148–151 selects Decrypt. Assignment obl_670164cab0e455e94b9e5b546b38384a explicitly requires partial-provider and synchronization-failure checkpoints, which real wrong credentials alone do not establish.",
+  "risk": "The core publishes staging even after a provider or synchronization error. In the forced-existing rows this overwrites the sentinel; in absent-output rows it exposes incomplete or uncommitted plaintext.",
+  "failure_check": "final-preserved",
+  "open_questions": [],
+  "actor": "Core API caller using isolated disposable files and runtime-supplied credentials",
+  "operation": "Call lurker_core::file_crypto::run(request: FileRequest, ask_passphrase: bool) -> AppResult<()> for Decrypt",
+  "boundary": "Real public core decryption orchestration and destination-directory staging. Use embedded age as the supported provider. Replace only the provider completion for partial-output failure and the staged-file synchronization result for sync failure. Publication observation must not replace publication behavior.",
+  "real_components": [
+    "lurker_core::file_crypto::run and its validation/staging/publication orchestration",
+    "Embedded age provider for wrong credentials and successful decryption preceding synchronization failure",
+    "Real disposable destination directory and fresh filesystem reads"
+  ],
+  "replacements": [
+    "Partial-provider rows only: controlled provider result writes partial stage content then returns an error",
+    "Sync-failure rows only: staged-file synchronization returns a controlled error after successful real-provider completion"
+  ],
+  "exclusions": [
+    "No cryptanalysis, malformed-format exploration, crash durability or cryptographic-strength assessment",
+    "No CLI coverage claim, external-provider interoperability matrix or deterministic race coverage",
+    "No assertion of undocumented staging cleanup-on-error guarantees; inspect and retain evidence instead"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "failure_kind",
+      "destination_state"
+    ],
+    "rows": [
+      {
+        "destination_state": "absent",
+        "failure_kind": "wrong-credential"
+      },
+      {
+        "destination_state": "existing",
+        "failure_kind": "wrong-credential"
+      },
+      {
+        "destination_state": "absent",
+        "failure_kind": "partial-provider"
+      },
+      {
+        "destination_state": "existing",
+        "failure_kind": "partial-provider"
+      },
+      {
+        "destination_state": "absent",
+        "failure_kind": "sync-failure"
+      },
+      {
+        "destination_state": "existing",
+        "failure_kind": "sync-failure"
+      }
+    ]
+  },
+  "setup": "For each row independently, create a private directory with ciphertext.bin, a known valid password-encrypted age file for ASCII plaintext LURKER-PLAINTEXT-ALPHA followed by LF, LURKER-PLAINTEXT-OMEGA followed by LF. For existing rows create final.bin containing ASCII KEEP-EXISTING-DESTINATION followed by LF; for absent rows ensure final.bin does not exist. Both paths are distinct regular-file identities with no symlinks or aliases. Existing rows use force true to pass destination validation; absent rows use force false. Read the complete encrypted input bytes before invocation. Record the clean directory and owned-resource baseline. Configure request backend Age, operation Decrypt, input ciphertext.bin, output final.bin, force from the row, passphrase supplied at runtime, key_file null, public_keys empty, private_key null and certificate null. Set ask_passphrase false. Never combine supplied passphrase with prompting. Reset hooks, observers and disposable state between rows.",
+  "prerequisites": [
+    "The supplied lib.rs:13 confirms pub mod file_crypto, and mod.rs:36–49 supplies FileRequest and run. A native direct-call build and complete validation-compatible request binding are required; no execution is claimed.",
+    "Provide a known valid password-encrypted age ciphertext containing the exact synthetic plaintext specified in setup, with matching and nonmatching disposable runtime credentials from profile viewer. Use normal format generation, not malformed-ciphertext research.",
+    "Missing capability: a narrowly scoped controlled provider-completion seam that writes the specified partial bytes to the actual stage and then returns an error. No such seam is supplied; do not claim this row is runnable through the existing public CLI or equivalent to wrong credentials.",
+    "Missing capability: a staged-file synchronization failure seam reached only after the real provider successfully writes complete plaintext. It must fail that synchronization operation, not stage creation or an unrelated filesystem action. No such seam is supplied.",
+    "Missing capability: a non-mutating publication-call observer and checkpoint/stage-content observer within the real orchestration. Public final-file reads cannot prove publication call count or the exact synchronization checkpoint. Do not fabricate an export or implement a hook in this proposal.",
+    "Provide a scoped staging-resource observer capable of inspecting this invocation's owned staging paths/handles before test cleanup, without retaining ownership that changes normal release behavior.",
+    "Estimated intended execution is 180 seconds for all six rows after fixture and observer availability. This estimate does not imply the missing controlled observations exist."
+  ],
+  "resources": [
+    "Fresh private directory containing ciphertext.bin and an absent or sentinel final.bin",
+    "Runtime-only disposable credentials; no password, token or key in the record"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "wrong-credential-absent",
+      "inputs": {
+        "credential_profile": "viewer",
+        "credential_selection": "nonmatching",
+        "destination_state": "absent",
+        "failure_kind": "wrong-credential",
+        "force": false,
+        "partial_bytes": "LURKER-PARTIAL\n"
+      },
+      "expected": {
+        "checkpoint-reached": "real-provider-credential-refusal",
+        "final-preserved": {
+          "bytes": null,
+          "exists": false
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-credential-existing",
+      "inputs": {
+        "credential_profile": "viewer",
+        "credential_selection": "nonmatching",
+        "destination_state": "existing",
+        "failure_kind": "wrong-credential",
+        "force": true,
+        "partial_bytes": "LURKER-PARTIAL\n"
+      },
+      "expected": {
+        "checkpoint-reached": "real-provider-credential-refusal",
+        "final-preserved": {
+          "bytes": "KEEP-EXISTING-DESTINATION\n",
+          "exists": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "partial-provider-absent",
+      "inputs": {
+        "credential_profile": "viewer",
+        "credential_selection": "matching",
+        "destination_state": "absent",
+        "failure_kind": "partial-provider",
+        "force": false,
+        "partial_bytes": "LURKER-PARTIAL\n"
+      },
+      "expected": {
+        "checkpoint-reached": "provider-error-after-partial-stage",
+        "final-preserved": {
+          "bytes": null,
+          "exists": false
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "partial-provider-existing",
+      "inputs": {
+        "credential_profile": "viewer",
+        "credential_selection": "matching",
+        "destination_state": "existing",
+        "failure_kind": "partial-provider",
+        "force": true,
+        "partial_bytes": "LURKER-PARTIAL\n"
+      },
+      "expected": {
+        "checkpoint-reached": "provider-error-after-partial-stage",
+        "final-preserved": {
+          "bytes": "KEEP-EXISTING-DESTINATION\n",
+          "exists": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sync-failure-absent",
+      "inputs": {
+        "credential_profile": "viewer",
+        "credential_selection": "matching",
+        "destination_state": "absent",
+        "failure_kind": "sync-failure",
+        "force": false,
+        "partial_bytes": "LURKER-PARTIAL\n"
+      },
+      "expected": {
+        "checkpoint-reached": "stage-sync-error-after-complete-provider-output",
+        "final-preserved": {
+          "bytes": null,
+          "exists": false
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sync-failure-existing",
+      "inputs": {
+        "credential_profile": "viewer",
+        "credential_selection": "matching",
+        "destination_state": "existing",
+        "failure_kind": "sync-failure",
+        "force": true,
+        "partial_bytes": "LURKER-PARTIAL\n"
+      },
+      "expected": {
+        "checkpoint-reached": "stage-sync-error-after-complete-provider-output",
+        "final-preserved": {
+          "bytes": "KEEP-EXISTING-DESTINATION\n",
+          "exists": true
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Prepare this row's destination_state as specified in setup. Read ciphertext.bin completely into ciphertext_bytes, record final.bin's initial state and record the owned staging-resource baseline. Keep the expected sentinel literal independent of later observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination_state"
+      ],
+      "captures": [
+        "ciphertext_bytes",
+        "initial_resources"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-decrypt",
+      "action": "Construct the FileRequest described in setup with force and runtime credentials selected by credential_profile/credential_selection. For wrong-credential use the real provider without replacement. For partial-provider, require evidence that partial_bytes were written to the actual destination-directory stage before the controlled provider error. For sync-failure, allow the real provider to complete, verify staged bytes equal the complete setup plaintext, then fail staged-file synchronization. Call run(request, false), await its return and retain the result and scoped observer trace. Do not continue as though a missing seam were a product failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "failure_kind",
+        "force",
+        "credential_profile",
+        "credential_selection",
+        "partial_bytes"
+      ],
+      "captures": [
+        "result",
+        "trace"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "checkpoint-reached",
+          "observed": "failure checkpoint classification from the scoped trace",
+          "comparison": "eq",
+          "evidence": "Wrong-credential row: real provider credential refusal. Partial row: actual stage bytes equal partial_bytes before provider error. Sync row: actual stage bytes equal the complete setup plaintext before the selected synchronization error. Include ordered events, not just the final error.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "failure-returned",
+          "observed": "run return value is Err",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Returned AppResult error with redacted diagnostic and failure trace",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "publication-not-called",
+          "observed": "publication call count for this invocation",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Non-mutating publication observer from invocation entry until run returned; a preserved file alone is not this evidence",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-files",
+      "action": "Immediately after run returns and before any test cleanup, freshly reopen and read ciphertext.bin and inspect final.bin using independent filesystem reads. Treat an absent final file as exists false and bytes null; otherwise compare complete ASCII bytes without newline normalization. Inspect and record owned staging paths and handles relative to baseline, including leftovers, without deleting them first.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "remaining_resources"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "encrypted-input-preserved",
+          "observed": "complete ciphertext.bin bytes from a fresh read",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.ciphertext_bytes"
+          },
+          "evidence": "Complete pre-call and fresh post-call byte observations, with lengths and exact equality result",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "final-preserved",
+          "observed": "final.bin state represented as exists and complete bytes",
+          "comparison": "eq",
+          "evidence": "Fresh existence/type observation and full final contents if present, before cleanup; compare with the independently specified row expectation",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After recording return, publication, final-file and owned staging-resource evidence, disable scoped failure controls/observers, release test-owned handles and remove only this row's disposable directory and remaining owned staging files. On any earlier failure still collect safe resource observations before removal. Restore in-process state before another row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Use cleanup-owned on every exit. Do not erase staging leftovers before recording them, and do not infer a cleanup guarantee from the harness deleting them."
+}

@@ -1,0 +1,306 @@
+{
+  "schema_version": 1,
+  "id": "case-155c3bb3499201f1",
+  "revision": 1,
+  "title": "CMS decryption shared-key representations",
+  "suite_id": "file-decrypt-18a405a5",
+  "obligation_ids": [
+    "obl_77b7aed41fe40edc460a4db3b97d1915"
+  ],
+  "guarantee": "CMS decryption accepts a matching 32-byte raw key or its 64-digit hexadecimal representation, optionally followed by one LF or CRLF. The assigned malformed length and nonhex representations are refused without replacing the destination or changing ciphertext.",
+  "basis": "Assigned obl_77b7aed41fe40edc460a4db3b97d1915; FILES.md:31,45,48-50 defines the CMS --key-file interface and exact representations. FILES.md:75-81 and file_crypto/mod.rs:105-124 define protected publication. actions/catalog.rs:50-51 and file_crypto/operations.rs:148-159 establish the decryption path. The primary raw boundary is exactly 32 bytes, not an arbitrary maximum; the corresponding hex boundary is exactly 64 digits before its permitted suffix.",
+  "risk": "The decryption-side parser trims or truncates malformed files to a usable key, accepts a nonhex representation, or fails to recognize a valid newline-suffixed hex key. A malformed row could then replace the sentinel, while a valid row could fail to publish the expected plaintext.",
+  "failure_check": "parse-result",
+  "open_questions": [],
+  "actor": "Unprivileged CLI user",
+  "operation": "lurker decrypt --method openssl --key-file KEYFILE --force INPUT OUTPUT",
+  "boundary": "Public CMS decryption key-file parsing, real OpenSSL/libcrypto processing and final filesystem publication.",
+  "real_components": [
+    "Real lurker CLI and CMS key-file parsing",
+    "OpenSSL 3+ and matching libcrypto",
+    "Local regular-file staging and publication"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No key search, cryptanalysis or assessment of cryptographic hardness.",
+    "No unspecified whitespace, additional suffix or broader parser fuzzing requirements.",
+    "Encryption acceptance is not used as evidence that product decryption accepts a representation."
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 32,
+    "unit": "bytes"
+  },
+  "setup": "Run every row independently in a fresh private root. Use the same known plaintext value and independently prepared matching CMS ciphertext, copied into that root as input.cms. Create output.bin containing exactly 'prior output sentinel\\n'. Supply only --key-file as the CMS decryption credential and always use --force, so an existing output cannot mask parsing or provider behavior. Generate key.bin at runtime from the profile using the row transformation. Raw-31 is the first 31 bytes of the matching raw key; raw-32 is the full matching key; raw-33 appends one non-ASCII byte. Hex rows start from exactly 64 ASCII hexadecimal digits encoding the matching key: hex-63 removes the last digit; hex-65 appends one ASCII digit; hex-64 has no suffix; the LF and CRLF rows append exactly those bytes; hex-nonhex replaces the digit at zero-based position 31 with ASCII 'g' and retains total length 64. Do not add a BOM or an implicit text-writer newline. The malformed raw files cannot be alternate valid hex encodings because they contain non-ASCII bytes; malformed hex files cannot be alternate valid raw keys because their byte lengths are not 32.",
+  "prerequisites": [
+    "Real OpenSSL 3+ with matching libcrypto and a matching native product executable.",
+    "An independent compatible producer must supply synthetic CMS ciphertext decrypting to exactly 'synthetic decrypt payload\\n' using credential_profile cms-shared. Resolve the compatible producer's invocation and envelope details before binding; its output must be validated independently of the product decryption under test.",
+    "credential_profile cms-shared supplies a disposable 32-byte key whose bytes are non-ASCII and therefore cannot be interpreted as a hexadecimal string. No key bytes or generated key-file contents may be stored in this record or diagnostic evidence.",
+    "Native installations on declared non-Linux hosts are not supplied. Missing host/provider availability is an unmet prerequisite, not a parser refusal."
+  ],
+  "resources": [
+    "Private temporary root with independent ciphertext, runtime key file and regular sentinel output",
+    "Estimated 480 seconds for all nine rows after provider provisioning"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "raw-31",
+      "inputs": {
+        "credential_profile": "cms-shared",
+        "input_path": "input.cms",
+        "key_file_bytes": 31,
+        "key_path": "key.bin",
+        "output_path": "output.bin",
+        "representation": "raw-prefix"
+      },
+      "expected": {
+        "final-output": "prior output sentinel\n",
+        "parse-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "raw-32",
+      "inputs": {
+        "credential_profile": "cms-shared",
+        "input_path": "input.cms",
+        "key_file_bytes": 32,
+        "key_path": "key.bin",
+        "output_path": "output.bin",
+        "representation": "raw-exact"
+      },
+      "expected": {
+        "final-output": "synthetic decrypt payload\n",
+        "parse-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "raw-33",
+      "inputs": {
+        "credential_profile": "cms-shared",
+        "input_path": "input.cms",
+        "key_file_bytes": 33,
+        "key_path": "key.bin",
+        "output_path": "output.bin",
+        "representation": "raw-appended-nonascii"
+      },
+      "expected": {
+        "final-output": "prior output sentinel\n",
+        "parse-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "hex-63",
+      "inputs": {
+        "credential_profile": "cms-shared",
+        "input_path": "input.cms",
+        "key_file_bytes": 63,
+        "key_path": "key.bin",
+        "output_path": "output.bin",
+        "representation": "hex-remove-last-digit"
+      },
+      "expected": {
+        "final-output": "prior output sentinel\n",
+        "parse-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "hex-64",
+      "inputs": {
+        "credential_profile": "cms-shared",
+        "input_path": "input.cms",
+        "key_file_bytes": 64,
+        "key_path": "key.bin",
+        "output_path": "output.bin",
+        "representation": "hex-exact"
+      },
+      "expected": {
+        "final-output": "synthetic decrypt payload\n",
+        "parse-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "hex-65",
+      "inputs": {
+        "credential_profile": "cms-shared",
+        "input_path": "input.cms",
+        "key_file_bytes": 65,
+        "key_path": "key.bin",
+        "output_path": "output.bin",
+        "representation": "hex-append-digit"
+      },
+      "expected": {
+        "final-output": "prior output sentinel\n",
+        "parse-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "hex-64-lf",
+      "inputs": {
+        "credential_profile": "cms-shared",
+        "input_path": "input.cms",
+        "key_file_bytes": 65,
+        "key_path": "key.bin",
+        "output_path": "output.bin",
+        "representation": "hex-one-lf"
+      },
+      "expected": {
+        "final-output": "synthetic decrypt payload\n",
+        "parse-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "hex-64-crlf",
+      "inputs": {
+        "credential_profile": "cms-shared",
+        "input_path": "input.cms",
+        "key_file_bytes": 66,
+        "key_path": "key.bin",
+        "output_path": "output.bin",
+        "representation": "hex-one-crlf"
+      },
+      "expected": {
+        "final-output": "synthetic decrypt payload\n",
+        "parse-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "hex-nonhex",
+      "inputs": {
+        "credential_profile": "cms-shared",
+        "input_path": "input.cms",
+        "key_file_bytes": 64,
+        "key_path": "key.bin",
+        "output_path": "output.bin",
+        "representation": "hex-replace-digit-with-g"
+      },
+      "expected": {
+        "final-output": "prior output sentinel\n",
+        "parse-result": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Provision the runtime key file using the exact row transformation. Verify its byte length and transformation against the runtime profile as a setup precondition without logging key material. Capture all input.cms bytes and confirm output.bin contains the exact sentinel.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "representation",
+        "key_file_bytes",
+        "credential_profile"
+      ],
+      "captures": [
+        "ciphertext"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "decrypt",
+      "action": "Invoke /product/lurker on provided Linux workers, or its matching native executable, as lurker decrypt --method openssl --key-file KEYFILE --force INPUT OUTPUT, using the declared paths. Await process exit and record status and redacted stdout/stderr. For rejected rows retain the parser diagnostics so a missing provider or unrelated setup error cannot be mistaken for the intended refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "input_path",
+        "output_path",
+        "key_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 50000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "parse-result",
+          "observed": "Completed decryption process exit status equals zero",
+          "comparison": "eq",
+          "evidence": "Process exit status with diagnostics distinguishing malformed-key refusal from unavailable prerequisites",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "Before cleanup, freshly open output.bin and read all bytes; also reopen input.cms. Record owned destination staging artifacts before any removal. Accepted rows must contain complete expected plaintext, and refused rows must still contain the complete sentinel.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-output",
+          "observed": "Fresh output bytes decoded as exact UTF-8, with no extra bytes",
+          "comparison": "eq",
+          "evidence": "Complete output byte comparison after process exit",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "ciphertext-preserved",
+          "observed": "Fresh ciphertext bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.ciphertext"
+          },
+          "evidence": "Complete input reads before invocation and after completion",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After recording final state and artifacts, reap owned children and delete the private root, runtime key file and all owned disposable state, including on failure or timeout.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Remove only this row's private files and owned processes after final observations. Never retain key-file contents in test reports."
+}

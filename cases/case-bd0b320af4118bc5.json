@@ -1,0 +1,299 @@
+{
+  "schema_version": 1,
+  "id": "case-bd0b320af4118bc5",
+  "revision": 1,
+  "title": "Wrong decryption credentials preserve files",
+  "suite_id": "file-decrypt-18a405a5",
+  "obligation_ids": [
+    "obl_7c11f2eda1dfdd05ee78b541836203e2"
+  ],
+  "guarantee": "Incorrect but well-formed disposable credentials cause decryption failure without publishing plaintext, changing the encrypted input or replacing a forced existing sentinel.",
+  "basis": "Assigned obl_7c11f2eda1dfdd05ee78b541836203e2; FILES.md:31,43-50,75-81 defines CLI credentials and destination behavior. actions/catalog.rs:50-51 and actions/route.rs:336-351 identify decryption routing. file_crypto/operations.rs:148-159 selects decryption; file_crypto/mod.rs:105-124 stages provider output before publication. Q1 supplies wrong-credential preservation expectations.",
+  "risk": "A provider writes partial plaintext and fails, but the product publishes that staged file anyway, destroying a forced sentinel or creating a misleading output at an absent destination.",
+  "failure_check": "destination-preserved",
+  "open_questions": [],
+  "actor": "Unprivileged CLI user",
+  "operation": "Invoke the real lurker decrypt command with explicit method and incorrect credentials.",
+  "boundary": "Public CLI through real age, GnuPG or CMS provider to final local filesystem state.",
+  "real_components": [
+    "Built lurker CLI, parser, file routing and publication",
+    "Embedded age; installed GnuPG; OpenSSL 3+ and matching libcrypto"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No injected synchronization failures, cancellation or universal temporary-resource cleanup claim.",
+    "No use of actual user keyrings, agents, credentials or data.",
+    "These failures are functional credential refusals, not cryptanalytic tests."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "backend",
+      "destination"
+    ],
+    "rows": [
+      {
+        "backend": "age",
+        "destination": "absent"
+      },
+      {
+        "backend": "age",
+        "destination": "forced-sentinel"
+      },
+      {
+        "backend": "gnupg",
+        "destination": "absent"
+      },
+      {
+        "backend": "gnupg",
+        "destination": "forced-sentinel"
+      },
+      {
+        "backend": "openssl",
+        "destination": "absent"
+      },
+      {
+        "backend": "openssl",
+        "destination": "forced-sentinel"
+      }
+    ]
+  },
+  "setup": "Each row uses a fresh private root containing compatible input.enc and runtime credential files, with a separate destination directory containing no staging files. output.bin is absent or contains exactly the UTF-8 bytes 'prior output sentinel\\n', according to destination. For the existing row pass --force, so destination refusal cannot mask credential handling. Keep input, credential files and output distinct. Keep provider state isolated and offline. Never include credential contents in captured command output or evidence.",
+  "prerequisites": [
+    "Compatible independently prepared synthetic ciphertext for each adapter, known to decrypt to 'synthetic decrypt payload\\n' with its matching disposable credentials. Establish validity with the compatible producer/consumer before using the deliberately wrong product credentials.",
+    "credential_profile decrypt-wrong supplies a valid but unrelated age identity file, a nonempty incorrect GnuPG passphrase-file first line, and a different valid 32-byte CMS shared key. Do not record credential contents.",
+    "For GnuPG use a symmetric-only input and a fresh isolated home/agent configuration, so no cached or keyring credential can make the wrong passphrase succeed. Resolve and document the supported backend isolation configuration before binding; do not assume an invented product flag.",
+    "Real provider installations and matching native product builds on the declared hosts. Missing providers are unmet prerequisites, not credential-refusal results."
+  ],
+  "resources": [
+    "Owned private directory, isolated provider stores and any owned agent process",
+    "Estimated 900 seconds for all six rows in a provisioned setup"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "age-absent",
+      "inputs": {
+        "backend": "age",
+        "credential_option": "--private-key",
+        "credential_path": "runtime/wrong-identity",
+        "credential_profile": "decrypt-wrong",
+        "destination": "absent",
+        "force": false,
+        "input_path": "input.enc",
+        "output_path": "destination/output.bin"
+      },
+      "expected": {
+        "destination-preserved": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-forced-sentinel",
+      "inputs": {
+        "backend": "age",
+        "credential_option": "--private-key",
+        "credential_path": "runtime/wrong-identity",
+        "credential_profile": "decrypt-wrong",
+        "destination": "forced-sentinel",
+        "force": true,
+        "input_path": "input.enc",
+        "output_path": "destination/output.bin"
+      },
+      "expected": {
+        "destination-preserved": "prior output sentinel\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-absent",
+      "inputs": {
+        "backend": "gnupg",
+        "credential_option": "--passphrase-file",
+        "credential_path": "runtime/wrong-passphrase-file",
+        "credential_profile": "decrypt-wrong",
+        "destination": "absent",
+        "force": false,
+        "input_path": "input.enc",
+        "output_path": "destination/output.bin"
+      },
+      "expected": {
+        "destination-preserved": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-forced-sentinel",
+      "inputs": {
+        "backend": "gnupg",
+        "credential_option": "--passphrase-file",
+        "credential_path": "runtime/wrong-passphrase-file",
+        "credential_profile": "decrypt-wrong",
+        "destination": "forced-sentinel",
+        "force": true,
+        "input_path": "input.enc",
+        "output_path": "destination/output.bin"
+      },
+      "expected": {
+        "destination-preserved": "prior output sentinel\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-absent",
+      "inputs": {
+        "backend": "openssl",
+        "credential_option": "--key-file",
+        "credential_path": "runtime/wrong-shared-key",
+        "credential_profile": "decrypt-wrong",
+        "destination": "absent",
+        "force": false,
+        "input_path": "input.enc",
+        "output_path": "destination/output.bin"
+      },
+      "expected": {
+        "destination-preserved": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-forced-sentinel",
+      "inputs": {
+        "backend": "openssl",
+        "credential_option": "--key-file",
+        "credential_path": "runtime/wrong-shared-key",
+        "credential_profile": "decrypt-wrong",
+        "destination": "forced-sentinel",
+        "force": true,
+        "input_path": "input.enc",
+        "output_path": "destination/output.bin"
+      },
+      "expected": {
+        "destination-preserved": "prior output sentinel\n"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Read and capture complete input.enc bytes. Record the owned destination-directory inventory before invocation and confirm the row's initial destination state. Do not capture credential bytes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "ciphertext",
+        "destination_inventory"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "decrypt",
+      "action": "Invoke /product/lurker on provided Linux workers, or the matching native executable, as: lurker decrypt --method BACKEND CREDENTIAL_OPTION CREDENTIAL_PATH [--force] INPUT OUTPUT. Include --force only when force is true. Use the real configured backend and owned isolated state. Await process termination; record exit status and redacted stdout/stderr. A timeout is not a successful refusal observation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "input_path",
+        "output_path",
+        "credential_path",
+        "credential_option",
+        "force"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "decrypt-refused",
+          "observed": "Completed process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Exit status and redacted stdout/stderr from the completed decryption command",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After process exit, freshly inspect the output path without following an unexpected symlink. Represent an absent path as null; otherwise read its complete bytes as exact UTF-8. Reopen input.enc and compare all bytes to baseline.ciphertext. Before cleanup, inventory new .lurker-file- staging entries in the owned destination directory relative to baseline.destination_inventory and record any other owned temporary artifacts or still-running owned backend processes separately.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "destination-preserved",
+          "observed": "Fresh output state: null if absent, otherwise complete UTF-8 bytes",
+          "comparison": "eq",
+          "evidence": "Fresh path metadata and complete output read, not command acceptance",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "ciphertext-preserved",
+          "observed": "Fresh ciphertext bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.ciphertext"
+          },
+          "evidence": "Complete input reads before and after the failed command",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-staging-leftovers",
+          "observed": "New .lurker-file- entries remaining in owned destination directory",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Pre-cleanup directory inventory compared with the baseline",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Preserve observations first, stop or reap only owned child/agent processes, release owned stores and remove the private root and runtime credential files. Apply after success, failure or timeout.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Inspect release and leftover evidence before removal. Remove only the row's disposable root, credentials and owned provider state; never touch the invoking user's real stores."
+}

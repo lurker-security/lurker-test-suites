@@ -1,0 +1,300 @@
+{
+  "schema_version": 1,
+  "id": "case-5a579e77739cc819",
+  "revision": 1,
+  "title": "Preserve a destination introduced during decryption",
+  "suite_id": "file-decrypt-18a405a5",
+  "obligation_ids": [
+    "obl_add284707fc0ad5f4fedf9a77865f416"
+  ],
+  "guarantee": "Late destination creation does not bypass no-clobber protection. Force permits intentional replacement with complete plaintext. Existing-destination controls use independent starting states.",
+  "basis": "Assignment Q7 establishes no-clobber publication even for late destinations. lurker/crates/lurker-core/src/file_crypto/mod.rs:105-124 stages, synchronizes, revalidates and publishes via persist or persist_noclobber. DIRECTIVES/SPECS/CATALOGS/FILES.md:75-79 defines destination restrictions. mod.rs:49 declares run(FileRequest, bool) -> AppResult<()>; lib.rs:13 exposes the module.",
+  "risk": "An implementation validates only before decryption, then unconditionally replaces a destination introduced during provider work. The late-no-force row leaves a distinct sentinel at that destination before resumption, so the final byte check exposes the overwrite.",
+  "failure_check": "final-bytes",
+  "open_questions": [],
+  "actor": "A real file-processing caller and an independent local destination writer",
+  "operation": "Decrypt synthetic age ciphertext through file_crypto::run with force off or on while controlling destination creation order.",
+  "boundary": "Real validation, embedded provider work and filesystem publication. Control timing only; do not replace decryption, destination validation or publication.",
+  "real_components": [
+    "file_crypto::run",
+    "Embedded age decryption",
+    "Real local files and filesystem publication"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No exhaustive concurrency or crash-durability claim",
+    "No symlink, directory or input-alias substitutions",
+    "No cryptographic attack or malformed-ciphertext research"
+  ],
+  "method": "schedule",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "actors": [
+      "A: decryption caller",
+      "B: destination writer"
+    ],
+    "allowed": "Without force the destination writer's file survives and publication fails; with force successful publication replaces it with complete plaintext.",
+    "orders": [
+      "A validates and pauses during provider work; B creates destination; A resumes and returns",
+      "B creates destination; A invokes and returns"
+    ],
+    "pause": "A during provider work after initial destination validation and before final validation/publication"
+  },
+  "setup": "For each variant allocate a fresh private directory. The runtime fixture profile viewer supplies disposable compatible age ciphertext input.age whose complete plaintext bytes are [0,255,76,117,114,107,101,114,10], plus matching runtime material. Verify fixture usability separately before the scheduled test. Initially output.bin is absent. B creates it as a different regular file containing [83,69,78,84,73,78,69,76]. Capture the ciphertext bytes before invocation. Each row runs alone; total intended budget is 240 seconds once required control capability exists.",
+  "prerequisites": [
+    "An importable lurker-core build and constructible FileRequest/FileOperation::Decrypt are required; confirm operation enum access from the omitted declaration.",
+    "Late rows require a supported, observable pause during provider work after successful initial destination validation, plus a resume signal. No such capability is established by the supplied evidence. Do not invent a hook, use sleeps or substitute contention as proof of this order.",
+    "The writer must bind the pause to this exact age decryption configuration without replacing the provider or publication path. Until then late rows are blocked, not runnable public-interface tests.",
+    "The runtime fixture supplies compatible ciphertext and matching disposable material through profile viewer. No credential values are stored in this record."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "late-no-force",
+      "inputs": {
+        "credential_profile": "viewer",
+        "event_order": [
+          "initial-validation",
+          "provider-paused",
+          "destination-created",
+          "provider-resumed",
+          "caller-returned"
+        ],
+        "force": false,
+        "order": "late"
+      },
+      "expected": {
+        "final-bytes": [
+          83,
+          69,
+          78,
+          84,
+          73,
+          78,
+          69,
+          76
+        ],
+        "publication-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "late-force",
+      "inputs": {
+        "credential_profile": "viewer",
+        "event_order": [
+          "initial-validation",
+          "provider-paused",
+          "destination-created",
+          "provider-resumed",
+          "caller-returned"
+        ],
+        "force": true,
+        "order": "late"
+      },
+      "expected": {
+        "final-bytes": [
+          0,
+          255,
+          76,
+          117,
+          114,
+          107,
+          101,
+          114,
+          10
+        ],
+        "publication-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "existing-no-force",
+      "inputs": {
+        "credential_profile": "viewer",
+        "event_order": [
+          "destination-created",
+          "caller-invoked",
+          "caller-returned"
+        ],
+        "force": false,
+        "order": "existing"
+      },
+      "expected": {
+        "final-bytes": [
+          83,
+          69,
+          78,
+          84,
+          73,
+          78,
+          69,
+          76
+        ],
+        "publication-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "existing-force",
+      "inputs": {
+        "credential_profile": "viewer",
+        "event_order": [
+          "destination-created",
+          "caller-invoked",
+          "caller-returned"
+        ],
+        "force": true,
+        "order": "existing"
+      },
+      "expected": {
+        "final-bytes": [
+          0,
+          255,
+          76,
+          117,
+          114,
+          107,
+          101,
+          114,
+          10
+        ],
+        "publication-result": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Read and capture all input.age bytes as ciphertext_before. Confirm output.bin is absent and close baseline read handles.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "ciphertext_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "scheduled-call",
+      "action": "Construct a valid age decryption request using profile viewer at runtime, with prompting disabled. For order=late, invoke A, observe initial validation and the supported provider pause, have B create and close output.bin with the sentinel bytes, record its device/inode as sentinel_identity, then resume A and wait for its return. For order=existing, have B create and close the same sentinel and record sentinel_identity before invoking A. Record actual events and AppResult. If the required pause cannot be established, do not execute a timing approximation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "force",
+        "order",
+        "event_order"
+      ],
+      "captures": [
+        "sentinel_identity"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "ordered-events",
+          "observed": "Ordered events recorded by the supported control capability and caller",
+          "comparison": "eq",
+          "expected": {
+            "$input": "event_order"
+          },
+          "evidence": "Ordered pause/resume, destination-creation and return records; existing controls need no provider pause",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "publication-result",
+          "observed": "Returned AppResult.is_ok()",
+          "comparison": "eq",
+          "evidence": "Redacted return result; completion means the caller has returned, not merely accepted the request",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-final",
+      "action": "After A returns, independently reopen output.bin and input.age. Read all bytes and inspect output identity. For force=false compare output device/inode with scheduled-call.sentinel_identity; for force=true require a regular final output and use the exact plaintext check rather than demanding identity preservation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "force"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-bytes",
+          "observed": "Complete bytes from independently reopened output.bin",
+          "comparison": "eq",
+          "evidence": "Fresh complete output read after caller return",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "destination-identity",
+          "observed": "No-force sentinel identity preserved, or force output is a regular file, according to the selected force input",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Final filesystem metadata and recorded sentinel_identity; no-force rows require equality of both device and inode",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "ciphertext-preserved",
+          "observed": "Complete bytes from independently reopened input.age",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.ciphertext_before"
+          },
+          "evidence": "Fresh input read compared with the pre-invocation capture",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-and-remove",
+      "action": "Release all test-owned caller and file handles. Preserve event and leftover-file evidence before removing the private directory. If interrupted while paused, release or terminate only A before removing its files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always release a paused test-owned caller, close handles and remove only this variant's private state. Inspect leftovers before removal; unavailable scheduling capability is a blocked prerequisite, not a product refusal."
+}
