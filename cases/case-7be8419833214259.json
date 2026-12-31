@@ -1,0 +1,224 @@
+{
+  "schema_version": 1,
+  "id": "case-7be8419833214259",
+  "revision": 1,
+  "title": "Route a desktop session action to its displayed resource",
+  "suite_id": "session-actions-8211c314",
+  "obligation_ids": [
+    "obl_c3814dcd94f0fa31a52faa17184459ba"
+  ],
+  "guarantee": "On a reachable idle row, the primary control invokes supplied actions[0] and More session actions invokes supplied actions[1]. The completed effect belongs to that displayed resource and leaves the unrelated session unchanged.",
+  "basis": "sessions.slint:66-88 defines the supplied string list, primary label/actions[0], alternate items/actions[1] and More session actions accessible label. sessions.slint:153,239,275 forwards the action with its list-row index through SessionPage.activate(int,string). These fragments establish routing, not concrete controller action labels or backend effects.",
+  "risk": "The controller receives a stale or shifted row index: clicking the second row's valid action operates on the first session instead. Merely checking the visible label would still pass, so two independently observed resources are required.",
+  "failure_check": "target-effect",
+  "open_questions": [
+    "Which concrete controller-supplied labels, reachable one/two-action states and per-action completion/effect contracts apply? These determine the bound setup and interpretation; forwarding alone does not answer them.",
+    "What is the desktop-specific supported host/display-backend matrix? The supplied catalog lists storage hosts, not a complete desktop release matrix."
+  ],
+  "actor": "Desktop user, observed by an assigned native-desktop tester",
+  "operation": "Invoke the actual row primary control or More session actions menu, await the documented action outcome, then refresh inventory.",
+  "boundary": "Actual lurker-desktop, its controller, lurker-helper and real supported native backend. Component callbacks or a synthetic action list cannot establish this application-level result.",
+  "real_components": [
+    "Target-native lurker-desktop and lurker-helper",
+    "Real controller-supplied session rows and action lists",
+    "Actual supported adapter and independent native resource observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Busy/disabled controls, empty action lists and lists longer than two",
+    "Details-panel routing, layout/appearance and draft editing",
+    "Inferred action labels, persistence promises or backend effects not supplied by the controller contract"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Budget approximately 900 seconds for both control paths and disposable setup/cleanup in the intended native environment. Reset completely between variants. In one isolated owned temporary area, provision two disposable sessions A and B with visibly different source names session-action-A and session-action-B, different mountpoints and independently recorded native identities. Put sentinel.txt containing exactly Lurker action sentinel A\\n in A when its bound state permits reading. Keep A in a stable unrelated control state. Make B idle in the reachable state supplying the variant's action_count actions. Record row order, supplied labels in order, both resources' native states and the chosen action's independently documented expected effect before invocation. Choose B as the second displayed row so forwarding index zero instead of its actual row index is observable. Do not reorder or edit rows during the action.",
+  "prerequisites": [
+    "An assigned observer and an authorized isolated native desktop with the matching helper and supported adapter. A native graphical display and controller definitions are unavailable in the supplied setup.",
+    "For each row, identify a genuinely reachable idle session state producing exactly action_count supplied actions. Before binding, obtain the concrete labels in order and the documented native effect and completion signal for each action used. Do not inject labels or assume an action name from the UI callback declaration.",
+    "Provide a native observer for the selected action's resource identity and effect, plus a fresh public inventory read. Identify the actual public refresh or reopen operation before binding; its control name is not supplied.",
+    "Use disposable runtime credentials with credential_profile viewer where needed; record no secret material.",
+    "Desktop-specific release support is not established by the storage platform catalog or X11/Wayland build features. Resolve the intended desktop host/backend combinations before collecting this manual case; repeat only confirmed supported combinations."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {
+        "action_count": 1,
+        "action_index": 0,
+        "control": "row primary control",
+        "sentinel_name": "session-action-A",
+        "target_name": "session-action-B"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "primary-two",
+      "inputs": {
+        "action_count": 2,
+        "action_index": 0,
+        "control": "row primary control",
+        "sentinel_name": "session-action-A",
+        "target_name": "session-action-B"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "alternate-two",
+      "inputs": {
+        "action_count": 2,
+        "action_index": 1,
+        "control": "More session actions",
+        "sentinel_name": "session-action-A",
+        "target_name": "session-action-B"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "In the real Sessions view identify A and B by their visible source/mountpoint details, not just row position. Record supplied B action labels in order and independently inspect both native resources. Confirm the bound action's documented effect is distinguishable from the other action where two actions exist.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "action_count",
+        "action_index",
+        "target_name",
+        "sentinel_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "row-baseline",
+          "observed": "Initial row/resource identity and reachable action list",
+          "comparison": "judgment",
+          "expected": "The second displayed row is B and maps to B's independently recorded resource; A is distinct and unchanged. B is idle with exactly action_count controller-supplied actions. The selected action's expected effect and completion signal were established independently before invocation.",
+          "evidence": "Screenshot of both rows and visible labels, pre-action native identities/states and the bound action contract reference.",
+          "required": true,
+          "manual_by": "Assigned native-desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "choose-action",
+      "action": "On B's row use control. For action_index 0, activate the primary control. For action_index 1, open the menu with accessible label More session actions and choose its supplied entry. Record the label immediately before activation; invoke exactly once.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "action_index",
+        "control"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "chosen-label",
+          "observed": "Selected visible label and control path",
+          "comparison": "judgment",
+          "expected": "For index 0 the primary label equals the supplied actions[0] recorded at baseline. For index 1 the selected menu entry equals supplied actions[1]. Compare the pre-action screenshot and selection evidence, not a post-action label that may change.",
+          "evidence": "Baseline label order plus screenshot or recording of the actual primary/menu selection.",
+          "required": true,
+          "manual_by": "Assigned native-desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-completion",
+      "action": "Wait for the bound action's documented completion signal, not merely request acceptance. Record desktop result and independently inspect B and A through the native observer before cleanup. Use the action-specific timeout established from its contract; if no completion bound is known, leave completion unverified rather than invent one.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "target-effect",
+          "observed": "Completed action and B's independently observed resource effect",
+          "comparison": "judgment",
+          "expected": "The completed native effect on B equals the selected supplied action's documented pre-recorded effect, not the other action's effect. The affected identity equals B's baseline identity; a success toast or callback alone is insufficient.",
+          "evidence": "Pre-action contract and native baseline, desktop completion result, and post-action native target identity/state.",
+          "required": true,
+          "manual_by": "Assigned native-desktop tester",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-unchanged",
+          "observed": "Unrelated A resource after B's action",
+          "comparison": "judgment",
+          "expected": "A has the same native identity and state recorded at baseline and remains accessible as before; its sentinel content, where readable in the bound state, is unchanged. No selected-action effect occurred on A.",
+          "evidence": "Both baseline and post-action A observations, including sentinel reads when applicable.",
+          "required": true,
+          "manual_by": "Assigned native-desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "refresh-inventory",
+      "action": "Perform the confirmed public fresh-inventory operation, reopening the Sessions frontend if that is its supported refresh route. Reidentify B by resource identity rather than remembered row index.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "fresh-inventory",
+          "observed": "Fresh public session state versus completed native effect",
+          "comparison": "judgment",
+          "expected": "The fresh inventory represents the selected action's documented resulting state for B and the unchanged state of A. Compare with native observations from completion; do not assume that every action preserves a visible row.",
+          "evidence": "Fresh inventory screenshot/read, baseline identities and post-completion native observations.",
+          "required": true,
+          "manual_by": "Assigned native-desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Preserve result and native-state evidence, then use documented public operations to normally close any remaining owned disposable sessions. Confirm native release before deleting disposable sources and mountpoints. Retain backing/recovery state if release is uncertain and record unresolved resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, inspect and record native survivors before cleanup. Normally release only A and B through real public operations, verify release, and remove their disposable data only when safe. Restore starting state independently for each variant; never reuse a post-action state as another variant's baseline."
+}
