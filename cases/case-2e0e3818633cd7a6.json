@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "id": "case-2e0e3818633cd7a6",
+  "revision": 1,
+  "title": "Declining recovery restore preserves storage",
+  "suite_id": "restore-recovery-fe2a6636",
+  "obligation_ids": [
+    "obl_f70151891b4e459c3f981749a88b7241"
+  ],
+  "guarantee": "An empty, differently cased or incorrect terminal confirmation refuses metadataRestore without changing source bytes, recovery metadata or existing sessions.",
+  "basis": "lurker/crates/lurker-core/src/actions/catalog.rs:72–73 names metadataRestore SOURCE with method and input options. lurker/crates/lurker-core/src/actions/native.rs:5–9 requires confirmation for MetadataRestore; lines 39–40 reject an unconfirmed native request. Supplied Vault maintenance Q4 cites lurker/crates/lurker-cli/src/cli.rs:97,117 for terminal stdin and trimmed, exact action-name matching. The CLI caller is not supplied, so terminal reachability must be checked rather than assumed.",
+  "risk": "The CLI treats any submitted line as confirmation and performs restoration despite a declined reply. The compatible backup deliberately predates a credential change: restoring it would replace distinguishable current header bytes, so the fresh full-source comparison would fail even if the command misleadingly printed a refusal.",
+  "failure_check": "source-unchanged",
+  "open_questions": [
+    "The supplied excerpts omit the CLI caller of confirmation. Record whether the real terminal action reaches the required prompt; do not replace that path with an internal call."
+  ],
+  "actor": "Assigned native-host storage reviewer operating only disposable fixtures",
+  "operation": "Invoke public metadataRestore and decline its terminal confirmation",
+  "boundary": "Real target-native CLI, terminal confirmation, core native dispatch and real Linux LUKS2 file-header restore boundary. Native tools provide disposable fixture preparation and independent header observations; their output is not replaced.",
+  "real_components": [
+    "Target-native lurker executable and its actual confirmation path",
+    "Real LUKS2 file metadata and cryptsetup header backup tooling",
+    "Actual product session inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No actual devices, shared storage, production credentials or network access.",
+    "This sampled native LUKS2 route does not establish successful restoration, rollback, other adapters or other hosts."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "confirmation_reply"
+    ],
+    "rows": [
+      {
+        "confirmation_reply": ""
+      },
+      {
+        "confirmation_reply": "METADATARESTORE"
+      },
+      {
+        "confirmation_reply": "cancel-restore"
+      }
+    ]
+  },
+  "setup": "Allocate a unique private directory R owned by the fixture account. Create a disposable 64 MiB regular file source.luks and initialize LUKS2 using the installed cryptsetup procedure and runtime viewer credentials; never attach or mount this target. Save its native header backup as backup.bin. Change its synthetic credential using cryptsetup, retaining the earlier compatible backup. Independently obtain a current header backup and verify it differs from backup.bin; otherwise stop because an accidental restore could be invisible. Save independent full-byte copies of source.luks, its current header backup and backup.bin outside the working destination, with a manifest of names, sizes and byte comparisons. Prepare any existing tracked session solely from a second disposable fixture owned by this test account; never use another installation or real storage. Record its exact public open/close commands and source/mount identities. Save the resulting baseline session inventory. Freeze pristine fixture copies for independent row resets. Fixture bytes and credential-bearing backups remain private disposable files, not attached evidence.",
+  "prerequisites": [
+    "An assigned observer on one catalog-supported x86-64 Linux distribution, with target-native Lurker and cryptsetup, an interactive terminal, and authority restricted to the disposable fixtures. This is not executable in the supplied nonprivileged sandbox.",
+    "Before running rows, verify installed product help exposes metadataRestore SOURCE --method luks2 --input FILE and session list --json. Record help and version evidence. An unavailable command or terminal is an unavailable prerequisite, not a passing refusal.",
+    "A fixture owner supplies disposable runtime credentials using credential_profile viewer. No credential values enter this record or evidence.",
+    "An isolated login/test account has no real user storage or unrelated sessions. Native fixture preparation and recovery instructions must be available for its installed cryptsetup version."
+  ],
+  "resources": [
+    "Approximately 20–25 minutes for fixture preparation, three independently reset terminal rows, observations and cleanup on the intended native host, excluding prerequisite provisioning."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty-reply",
+      "inputs": {
+        "confirmation_reply": ""
+      },
+      "expected": {},
+      "setup": "Restore the complete pristine working fixture set and baseline session state. Submit only Enter at the product confirmation prompt.",
+      "required": true
+    },
+    {
+      "id": "different-case",
+      "inputs": {
+        "confirmation_reply": "METADATARESTORE"
+      },
+      "expected": {},
+      "setup": "Restore the complete pristine working fixture set and baseline session state. Submit the uppercase action name exactly as shown.",
+      "required": true
+    },
+    {
+      "id": "incorrect-name",
+      "inputs": {
+        "confirmation_reply": "cancel-restore"
+      },
+      "expected": {},
+      "setup": "Restore the complete pristine working fixture set and baseline session state. Submit the incorrect action name exactly as shown.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Before this row, independently byte-compare working source.luks and backup.bin with their pristine copies; obtain a fresh native header backup and compare it with the current-header baseline. Verify the old backup differs from the current header and the target is detached. Run lurker session list --json and retain the complete baseline inventory. Record absolute fixture paths, identities and comparisons. Do not continue from a failed setup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "decline",
+      "action": "In the real terminal invoke lurker metadataRestore \"$R/source.luks\" --method luks2 --input \"$R/backup.bin\", with R resolved to the recorded private directory. At Lurker's action-confirmation prompt submit confirmation_reply followed by Enter. Record the prompt, entered non-secret reply, terminal result and exit status. Do not supply affirmative confirmation to any later prompt. If a backend prompt or unexpected progress appears after the declined reply, record it and stop further affirmative interaction.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "confirmation_reply"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "Terminal confirmation outcome and completed CLI result",
+          "comparison": "judgment",
+          "expected": "The submitted reply is refused; the command terminates without claiming a completed restore or proceeding to native restore interaction.",
+          "evidence": "Observer identity, timestamp, non-secret prompt/reply transcript, exit status and final output. Completion means process exit; a timeout is not a refusal.",
+          "required": true,
+          "manual_by": "Assigned native-host storage reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After process exit, before any reset or cleanup, use independent fresh readers to compare the entire source file with its row baseline, obtain and compare every recovery metadata member exposed by the native header backup, and compare backup.bin itself. Run lurker session list --json in a fresh process. Inspect the fixture's native attachment state as well, without closing anything first. Retain comparison results and both inventory observations, excluding secret-bearing bytes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Fresh complete source-file bytes",
+          "comparison": "judgment",
+          "expected": "The source file after refusal must be byte-for-byte equal to the independent full-source baseline recorded before this row, including its length.",
+          "evidence": "Both identified file observations and an independent full-byte comparison result; baseline evidence must also show that installing the older backup would change current metadata.",
+          "required": true,
+          "manual_by": "Assigned native-host storage reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "metadata-unchanged",
+          "observed": "Fresh native recovery metadata and backup input bytes",
+          "comparison": "judgment",
+          "expected": "Every current recovery metadata member must equal its pre-request baseline, and backup.bin must remain byte-for-byte equal to its baseline.",
+          "evidence": "Native header-read completion, member inventory, sizes and independent before/after comparison results for every member and the input backup; do not publish private header contents.",
+          "required": true,
+          "manual_by": "Assigned native-host storage reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sessions-unchanged",
+          "observed": "Fresh public session inventory and fixture attachment state",
+          "comparison": "judgment",
+          "expected": "The session identities and lifecycle states after refusal must equal those recorded before the request; the restore target must remain detached and no new fixture attachment may appear.",
+          "evidence": "Both timestamped session inventories and before/after native fixture attachment observations, taken before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native-host storage reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After preserving all refusal and fresh-read evidence, close only the test-owned auxiliary session through its recorded public close command. Inspect native attachments and owned processes to confirm release before deleting fixture files. If unexpected resources remain, preserve their identities and use the fixture owner's native recovery procedure; never force-detach an unidentified resource. Remove private working files, baseline copies and runtime credential material only after confirmed release. Record cleanup completion on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Each row starts independently from pristine disposable state. Always perform fresh-read observations before reset or cleanup. Release only identified test-owned sessions, attachments and processes, confirm their absence, then remove all private fixture copies and runtime credential material. Leave failed release explicitly unresolved rather than concealing it by deletion."
+}

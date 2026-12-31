@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "id": "case-a3ca51994a121f19",
+  "revision": 1,
+  "title": "Refuse VeraCrypt restore while attached",
+  "suite_id": "restore-recovery-fe2a6636",
+  "obligation_ids": [
+    "obl_279d0396abc3c084ac7297395bfa5989"
+  ],
+  "guarantee": "Linux VeraCrypt file metadata restoration refuses an attached source without changing its bytes, known payload or existing attachment.",
+  "basis": "Assigned obligation obl_279d0396abc3c084ac7297395bfa5989 supplies the preservation expectation. lurker/crates/lurker-core/src/actions/veracrypt.rs:34-37 requires a detached Linux file before restore; :148-155 supplies external-backup restoration. actions/catalog.rs:72-73 supplies metadataRestore SOURCE --method veracrypt --input PATH. actions/native.rs:39-40 requires confirmation.",
+  "risk": "The adapter omits the detached-file check and passes the attached file to the vendor restore console. Completing that restore can rewrite headers even though the existing mounted payload still appears readable.",
+  "failure_check": "attached-refusal",
+  "open_questions": [],
+  "actor": "Volume owner and assigned native Linux observer",
+  "operation": "Request metadataRestore against an owned, attached VeraCrypt file",
+  "boundary": "Real Linux CLI, core detached-file validation and real owned VeraCrypt attachment. Independently observe the backing file and native attachment; do not replace vendor commands or attachment discovery.",
+  "real_components": [
+    "lurker CLI and core",
+    "VeraCrypt vendor console",
+    "Linux backing attachment and mounted filesystem"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Other adapters' attached-target behavior",
+    "Internal command invocation counts",
+    "Forced detach, arbitrary devices and shared storage"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Budget approximately 900 seconds in the intended native setup. Refuse setup if the proposed root already exists. Place the synthetic file at source.hc and matching backup at headers.backup under the owned root. Attach through /product/lurker open SOURCE MOUNTPOINT --method veracrypt, supplying runtime credentials through the product's normal prompts. Prepare marker.txt containing exactly the ASCII text restore-marker-a3ca51994a121f19, with no trailing newline. Finish preparation writes, establish quiescence, and record the exact source-to-backing-to-mount identity using native inventory, for example losetup -j SOURCE together with findmnt --target MOUNTPOINT and the applicable native mapping inventory. Record native object identifiers, not just a Sessions row. Keep an independent complete byte-for-byte source baseline outside the mounted filesystem. Verify baseline stability before the request; an unstable fixture is unavailable setup, not a product refusal. Reset the entire disposable fixture for any rerun.",
+  "prerequisites": [
+    "An authorized native Linux environment with the revision-matched CLI, VeraCrypt console, required filesystem tools, interactive terminal and disposable attachment authority. The sandbox cannot supply this prerequisite.",
+    "Use /product/lurker for the commands below, or record the revision-matched native installation's executable path before beginning.",
+    "Provision a normal synthetic VeraCrypt file and its matching external header backup. The backup must be a regular file of a supported size, 1024 or 131072 bytes, as specified by veracrypt.rs:22-29.",
+    "The fixture supplies disposable credentials at runtime using credential_profile viewer. Do not include credentials or console password transcripts in evidence.",
+    "The synthetic mounted filesystem must be quiescent and configured not to update access times during marker reads. Establish a stable source-byte baseline after all preparation writes have completed."
+  ],
+  "resources": [
+    "A newly created, exclusively owned /tmp/lurker-recovery-a3ca51994a121f19 directory",
+    "One synthetic VeraCrypt file, matching backup, private mountpoint and independent baseline copy"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "linux-veracrypt-attached",
+      "inputs": {
+        "backup": "/tmp/lurker-recovery-a3ca51994a121f19/headers.backup",
+        "credential_profile": "viewer",
+        "marker": "restore-marker-a3ca51994a121f19",
+        "mountpoint": "/tmp/lurker-recovery-a3ca51994a121f19/mounted",
+        "source": "/tmp/lurker-recovery-a3ca51994a121f19/source.hc"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "request-attached-restore",
+      "action": "In a real terminal propose /product/lurker metadataRestore /tmp/lurker-recovery-a3ca51994a121f19/source.hc --method veracrypt --input /tmp/lurker-recovery-a3ca51994a121f19/headers.backup. Satisfy the ordinary product confirmation with metadataRestore if prompted. Observe until the command returns; do not count a permission, missing-tool, invalid-backup or terminal error as the required attached-source refusal. If the vendor console is unexpectedly reached, record the failed refusal check and use only its documented cancellation rather than completing a destructive restore.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "backup",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "attached-refusal",
+          "observed": "Completed restore request and reason for refusal",
+          "comparison": "judgment",
+          "expected": "The product refuses because the Linux source file is attached, before offering a vendor restore operation. An unrelated prerequisite failure does not satisfy this check.",
+          "evidence": "Observer, time, redacted command output and whether vendor restore prompts appeared; leave unverified if the command did not complete.",
+          "required": true,
+          "manual_by": "Assigned native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-preserved-source",
+      "action": "Before closing or otherwise disturbing the attachment, independently compare the entire backing file with the pre-request baseline, then inspect native attachment identities, then read marker.txt through the original mount. Keep the filesystem quiescent throughout.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "mountpoint",
+        "marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Complete backing-file bytes, including recovery headers and encrypted payload",
+          "comparison": "judgment",
+          "expected": "The current source bytes equal the independent complete baseline recorded before the request.",
+          "evidence": "Baseline identification and full-file comparison result obtained before detach or cleanup.",
+          "required": true,
+          "manual_by": "Assigned native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "attachment-preserved",
+          "observed": "Native source, backing mapping and mount identities",
+          "comparison": "judgment",
+          "expected": "All original attachment identities still equal the setup inventory, with no additional attachment created by the request.",
+          "evidence": "Both pre-request and post-request native inventories; a Sessions row alone is insufficient.",
+          "required": true,
+          "manual_by": "Assigned native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "payload-preserved",
+          "observed": "Contents of marker.txt through the original mounted filesystem",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker"
+          },
+          "evidence": "Fresh marker read through the original mount after refusal, without credentials in the evidence.",
+          "required": true,
+          "manual_by": "Assigned native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-owned-attachment",
+      "action": "After recording the preservation evidence, propose /product/lurker close /tmp/lurker-recovery-a3ca51994a121f19/mounted --method veracrypt. Wait for completion and independently inspect native inventory before deleting any files. This normal release is part of the observation, not permission to close unrelated resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mountpoint",
+        "source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owned-release",
+          "observed": "Native mounts and backing attachments for the owned source",
+          "comparison": "judgment",
+          "expected": "The procedure's mount and backing attachment are absent after completed normal close; unrelated resources remain untouched.",
+          "evidence": "Close result and post-close native inventory collected before file removal. If release is uncertain, record it and retain the fixture.",
+          "required": true,
+          "manual_by": "Assigned native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-fixture",
+      "action": "On success or failure, remove only the owned disposable directory after native inventory establishes release. If normal close fails, retain the isolated files and record the remaining owned identities for the responsible operator; do not force detach or delete backing files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Observe source preservation before normal close and observe release before deletion. On every exit, close only positively identified owned attachments through the real interface. Retain isolated material if ownership or release is uncertain and record cleanup completion."
+}

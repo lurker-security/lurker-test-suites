@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "id": "case-70c5b90da31c1e93",
+  "revision": 1,
+  "title": "Recover a closed copy using explicit backup input",
+  "suite_id": "restore-recovery-fe2a6636",
+  "obligation_ids": [
+    "obl_221e2a6a4d6e96794437bb66495a4e1a"
+  ],
+  "guarantee": "A matching explicit recovery backup restores the missing metadata of a closed disposable gocryptfs copy; a fresh product open authenticates and reads its unchanged known payload.",
+  "basis": "Assigned obligation obl_221e2a6a4d6e96794437bb66495a4e1a requires recovery followed by fresh inspection and reopening. actions/catalog.rs:70-73 gives metadataBackup SOURCE --method METHOD --output PATH and metadataRestore SOURCE --method METHOD --input PATH. actions/metadata.rs:39 identifies gocryptfs.conf; :251-266 validates bundle identity and contents; :279-291 installs metadata and reports credentials unverified. CATALOGS/FOLDERS.md:8,31 identifies Linux directory open/close and local FUSE support.",
+  "risk": "The restore path reports completion after validating the bundle but skips installation. An ordinary restore over identical metadata would conceal this mistake; this fixture removes its sole metadata member before requesting recovery.",
+  "failure_check": "metadata-installed",
+  "open_questions": [],
+  "actor": "Vault owner recovering a disposable copy, observed by an assigned native Linux observer",
+  "operation": "Back up, recover and freshly open a closed gocryptfs recovery copy using explicit --input",
+  "boundary": "Real Linux CLI, shared metadata implementation, gocryptfs backend and native FUSE filesystem. Observe recovery as the next filesystem consumer rather than substituting native output.",
+  "real_components": [
+    "lurker CLI and core metadata implementation",
+    "gocryptfs",
+    "Native FUSE mount and filesystem reader"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Omitted --input behavior",
+    "Mismatched-backup handling",
+    "Other adapters' support matrix",
+    "Crash recovery and rollback guarantees"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Budget approximately 2400 seconds including provisioning, recovery, verification and cleanup. Create the exclusive root and empty mounted directory. Use /product/lurker create /tmp/lurker-recovery-70c5b90da31c1e93/recovery-copy --method gocryptfs and the runtime credential profile to provision the synthetic recovery copy at its final path. No size, alternate cipher or replacement option applies to this directory fixture. Never use personal storage as the source. Each rerun starts with a newly provisioned fixture after verified release of the previous one.",
+  "prerequisites": [
+    "Authorized native Linux environment with revision-matched /product/lurker, gocryptfs, usable FUSE and normal product credential prompts. Native mounts are unavailable in the sandbox.",
+    "Use a newly created private disposable root. Stop setup rather than reuse or overwrite an existing root.",
+    "Disposable credentials are supplied at runtime by credential_profile viewer; no passwords, keys or credential transcripts belong in the record.",
+    "The recovery copy must be backed up at its final absolute path. metadata.rs:251-254 binds this bundle to its source path; do not move the source or edit bundle identity to make it match."
+  ],
+  "resources": [
+    "Exclusive /tmp/lurker-recovery-70c5b90da31c1e93 root",
+    "One disposable recovery-copy directory, mountpoint, backup and independent baselines"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "explicit-matching-input",
+      "inputs": {
+        "backup": "/tmp/lurker-recovery-70c5b90da31c1e93/recovery.bundle",
+        "credential_profile": "viewer",
+        "marker": "restore-marker-70c5b90da31c1e93",
+        "mountpoint": "/tmp/lurker-recovery-70c5b90da31c1e93/mounted",
+        "source": "/tmp/lurker-recovery-70c5b90da31c1e93/recovery-copy"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-closed-baseline",
+      "action": "Propose /product/lurker open /tmp/lurker-recovery-70c5b90da31c1e93/recovery-copy /tmp/lurker-recovery-70c5b90da31c1e93/mounted --method gocryptfs. Through that mount write marker.txt containing exactly the input marker as ASCII with no trailing newline. Propose /product/lurker close /tmp/lurker-recovery-70c5b90da31c1e93/mounted --method gocryptfs and wait for completion. Inspect native mount and owned-worker inventory. Then propose /product/lurker metadataBackup /tmp/lurker-recovery-70c5b90da31c1e93/recovery-copy --method gocryptfs --output /tmp/lurker-recovery-70c5b90da31c1e93/recovery.bundle. Keep an independent byte copy of gocryptfs.conf and an inventory of all other source-relative paths and file bytes outside the source. Do not store decrypted credentials in evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "backup",
+        "mountpoint",
+        "marker",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 300000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "closed-baseline",
+          "observed": "Closed recovery-copy state, matching backup and independent baselines",
+          "comparison": "judgment",
+          "expected": "The marker was written through the real mount; normal close completed; native inventory shows no owned mount or live backend; the explicit backup and independent metadata/payload baselines exist for this exact source path.",
+          "evidence": "Observer and times, preparation and backup results, native release inventory, baseline inventory and known marker definition.",
+          "required": true,
+          "manual_by": "Assigned native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "make-recovery-necessary",
+      "action": "While the copy remains closed, remove only recovery-copy/gocryptfs.conf from the disposable source. Keep its independent byte baseline and the product backup unchanged outside the source. Do not alter encrypted payload files or rename the source.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "recovery-needed",
+          "observed": "Existence of the source's gocryptfs.conf",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Directory inspection establishing that the fixed metadata member is absent before restore; record the unchanged backup and source path.",
+          "required": true,
+          "manual_by": "Assigned native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore-explicit-input",
+      "action": "In the real terminal propose /product/lurker metadataRestore /tmp/lurker-recovery-70c5b90da31c1e93/recovery-copy --method gocryptfs --input /tmp/lurker-recovery-70c5b90da31c1e93/recovery.bundle. Provide ordinary product confirmation with metadataRestore if prompted. Wait for the operation to return; acceptance or a confirmation prompt alone is not completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "backup",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "restore-completed",
+          "observed": "Completed product restore response",
+          "comparison": "contains",
+          "expected": "Recovery metadata restored. Credentials unverified.",
+          "evidence": "Redacted completed command result with observer and completion time. Missing tools or authorization make the prerequisite unavailable, not successful recovery.",
+          "required": true,
+          "manual_by": "Assigned native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read-restored-copy",
+      "action": "Before opening the source or performing cleanup, use a fresh filesystem reader to compare restored gocryptfs.conf with its independent pre-removal byte baseline. Independently compare every other source-relative path and file byte with the closed payload inventory. Also propose /product/lurker metadataDump /tmp/lurker-recovery-70c5b90da31c1e93/recovery-copy --method gocryptfs to collect product inspection evidence. If restore failed, still collect fresh member and payload observations before recovery or cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "metadata-installed",
+          "observed": "Freshly read gocryptfs.conf contents",
+          "comparison": "judgment",
+          "expected": "gocryptfs.conf exists and equals the independent complete metadata byte baseline saved before removal.",
+          "evidence": "Fresh full-file comparison with identified baseline and redacted product metadata inspection; do not publish raw recovery material.",
+          "required": true,
+          "manual_by": "Assigned native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "payload-bytes-preserved",
+          "observed": "All source-relative payload paths and file bytes, excluding gocryptfs.conf",
+          "comparison": "judgment",
+          "expected": "The complete payload path set and file bytes equal the independent closed-source baseline; access-time differences are not payload changes.",
+          "evidence": "Full inventory comparison before the fresh open; report all differences rather than treating restore acceptance as preservation.",
+          "required": true,
+          "manual_by": "Assigned native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "open-and-consume",
+      "action": "Propose a fresh /product/lurker open /tmp/lurker-recovery-70c5b90da31c1e93/recovery-copy /tmp/lurker-recovery-70c5b90da31c1e93/mounted --method gocryptfs using the original runtime credentials. Wait for the real mounted filesystem, then read marker.txt through it using a fresh reader, not an earlier open file or cached transcript.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "mountpoint",
+        "marker",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "marker-readable",
+          "observed": "Freshly opened mounted marker.txt contents",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker"
+          },
+          "evidence": "Fresh open outcome, native mount identity and exact marker read. Leave unverified if authentication or mounting fails.",
+          "required": true,
+          "manual_by": "Assigned native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-and-observe-release",
+      "action": "Propose /product/lurker close /tmp/lurker-recovery-70c5b90da31c1e93/mounted --method gocryptfs. Wait for completion and inspect native mount and owned-worker inventory before deleting disposable state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mountpoint",
+        "source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owned-release",
+          "observed": "Owned mount and backend worker after normal close",
+          "comparison": "judgment",
+          "expected": "The procedure's mount is absent and its backend worker has exited; no unrelated resources were closed.",
+          "evidence": "Completed close result and independent native inventory collected before cleanup could conceal a leak.",
+          "required": true,
+          "manual_by": "Assigned native Linux observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-fixture",
+      "action": "On every exit, first record available post-restore metadata and payload observations. Normally close any positively identified owned mount and verify release before removing the owned root, backup and baselines. If close fails or resource identity is uncertain, retain isolated backing state and report remaining identities; do not force unmount, terminate arbitrary processes or remove mounted storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release observations precede deletion. Remove only owned disposable state after confirmed normal close. Record cleanup completion or retained resources on success and failure."
+}
