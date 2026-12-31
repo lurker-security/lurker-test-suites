@@ -1,0 +1,308 @@
+{
+  "schema_version": 1,
+  "id": "case-b006ba8960d73421",
+  "revision": 1,
+  "title": "Initialize appearance from disposable preferences",
+  "suite_id": "appearance-0b028224",
+  "obligation_ids": [
+    "obl_5c8b87695e8a396fd84258473cc3f9c1"
+  ],
+  "guarantee": "Fresh real desktop startup loads exact light and system forms, falls back to Dark for the assigned other-text, empty, missing and read-error inputs, and does not rewrite the input preference.",
+  "basis": "lurker/crates/lurker-desktop/src/appearance.rs:11-25 resolves preferences_directory(home,false)/appearance, reads at most eight bytes and recognizes light, light-newline, system and system-newline. :43-48 installs the loaded appearance with Dark on load error. src/main.rs:56-61 invokes appearance::install on the actual startup path before running the window.",
+  "risk": "An implementation that trims arbitrary whitespace before matching would incorrectly accept the invalid input 'light ' as Light. The invalid-text row supplies those exact six bytes and requires Dark on fresh startup. Separate rows retain recognition, missing/read-error fallback and non-rewrite checks.",
+  "failure_check": "loaded-choice",
+  "open_questions": [
+    "Which native hosts and desktop sessions qualify for supported startup observations?"
+  ],
+  "actor": "Authorized desktop-user observer with disposable file access",
+  "operation": "Initialize appearance by launching a fresh lurker-desktop process with a disposable HOME.",
+  "boundary": "Real executable startup, actual preference filesystem access and public loaded-choice observation; no direct calls to the private load function or replacement initialization hook.",
+  "real_components": [
+    "lurker-desktop main startup and appearance::install",
+    "Actual preference directory and file reads",
+    "Public current-appearance indication"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "HOME-absent behavior, saving and persistence after user selection are not assigned here.",
+    "No general trailing-data rejection is asserted: the implementation reads only eight bytes.",
+    "No private initialization harness or hypothetical probe is treated as a runnable interface."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "file_state",
+      "content_hex"
+    ],
+    "rows": [
+      {
+        "content_hex": "6c69676874",
+        "file_state": "regular-readable"
+      },
+      {
+        "content_hex": "6c696768740a",
+        "file_state": "regular-readable"
+      },
+      {
+        "content_hex": "73797374656d",
+        "file_state": "regular-readable"
+      },
+      {
+        "content_hex": "73797374656d0a",
+        "file_state": "regular-readable"
+      },
+      {
+        "content_hex": "6461726b",
+        "file_state": "regular-readable"
+      },
+      {
+        "content_hex": "6c6967687420",
+        "file_state": "regular-readable"
+      },
+      {
+        "content_hex": "",
+        "file_state": "regular-readable"
+      },
+      {
+        "content_hex": null,
+        "file_state": "absent"
+      },
+      {
+        "content_hex": "6c69676874",
+        "file_state": "regular-read-denied"
+      }
+    ]
+  },
+  "setup": "Plan approximately 360 seconds for the complete table in a prepared native environment. Each variant uses its own disposable HOME and owned preference directory, with no existing application process, session or unrelated data. Resolve the real preference directory before binding; do not assume ~/.config or invent a path. Keep HOME present in every row. Prepare file bytes exactly as hexadecimal inputs specify, without editor-added newline. The read-denied row uses a regular file owned by the unprivileged observer with read permission removed and a confirmed access-denied read from that same application identity. Preserve an independent byte and metadata record before restriction. No elevated operation is allowed.",
+  "prerequisites": [
+    "Qualified native desktop and target-native executable with the documented startup path; native display is unavailable in the supplied sandbox.",
+    "Resolved actual result of lurker_core::preferences_directory(home,false) for the disposable HOME, plus the required safe directory initialization. Its implementation is not supplied.",
+    "A confirmed public indication of the initialized appearance choice, accessible without choosing or saving a new appearance; rendering alone cannot distinguish System from an explicit choice on every host.",
+    "A reproducible nonprivileged regular-file permission-denial setup on the intended host and a way to demonstrate denial for the same application identity. If this is unavailable, the read-denied row remains unverified rather than becoming a product-refusal result."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "light",
+      "inputs": {
+        "content_hex": "6c69676874",
+        "file_state": "regular-readable"
+      },
+      "expected": {
+        "loaded-choice": "Light"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "light-newline",
+      "inputs": {
+        "content_hex": "6c696768740a",
+        "file_state": "regular-readable"
+      },
+      "expected": {
+        "loaded-choice": "Light"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "system",
+      "inputs": {
+        "content_hex": "73797374656d",
+        "file_state": "regular-readable"
+      },
+      "expected": {
+        "loaded-choice": "System"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "system-newline",
+      "inputs": {
+        "content_hex": "73797374656d0a",
+        "file_state": "regular-readable"
+      },
+      "expected": {
+        "loaded-choice": "System"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dark-text",
+      "inputs": {
+        "content_hex": "6461726b",
+        "file_state": "regular-readable"
+      },
+      "expected": {
+        "loaded-choice": "Dark"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "invalid-text",
+      "inputs": {
+        "content_hex": "6c6967687420",
+        "file_state": "regular-readable"
+      },
+      "expected": {
+        "loaded-choice": "Dark"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty",
+      "inputs": {
+        "content_hex": "",
+        "file_state": "regular-readable"
+      },
+      "expected": {
+        "loaded-choice": "Dark"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "missing",
+      "inputs": {
+        "content_hex": null,
+        "file_state": "absent"
+      },
+      "expected": {
+        "loaded-choice": "Dark"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "read-denied",
+      "inputs": {
+        "content_hex": "6c69676874",
+        "file_state": "regular-read-denied"
+      },
+      "expected": {
+        "loaded-choice": "Dark"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-input",
+      "action": "Create the independent disposable HOME and resolve the actual preference path. Prepare precisely the row's file state and bytes. Record path, existence, bytes and relevant file identity/metadata before startup. For read-denied, record the original bytes, remove only this owned file's read permissions and independently demonstrate denial as the launch identity. For missing, record absence at the resolved appearance path.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "file_state",
+        "content_hex"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "fresh-startup",
+      "action": "Launch a new instance of the actual desktop executable with the prepared HOME through the confirmed native startup route. Do not select any appearance or invoke a save action. Observe the first usable main window as the initialization completion signal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "startup-ready",
+          "observed": "Usable main window reached after initialization",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Observer identity and time, executable identity, disposable HOME identity and first-window screenshot or recording. Record a startup error or noncompletion rather than assuming fallback occurred.",
+          "required": true,
+          "manual_by": "Authorized desktop-user observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-loaded-choice",
+      "action": "Read the public current-choice indication without changing the choice. Record it before any preference-editing action. System must be identified as System, not inferred from similar colors.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "loaded-choice",
+          "observed": "Initialized current appearance choice",
+          "comparison": "eq",
+          "evidence": "Observer identity and time, row identifier, exact prepared bytes or absence/denial evidence, and screenshot of the public initialized-choice indication.",
+          "required": true,
+          "manual_by": "Authorized desktop-user observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-input",
+      "action": "Before closing the application or deleting state, independently inspect the preference path again. Compare existence, file identity, permission state and modification metadata with the setup record. Reread exact bytes for readable rows. For read-denied, first record unchanged restrictive permissions and identity, then restore only the original read permission to the owned file and freshly reread its bytes; identify that observer-only permission restoration explicitly.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "file_state",
+        "content_hex"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "fixture-unchanged",
+          "observed": "Preference state after initialization compared with independent setup record",
+          "comparison": "judgment",
+          "expected": "Readable and empty files retain exactly their setup bytes, identity and modification state; an absent appearance file remains absent. The read-denied file retains its setup identity, restrictive permissions and modification state before observer restoration, and its fresh post-restoration bytes equal the original setup bytes. Initialization has not replaced or rewritten the fixture.",
+          "evidence": "Independent before/after file observations, exact byte representations, existence and metadata records; for read-denied, denial evidence and the time and scope of observer-only permission restoration. Both observations must be preserved, not inferred from the loaded choice.",
+          "required": true,
+          "manual_by": "Authorized desktop-user observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-and-reset",
+      "action": "Close the owned application and confirm process exit rather than window hiding. Preserve all startup and file evidence. Restore any remaining owned permission restrictions and remove only this variant's disposable HOME before another variant starts.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, retain before/after evidence before resetting anything. Close only the owned process and verify exit, restore access to the owned read-denied fixture if needed, and delete only this variant's disposable directories. Each row starts independently and may run in any order."
+}

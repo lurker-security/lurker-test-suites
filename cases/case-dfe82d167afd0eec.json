@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "id": "case-dfe82d167afd0eec",
+  "revision": 1,
+  "title": "Change appearance through rail and drawer",
+  "suite_id": "appearance-0b028224",
+  "obligation_ids": [
+    "obl_bd900b331df434bf0379d053b713e4d0"
+  ],
+  "guarantee": "Each offered public appearance choice immediately updates the selected choice and visible appearance through both reachable rail and drawer presentations, without requiring restart.",
+  "basis": "lurker/crates/lurker-desktop/ui/app-window.slint:45 binds appearance to Style.appearance; :546-549 places AppearanceSwitch in the rail, enables it when not busy and without message or device picker, and assigns the chosen value before forwarding save-appearance. :524-528 establishes rail/drawer visibility. The switch internals, labels and rendering definitions are omitted.",
+  "risk": "The control can show a newly selected choice while the displayed theme remains at its previous value. Starting each selection from a contrasting appearance and observing before any restart exposes that stale binding.",
+  "failure_check": "immediate-theme",
+  "open_questions": [
+    "Which native desktop configurations are supported? Enabled X11/Wayland build features do not establish the full support matrix."
+  ],
+  "actor": "Authorized desktop-user observer",
+  "operation": "Choose every offered appearance using the real AppearanceSwitch in reachable rail and drawer presentations.",
+  "boundary": "Public appearance control and current rendered desktop window; no callback interception or private property invocation.",
+  "real_components": [
+    "MainWindow appearance binding",
+    "AppearanceSwitch and rail/drawer presentation",
+    "Actual native renderer"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No persistence or durability claim follows from these observations.",
+    "Save callback arguments and backend completion are not observed by this manual public-interface test.",
+    "No blocked-control or busy-state behavior is added to this assignment."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan approximately 180 seconds in the intended native setup once prerequisites and references are available. Use a fresh disposable HOME/settings profile, a qualified target-native lurker-desktop build and no active storage sessions. Keep busy false, no message or device picker, no session dialog and no bulk operation. Record the original choice, host theme, window dimensions and scale before changing anything.",
+  "prerequisites": [
+    "Qualified supported native graphical desktop and target-native executable; graphical access is unavailable in the supplied sandbox.",
+    "Confirmed reachable AppearanceSwitch gestures, offered choice labels and the public drawer-opening route; these component details are not supplied. Bind to those actual controls, not invented labels or flags.",
+    "Independent per-choice appearance references from the product theme definition, including System interpretation. The omitted theme.slint and appearance-switch.slint definitions are needed to bind precise rendered expectations.",
+    "A safe native window configuration in which both rail and drawer presentations are reachable."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "offered-public-choices",
+      "inputs": {
+        "choice_scope": "Every choice actually offered by the confirmed public AppearanceSwitch",
+        "presentations": [
+          "reachable rail",
+          "reachable drawer"
+        ]
+      },
+      "expected": {},
+      "setup": "Run the complete presentation-and-choice sequence within this one variant. Use only disposable settings and preserve the initial choice for restoration.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "inventory-controls",
+      "action": "Launch the real executable. Record the original appearance and enumerate the actual offered choices and their independent rendering references. Identify the confirmed rail and drawer routes. Do not treat unavailable prerequisites as a product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "presentations",
+        "choice_scope"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "choose-and-observe",
+      "action": "For each presentation, and for each offered choice, first establish a different choice with a visibly contrasting reference appearance. Then select the target through that presentation's actual control. For System, arrange a supported reference state that distinguishes it from the preceding choice if possible. Observe immediately after the normal selection redraw, before restart, another selection or any unrelated action. Repeat the checks for every selection and record each target independently.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "presentations",
+        "choice_scope"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-choice",
+          "observed": "Current public appearance selection after each action",
+          "comparison": "judgment",
+          "expected": "For every recorded selection, the public current-choice indication identifies the target selected by the observer, not the preceding choice.",
+          "evidence": "Observer identity, time, presentation, target label, prior choice and screenshots of the selection action and resulting current-choice indication.",
+          "required": true,
+          "manual_by": "Authorized desktop-user observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "immediate-theme",
+          "observed": "Visible appearance on the first completed selection redraw",
+          "comparison": "judgment",
+          "expected": "For every recorded selection, the current rendered appearance agrees with the independent reference for that target and active host configuration, rather than remaining at the contrasting preceding appearance. No restart or second action is necessary.",
+          "evidence": "Before/after screenshots and a short action recording establishing selection-to-redraw order; target label, host state and independent per-choice reference. A visually indistinguishable System transition is not sufficient evidence of a rendered change.",
+          "required": true,
+          "manual_by": "Authorized desktop-user observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore-and-close",
+      "action": "Restore the appearance recorded at setup using the public control. Close only owned windows, confirm the owned process has exited, preserve evidence and record cleanup completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, restore the recorded original choice where possible, confirm exit of the owned process before deleting disposable settings, and remove only owned synthetic state. Record any restoration failure without changing unrelated user settings."
+}
