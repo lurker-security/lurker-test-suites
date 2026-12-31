@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "id": "case-c2d2a0e742b3b11b",
+  "revision": 1,
+  "title": "Pick a path for one field and retain it on cancellation",
+  "suite_id": "resource-picker-39927e6e",
+  "obligation_ids": [
+    "obl_b34dabc29302b863da985ea1c2de9f58"
+  ],
+  "guarantee": "The current field's browse icon opens its picker; selection changes that field only, is used as the later displayed target, and survives reopening and cancelling the picker.",
+  "basis": "lurker/crates/lurker-desktop/ui/choice-field.slint:137-139 exposes Choose plus the option label and emits parameterless browse. app-window.slint:425-434 forwards the actual field index. lurker/crates/lurker-desktop/src/main.rs:282-318 uses osascript on macOS or zenity with kdialog fallback elsewhere, returns None for unsuccessful picker exit, and strips one trailing newline from a selected path. Assignment obl_b34dabc29302b863da985ea1c2de9f58 supplies the selection/cancellation and later-target expectations. Parent result application is not included.",
+  "risk": "The parameterless browse result is applied to the second field rather than the field whose icon was clicked, or a cancellation clears the previously selected value.",
+  "failure_check": "selected-field",
+  "open_questions": [],
+  "actor": "Desktop user and assigned native-desktop observer",
+  "operation": "Activate the visible Choose <option label> browse icon in a reachable two-field desktop form, choose a disposable path, then reopen and cancel.",
+  "boundary": "Real ChoiceField icon, parent field-index association, native picker and later public target display. Selector activation is tested separately.",
+  "real_components": [
+    "ChoiceField in the actual desktop form",
+    "MainWindow browse field-index forwarding and real parent binding",
+    "Native picker and public target display"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No real devices, user files, privileged operations or actual operation execution merely to inspect a target.",
+    "Do not infer internal callback counts from the number of visible picker windows.",
+    "Picker-default policy and unsupported alternatives are not asserted."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reserve approximately 600 seconds for this family in the intended native setup. Create a private temporary directory with folders first-before, second-retained and selected folder, plus files first-before.txt, second-retained.txt and selected file.txt containing distinct harmless marker text. Resolve and record their full absolute paths. Use a fresh form for each variant with two distinguishable unlocked fields A and B, both showing their recorded initial values. A must have the variant's browseable alternative and visible Choose icon. B must retain an independent valid value. Record both values while focused to avoid shortened previews. Identify a safe subsequent public preparation/target display that exposes the path used for A without executing a destructive or privileged operation.",
+  "prerequisites": [
+    "Native display, assigned observer, qualified desktop build and a reachable form with the required two fields. The supplied parent callback binding and concrete form/control route are missing; establish them before binding the test.",
+    "A working native picker: osascript on macOS, or zenity/kdialog on an applicable non-macOS host. Installed adapter and cancellation affordance must be recorded. Missing picker capability is not a tested refusal.",
+    "A later public target display for this form must be identified; the excerpt does not establish its control name or invocation. Do not replace it with an internal callback spy.",
+    "Run on each supported desktop/picker configuration established by qualification, including X11 and Wayland where supported. Catalog inclusion alone does not establish desktop availability."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "folder",
+      "inputs": {
+        "alternative": "folder",
+        "initial_a": "first-before",
+        "initial_b": "second-retained",
+        "selection": "selected folder"
+      },
+      "expected": {},
+      "setup": "Use the absolute paths of the three disposable directories. Both initial values are distinct from the selected directory.",
+      "required": true
+    },
+    {
+      "id": "other-path",
+      "inputs": {
+        "alternative": "a publicly supported non-folder path alternative",
+        "initial_a": "first-before.txt",
+        "initial_b": "second-retained.txt",
+        "selection": "selected file.txt"
+      },
+      "expected": {},
+      "setup": "Bind an exposed file or other non-folder browseable alternative compatible with disposable files; record its actual label and kind. Use the absolute paths of the three files. Do not substitute a device alternative requiring device access.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-picker",
+      "action": "Open the bound form in its fresh state, verify and record both full initial values, then click A's visible Choose <option label> icon, not its type selector. Observe the opened native picker before choosing anything.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "alternative",
+        "initial_a",
+        "initial_b"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "picker-current-field",
+          "observed": "Native picker opened from A's browse icon",
+          "comparison": "judgment",
+          "expected": "The browse icon opens a picker for A's active alternative, not a different field. Record the triggering field and the resulting picker; do not assert internal callback counts.",
+          "evidence": "Observer, host/backend, field labels and initial values, triggering icon and opened picker.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "choose-path",
+      "action": "Select the variant's disposable path and accept using the native picker. After return, focus A and B separately to inspect their complete values.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selection"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-field",
+          "observed": "A's full value after accepted selection",
+          "comparison": "judgment",
+          "expected": "A equals the recorded absolute path of selection exactly, including its space, and differs from its recorded initial value.",
+          "evidence": "Recorded absolute selected path, native acceptance and focused full A value after return.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "other-field",
+          "observed": "B's full value after accepted selection",
+          "comparison": "judgment",
+          "expected": "B equals the full value recorded before opening A's picker.",
+          "evidence": "Both before and after full B values and the A selection sequence.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-target",
+      "action": "Through the identified safe public preparation interface inspect the later target associated with A. Return to the form without executing a storage action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "later-target",
+          "observed": "Publicly displayed later target for A",
+          "comparison": "judgment",
+          "expected": "The target associated with A equals the recorded absolute selected path, not either initial value or B's path.",
+          "evidence": "Selected path, operation/field identity and the later full target display. A shortened basename alone is insufficient.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-cancel",
+      "action": "Reopen A's picker through the same icon, navigate elsewhere without accepting a selection, then use native Cancel. After return, refocus both fields and inspect their full values.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "cancel-retains",
+          "observed": "A and B full values after cancellation",
+          "comparison": "judgment",
+          "expected": "A still equals the absolute selected path recorded after acceptance, and B still equals its initial recorded value. Cancellation neither clears nor replaces either value.",
+          "evidence": "Values before reopening, visible cancellation action and both full values after return.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-picker-state",
+      "action": "Cancel any remaining native picker, close the disposable form without submitting its operation, and remove only the private temporary files/directories. Record completion or any picker left open before terminating the test desktop.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Perform cleanup-picker-state on every exit after preserving selection/cancellation evidence. No mounts or storage operations should have been created."
+}

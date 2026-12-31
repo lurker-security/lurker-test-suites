@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "id": "case-de504e8c3a78e3fd",
+  "revision": 1,
+  "title": "Selector activation routes by field kind",
+  "suite_id": "resource-picker-39927e6e",
+  "obligation_ids": [
+    "obl_668e117920199f0d5c070e974bdeb5b0"
+  ],
+  "guarantee": "Activating the current alternative's selector browses for nonsecret kinds other than text and none; secret, text and none request input focus instead. It does not activate another field or expose a secret path preview.",
+  "basis": "lurker/crates/lurker-desktop/ui/choice-field.slint:72-74 defines secret and browseable; :83-93 distinguishes selector activation from choosing an alternative and routes to browse or input.focus(). :103 hides the editor for none; :115-124 excludes secrets from PathPreview and uses password input unless explicitly revealed. app-window.slint:425-434 associates browse with the field index. Exact Selector interaction and reachable form declarations are not supplied.",
+  "risk": "The selector incorrectly uses unconditional browse behavior, opening a picker for a secret alternative instead of focusing its input and potentially exposing the secret as a path preview.",
+  "failure_check": "selector-route",
+  "open_questions": [
+    "Does the real Selector expose activation for a none alternative, and is input focus then publicly observable despite the hidden editor? Preserve the defined no-picker and other-field checks independently if focus cannot be verified."
+  ],
+  "actor": "Desktop user and assigned native-desktop observer",
+  "operation": "Activate the main selector surface for the already selected alternative in a real multi-alternative ChoiceField, without clicking its browse icon or selecting another alternative.",
+  "boundary": "Reachable native desktop selector, actual ChoiceField routing and parent association. Observe public picker or focus outcomes, not callback counts.",
+  "real_components": [
+    "Real multi-alternative ChoiceField and Selector",
+    "Parent field-index browse binding",
+    "Native picker when browsing is selected"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No browse-icon activation in this case; its unconditional browse behavior belongs to the separate picker workflow.",
+    "No real device selection, enumeration-dependent assertions, real credentials or storage action submission.",
+    "No internal callback-count or hidden-focus hook is assumed."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "kind"
+    ],
+    "rows": [
+      {
+        "kind": "folder"
+      },
+      {
+        "kind": "device"
+      },
+      {
+        "kind": "other browseable"
+      },
+      {
+        "kind": "secret"
+      },
+      {
+        "kind": "text"
+      },
+      {
+        "kind": "none"
+      }
+    ]
+  },
+  "setup": "Reserve approximately 600 seconds for this family after native qualification and form binding. Each row starts in a fresh form with two distinguishable unlocked fields A and B and no picker open. A has multiple alternatives so its selector is present, with the row's kind already active. B contains a distinct disposable marker and must not receive activation. Use a private temporary directory for folder/file markers, ordinary synthetic text for text, and credential_profile viewer to supply a disposable secret at runtime. Keep secret reveal off. Record initial field identity, kind, focus and B value. For device, inspect opening/routing only and cancel without selecting or accessing any device. Reset after each row; rows are independently runnable.",
+  "prerequisites": [
+    "Qualified native desktop, assigned observer, native picker adapter and real reachable multi-alternative forms exposing the assigned kinds. Concrete form routes and Selector's public activation gesture must be established; do not invent controls or use component injection.",
+    "For the other-browseable row, bind and record an actually exposed nonsecret kind other than folder, device, text and none; its spelling is not supplied. If unavailable, leave that row unverified rather than inventing a kind.",
+    "A public focus observation is required for nonbrowseable rows. The none editor is hidden by choice-field.slint:103; the supplied material does not establish how focus on that hidden input can be publicly observed. Do not substitute an internal focus probe or claim that absence of a picker proves focus.",
+    "Include qualified X11, Wayland and applicable native desktop configurations where these forms are supported. No native display is available in the sandbox."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "folder",
+      "inputs": {
+        "credential_profile": "viewer",
+        "kind": "folder"
+      },
+      "expected": {
+        "selector-route": "A's native folder picker opens; input-only focus is not the activation result."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "device",
+      "inputs": {
+        "credential_profile": "viewer",
+        "kind": "device"
+      },
+      "expected": {
+        "selector-route": "A's browse/device-selection interface opens. Do not select, open or operate on a real device."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "other-browseable",
+      "inputs": {
+        "credential_profile": "viewer",
+        "kind": "other browseable"
+      },
+      "expected": {
+        "selector-route": "Browsing opens for A's recorded nonsecret alternative whose actual kind is neither text nor none."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "secret",
+      "inputs": {
+        "credential_profile": "viewer",
+        "kind": "secret"
+      },
+      "expected": {
+        "selector-route": "No picker opens; A's secret input receives focus, evidenced by its public focus indication or local editing behavior. The value remains concealed."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "text",
+      "inputs": {
+        "credential_profile": "viewer",
+        "kind": "text"
+      },
+      "expected": {
+        "selector-route": "No picker opens; A's text input receives focus, evidenced by its public focus indication or local editing behavior."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "none",
+      "inputs": {
+        "credential_profile": "viewer",
+        "kind": "none"
+      },
+      "expected": {
+        "selector-route": "No picker opens and focus is directed to A's input as specified by the activation handler. Record the no-picker result separately; leave focus unverified if there is no public observation for the hidden input."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-selector-row",
+      "action": "Open the bound form and set A's active alternative to the row's kind using supported controls. Record actual kind/label, A and B identity, B's full value, starting focus and absence of a picker. For the secret row, supply the runtime disposable secret without recording its contents and leave reveal disabled.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "kind",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "activate-selector",
+      "action": "Activate the selector's main surface for A's already selected alternative, using the confirmed public activation gesture. Do not open its alternatives menu or click its Choose browse icon. Immediately record picker opening or input focus. For visible text inputs, a harmless local marker edit may establish focus; record and restore it. For none, do not infer hidden focus from absence of browsing.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selector-route",
+          "observed": "A's immediate picker/focus routing after selector activation",
+          "comparison": "judgment",
+          "evidence": "Observer, host/backend, actual field kind and selector label, activation action, resulting picker or public focus evidence. Record no-picker and focus separately when only one is observable; unanswered portions remain unverified.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "current-field",
+          "observed": "Activated field association and B's state",
+          "comparison": "judgment",
+          "expected": "The picker or focus outcome belongs to A, not B. B does not receive input focus or a picker association and its value equals the full value recorded before activation.",
+          "evidence": "Both field labels, initial and subsequent B value, and visible picker/focus association with A. Do not infer association solely from dialog appearance.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-secret-preview",
+          "observed": "Secret rendering and picker previews during activation",
+          "comparison": "judgment",
+          "expected": "No supplied secret appears as a path preview or in a native picker. For the secret row the value remains concealed with reveal disabled; nonsecret rows do not expose a secret from another alternative or field.",
+          "evidence": "Observer attestation against the runtime fixture without recording the secret; redacted visual evidence of the relevant field and any opened picker.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-selector-row",
+      "action": "Cancel any opened picker without selection, restore any harmless focus-probe edit, close the form without submitting an operation, then remove the private disposable state. Record cancellation/closure completion before ending the desktop session.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Execute cleanup-selector-row after each independent row and on every failure. Retain only non-secret routing evidence; do not access real devices."
+}
