@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "id": "case-ce29b84f52dd1483",
+  "revision": 1,
+  "title": "Preserve DragonFly attachment identity and close the owned mount",
+  "suite_id": "folder-open-e346dbed",
+  "obligation_ids": [
+    "obl_adab8177d292497a4720285fac4fe157"
+  ],
+  "guarantee": "The real supervisor distinguishes confirmed attachment, mounted-but-unconfirmed identity and ordinary pre-attachment failure. Independent mount and owner evidence governs recovery and normal close; uncertainty is never treated as clean success or proof of absence.",
+  "basis": "Assigned obligation obl_adab8177d292497a4720285fac4fe157. native/folder/gocryptfs/dragonfly/native.c:24-27 defines return 3 as mount succeeded but identity observation unconfirmed. :267 and :280 require equal real/effective UID and root for mount/unmount. :281-283 dispatches mount using inherited FUSE and target descriptors plus owner and source. :250-261 checks bound fsid, target, type and source before normal unmount. The caller/supervisor mapping is not supplied.",
+  "risk": "The supervisor collapses adapter return 3 into ordinary failure, reports that nothing mounted, and discards owners or cleanup state even though the independent native inventory still shows the new mount.",
+  "failure_check": "attachment-class",
+  "open_questions": [
+    "What exact supervisor-visible result and retained-state representation corresponds to adapter return 3? The distinct semantic outcome is known, but its public encoding is not supplied."
+  ],
+  "actor": "Separately authorized privileged DragonFly environment owner and native-platform observer",
+  "operation": "Request attachment through the documented adapter-v4-compatible supervisor, compare result with independent identity, and normally close only the owned mount.",
+  "boundary": "Real supervisor to native DragonFly adapter and writable FUSE, with real inherited descriptors and external mount/owner observations. No direct descriptor fabrication or private test hook.",
+  "real_components": [
+    "Documented production supervisor/client",
+    "DragonFly native folder adapter version 4",
+    "Native writable FUSE and mount/process inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Broker policy or authorization research",
+    "Malformed descriptor tests, force unmount and process-control interfaces",
+    "Unapproved fault injection or arbitrary system mounts"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently, prepare disposable owned storage and an empty target through the documented production client. Record baseline target and parent identities, empty mount inventory at that target, public session state and externally observable owner/process identities. Use distinct synthetic source/session names per run; record the actual name chosen by the real caller rather than imposing an unevidenced source format. Record observer, host, adapter version and timestamps. No other mount may be selected or modified.",
+  "prerequisites": [
+    "A separately authorized isolated DragonFly x86-64 native host with writable FUSE, disposable storage and a caller whose adapter process has real and effective UID zero. No privileged or native mount action can run in the stated sandbox.",
+    "Supply the documented adapter-v4-compatible supervisor attach, state-read and normal-close interfaces, including complete caller definitions and supported result mapping. The C main signature alone is not a public client route.",
+    "The caller must supply legitimate inherited FUSE and target descriptors and the disposable owner's identity through its real production flow. The evidenced adapter form is mount FUSEFD TARGETFD OWNER SOURCE; this is not permission to invoke it directly.",
+    "Provide independent read-only native mount and process/owner observations that identify the owned mount by fsid, target, filesystem type and source, and distinguish it from unrelated mounts.",
+    "For mounted-unconfirmed, supply an authorized, controlled checkpoint that produces the real mounted-but-identity-unconfirmed result after attachment, while permitting independent identity observation and recovery. No such checkpoint is supplied; this variant remains unavailable rather than simulated.",
+    "For ordinary-failure, supply a documented safe pre-attachment refusal condition or authorized checkpoint guaranteeing that attachment was not attempted or did not occur. Do not manufacture a destructive FUSE failure.",
+    "Supply the documented recovery route for an uncertain attachment and normal close, plus its terminal signal or configured observation deadline. Do not invent a close command or discard an owner when that route is unavailable."
+  ],
+  "resources": [
+    "Independent disposable vault/target/session per variant on a separately permitted native host",
+    "Prepared native family estimate: 720 seconds"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "confirmed",
+      "inputs": {
+        "attachment_outcome": "confirmed attachment"
+      },
+      "expected": {},
+      "setup": "Use the normal documented production attach path without induced failures.",
+      "required": true
+    },
+    {
+      "id": "mounted-unconfirmed",
+      "inputs": {
+        "attachment_outcome": "mounted but identity unconfirmed"
+      },
+      "expected": {},
+      "setup": "Use only the supplied authorized post-attachment identity-observation checkpoint. The real adapter must produce status 3; a fabricated supervisor reply cannot satisfy this variant.",
+      "required": true
+    },
+    {
+      "id": "ordinary-failure",
+      "inputs": {
+        "attachment_outcome": "ordinary pre-attachment failure with no mount"
+      },
+      "expected": {},
+      "setup": "Use only the documented safe pre-attachment refusal condition or supplied authorized checkpoint, starting from an independently confirmed unmounted target.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "attach",
+      "action": "Request attachment through the real supervisor using the variant's prepared condition. Record the request, adapter result where publicly exposed, supervisor result, retained session state and timestamps. Do not start cleanup on any failure or uncertainty result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "attachment_outcome"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "attachment-class",
+          "observed": "Real adapter outcome and supervisor-visible classification",
+          "comparison": "judgment",
+          "expected": "Confirmed attachment, mounted-but-unconfirmed identity, and ordinary failure remain distinguishable. In mounted-unconfirmed the actual adapter return is 3 and the supervisor preserves uncertainty, reporting neither clean success nor proof no mount exists. Ordinary pre-attachment failure is not mislabelled as attachment.",
+          "evidence": "Actual adapter result available through the supported observation route and corresponding public supervisor output/state. Retain raw records, not a synthesized result.",
+          "required": true,
+          "manual_by": "Authorized DragonFly native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-attachment",
+      "action": "Before any recovery or close, inspect the independent native mount inventory and externally observable owned processes/session state. Compare the actual result against the baseline identities and requested outcome. Record all surviving owned mounts and owners, even if the supervisor reported failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "attachment_outcome"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "independent-identity",
+          "observed": "Independent mount identity after attachment result",
+          "comparison": "judgment",
+          "expected": "Confirmed and mounted-unconfirmed variants have the newly attached owned mount; its fsid, target, filesystem type and source identify the disposable session independently. Ordinary pre-attachment failure leaves the target unmounted. No unrelated mount is substituted as evidence.",
+          "evidence": "Baseline and fresh mount observations, actual identities and public session binding.",
+          "required": true,
+          "manual_by": "Authorized DragonFly native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "survivors-preserved",
+          "observed": "State retained before recovery or cleanup",
+          "comparison": "judgment",
+          "expected": "In mounted-unconfirmed, the surviving mount and owners remain accounted for and usable recovery information is retained; neither the supervisor nor test deletes their state on an assumption of failure. All variants retain enough evidence to account for any survivors before cleanup.",
+          "evidence": "Timestamped mount, owner/process and session records taken before any close, recovery or deletion.",
+          "required": true,
+          "manual_by": "Authorized DragonFly native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "normal-close",
+      "action": "For either attached outcome, use the documented identity/recovery route to establish the actual owned mount identity and then request normal close through the real supervisor. If identity cannot be safely established, preserve state and mark this observation unverified rather than selecting a target by pathname alone. For ordinary pre-attachment failure, request no unmount and record continued absence. Observe the documented terminal signal or configured deadline; do not force close.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "attachment_outcome"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "close-target",
+          "observed": "Normal-close selection and result",
+          "comparison": "judgment",
+          "expected": "Attached variants normally close only the independently identified owned mount, preserving its fsid, target, type and source binding. Ordinary pre-attachment failure causes no unmount of any target. Uncertainty is not resolved by blindly closing a pathname or disposing owners.",
+          "evidence": "Pre-close identity, actual public close/recovery request and terminal result; for ordinary failure, evidence that no unmount was requested.",
+          "required": true,
+          "manual_by": "Authorized DragonFly native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-final",
+      "action": "Before deleting disposable state, obtain fresh native mount and externally observable owner/session inventories. Compare them with baseline and active-attachment evidence. Record any unresolved survivors, missing terminal signal or disagreement separately from request acceptance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-release",
+          "observed": "Owned mount and external owner state after normal close or ordinary refusal",
+          "comparison": "judgment",
+          "expected": "After completed normal close the originally owned mount is absent and documented external owners are released; ordinary pre-attachment failure remains unmounted. No unrelated mount is changed. Any uncertain survivor remains explicitly recorded and is not silently removed by cleanup.",
+          "evidence": "Fresh mount and owner/session inventories and terminal output collected before cleanup, compared against prior identities.",
+          "required": true,
+          "manual_by": "Authorized DragonFly native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After independently confirmed normal release, remove only this variant's disposable storage, target and session state. If attachment, identity or release remains uncertain, retain the state and hand the recorded identities to the authorized host owner for documented recovery. Record completion or pending recovery; never force unmount, kill an uncertain owner or delete through a live mount.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Inspect survivors on every exit before deleting state. Only the authorized host owner may perform documented recovery. Remove disposable resources after confirmed normal release; otherwise retain them with explicit pending-recovery evidence."
+}
