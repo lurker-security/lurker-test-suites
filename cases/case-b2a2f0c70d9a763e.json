@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "id": "case-b2a2f0c70d9a763e",
+  "revision": 1,
+  "title": "Reject piped restore confirmation",
+  "suite_id": "restore-recovery-fe2a6636",
+  "obligation_ids": [
+    "obl_df4edaec82f54cb2a8770a026474a8d5"
+  ],
+  "guarantee": "A native metadataRestore request requiring confirmation refuses nonterminal stdin even when it contains the exact action name, and preserves every disposable operand and preexisting output.",
+  "basis": "lurker/crates/lurker-core/src/actions/catalog.rs:72-73 names metadataRestore SOURCE with method and input options. native.rs:5-9 includes MetadataRestore among confirmation-required actions; :35-40 rejects an unconfirmed request. Supplied Vault maintenance Q4 cites cli.rs:97 and :117 for terminal stdin and trimmed exact action-name confirmation. The CLI entry is cli::run(args: &[OsString]) -> AppResult<()> at cli.rs:196, called by main.rs:12-15.",
+  "risk": "The CLI accepts matching text from a pipe as authorization and begins destructive restoration instead of requiring terminal confirmation.",
+  "failure_check": "confirmation-diagnostic",
+  "open_questions": [],
+  "actor": "Vault owner using an isolated nonprivileged CLI process",
+  "operation": "Submit a native metadataRestore request with piped exact action-name confirmation",
+  "boundary": "Built /product/lurker process, real request routing and CLI confirmation, with independently reread local operands.",
+  "real_components": [
+    "Built lurker executable, action parser, native route selection and terminal-confirmation gate",
+    "Real local source, backup and any existing associated output files"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No successful restore, mount or backend interoperability claim.",
+    "No direct test of the private confirmation function and no emulated native command output."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Budget 60 seconds once the admitted route and valid disposable data exist. In a unique private work directory place the closed disposable source at source, its matching recovery backup at backup, and an unrelated sentinel at sentinel containing ASCII AIRSTRIKE-PIPE-SENTINEL. Enumerate all source metadata members and preexisting associated outputs for the selected route before invocation. The known backup must encode metadata distinguishable from the selected target so an incorrectly authorized restore cannot be hidden by identical data. Keep account-owned product state isolated and baseline its contents as well. No credentials are stored in the record.",
+  "prerequisites": [
+    "Resolve the exact argument binding using /product/lurker help and the action-specific help it advertises. The confirmed vocabulary is metadataRestore SOURCE with method and input options; do not invent confirmation flags.",
+    "Supply valid disposable regular-file source and matching backup data for an explicitly selected native restore method that reaches CLI confirmation under a nonprivileged Linux account. The supplied CLI caller and complete route admission are absent; confirm this route before binding the test.",
+    "If earlier parsing, missing tools, source validation or authorization prevents reaching confirmation, report the prerequisite unavailable. Such refusal does not satisfy the confirmation check.",
+    "Use a disposable account or equivalent isolated account-owned product state. Changing HOME alone is not sufficient isolation under ARCHITECTURE.md:268-273. No elevation, mounts, real devices or network access is permitted."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "piped-exact-action",
+      "inputs": {
+        "backup_path": "backup",
+        "source_path": "source",
+        "stdin_text": "metadataRestore\n"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Resolve work-directory paths to absolute operands. Independently read the bytes and object types of the source, every associated metadata member, backup, sentinel and preexisting output. Record a relative-path/content/type manifest of the isolated work and product-state directories. Capture operands_before and directory_before. Confirm from the bound invocation and prepared valid data that this request is intended to reach native CLI confirmation, not an earlier refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_path",
+        "backup_path"
+      ],
+      "captures": [
+        "operands_before",
+        "directory_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit",
+      "action": "Invoke /product/lurker through the confirmed metadataRestore syntax using the disposable source, explicit admitted native method and backup as input. Connect stdin to a real pipe, write stdin_text exactly, and close the pipe. Do not allocate a PTY, supply automatic-confirmation options or elevate. Collect stdout, stderr and process status. Process exit is the completion signal; a 30000 ms watchdog is a harness bound, not a product deadline. A watchdog expiry is not confirmation refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_path",
+        "backup_path",
+        "stdin_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "Completed process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Record executable, exact nonsecret argv, pipe configuration, completion status, stdout and stderr.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "confirmation-diagnostic",
+          "observed": "Whether the completed request specifically reports refusal because confirmation requires terminal stdin",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Retain the actual diagnostic and its mapping to the confirmed CLI terminal-confirmation branch. An unrelated parse, backend, permission or invalid-source error does not satisfy this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread",
+      "action": "After process completion, use a fresh independent reader to inspect every baselined operand, metadata member and existing output, then rescan the isolated work and product-state directories. Do this before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "operands-preserved",
+          "observed": "Fresh operand byte/type manifest",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.operands_before"
+          },
+          "evidence": "Retain before and after byte/type manifests for every operand and metadata member, including backup and sentinel.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-new-output",
+          "observed": "Fresh complete isolated directory path/content/type manifest",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.directory_before"
+          },
+          "evidence": "Retain both manifests, including any new files or leftover staging artifacts rather than deleting them before comparison.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After recording completion and all preservation evidence, stop only any owned child still running and remove the disposable work and account-owned test state. Record a watchdog termination separately from product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always collect fresh preservation and artifact evidence before removing owned disposable data. Terminate only owned processes on harness failure; never use broad process killing or host storage cleanup."
+}

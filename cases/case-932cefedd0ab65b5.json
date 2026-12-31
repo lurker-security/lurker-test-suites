@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "id": "case-932cefedd0ab65b5",
+  "revision": 1,
+  "title": "Restore bundle metadata only to the selected target",
+  "suite_id": "restore-recovery-fe2a6636",
+  "obligation_ids": [
+    "obl_08ec93045a1edebe43a82be7cd6f9fb2"
+  ],
+  "guarantee": "For an admitted valid multi-member recovery bundle, restoration installs decoded metadata at the fixed members of the request-selected destination, never at filesystem paths carried by the bundle.",
+  "basis": "lurker/crates/lurker-core/src/actions/metadata.rs:1-2 explicitly states that bundle paths are never interpreted as filesystem destinations. :258-266 decodes, checks the digest and validates metadata before installation; :270-280 captures originals and installs through the resolved paths. catalog.rs:72-73 exposes metadataRestore SOURCE with method and input options. Supplied operation Q2 notes incomplete source binding and existing-object restrictions.",
+  "risk": "The installer uses bundle-carried paths instead of the request-selected fixed metadata paths, overwriting separate disposable sentinels while leaving the selected destination unchanged.",
+  "failure_check": "sentinels-preserved",
+  "open_questions": [
+    "Does the actual bundle schema and source-binding validation admit a valid bundle with carried filesystem paths distinct from the request-selected destination? The contract forbids using bundle paths as destinations, but the supplied fragments do not establish whether such a bundle is admitted. If it is necessarily rejected, review the success expectation and fixture rather than counting rejection as this test passing."
+  ],
+  "actor": "Volume owner using an isolated nonprivileged CLI process",
+  "operation": "Restore a valid multi-member bundle whose carried paths differ from the selected destination",
+  "boundary": "Public metadataRestore CLI, real bundle decoder and metadata installer, and independently reread local metadata files.",
+  "real_components": [
+    "Built lurker CLI, request-selected destination resolution, recovery-bundle validation and multi-member installation",
+    "Real synthetic local metadata and sentinel files"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No cryptanalysis, recovery of protected real data, native mounts or privileged restoration.",
+    "No claim about full rollback, crash durability, credential usability or successful reopening.",
+    "A validation or confirmation refusal is not evidence of successful destination selection."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Budget 180 seconds once the admitted route and valid data are available. Prepare private work/selected as the closed selected destination, work/recovery.bundle as the input, and work/sentinels as a disjoint location. Use the confirmed backend's actual fixed metadata member names. Prepare two valid synthetic metadata sets: restoration set R and distinguishable initial selected set D. Each selected member must differ from its corresponding R member. For each bundle-carried filesystem path create a separate sentinel with distinctive ASCII content AIRSTRIKE-BUNDLE-SENTINEL-<member-index>, different from every R member. The fixture preparation manifest must enumerate every selected member, every carried path and the independently known R bytes. Construct the valid bundle according to the confirmed real schema; do not assume arbitrary path edits remain valid. None of these paths may escape the private work directory. Establish compatible source identity and all required closed-source conditions without mounting anything.",
+  "prerequisites": [
+    "Confirm a nonprivileged public metadataRestore route using the multi-member recovery-bundle implementation, rather than GELI headers or VeraCrypt vendor-console restoration. The supplied fragments do not identify the exact applicable backend and fixed member names.",
+    "Resolve invocation syntax from built /product/lurker help. Confirm the selected method, fixed member layout, bundle schema, digest construction, validation requirements and public confirmation interaction before binding; do not invent bundle fields or bypass validation.",
+    "Supply an independently validated synthetic bundle with path-valued fields naming separate disposable sentinels, while satisfying all actual source-binding requirements for the selected destination. This exact admitted data capability is missing from the supplied evidence.",
+    "Provide the real public confirmation interaction required by this route. A local PTY may be used only if the actual CLI interaction requires one; do not inject Secrets.confirmed or substitute private entry points.",
+    "All files and account-owned state must be disposable and isolated. The route must need no devices, mounts, elevation, network or vendor console. If no such route is admitted, report this capability unavailable rather than changing implementation or treating an early refusal as a passing restore."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "distinct-bundle-destination-paths",
+      "inputs": {
+        "backup_path": "work/recovery.bundle",
+        "sentinel_directory": "work/sentinels",
+        "source_path": "work/selected"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Resolve the disposable operands absolutely. Verify that selected fixed-member paths, bundle-carried paths and the bundle are disjoint, and that every member differs as required by setup. Independently read every sentinel and the bundle, capturing sentinel_before and bundle_before. From the preparation manifest capture expected_members, the member-name-to-R-byte map, not the product's restore output. Preserve the complete initial selected-member observations as evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_path",
+        "backup_path",
+        "sentinel_directory"
+      ],
+      "captures": [
+        "sentinel_before",
+        "bundle_before",
+        "expected_members"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "restore",
+      "action": "Invoke /product/lurker metadataRestore through its confirmed public syntax with the explicitly admitted multi-member method, selected source and bundle input. Complete only the real public confirmation interaction if required. Wait for process exit and collect stdout, stderr and status. Use a 120000 ms harness watchdog; timeout does not establish restore completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_path",
+        "backup_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "restore-completed",
+          "observed": "Completed restore process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Record nonsecret argv, actual confirmation interaction if any, process completion, status and diagnostics. A refused or timed-out request does not satisfy this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After process completion, independently reopen and read all selected fixed metadata members, every bundle-named sentinel and the input bundle, before any cleanup. Perform these reads on failure as well as success; retain mixed or missing-member evidence without asserting an unspecified rollback guarantee.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-members-restored",
+          "observed": "Fresh selected-member name-to-byte map",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.expected_members"
+          },
+          "evidence": "Retain independent expected R bytes, initial D bytes and fresh bytes for every selected metadata member.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinels-preserved",
+          "observed": "Fresh complete bundle-named sentinel byte/type map",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.sentinel_before"
+          },
+          "evidence": "Retain every sentinel's absolute disposable path and before/after bytes and object type. R bytes differ from each sentinel baseline so a redirected installation is observable.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "bundle-preserved",
+          "observed": "Fresh recovery bundle bytes and object type",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.bundle_before"
+          },
+          "evidence": "Retain before and after reads of the input bundle.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Record any surviving owned processes and residual artifacts before removing anything. Stop only owned children if necessary, then remove the entire private work tree and isolated account-owned test state on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Collect all selected-member, sentinel and bundle reads plus residual-resource evidence first. Then remove only owned disposable files and processes. Do not attempt unspecified rollback or touch unrelated storage."
+}

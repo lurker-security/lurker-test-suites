@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "id": "case-5cbe6feaf24e58cd",
+  "revision": 1,
+  "title": "Reject invalid decoded recovery metadata before installation",
+  "suite_id": "restore-recovery-fe2a6636",
+  "obligation_ids": [
+    "obl_3e83a8631fcbe3414061db840c502097"
+  ],
+  "guarantee": "A decoded metadata bundle that fails backend validation is refused without replacing any destination member or modifying the bundle.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/metadata.rs:249–266 parses, binds, decodes and checks the bundle before validate(kind, &files); installation starts at :279. The assigned obligation requires a nonprivileged public sidecar-restore route.",
+  "risk": "An implementation installs the valid first member while processing the bundle, then rejects the invalid last member, leaving a partially replaced destination.",
+  "failure_check": "members-unchanged",
+  "open_questions": [],
+  "actor": "Volume owner through the CLI",
+  "operation": "Restore recovery metadata from an input bundle onto its selected disposable source",
+  "boundary": "The built /product/lurker process, real public restore dispatch, decoded validation and actual sidecar files. No direct invocation of private metadata helpers.",
+  "real_components": [
+    "CLI parser and public restore dispatch",
+    "Bundle decoding and backend validation",
+    "Filesystem reads and sidecar installation boundary"
+  ],
+  "replacements": [
+    "None; synthetic files replace user data, not product dependencies."
+  ],
+  "exclusions": [
+    "No native devices, mounts, elevation, credentials or networks.",
+    "No installation-failure rollback claim; this case tests rejection before installation."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Allocate an isolated directory for each run. Create a synthetic source named restore-target and every backend-defined destination member using format-valid synthetic contents. Create the invalid bundle bound to the selected source's actual canonical path. Its first decoded member must be valid and byte-distinct from that destination; its final decoded member must fail backend validation, while earlier envelope, binding and digest checks pass. Keep the bundle outside the destination member set. Do not run if these prerequisites cannot be demonstrated. Intended execution budget is 240 seconds after prerequisites are available.",
+  "prerequisites": [
+    "Confirm a supported nonprivileged public restore route reaching multi-member metadata.rs handling. The supplied excerpts do not identify its backend, host qualification, action spelling, operands or required options. Bind the real CLI action using its public help; do not invent flags or replace the route with a private hook.",
+    "Obtain that backend's fixed member mapping and validation rules, plus the complete bundle digest algorithm, absent from the excerpts. Construct a syntactically valid, source-bound version-1 bundle with the correct method, member count, base64 encoding and recomputed digest, but a decoded final member that violates a documented backend validation rule.",
+    "Provide format-valid disposable destination members and a different format-valid first replacement member. Verify independently that the first replacement differs from the first destination baseline. This distinction is necessary to expose premature installation."
+  ],
+  "resources": [
+    "Unique temporary working, home and runtime directories owned by the test",
+    "Synthetic selected source, all fixed destination members and recovery bundle"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "invalid-final-member",
+      "inputs": {
+        "bundle_name": "invalid-final-member.bundle",
+        "invalidity": "Only the final decoded member violates a documented backend validation rule; envelope, binding, count, decoding and digest pass.",
+        "source_name": "restore-target"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baselines",
+      "action": "Resolve the isolated source and bundle named by the inputs. Independently read all fixed destination members in backend order, recording paths, existence and exact bytes. Read the complete bundle bytes. Confirm that the first decoded replacement is valid and differs from its destination and that only the final decoded member has the intended validation failure. Save the independent snapshots as member_baselines and bundle_baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "bundle_name",
+        "invalidity"
+      ],
+      "captures": [
+        "member_baselines",
+        "bundle_baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "attempt-restore",
+      "action": "Invoke /product/lurker through the confirmed public restore action with the selected source and bundle. Supply only confirmed arguments and an explicit isolated environment. Wait for process termination; retain exit status and stdout/stderr. Do not treat argument parsing failure or an unavailable prerequisite as validation refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "bundle_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "restore-refused",
+          "observed": "Completed restore invocation: nonzero exit with a diagnostic attributable to decoded backend metadata validation",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Process exit status, stdout/stderr and the documented validation rule violated by the decoded final member.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-after-refusal",
+      "action": "After the restore process exits, use fresh independent file opens to reread every fixed destination member and the complete input bundle. Compare existence and exact bytes, not only product logs or cached handles.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "members-unchanged",
+          "observed": "Ordered destination path, existence and byte snapshots after refusal",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-baselines.member_baselines"
+          },
+          "evidence": "Independent before and after snapshots for every destination member, including the valid first member that would expose premature installation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "bundle-unchanged",
+          "observed": "Complete input bundle bytes after refusal",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-baselines.bundle_baseline"
+          },
+          "evidence": "Independent before and after bundle reads.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-owned-data",
+      "action": "After preserving failure evidence, stop any owned child process and remove only the isolated test directories and files, on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve observations before cleanup. Stop owned children, then remove only disposable directories. No native resource should be created by this nonprivileged route."
+}
