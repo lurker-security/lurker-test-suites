@@ -1,0 +1,117 @@
+{
+  "schema_version": 1,
+  "id": "case-155c09cb1fbb0848",
+  "revision": 1,
+  "title": "Reject an unknown capabilities option",
+  "suite_id": "helper-support-3a30c6f4",
+  "obligation_ids": [
+    "obl_0afbe46b2b29a2035ada71229f2e0bd0"
+  ],
+  "guarantee": "An unknown capabilities option returns status 64 without emitting a successful capability response.",
+  "basis": "Current behavior: lurker/crates/lurker-helper/src/main.rs:36-40 rejects unsupported capabilities arguments before readiness probing or response construction; :44-73 emits a capability response only after accepted syntax.",
+  "risk": "The capabilities parser silently ignores an unknown option, emits the normal capability JSON and returns zero. The supplied unknown option reaches that faulty path, making rejected-status fail.",
+  "failure_check": "rejected-status",
+  "open_questions": [],
+  "actor": "Helper client",
+  "operation": "Invoke the built helper capabilities command with an unknown option.",
+  "boundary": "Real executable argument parsing, process status, stdout and stderr. No readiness or native backend integration is exercised.",
+  "real_components": [
+    "Built lurker-helper executable and its public capabilities argument interface"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Accepted capability values, readiness probes, compatibility policy and privileged execution"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each independent run, create a unique disposable root with empty work, home, config, data and cache directories. Run as a non-root user with work as cwd, stdin closed, HOME and XDG_CONFIG_HOME/XDG_DATA_HOME/XDG_CACHE_HOME pointing to those directories, and a minimal explicit environment containing only those paths, PATH=/usr/bin:/bin and LANG=C. Do not inherit supervisor-request, display or authorization environment. Apply the same single variant to the six catalog Linux distributions and to each catalog non-Linux host when its prerequisites are available. Budget 15 seconds per host run.",
+  "prerequisites": [
+    "An unprivileged subprocess harness and a helper built from the authorized revision for the host under test.",
+    "Use /product/lurker-helper on the supplied Linux workers. Native helper builds and a subprocess harness are prerequisites on macOS arm64 and FreeBSD, OpenBSD, NetBSD and DragonFly x86_64; their absence is unavailable coverage, not a product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "invalid-option",
+      "inputs": {
+        "argv": [
+          "capabilities",
+          "--airstrike-unknown-option"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke",
+      "action": "Using a subprocess argument array, invoke /product/lurker-helper with argv on Linux, or the authorized native helper executable with the same argv on another catalog host. Capture stdout and stderr separately and wait for process completion. Record the executable identity, host, arguments, completion status and both byte streams. A timeout is an execution failure, not a syntax refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "rejected-status",
+          "observed": "Completed process exit status",
+          "comparison": "eq",
+          "expected": 64,
+          "evidence": "Subprocess completion record and exact argument array",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-capability-response",
+          "observed": "Completed process stdout decoded as UTF-8",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Complete captured stdout; rejection occurs before response printing at main.rs:40",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "stderr-empty",
+          "observed": "Completed process stderr decoded as UTF-8",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Complete captured stderr; the capabilities rejection branch returns directly without a diagnostic",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After retaining completion and output evidence, reap any remaining owned process on failure and remove only this run's disposable root.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve evidence before removing the disposable root. Stop and reap only children owned by this run; never touch another installation or user state."
+}

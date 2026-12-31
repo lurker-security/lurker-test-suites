@@ -1,0 +1,263 @@
+{
+  "schema_version": 1,
+  "id": "case-b98d7c97a4aaa771",
+  "revision": 1,
+  "title": "Negotiate helper capabilities with accepted options",
+  "suite_id": "helper-support-3a30c6f4",
+  "obligation_ids": [
+    "obl_b50baa13f2cfe74207d46481c96ef3ec"
+  ],
+  "guarantee": "Every accepted option row completes with status zero and exactly one capability object, preserving host-specific numeric, boolean and null declarations. Non-Linux readiness fields remain null. Protocol declarations are not treated as successful native operations.",
+  "basis": "Current behavior: lurker/crates/lurker-helper/src/main.rs:18-25 accepts a leading --as-root; :36-43 accepts optional --userspace-readiness and suppresses the requested probe when --as-root is present; :47-73 emits declarations and returns zero; :119-130 delegates Linux readiness and returns null readiness/error on other hosts; :150-156 defines BSD native listing.",
+  "risk": "A serializer converts optional numeric protocol values to booleans or nulls to false, causing a client to mistake a declaration for readiness. Strict typed comparison of the actual process output exposes this even when the process exits zero.",
+  "failure_check": "host-declarations",
+  "open_questions": [
+    "The supplied fragments omit login_user_readiness and the delegated Linux readiness implementation. Confirm exact Linux readiness/error values for omitted probing, --as-root, effective identity and authorized probe outcomes before adding value assertions. This does not block accepted-syntax, declaration, JSON-type or non-Linux null checks.",
+    "The literal value of vault_modes::PROTOCOL is not supplied. This case checks its advertised numeric type, not an invented version number."
+  ],
+  "actor": "Helper client",
+  "operation": "Invoke the real helper capabilities command with each accepted combination of leading --as-root and trailing --userspace-readiness.",
+  "boundary": "Host-native built helper process, command parsing and emitted capability object; readiness probing only in an authorized isolated environment.",
+  "real_components": [
+    "Built host-native lurker-helper executable",
+    "Real command parser and capability serialization",
+    "Real delegated Linux readiness probe only where authorized"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No invalid-option rows, native execution, broker launch, elevation or backend installation success is covered.",
+    "A protocol number or true capability flag is only an advertisement, not evidence of a usable native backend.",
+    "Linux readiness truth values and diagnostic meanings are not inferred from the available binaries."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "as_root",
+      "readiness"
+    ],
+    "rows": [
+      {
+        "as_root": false,
+        "readiness": false
+      },
+      {
+        "as_root": false,
+        "readiness": true
+      },
+      {
+        "as_root": true,
+        "readiness": false
+      },
+      {
+        "as_root": true,
+        "readiness": true
+      }
+    ]
+  },
+  "setup": "Execute each variant independently on Arch, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86-64, macOS arm64, and FreeBSD, OpenBSD, NetBSD and DragonFly x86-64. Use a fresh private working directory and isolated explicit environment for every host/variant invocation, without supervisor-dispatch environment settings. Keep stdin closed. Use the native executable directly without a shell. Group hosts into linux, macos, freebsd, openbsd, netbsd and dragonfly only for selecting the independent expected projection below; every listed Linux distribution remains a separate execution. Budget 180 seconds for command execution across the matrix, excluding provisioning and authorization preparation.",
+  "prerequisites": [
+    "Use /product/lurker-helper for the supplied Linux builds. Obtain the actual host-native helper executable path for macOS and each BSD; those artifacts are not supplied here.",
+    "Run all commands as an ordinary user, including --as-root rows. The flag is syntax under test, not authorization to elevate.",
+    "Before scheduling Linux --userspace-readiness without --as-root, establish that the delegated probe is permitted in the isolated nonprivileged fixture environment. If authorization is unavailable, mark that invocation unavailable rather than a product refusal. Do not access real devices, credentials, privileged services or networks."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {
+        "argv": [
+          "capabilities"
+        ],
+        "as_root": false,
+        "readiness": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "userspace-readiness",
+      "inputs": {
+        "argv": [
+          "capabilities",
+          "--userspace-readiness"
+        ],
+        "as_root": false,
+        "readiness": true
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "as-root",
+      "inputs": {
+        "argv": [
+          "--as-root",
+          "capabilities"
+        ],
+        "as_root": true,
+        "readiness": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "as-root-readiness",
+      "inputs": {
+        "argv": [
+          "--as-root",
+          "capabilities",
+          "--userspace-readiness"
+        ],
+        "as_root": true,
+        "readiness": true
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "query",
+      "action": "For each intended native host, invoke its helper with argv and closed stdin. On supplied Linux builds the four exact invocations are /product/lurker-helper capabilities; /product/lurker-helper capabilities --userspace-readiness; /product/lurker-helper --as-root capabilities; and /product/lurker-helper --as-root capabilities --userspace-readiness. Wait for completion and capture exit status, stdout and stderr. Apply every applicable check independently per host invocation; do not collapse differing Linux distribution results.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv"
+      ],
+      "captures": [
+        "capabilities"
+      ],
+      "after": "",
+      "timeout_ms": 15000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "accepted-status",
+          "observed": "Completed process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Native host, executable identity, exact argv, stdout, stderr and exit status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "single-object",
+          "observed": "Whether stdout parses completely as exactly one JSON object with only surrounding whitespace",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Full stdout and strict JSON parse result; reject extra text or multiple documents.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-declarations",
+      "action": "Inspect query.capabilities after completion. Require all named fields to exist. Compare JSON recursively with exact types so true does not equal 1 and false does not equal 0. Inspect declarations only; do not execute advertised operations. For host-declarations construct the observed projection with the following fixed field order: native_volume_listing, dragonfly_directory_protocol, cryptomator_fence_protocol, cryptomator_managed_close_protocol, freebsd_native_guardian_protocol, macos_native_guardian_protocol, dragonfly_veracrypt_filesystem, noninteractive_sudo, trusted_privileged_tools, unprivileged_veracrypt, luks_session_protocol, userspace_backend_protocol, linux_loop_lease_protocol, luks_keyslots. Compare the host's observed array with its literal expected array. For nonlinux-readiness apply the check only to native non-Linux invocations; all Linux invocations retain the independent readiness type check.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "common-declarations",
+          "observed": "Projection containing protocol_version, unlock_protocol, maintenance_protocol, session_protocol, directory_backends, folder_supervision_protocol and keyfile_authentication",
+          "comparison": "eq",
+          "expected": {
+            "directory_backends": true,
+            "folder_supervision_protocol": 1,
+            "keyfile_authentication": true,
+            "maintenance_protocol": 1,
+            "protocol_version": 3,
+            "session_protocol": 1,
+            "unlock_protocol": 1
+          },
+          "evidence": "Parsed object and strict typed projection from every host and option row.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "host-declarations",
+          "observed": "Whether the strictly typed host projection equals the literal expected array for its native host family",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record host family, observed projection and independent expected projection: linux=[null,null,null,null,null,null,false,true,true,true,2,5,1,true]; macos=[null,null,1,null,null,1,false,false,false,false,null,null,null,false]; freebsd=[1,null,null,1,1,null,false,true,true,false,null,null,null,false]; openbsd=[1,null,null,null,null,null,false,true,true,false,null,null,null,false]; netbsd=[1,null,null,null,null,null,false,true,true,false,null,null,null,false]; dragonfly=[1,1,null,null,null,null,true,true,true,false,null,null,null,false]. Use these literal arrays rather than deriving expectations from the output under test.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "vault-protocol-type",
+          "observed": "JSON type of vault_mode_protocol",
+          "comparison": "eq",
+          "expected": "number",
+          "evidence": "Presence and original parsed JSON value; booleans and strings must not be classified as numbers.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "readiness-types",
+          "observed": "Whether userspace_backend_ready is null or boolean and userspace_backend_error is null or string, with both fields present",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Original parsed values and exact JSON types. Do not turn null into false or assert that a protocol advertisement demonstrates readiness.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "nonlinux-readiness",
+          "observed": "For each non-Linux invocation, the pair [userspace_backend_ready,userspace_backend_error]",
+          "comparison": "eq",
+          "expected": [
+            null,
+            null
+          ],
+          "evidence": "Native OS identity and both parsed values for every accepted option row.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "Preserve process completion and diagnostic evidence, stop any remaining owned child processes after timeout, and remove only the private working directory. Do not clean up or alter external backend installations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run cleanup-owned after success, failure or timeout. A missing native host or unauthorized probe is an unavailable prerequisite, not a refused capability request."
+}
