@@ -1,0 +1,130 @@
+{
+  "schema_version": 1,
+  "id": "case-ce52ad595dfa82fd",
+  "revision": 1,
+  "title": "Reset cannot act while an ordinary form is busy",
+  "suite_id": "form-reset-0e8c603d",
+  "obligation_ids": [
+    "obl_07f34f44e3cb2e60010b23dcb1b36cbf"
+  ],
+  "guarantee": "Outside a session dialog, Reset is disabled while the application is busy; attempted activation neither resets the form nor submits another operation.",
+  "basis": "lurker/crates/lurker-desktop/ui/app-window.slint:509–514 labels the ordinary-form control Reset, sets enabled to !root.busy, and separates reset from submit. lurker/crates/lurker-desktop/src/main.rs:134–173 guards submission and clears some fields when work begins.",
+  "risk": "Reset remains enabled during work and clears distinguishable ordinary form values while the first operation is still running.",
+  "failure_check": "form-preserved",
+  "open_questions": [],
+  "actor": "Desktop user and assigned native-desktop observer",
+  "operation": "Attempt activation of the visible Reset control during a safe public task's busy interval.",
+  "boundary": "Real MainWindow ordinary form, native input handling and real task lifecycle; no session dialog and no direct callback invocation.",
+  "real_components": [
+    "Native desktop executable at the assigned revision",
+    "Ordinary form, Reset control and real busy-state lifecycle"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Idle Reset defaults and session-dialog Cancel semantics",
+    "Private busy-state injection, privileged tasks, real devices and shared user data"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a disposable desktop profile and owned temporary directory containing busy-input.txt with literal text reset-busy-marker-17. Populate applicable non-secret ordinary text/path fields with distinguishable synthetic values. Record the chosen public task, field labels and values. Do not use a session dialog. Plan approximately 120 seconds once the required environment and safe task are available.",
+  "prerequisites": [
+    "An authorized native graphical environment and observer; these are unavailable in the supplied sandbox.",
+    "A confirmed public ordinary-form task using only disposable local data that remains busy long enough to inspect and attempt Reset. The supplied fragments do not identify its exact navigation, field labels, submission control or safe completion/recovery sequence; the writer must resolve these before binding, without adding a private hook.",
+    "A visible task/progress or operation-history observation sufficient to distinguish the original operation from a second submission. If the product offers no such observation, leave that check unverified rather than infer it from unchanged fields."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "busy",
+      "inputs": {
+        "marker": "reset-busy-marker-17"
+      },
+      "expected": {},
+      "setup": "Start from an idle ordinary form and a fresh disposable profile. Use the owned busy-input.txt only if the confirmed safe task accepts a file.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "start-task",
+      "action": "Record the populated form and start exactly one instance of the confirmed safe task using its real public submission control. Wait for the visible Working… state. Record the form again after busy begins: this second observation is the comparison baseline, because submission itself may legitimately clear credentials or flags.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "attempt-reset",
+      "action": "During the same busy interval, record Reset's disabled presentation and attempt a normal pointer click on it. If ordinary keyboard navigation reaches the control, also attempt its normal keyboard activation. Keep evidence showing that Working… remains present across each attempt. Immediately compare all visible form fields with the busy-state baseline, separating task-result/progress areas from form inputs.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reset-disabled",
+          "observed": "Reset availability during the evidenced busy interval",
+          "comparison": "judgment",
+          "expected": "Reset is disabled throughout the attempt and cannot be activated by normal input.",
+          "evidence": "Observer identity, target, timestamp and recording showing Working…, Reset and attempted input.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "form-preserved",
+          "observed": "Visible form input values immediately before and after attempted Reset while busy",
+          "comparison": "judgment",
+          "expected": "Every form input equals its busy-state baseline; no input is cleared or replaced by Reset defaults. Evidence must include both observations, not merely the final form.",
+          "evidence": "Paired field inventory or continuous recording spanning the busy-state baseline and attempted activation.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-second-submission",
+          "observed": "Visible operation/progress history spanning the Reset attempt",
+          "comparison": "judgment",
+          "expected": "Only the original operation is present; attempted Reset produces no second submission or new operation.",
+          "evidence": "Continuous task/progress or operation-history evidence distinguishing the original work from any additional operation.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "finish-and-release",
+      "action": "Allow the original task to finish using its documented public lifecycle. Before removing files, record completion and verify that no owned work remains active. On failure use only the confirmed safe recovery sequence; do not delete data still in use.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "After recording the busy-state checks and task release, close the owned application instance and remove the disposable profile and directory. On success or failure retain evidence and report incomplete recovery rather than touching unrelated state."
+}
