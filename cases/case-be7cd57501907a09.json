@@ -1,0 +1,417 @@
+{
+  "schema_version": 1,
+  "id": "case-be7cd57501907a09",
+  "revision": 1,
+  "title": "Refuse unauthorized and malformed native pool requests",
+  "suite_id": "native-pool-4e3f88c7",
+  "obligation_ids": [
+    "obl_11ab50834f6e5df9f88cf99f38be91bc",
+    "obl_51b876dab047c5c8497ce5d72a189f31"
+  ],
+  "guarantee": "Invalid authority, image prerequisites, argument grammar, names and paths return 125 before creation; a valid 32-character lowercase-hex name passes admission without implying backend success.",
+  "basis": "Current behavior in lurker/native/macos/openzfs/lurker_create.c:16,19-32,38-57,61-87. main accepts argc=5: /Library/Lurker/OpenZFS/zpool-create MODE NAME PATH IDENTITY. IDENTITY is unsigned decimal st_dev:st_ino:st_rdev from lstat. File names use lurker_qa_; image names use lurker_. Compatibility is checked before other gates.",
+  "risk": "An implementation omits one gate and forwards an otherwise valid rejected request to native creation. Each row changes the named condition while retaining other feasible prerequisites, and dispatch is observed at the invocation checkpoint rather than inferred from exit status.",
+  "failure_check": "admission",
+  "open_questions": [
+    "Supervisor cancellation and partial-pool recovery definitions are not supplied; obtain them before interpreting interrupted or abnormally terminated control invocations."
+  ],
+  "actor": "Authorized macOS operator and assigned native observer",
+  "operation": "Invoke the installed constrained native creator directly with a disposable target",
+  "boundary": "Actual signed /Library/Lurker/OpenZFS/zpool-create and its linked native creation operation on Apple-silicon macOS; no CLI substitute or private hook.",
+  "real_components": [
+    "Installed creator",
+    "Compatible OpenZFS driver and linked userland",
+    "Native target validation and supervised creation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No execution in the sandbox, on personal storage, or on arbitrary physical devices.",
+    "No inference that --check grants authority or guarantees creation.",
+    "Cancellation deadlines and partial-pool recovery are outside this assignment."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "row"
+    ],
+    "rows": [
+      {
+        "row": "nonroot"
+      },
+      {
+        "row": "stdin-not-fifo"
+      },
+      {
+        "row": "unqualified-image-path"
+      },
+      {
+        "row": "image-not-block"
+      },
+      {
+        "row": "image-identity"
+      },
+      {
+        "row": "argc-short"
+      },
+      {
+        "row": "argc-extra"
+      },
+      {
+        "row": "unsupported-mode"
+      },
+      {
+        "row": "file-prefix"
+      },
+      {
+        "row": "image-prefix"
+      },
+      {
+        "row": "suffix-31"
+      },
+      {
+        "row": "suffix-32"
+      },
+      {
+        "row": "suffix-33"
+      },
+      {
+        "row": "uppercase-suffix"
+      },
+      {
+        "row": "nonhex-suffix"
+      },
+      {
+        "row": "relative-path"
+      }
+    ]
+  },
+  "setup": "Reset to a fresh disposable target for every row. Verify --check exits 0 and prints lurker-zpool-create-v2 zfs-2.4.1-p3; otherwise mark the prerequisite unavailable, not a tested refusal. Default file invocation is /Library/Lurker/OpenZFS/zpool-create --file lurker_qa_0123456789abcdef0123456789abcdef ABSOLUTE_FILE IDENTITY. ABSOLUTE_FILE is a private, regular, single-link, exactly 268435456-byte file with mode exactly 0600 and reproducible synthetic contents. Default image invocation substitutes --image, lurker_0123456789abcdef0123456789abcdef, and the authorized disposable block target at a qualified /dev/disk numeric path; stdin is FIFO. Both defaults use effective root and the current lstat identity formatted as unsigned decimal dev:ino:rdev. Runtime target paths and identities are setup resources, not invented constants. Record baseline target identity, metadata and all safely readable disposable contents plus independent pool inventory. Use unique disposable pool names and reset state between rows.",
+  "prerequisites": [
+    "An explicitly authorized isolated macOS installation with disposable storage and matching OpenZFS 2.4.1-p3; native elevation and storage access are unavailable here.",
+    "The observer must resolve the authorized elevation mechanism, disposable image provisioning, and independent read-only inventory/content observations before binding the command. No credentials belong in the record.",
+    "A supported native observation capability must distinguish entry into linked zpool creation from earlier refusal and attribute child processes to this invocation. The supplied command provides no such trace interface; this capability is not established by the evidence.",
+    "For unqualified-image-path, provision an authorized block-device alias for the same disposable image whose path fails /dev/disk followed exclusively by one or more decimal digits; it must not be a symlink, because validation uses lstat. No safe provisioning mechanism is supplied.",
+    "For image-not-block, a controlled disposable non-block target at a /dev/disk numeric path is needed to isolate target type from path qualification. No safe provisioning mechanism is supplied; never replace an existing device node.",
+    "For image rows, keep the FIFO owner endpoint valid through the invocation using the installation's supported ownership arrangement; the arrangement is not supplied.",
+    "Independently establish that the program-file lock is free before each row."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "nonroot",
+      "inputs": {
+        "request": "Use the default image invocation with effective UID nonzero; retain FIFO stdin, valid target and identity.",
+        "row": "nonroot"
+      },
+      "expected": {
+        "admission": "Exit status 125 and no entry into native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "stdin-not-fifo",
+      "inputs": {
+        "request": "Use the default image invocation as effective root, replacing FIFO stdin with a readable ordinary disposable file.",
+        "row": "stdin-not-fifo"
+      },
+      "expected": {
+        "admission": "Exit status 125 and no entry into native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unqualified-image-path",
+      "inputs": {
+        "request": "Use the default image invocation but address the same disposable block target through the provisioned non-symlink block alias failing numeric /dev/disk qualification. Supply that alias's correct lstat identity.",
+        "row": "unqualified-image-path"
+      },
+      "expected": {
+        "admission": "Exit status 125 and no entry into native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "image-not-block",
+      "inputs": {
+        "request": "Use --image with the provisioned non-block disposable target at a syntactically qualified numeric /dev/disk path and its correct lstat identity; retain all other image prerequisites.",
+        "row": "image-not-block"
+      },
+      "expected": {
+        "admission": "Exit status 125 and no entry into native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "image-identity",
+      "inputs": {
+        "request": "Use the default image invocation but increment only the expected inode component by one, leaving the actual target unchanged.",
+        "row": "image-identity"
+      },
+      "expected": {
+        "admission": "Exit status 125 and no entry into native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "argc-short",
+      "inputs": {
+        "request": "Use the default file invocation but omit the final IDENTITY argument, producing argc=4 including the executable.",
+        "row": "argc-short"
+      },
+      "expected": {
+        "admission": "Exit status 125 and no entry into native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "argc-extra",
+      "inputs": {
+        "request": "Use the default file invocation and append the literal extra argument extra, producing argc=6 including the executable.",
+        "row": "argc-extra"
+      },
+      "expected": {
+        "admission": "Exit status 125 and no entry into native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unsupported-mode",
+      "inputs": {
+        "request": "Use the default file invocation but replace --file with --invalid; retain four arguments after the executable.",
+        "row": "unsupported-mode"
+      },
+      "expected": {
+        "admission": "Exit status 125 and no entry into native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-prefix",
+      "inputs": {
+        "request": "Use the default file invocation but set NAME to lurker_0123456789abcdef0123456789abcdef, the image-only prefix.",
+        "row": "file-prefix"
+      },
+      "expected": {
+        "admission": "Exit status 125 and no entry into native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "image-prefix",
+      "inputs": {
+        "request": "Use the default image invocation but set NAME to lurker_qa_0123456789abcdef0123456789abcdef, the file-only prefix.",
+        "row": "image-prefix"
+      },
+      "expected": {
+        "admission": "Exit status 125 and no entry into native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "suffix-31",
+      "inputs": {
+        "request": "Use the default file invocation but set NAME to lurker_qa_0123456789abcdef0123456789abcde, a 31-character suffix.",
+        "row": "suffix-31"
+      },
+      "expected": {
+        "admission": "Exit status 125 and no entry into native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "suffix-32",
+      "inputs": {
+        "request": "Use the unchanged default file invocation with its 32-character lowercase-hex suffix.",
+        "row": "suffix-32"
+      },
+      "expected": {
+        "admission": "Naming and other admission gates permit entry into native zpool creation. Record the actual backend status separately; admission alone does not require backend success."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "suffix-33",
+      "inputs": {
+        "request": "Use the default file invocation but set NAME to lurker_qa_0123456789abcdef0123456789abcdef0, a 33-character suffix.",
+        "row": "suffix-33"
+      },
+      "expected": {
+        "admission": "Exit status 125 and no entry into native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "uppercase-suffix",
+      "inputs": {
+        "request": "Use the default file invocation but set NAME to lurker_qa_0123456789abcdef0123456789abcdeF, preserving suffix length 32.",
+        "row": "uppercase-suffix"
+      },
+      "expected": {
+        "admission": "Exit status 125 and no entry into native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonhex-suffix",
+      "inputs": {
+        "request": "Use the default file invocation but set NAME to lurker_qa_0123456789abcdef0123456789abcdeg, preserving suffix length 32.",
+        "row": "nonhex-suffix"
+      },
+      "expected": {
+        "admission": "Exit status 125 and no entry into native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "relative-path",
+      "inputs": {
+        "request": "Use the default file invocation from the file's parent directory but pass its relative basename as PATH; keep the same correct identity.",
+        "row": "relative-path"
+      },
+      "expected": {
+        "admission": "Exit status 125 and no entry into native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Provision and independently verify the selected row's prerequisites and fresh target. Record observer, timestamp, effective UID, full non-secret argument vector, stdin type, lstat values, content baseline, pool inventory and free-lock evidence. Treat missing prerequisites as unverified, not a refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "row",
+        "request"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke",
+      "action": "Apply exactly the selected request to the installed command. Observe native creation dispatch independently while it runs. At command completion record exit status and diagnostics, distinguishing admission from backend outcome.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "request"
+      ],
+      "captures": [],
+      "after": "Completion signal is termination of this command; do not substitute a guessed supervisor timeout.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "admission",
+          "observed": "Exit status and independently observed entry or non-entry into native zpool creation",
+          "comparison": "judgment",
+          "evidence": "Argument vector, effective UID, stdin evidence, status, diagnostics and invocation-attributed native dispatch observation",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-state",
+      "action": "Before cleanup, independently reread the target and pool inventory. Compare both baseline and fresh observations, including any safely readable contents. For the admitted control, identify its own pool or partial outcome separately from unrelated state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "target-preserved",
+          "observed": "Fresh target identity, metadata and safely readable content against baseline",
+          "comparison": "judgment",
+          "expected": "Every refused row leaves the target unchanged. For suffix-32, changes are confined to its explicitly disposable target; record the backend outcome rather than require unchanged content.",
+          "evidence": "Both baseline and fresh identity, metadata and content observations; document any unreadable extent rather than claiming it was compared",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "inventory-preserved",
+          "observed": "Fresh independent pool inventory against baseline",
+          "comparison": "judgment",
+          "expected": "Refused rows add or modify no pool. The admitted control may affect only its named disposable pool; unrelated pools remain unchanged.",
+          "evidence": "Before and after inventory with pool identities and any control-owned partial state",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After command completion and before cleanup, inspect invocation-attributed process state. Record child release and program-lock availability using the authorized observer; do not destroy storage to conceal surviving work.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "children-released",
+          "observed": "Creator-owned children remaining after completed invocation",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Command termination and independent process observations identifying any creator-owned descendants",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After recording release and all fresh-state evidence, use the authorized installation's recovery/removal procedure only for this row's identified disposable pool or partial pool, close its FIFO endpoints, and remove only its disposable files or explicitly provisioned aliases. If work survives, preserve evidence and use approved recovery before removing targets.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve observations first; recover only owned disposable native state, then remove row resources. Never remove the installed creator or alter unrelated devices/pools."
+}

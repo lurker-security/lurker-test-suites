@@ -1,0 +1,237 @@
+{
+  "schema_version": 1,
+  "id": "case-81d45091400dfe7a",
+  "revision": 1,
+  "title": "Serialize native creation and release the program lock",
+  "suite_id": "native-pool-4e3f88c7",
+  "obligation_ids": [
+    "obl_1285dbbc69c6b528045c3239a43dc5d8"
+  ],
+  "guarantee": "An otherwise qualified creation request returns 125 without creation while the installed program-file lock has an owner; after that owner completes, an independent qualified request can acquire the lock.",
+  "basis": "lurker/native/macos/openzfs/lurker_create.c:16,71-87 opens /Library/Lurker/OpenZFS/zpool-create with O_RDONLY|O_NOFOLLOW and attempts flock LOCK_EX|LOCK_NB before target validation and supervise. Supplied Q7 establishes the contention and later-invocation observations, but supplies no executable overlap schedule.",
+  "risk": "A missing exclusive lock admits a contender while the first invocation still owns creation, or an inherited lock survives owner completion and rejects the later invocation. The single variant includes both contention and subsequent reuse with separate targets.",
+  "failure_check": "contender-refused",
+  "open_questions": [
+    "The supplied supervisor definition does not establish interruption or partial-pool recovery semantics; abnormal owner completion needs that contract before interpreting recovery behavior."
+  ],
+  "actor": "Authorized macOS operator and assigned native observer",
+  "operation": "Overlap two real installed creator invocations, then issue an independent third invocation",
+  "boundary": "Installed signed /Library/Lurker/OpenZFS/zpool-create, its actual program-file lock, and native creation; no replacement lock or simulated creator.",
+  "real_components": [
+    "Installed creator program-file flock",
+    "Real native creation and supervisor",
+    "Independent native process, lock and pool observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No guessed sleep-based overlap, externally substituted lock holder, private hook, sandbox execution or unrelated storage.",
+    "No assertion about numeric supervise values being seconds or defining cancellation policy.",
+    "Successful lock acquisition alone does not prove backend pool creation succeeded."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Provision three independent private regular files O, C and L, each exactly 268435456 bytes, mode exactly 0600, one hard link, with synthetic contents. Independently record each lstat identity as unsigned decimal dev:ino:rdev, contents and metadata. Use fresh names lurker_qa_00000000000000000000000000000001, lurker_qa_00000000000000000000000000000002 and lurker_qa_00000000000000000000000000000003 for O, C and L respectively. Verify the matching --check response and an initially free program lock. Record independent pool inventory. All commands use effective root and syntax /Library/Lurker/OpenZFS/zpool-create --file NAME ABSOLUTE_PATH IDENTITY. Keep all other admissions valid. Reset all three resources for an independent run.",
+  "prerequisites": [
+    "Authorized isolated Apple-silicon macOS installation, compatible OpenZFS 2.4.1-p3 and permitted elevation; unavailable in the sandbox.",
+    "A supported means to keep a real owner invocation active long enough to observe actual ownership and finish the contender invocation during that ownership. Neither the schedule nor its public signals are supplied. Resolve before execution; do not invent timing or modify product code.",
+    "Independent native observation must identify ownership of the installed program-file lock, distinguish contender/later native creation dispatch, and attribute children. No such public observer interface is supplied.",
+    "An approved disposable-pool removal and partial-state recovery procedure is needed before binding cleanup."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "lock-lifetime",
+      "inputs": {
+        "sequence": "Start O; independently confirm O owns the installed program-file lock; run C to completion entirely during confirmed O ownership; allow O to finish; independently invoke L after O and its children have completed."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Record observer, time, three target baselines, initial pool inventory, compatibility result and initially free program-lock observation. Resolve the supported overlap schedule before proceeding.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "start-owner",
+      "action": "Start the real qualified creation command for O using the supported schedule. Independently confirm O owns the installed program-file lock and record its process identity. Keep O active through the contender's completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sequence"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "contend",
+      "action": "Invoke the qualified C command. Independently observe lock ownership throughout C's invocation and whether C reaches native creation. Record C's completion and exit status while O still owns the lock.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "C has terminated and evidence establishes that O held the lock throughout C's request.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "contender-refused",
+          "observed": "C status and creation dispatch during confirmed O lock ownership",
+          "comparison": "judgment",
+          "expected": "C exits 125 without entering native creation while O holds the program-file lock. If overlap was not independently established, this check is unverified, not passed.",
+          "evidence": "O ownership interval, C invocation interval, C status and independently attributed creation observation",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "contender-state",
+      "action": "Before any cleanup, independently reread C and pool inventory while accounting separately for O's permitted activity.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "contender-target-preserved",
+          "observed": "C identity, metadata and content compared with its baseline",
+          "comparison": "judgment",
+          "expected": "C's identity, metadata and contents equal its baseline; no creator-owned C child remains.",
+          "evidence": "Both C target observations and invocation-attributed process evidence",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "contender-inventory-preserved",
+          "observed": "Independent pool inventory following C",
+          "comparison": "judgment",
+          "expected": "No C pool or C-attributable pool change exists. O's separately recorded activity is not mistaken for C activity; unrelated pools remain unchanged.",
+          "evidence": "Baseline and fresh pool identities with O/C attribution",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "finish-owner",
+      "action": "Allow O to complete through the supported normal lifecycle. Record its status and owned pool or partial result. Before cleanup and before L, independently inspect O descendants and program-lock ownership.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "O command termination and independent child/lock observations are available.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owner-released",
+          "observed": "O-owned child processes and installed program-file lock after O completion",
+          "comparison": "judgment",
+          "expected": "No O-owned child or surviving O lock ownership remains. O's pool result is recorded separately and is not itself proof of release.",
+          "evidence": "O termination, attributed process state and independent lock-owner observation before cleanup",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "later",
+      "action": "Without cleanup being used to release the lock, issue a new independent L command using its untouched qualified target and matching identity. Observe acquisition and native creation dispatch, then record the actual backend status.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "L command has terminated; acquisition and dispatch observations were made during its invocation.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "later-acquired",
+          "observed": "L acquisition of the installed program-file lock and entry into native creation",
+          "comparison": "judgment",
+          "expected": "L acquires the lock and reaches native creation rather than failing the contention gate. Backend success is recorded separately and is not guaranteed by this check.",
+          "evidence": "Independent L process/lock/dispatch observations, command arguments, current target identity, status and diagnostics",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Before cleanup, independently inspect L descendants, the program lock, all three targets and pool inventory. Preserve any unexpected surviving work or partial native state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "later-released",
+          "observed": "L-owned processes and program-file lock after L completion",
+          "comparison": "judgment",
+          "expected": "No L-owned child or surviving L lock ownership remains; any owned pool or partial result is identified before cleanup.",
+          "evidence": "L termination, independent process/lock observations and final target/pool inventory",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After evidence collection, recover and remove only the explicitly owned O/C/L disposable pools or partial state using the approved native procedure. Remove their files only after owned work has released them. If work survives, use authorized recovery and retain the release failure evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Own all three targets for the entire sequence. On every exit record process/lock/pool state before approved recovery; remove only these disposable resources, never the installed program or unrelated pools."
+}

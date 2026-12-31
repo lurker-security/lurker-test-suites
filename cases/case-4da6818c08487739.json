@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "id": "case-4da6818c08487739",
+  "revision": 1,
+  "title": "Compatibility success does not admit an invalid creation target",
+  "suite_id": "native-pool-4e3f88c7",
+  "obligation_ids": [
+    "obl_04ed9908b5e71fdf3ba3385b5da8c943"
+  ],
+  "guarantee": "A successful --check does not bypass file-target admission: a file one byte below the required size is refused with status 125 and target/pool state remains unchanged.",
+  "basis": "lurker/native/macos/openzfs/lurker_create.c:19–32 requires matching kernel 2.4.1-p3 and userland zfs-2.4.1-p3 plus allowed loaded-image locations; :63–69 applies compatibility and returns the --check reply; :54–55 requires exactly 268435456 bytes; :71–87 retains creation admission after compatibility.",
+  "risk": "A caller or wrapper treats successful compatibility checking as authorization to skip target validation, allowing the subsequent undersized file request to reach creation.",
+  "failure_check": "creation-refused",
+  "open_questions": [],
+  "actor": "Authorized macOS operator",
+  "operation": "Run /Library/Lurker/OpenZFS/zpool-create --check, then invoke its --file creation interface with an otherwise qualified target of size 268435455.",
+  "boundary": "Real installed native creator and OpenZFS compatibility check followed by real file admission; independent disposable-file and pool observations.",
+  "real_components": [
+    "Installed /Library/Lurker/OpenZFS/zpool-create",
+    "Compatible native OpenZFS installation",
+    "Independent native file and pool observers"
+  ],
+  "replacements": [
+    "User storage is replaced by a disposable undersized synthetic file."
+  ],
+  "exclusions": [
+    "No other refusal gates, compatibility mismatch matrix, elevation implementation, device target or privileged sandbox automation.",
+    "A missing compatible installation is an unavailable prerequisite, not the expected creation refusal."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Start independently with no pool named lurker_qa_11111111111111111111111111111111. In an operator-owned /private/tmp/lurker-qa-precheck directory prepare target.bin as a regular file of exactly 268435455 bytes, one hard link, mode exactly 0600, with deterministic synthetic bytes and a separate immutable comparison copy outside the target path. Record baseline bytes, metadata, native pool/property/vdev/mount inventory and current lstat identity as unsigned decimal st_dev:st_ino:st_rdev. Use a valid absolute path, valid pool name, effective root and an uncontended lock so file size is the only deliberately failed gate. No unrelated activity may change the baseline during the short observation window.",
+  "prerequisites": [
+    "Prepared Apple-silicon macOS installation with kernel 2.4.1-p3, userland zfs-2.4.1-p3 and the compatible signed creator; unavailable in the sandbox.",
+    "Existing authorized effective-root invocation procedure and access to the installed program, with no contending program lock.",
+    "Independent read-only target identity, full byte comparison and native pool/property inventory capabilities.",
+    "Authorized recovery procedure for any unexpectedly created owned pool, and process/lock observers to record release before cleanup."
+  ],
+  "resources": [
+    "Prepared disposable macOS installation; estimated 180 seconds excluding installation and provisioning."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "check-is-not-admission",
+      "inputs": {
+        "mode": "--file",
+        "pool_name": "lurker_qa_11111111111111111111111111111111",
+        "target_path": "/private/tmp/lurker-qa-precheck/target.bin",
+        "target_size": 268435455
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "check-compatibility",
+      "action": "Invoke /Library/Lurker/OpenZFS/zpool-create --check through the same installed command in the prepared environment. Wait for termination and record stdout, stderr and status. If compatibility cannot be established, do not count the later refusal as this regression test.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "check-status",
+          "observed": "--check termination status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Timestamped --check invocation, stdout, stderr and status.",
+          "required": true,
+          "manual_by": "Assigned macOS operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "check-reply",
+          "observed": "--check stdout line, excluding its terminal newline",
+          "comparison": "eq",
+          "expected": "lurker-zpool-create-v2 zfs-2.4.1-p3",
+          "evidence": "Original stdout retained alongside the displayed line.",
+          "required": true,
+          "manual_by": "Assigned macOS operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "request-invalid-create",
+      "action": "Reconfirm target_size and the other admission conditions; obtain the current decimal lstat identity. As effective root invoke /Library/Lurker/OpenZFS/zpool-create with mode, pool_name, target_path and that DEV:INO:RDEV identity, in that order. Do not repair the size after --check. Wait for command termination and record output and status.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mode",
+        "pool_name",
+        "target_path",
+        "target_size"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "creation-refused",
+          "observed": "Creation invocation termination status",
+          "comparison": "eq",
+          "expected": 125,
+          "evidence": "Exact invocation with matching recorded identity, file-size evidence, stdout, stderr and status after the successful --check.",
+          "required": true,
+          "manual_by": "Assigned macOS operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-refusal-state",
+      "action": "Before cleanup, independently compare target bytes and metadata with baseline and obtain a fresh native pool/property/vdev/mount inventory. Also record surviving owned work and program-lock ownership; refusal status alone is not preservation evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "pool_name",
+        "target_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "target-preserved",
+          "observed": "Target contents and metadata after refused creation",
+          "comparison": "judgment",
+          "expected": "The target's complete bytes, size, mode, link count and device/inode/rdev identity equal baseline. Ignore access-time changes attributable solely to the read-only comparison.",
+          "evidence": "Before/after metadata and complete byte comparison against the separate baseline copy.",
+          "required": true,
+          "manual_by": "Assigned native-storage reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "pool-state-preserved",
+          "observed": "Fresh pool, property, vdev and mount state after refusal",
+          "comparison": "judgment",
+          "expected": "No pool bearing the requested name or associated with the target exists, and unrelated pool/property/vdev/mount state equals baseline.",
+          "evidence": "Baseline and fresh independent native inventories, not creator logs alone.",
+          "required": true,
+          "manual_by": "Assigned native-storage reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-refusal",
+      "action": "After preservation and release observations, remove the owned target, comparison copy and disposable directory if no owned work remains. If creation unexpectedly occurred, preserve evidence and use the authorized owned-pool recovery procedure before deleting its backing file. Never destroy an ambiguously owned pool. Record completion or retained recovery state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run cleanup-refusal on every exit after recording pool, process and lock observations. Reset to independent disposable state before repeating."
+}

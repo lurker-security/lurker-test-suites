@@ -1,0 +1,289 @@
+{
+  "schema_version": 1,
+  "id": "case-6062fb7f9e79f47d",
+  "revision": 1,
+  "title": "Enforce exact native file-target qualification",
+  "suite_id": "native-pool-4e3f88c7",
+  "obligation_ids": [
+    "obl_76592f3f341792d07902668369bc0065"
+  ],
+  "guarantee": "Only an exactly 268435456-byte regular single-link file with mode exactly 0600 and matching lstat identity passes file-target admission. The equality point is allowed; both neighboring byte sizes are refused. These are creator-specific limits, not general vault limits.",
+  "basis": "lurker/native/macos/openzfs/lurker_create.c:38-55 validates naming, absolute path, lstat identity formatted as unsigned decimal st_dev:st_ino:st_rdev, S_ISREG, st_nlink==1, (st_mode & 07777)==0600 and exact size. Lines 71-87 return 125 before linked creation when validation fails.",
+  "risk": "A rounded size comparison, permission mask that ignores extra bits, missing hard-link/type check, or partial identity comparison forwards an unqualified file to creation. Fresh independent files retain each rejected property until the invocation; aliases are observed before cleanup can hide mutation.",
+  "failure_check": "file-admission",
+  "open_questions": [
+    "Supervisor cancellation and partial-pool recovery behavior is not defined in the supplied source; abnormal or interrupted admitted-control outcomes need that contract before recovery is interpreted."
+  ],
+  "actor": "Authorized macOS operator and assigned native observer",
+  "operation": "Request --file pool creation with boundary and disqualified disposable targets",
+  "boundary": "Actual /Library/Lurker/OpenZFS/zpool-create --file NAME ABSOLUTE_PATH IDENTITY on the authorized macOS installation, through real target validation and native dispatch.",
+  "real_components": [
+    "Installed signed native creator",
+    "Actual lstat and file qualification",
+    "Compatible OpenZFS and real supervised creation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No sandbox elevation, real-user storage, arbitrary devices or automation.",
+    "No reconstruction of supervisor cancellation deadlines from numeric call arguments.",
+    "No inference that passing file admission guarantees backend success."
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 268435456,
+    "unit": "bytes"
+  },
+  "setup": "Use a fresh private directory and target for every variant, with no preexisting pool of its name. Default target is a regular 268435456-byte single-link file, mode 0600, containing reproducible synthetic data. Use NAME lurker_qa_0123456789abcdef0123456789abcdef and an absolute path. Set effective UID to root through the approved mechanism. Independently confirm --check exits 0 with lurker-zpool-create-v2 zfs-2.4.1-p3 and the program lock is free. Derive IDENTITY from fresh lstat as unsigned decimal dev:ino:rdev. Command syntax is /Library/Lurker/OpenZFS/zpool-create --file NAME ABSOLUTE_PATH IDENTITY. Record independent baseline contents, metadata, identities, aliases and pool inventory after applying the variant change and before invoking. Reset all state between variants; each runs alone.",
+  "prerequisites": [
+    "Authorized isolated Apple-silicon macOS installation with matching OpenZFS 2.4.1-p3 and approved elevation; unavailable here.",
+    "A native observation capability must distinguish reaching linked zpool creation from earlier refusal and attribute descendants and lock ownership. This is not exposed by the supplied command; establish the observer before execution, without a private product hook.",
+    "Independent safe content, metadata and pool inventory tools and an approved removal/recovery procedure for owned disposable pools are needed.",
+    "The mode-1600 row requires a disposable filesystem that preserves and reports the sticky permission bit; otherwise that row is unavailable, not a product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "size-below",
+      "inputs": {
+        "change": "Set the regular file size to 268435455 bytes; keep mode 0600, one link and current identity."
+      },
+      "expected": {
+        "file-admission": "Exit 125 without entering native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "size-exact",
+      "inputs": {
+        "change": "Use the unchanged default 268435456-byte regular file with exact mode 0600, one link and current identity."
+      },
+      "expected": {
+        "file-admission": "Pass file admission and enter native zpool creation. Record its backend outcome separately; do not require creation success merely from admission."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "size-above",
+      "inputs": {
+        "change": "Set the regular file size to 268435457 bytes; keep mode 0600, one link and current identity."
+      },
+      "expected": {
+        "file-admission": "Exit 125 without entering native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonregular",
+      "inputs": {
+        "change": "Pass an absolute symlink to a separately owned otherwise qualified default file; supply the symlink's correct lstat identity. Preserve both link and referent baselines. Its nonregular type necessarily also prevents some regular-file constraints from holding; do not claim full single-condition isolation."
+      },
+      "expected": {
+        "file-admission": "Exit 125 without entering native zpool creation; do not follow the link into creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "two-links",
+      "inputs": {
+        "change": "Create a second hard link in the same private directory to the otherwise default file. Confirm st_nlink=2 and supply the unchanged target's correct identity; record both alias paths."
+      },
+      "expected": {
+        "file-admission": "Exit 125 without entering native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mode-0400",
+      "inputs": {
+        "change": "Set the otherwise default regular file mode to exactly 0400; confirm the mode before invocation and supply current identity."
+      },
+      "expected": {
+        "file-admission": "Exit 125 without entering native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mode-0640",
+      "inputs": {
+        "change": "Set the otherwise default regular file mode to exactly 0640; confirm the mode before invocation and supply current identity."
+      },
+      "expected": {
+        "file-admission": "Exit 125 without entering native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mode-1600",
+      "inputs": {
+        "change": "Set the otherwise default regular file mode to exactly 01600; confirm the sticky bit and 0600 permissions before invocation and supply current identity."
+      },
+      "expected": {
+        "file-admission": "Exit 125 without entering native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "identity-device",
+      "inputs": {
+        "change": "Keep the default file unchanged. Increment only the expected st_dev decimal component by one; retain the actual inode and rdev components."
+      },
+      "expected": {
+        "file-admission": "Exit 125 without entering native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "identity-inode",
+      "inputs": {
+        "change": "Keep the default file unchanged. Increment only the expected st_ino decimal component by one; retain the actual dev and rdev components."
+      },
+      "expected": {
+        "file-admission": "Exit 125 without entering native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "identity-rdev",
+      "inputs": {
+        "change": "Keep the default file unchanged. Increment only the expected st_rdev decimal component by one; retain the actual dev and inode components."
+      },
+      "expected": {
+        "file-admission": "Exit 125 without entering native zpool creation."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Apply the selected change to fresh disposable state. Independently verify all actual target properties and the identity string to be sent. Record observer, timestamp, baseline content and metadata, pool inventory and lock availability. For alias rows record every owned alias and the referent; never substitute stat for lstat when constructing identity.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "change"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke",
+      "action": "Invoke the installed command once with the selected target and identity. Independently observe admission into native creation during execution, then record the completed command's exit status and diagnostics.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "The command has terminated; native-dispatch observations were collected during its invocation.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "file-admission",
+          "observed": "Exit status and independently observed native creation dispatch",
+          "comparison": "judgment",
+          "evidence": "Exact argument vector, baseline target properties, completed status and invocation-attributed dispatch evidence",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-state",
+      "action": "Before cleanup, independently reread each owned target, link, referent and alias plus the pool inventory. Compare fresh observations with the baseline. Identify any admitted control pool or partial outcome separately.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "file-preserved",
+          "observed": "Target and alias identities, metadata and contents after the request",
+          "comparison": "judgment",
+          "expected": "Every refused row preserves all recorded target and alias contents and metadata, including the symlink referent. For size-exact, changes may occur only to its explicitly disposable target; record the actual backend outcome.",
+          "evidence": "Baseline and fresh observations for every owned target/alias, including file content comparison and link identity",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "pool-preserved",
+          "observed": "Independent fresh pool inventory compared with baseline",
+          "comparison": "judgment",
+          "expected": "Refused rows create or modify no pool. Size-exact may affect only its named disposable pool; unrelated pool state is unchanged.",
+          "evidence": "Both inventories, pool identities and any control-owned partial result",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Before removing any file or pool, inspect invocation-attributed children and installed program-file lock ownership following command completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "resources-released",
+          "observed": "Creator-owned children and program-lock ownership after completed invocation",
+          "comparison": "judgment",
+          "expected": "No creator-owned child or surviving invocation-owned lock remains. Record any partial pool before cleanup; deleting it is not evidence of resource release.",
+          "evidence": "Command completion, independent process and lock observations, and pre-cleanup pool state",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Preserve all failure evidence first. Use the approved native recovery/removal procedure only for this variant's identified disposable pool or partial state. After owned work releases resources, remove disposable files, symlink and hard-link aliases. Do not modify unrelated pools or the installed creator.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Perform owned-state cleanup on success and failure only after release observations. If a child survives or recovery is undefined, retain the target and evidence for authorized recovery rather than unlinking active storage."
+}

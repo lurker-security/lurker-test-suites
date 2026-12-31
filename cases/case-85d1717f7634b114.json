@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "id": "case-85d1717f7634b114",
+  "revision": 1,
+  "title": "Create a disposable native ZFS pool on the selected target",
+  "suite_id": "native-pool-4e3f88c7",
+  "obligation_ids": [
+    "obl_2c591679cfc66d0022b3cc9322196232"
+  ],
+  "guarantee": "Qualified --file and --image invocations create the named pool on the selected disposable target with mountpoint=legacy and cachefile=none, without changing unrelated pools.",
+  "basis": "Current behavior: lurker/native/macos/openzfs/lurker_create.c:16 identifies /Library/Lurker/OpenZFS/zpool-create; :19–32 defines compatibility; :36–57 defines names, identity and targets; :71–87 defines admission and zpool create arguments. Assigned obligation supplies the completed creation outcome.",
+  "risk": "The wrapper returns success but forwards a different target; checking only status or pool name would miss the wrong device association.",
+  "failure_check": "target-association",
+  "open_questions": [
+    "The supervisor definition and recovery contract are absent: child termination, cancellation and partial-pool recovery cannot be given additional pass/fail expectations from this fragment."
+  ],
+  "actor": "Authorized macOS operator and assigned native-storage reviewer",
+  "operation": "Invoke /Library/Lurker/OpenZFS/zpool-create MODE NAME ABSOLUTE_TARGET DEV:INO:RDEV as effective root through the host's existing authorized invocation procedure.",
+  "boundary": "Real installed create-only native command, compatible OpenZFS driver and linked userland, real disposable target and native pool inventory. No desktop or helper handoff is asserted.",
+  "real_components": [
+    "Installed /Library/Lurker/OpenZFS/zpool-create from the assigned revision",
+    "OpenZFS kernel 2.4.1-p3 and userland zfs-2.4.1-p3",
+    "Native target, pool inventory and program-file lock"
+  ],
+  "replacements": [
+    "Only user data is replaced with an operator-owned disposable target."
+  ],
+  "exclusions": [
+    "No privileged sandbox execution, arbitrary device access, cancellation experiment, compatibility-transition test or private instrumentation.",
+    "Supervisor timeout units and partial-pool recovery are not inferred from the values 60 and 20."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Run each variant independently with no prior pool bearing its name. Record observer, host, revision, time, baseline pool identities/properties, mounted filesystems and target identity. For file mode prepare /private/tmp/lurker-qa-native-pool/pool-file.bin in an operator-owned disposable directory: regular file, exactly 268435456 bytes, one hard link, mode exactly 0600. For image mode record the exclusively assigned disposable /dev/disk numeric block path and its backing ownership. Record each target's actual lstat identity immediately before invocation; format DEV:INO:RDEV using unsigned decimal st_dev:st_ino:st_rdev. Keep these observations as manual evidence, not automated captures. Confirm the installed program lock is not held by another operation. Reset target and pool state between variants.",
+  "prerequisites": [
+    "An assigned observer on Apple-silicon macOS with compatible signed installation and existing root authorization; this environment is unavailable in the sandbox.",
+    "Resolve the authorized elevation and disposable-target provisioning procedures; no elevation flag or target provisioning command is supplied.",
+    "Provide a read-only independent native pool/property/vdev observer and target identity observer exposing lstat st_dev, st_ino and st_rdev as unsigned decimal values.",
+    "For image mode, provide an exclusively owned disposable block target whose absolute path is /dev/disk followed only by digits, and an established FIFO-stdin invocation procedure. Never substitute an existing user disk.",
+    "Provide host-supported observation of owned children and program-lock ownership before cleanup; no public lock-status interface is supplied.",
+    "Provide an authorized procedure to destroy only the owned pool and release its disposable backing target."
+  ],
+  "resources": [
+    "Prepared disposable macOS installation and targets; estimated 600 seconds total for both variants after provisioning."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "qualified-file",
+      "inputs": {
+        "mode": "--file",
+        "pool_name": "lurker_qa_0123456789abcdef0123456789abcdef",
+        "stdin_requirement": "No FIFO admission requirement for file mode",
+        "target_requirement": "/private/tmp/lurker-qa-native-pool/pool-file.bin; regular file, 268435456 bytes, nlink=1, mode=0600"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "qualified-image",
+      "inputs": {
+        "mode": "--image",
+        "pool_name": "lurker_fedcba9876543210fedcba9876543210",
+        "stdin_requirement": "stdin must be a FIFO supplied by the authorized host procedure",
+        "target_requirement": "The independently recorded, exclusively owned disposable /dev/disk numeric block target"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "verify-inputs",
+      "action": "Verify the variant target requirement, pool-name absence, current target identity and stdin requirement. Record the actual absolute target path and decimal identity beside the proposed invocation. If a prerequisite is absent, leave the variant unverified rather than submitting another target.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mode",
+        "pool_name",
+        "target_requirement",
+        "stdin_requirement"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "create",
+      "action": "Using the recorded target path and identity, invoke /Library/Lurker/OpenZFS/zpool-create with the four arguments mode, pool_name, absolute target path and DEV:INO:RDEV, in that order. Use existing authorized effective-root invocation; preserve FIFO stdin for image mode. Wait for command termination and record stdout, stderr, status and elapsed time. An outer observation limit must not be represented as successful product completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mode",
+        "pool_name",
+        "stdin_requirement"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "creation-status",
+          "observed": "Native command termination status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Observer, timestamp, exact non-secret invocation, stdout/stderr and termination status.",
+          "required": true,
+          "manual_by": "Assigned macOS operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-pool",
+      "action": "After command termination, obtain a fresh independent native pool, property, vdev and mount inventory. Do not rely on creator output. Compare the selected target with the vdev association using canonical target identity where native reporting uses a different path spelling.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "pool_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pool-identity",
+          "observed": "Name of the newly created owned pool in fresh inventory",
+          "comparison": "eq",
+          "expected": {
+            "$input": "pool_name"
+          },
+          "evidence": "Baseline and fresh native pool inventories identifying the new pool.",
+          "required": true,
+          "manual_by": "Assigned native-storage reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "target-association",
+          "observed": "New pool's vdev association versus the selected target recorded before invocation",
+          "comparison": "judgment",
+          "expected": "The new pool is associated only with the exact recorded disposable target; any canonicalized path must resolve to that target's recorded identity, not another device or file.",
+          "evidence": "Pre-invocation target path and identity plus fresh vdev association and independent identity resolution.",
+          "required": true,
+          "manual_by": "Assigned native-storage reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "legacy-mountpoint",
+          "observed": "New pool root dataset mountpoint property",
+          "comparison": "eq",
+          "expected": "legacy",
+          "evidence": "Fresh independent root-dataset property output; also record mount visibility to identify an unintended automatic mount.",
+          "required": true,
+          "manual_by": "Assigned native-storage reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-cachefile",
+          "observed": "New pool cachefile property",
+          "comparison": "eq",
+          "expected": "none",
+          "evidence": "Fresh independent pool property output.",
+          "required": true,
+          "manual_by": "Assigned native-storage reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-unrelated-changes",
+          "observed": "Pool and mount inventory outside the owned pool and target",
+          "comparison": "judgment",
+          "expected": "Unrelated pool identities, properties, vdev associations and mount state equal their baseline observations; no unintended automatic mount of the new pool appears.",
+          "evidence": "Timestamped baseline and fresh pool/property/vdev/mount inventories.",
+          "required": true,
+          "manual_by": "Assigned native-storage reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "Before any destruction, record command completion, surviving owned child processes, program-file lock ownership and any partial pool state using the established host observers. Keep unavailable observations explicitly unverified. Do not infer child cleanup or timeout semantics from command status.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "On success or failure, first preserve release and pool evidence. Use the authorized recovery procedure to stop only owned remaining work, destroy only the positively identified owned pool, and release only its disposable target. Remove the owned file and directory when safe. If ownership or recovery is uncertain, quarantine the disposable target and escalate to the assigned operator instead of touching unrelated storage. Record cleanup completion or unresolved residue.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Perform cleanup-owned-state on every exit, only after release observations. Verify through fresh native inventory that the owned pool and mount are gone and record any remaining owned work or retained recovery target."
+}
