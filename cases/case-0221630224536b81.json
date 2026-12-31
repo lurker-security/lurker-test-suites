@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "id": "case-0221630224536b81",
+  "revision": 1,
+  "title": "Refuse native attachment by an equal-UID nonroot caller",
+  "suite_id": "folder-open-e346dbed",
+  "obligation_ids": [
+    "obl_dcc94bd49576eed417690569408754ef"
+  ],
+  "guarantee": "A native DragonFly attachment request with equal nonzero real and effective UIDs exits with status 77 and leaves the baseline mount inventory unchanged.",
+  "basis": "Current behavior: lurker/native/folder/gocryptfs/dragonfly/native.c:267 checks UID equality; :275 permits mount observation before the root gate; :280 returns 77 for nonroot callers; :281–283 parses and dispatches mount only after that gate. The supplied assignment requires nonroot refusal and inventory preservation.",
+  "risk": "An implementation omits or delays the root gate until after attachment validation. With the specified nonexistent source alias, it then returns an ordinary validation failure rather than the required status 77. The exit-status check detects this even though the synthetic operands cannot establish a valid FUSE attachment.",
+  "failure_check": "root-gate-refusal",
+  "open_questions": [],
+  "actor": "Assigned DragonFly native observer using a disposable nonroot account",
+  "operation": "Invoke the native adapter's mount command directly, without privilege elevation.",
+  "boundary": "The real native executable main entry point through the UID/root gate; independently observe the operating system mount inventory.",
+  "real_components": [
+    "Native DragonFly adapter executable from the authorized revision",
+    "DragonFly UID handling and mount inventory",
+    "Native mount command as an independent inventory observer"
+  ],
+  "replacements": [
+    "A regular synthetic file stands in for a FUSE descriptor; no device is opened.",
+    "A nonexistent absolute path stands in for the protected source alias; no system alias is created."
+  ],
+  "exclusions": [
+    "No successful attachment, FUSE protocol, privileged broker policy, owner authorization or mounted-but-unconfirmed behavior is exercised.",
+    "No real devices, credentials, shared storage or privileged services are accessed."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "As the disposable viewer account, create a unique private workspace under its disposable temporary directory. Create an empty regular file named fuse-placeholder and an empty directory named target with mode 0700. Leave source-alias absent. Record the resolved absolute workspace path and adapter executable path in the observation log. Use credential_profile viewer only if the environment requires fixture provisioning; credentials are supplied at runtime and never recorded. Start from a fresh workspace for this variant. Record observer identity, host, revision and timestamps.",
+  "prerequisites": [
+    "A dedicated disposable DragonFly x86_64 environment and an assigned native observer; estimated duration 120 seconds after provisioning.",
+    "Provide the actual executable built from the authorized revision's lurker/native/folder/gocryptfs/dragonfly/native.c. Record its absolute path as adapter; no installed filename is assumed.",
+    "The disposable viewer account must have real and effective UID 1001 and execute the adapter without setuid behavior, a privileged broker, sudo or another elevation mechanism.",
+    "Provide an isolated environment with no concurrent mount changes and a native shell that can pass read-only descriptors 3 and 4. Unavailable prerequisites are recorded as unverified, not as successful refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "equal-nonroot-uids",
+      "inputs": {
+        "owner_uid": 1001
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "verify-caller",
+      "action": "The observer records the real and effective UID using native id observations and verifies both equal owner_uid. Confirm the adapter is not setuid and the command will run directly under this account. Stop as unavailable if these conditions are not met.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "owner_uid"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "caller-identity",
+          "observed": "Real and effective UID of the invoking account",
+          "comparison": "judgment",
+          "expected": "Both recorded UIDs equal 1001 and are nonzero; execution does not elevate either UID.",
+          "evidence": "Observer identity, timestamp, native UID observations and executable mode observation.",
+          "required": true,
+          "manual_by": "Assigned DragonFly native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "baseline-inventory",
+      "action": "Run the native operating-system mount command without mutation arguments and retain its complete output as the baseline. Record that target is an ordinary empty directory and source-alias is absent. Do not automatically capture earlier outputs; the observer retains evidence for the later manual comparison.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline-ready",
+          "observed": "Pre-request mount inventory and disposable operands",
+          "comparison": "judgment",
+          "expected": "The baseline observation completed successfully; the disposable target is not a mountpoint and source-alias does not exist.",
+          "evidence": "Timestamped native mount listing and observations of target and source-alias.",
+          "required": true,
+          "manual_by": "Assigned DragonFly native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "request-attach",
+      "action": "In the same nonroot shell, with adapter and workspace set to the absolute paths recorded during setup, invoke: \"$adapter\" mount 3 4 1001 \"$workspace/source-alias\" 3<\"$workspace/fuse-placeholder\" 4<\"$workspace/target\". Record the process exit status immediately, together with stdout and stderr. Shell redirection failures or inability to launch the executable are prerequisite failures, not product refusals. Wait for process completion; a timeout is not evidence of refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "owner_uid"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "root-gate-refusal",
+          "observed": "Completed native mount command exit status",
+          "comparison": "eq",
+          "expected": 77,
+          "evidence": "Exact invocation, timestamp, stdout, stderr and the exit status of the adapter process rather than a pipeline or launcher.",
+          "required": true,
+          "manual_by": "Assigned DragonFly native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-preservation",
+      "action": "Before removing any files, obtain a fresh independent native mount listing using the same operating-system mount observer. Compare the complete set of mount records with the baseline and inspect the disposable target. Retain both listings even if the command returned an unexpected status.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inventory-preserved",
+          "observed": "Fresh native mount inventory compared with the recorded baseline",
+          "comparison": "judgment",
+          "expected": "The complete set of mount records equals the baseline, ignoring listing order only; no new mount exists at the disposable target or elsewhere.",
+          "evidence": "Both timestamped independent mount listings and the post-request target observation, with the observer's explicit comparison.",
+          "required": true,
+          "manual_by": "Assigned DragonFly native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-workspace",
+      "action": "After preserving the refusal and mount-inventory evidence, close any remaining observer-owned descriptors. If inventory preservation is confirmed, remove only the disposable regular file and empty workspace directories. On any unexpected mount or uncertain release, do not recursively delete or force-unmount: retain the workspace, record the discrepancy and hand it to the disposable environment's authorized recovery operator. Require an independent release observation before that operator removes the workspace. Record cleanup completion or the outstanding recovery condition.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply cleanup-workspace on success and failure. Mount observations must precede cleanup. Remove only known disposable files and empty directories after confirming they are not mounted. Preserve evidence and report incomplete recovery rather than concealing an unexpected mount."
+}
