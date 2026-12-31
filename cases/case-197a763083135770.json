@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "id": "case-197a763083135770",
+  "revision": 1,
+  "title": "Normally close a mount through its held parent",
+  "suite_id": "folder-close-9fd70e28",
+  "obligation_ids": [
+    "obl_72b60cfadb20f1ce1923fc22ff82c464"
+  ],
+  "guarantee": "The native DragonFly adapter reconstructs the target through the inherited parent descriptor, requires one matching FSID/target/fuse/source row, and normally unmounts only that bound mount, including after its parent is renamed before the request.",
+  "basis": "Current behavior: lurker/native/folder/gocryptfs/dragonfly/native.c:224–262 validates identity, reconstructs the target with fchdir/getcwd, requires found == 1 and calls unmount(leaf, 0). Lines 265–287 expose the native executable's unmount command and require equal real/effective UID and root. Assignment obl_72b60cfadb20f1ce1923fc22ff82c464 requires unchanged-parent and renamed-parent rows.",
+  "risk": "An implementation uses the original pathname instead of the held parent. In the renamed-parent row, that pathname no longer identifies the mount; close fails or targets another location, and the originally bound mount remains present at the immediate post-close observation.",
+  "failure_check": "bound-absent",
+  "open_questions": [],
+  "actor": "Separately authorized native DragonFly operator and syscall/mount observer",
+  "operation": "Invoke the native adapter's unmount command with a bound FSID, inherited parent descriptor, leaf and source.",
+  "boundary": "The real native executable main(argc, argv), its inherited descriptor, native mount-table lookup and ordinary unmount syscall. This is not a claim about CLI-to-broker routing or complete supervisor disposal.",
+  "real_components": [
+    "DragonFly native adapter main and unmount_fd",
+    "Native mount table and unmount syscall",
+    "Real inherited directory descriptor and disposable FUSE mounts"
+  ],
+  "replacements": [
+    "Only encrypted content, names and session ownership are disposable fixture data; no replacement mount table or unmount implementation."
+  ],
+  "exclusions": [
+    "No force or lazy detach.",
+    "No concurrent rename race, unrelated installation, real user data or sandbox elevation.",
+    "No inference that mount absence proves worker termination or full session release.",
+    "No assertion about public CLI broker argument generation."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently obtain a fresh private scratch root ROOT containing the bound session at ROOT/parent-before/leaf and a second owned sentinel session at ROOT/sentinel-parent/sentinel. ROOT/parent-after must not exist. Use synthetic content such as close-marker.txt containing bound-session and sentinel-marker.txt containing sentinel-session. The fixture supplies any disposable credentials at runtime; retain none in the record. Document each session's FSID, source, type and target from the fixture and a pre-action native enumeration. Real and effective UID must both be zero on this separately authorized host. Reserve approximately 480 seconds for both rows once the native fixture and observer are available; host provisioning is additional.",
+  "prerequisites": [
+    "A separately authorized DragonFlyBSD x86_64 host with writable FUSE and mounting authority; no privileged action is proposed for the supplied sandbox.",
+    "A native executable built from the assigned source revision. Record its absolute installed path as ADAPTER; its visible --version interface reports lurker DragonFly native folder adapter 4. No installed filename is supplied.",
+    "An authorized fixture provider supplies two independent, already mounted disposable FUSE sessions under an operator-owned scratch root, with their native identities and exclusive ownership documented. Their creation procedure is not supplied here; do not substitute shared or real-user sessions.",
+    "A native syscall observer able to record the adapter child's current directory, unmount target, flags and result without altering the operation.",
+    "The observer can enumerate native mounts independently and correlate them with the adapter's mounts output. The fixture permits renaming the disposable mount's parent before close."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "unchanged-parent",
+      "inputs": {
+        "rename_parent": false
+      },
+      "expected": {},
+      "setup": "Use fresh disposable mounts; leave parent-before unchanged.",
+      "required": true
+    },
+    {
+      "id": "renamed-parent",
+      "inputs": {
+        "rename_parent": true
+      },
+      "expected": {},
+      "setup": "Use fresh disposable mounts; rename parent-before to parent-after only after acquiring the parent descriptor and before issuing unmount.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "bind-parent",
+      "action": "In the authorized shell, set ADAPTER and ROOT to the recorded native executable and fresh scratch root. Open the parent with exec 3< \"$ROOT/parent-before\". Temporarily open the mounted leaf with exec 4< \"$ROOT/parent-before/leaf\", invoke \"$ADAPTER\" identity \"$ROOT/parent-before/leaf\" 4, and record the returned native FSID and source as FSID and SOURCE. Close descriptor 4 with exec 4<&- before close so it cannot itself hold the mount busy. Record the parent descriptor's directory identity and both mounted session identities. These are human records, not automated output bindings.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "position-parent",
+      "action": "If rename_parent is true, rename only ROOT/parent-before to ROOT/parent-after while descriptor 3 remains open; otherwise leave it unchanged. Do not reacquire descriptor 3. Run the adapter's mounts command and obtain an independent native mount enumeration before issuing close. Record the bound mount's current target and the sentinel identity.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "rename_parent"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "bound-before-close",
+          "observed": "Held parent directory identity and bound native mount identity immediately before close",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Before/after directory identity observations, pre-action mount enumerations and the identity command result. The bound FSID/source must equal those recorded before the rename; the target must be ROOT/parent-after/leaf for the renamed row and ROOT/parent-before/leaf otherwise. Descriptor 3 must still identify the original parent directory. The sentinel must still have its original identity.",
+          "required": true,
+          "manual_by": "Authorized native mount observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "request-close",
+      "action": "With descriptor 3 inherited, invoke exactly \"$ADAPTER\" unmount \"$FSID\" 3 leaf \"$SOURCE\". Attach the authorized native syscall observer to this invocation. Record process exit status, diagnostics and syscall evidence before releasing any fixture owners. Wait for this invocation to exit; an unavailable observer leaves mode verification unverified rather than inferred from exit status.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "close-success",
+          "observed": "Native unmount command exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Recorded invocation, completion and exit status for this child.",
+          "required": true,
+          "manual_by": "Authorized native operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "normal-mode",
+          "observed": "Actual unmount invocation and target resolution in the adapter child",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Native syscall evidence must show exactly one unmount of leaf relative to the held parent's current directory, flags equal to zero, and successful return; no force/lazy or other unmount call is allowed. Include the child's directory resolution evidence and the separately recorded bound target.",
+          "required": true,
+          "manual_by": "Authorized syscall observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "Immediately after command completion, before closing descriptor 3, releasing owners, retrying or cleaning anything, run \"$ADAPTER\" mounts and obtain an independent native OS mount enumeration. Compare these fresh observations with the pre-close records. Inspect the sentinel's synthetic marker without modifying it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "bound-absent",
+          "observed": "Presence of the originally bound native mount after close",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Retain both pre-close and fresh post-close native enumerations. The FSID/source/target bound before close must no longer identify a mounted session, and no mount may remain at its current target. A stale original pathname or the command's success message alone is insufficient.",
+          "required": true,
+          "manual_by": "Authorized native mount observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-preserved",
+          "observed": "Independent sentinel mount identity and marker after close",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Retain pre-close and fresh post-close sentinel observations. Its FSID, source, type and target must be unchanged and sentinel-marker.txt must still contain sentinel-session.",
+          "required": true,
+          "manual_by": "Authorized native mount observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Only after recording release evidence, close descriptor 3 with exec 3<&-. Use the separately authorized fixture's normal cleanup to end the sentinel and, on failure, any remaining bound session. Independently verify their release before removing synthetic files and the private scratch root. If normal release is uncertain or refused, preserve ownership records and quarantine the disposable state for authorized recovery; do not force detach or remove a mounted tree.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply the cleanup step on success or failure, preserving all immediate post-close mount and syscall evidence first. Reset to fresh sessions and a fresh scratch root between variants. Do not reuse an uncertain session or hide a refusal with cleanup."
+}

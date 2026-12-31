@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "id": "case-776bd5260f8ff705",
+  "revision": 1,
+  "title": "Refuse native DragonFly detach without root authority",
+  "suite_id": "folder-close-9fd70e28",
+  "obligation_ids": [
+    "obl_78f5749aa8091ab09adb142df212e94f"
+  ],
+  "guarantee": "With equal nonzero real and effective UIDs, the actual DragonFly native adapter refuses an unmount request with exit status 77 before interpreting detach operands, and the independently observed mount inventory remains unchanged.",
+  "basis": "Current behavior: lurker/native/folder/gocryptfs/dragonfly/native.c:267 rejects unequal UIDs; :275 permits mount observation before the root gate; :280 returns 77 for nonroot callers before the unmount dispatch at :285–287. The assigned obligation requires equal-nonroot refusal and unchanged baseline mount inventory.",
+  "risk": "The root gate could be omitted or moved below operand parsing. The deliberately short synthetic FSID would then reach unmount_fd and fail with status 1 rather than 77, exposing the misplaced gate without requiring a real mount or risking a successful detach.",
+  "failure_check": "detach-refused",
+  "open_questions": [],
+  "actor": "Assigned DragonFly native-platform observer acting as a nonroot session caller",
+  "operation": "Invoke the actual native adapter's unmount command without privilege handoff.",
+  "boundary": "Native executable main(argc, argv) compiled from lurker/native/folder/gocryptfs/dragonfly/native.c on DragonFly amd64. Use the adapter directly, not the Linux CLI or a replacement executable. Independently inspect OS mount inventory.",
+  "real_components": [
+    "DragonFly native adapter executable and its real/effective UID gates",
+    "Native OS mount inventory observed using /sbin/mount"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No actual mount creation, successful unmount, force/lazy detach, privileged broker authorization or full session release is exercised.",
+    "Malformed-operand diagnostics after the root gate are outside scope; the synthetic operands make any unexpected fall-through non-destructive."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For this variant alone, use a fresh temporary directory under the observer's disposable workspace, record its absolute path as CASE_DIR, and create marker.txt containing the literal close-refusal-marker. Record the actual native executable path as ADAPTER. Do not mount anything in CASE_DIR. Keep all evidence outside CASE_DIR. Reset by allocating a new directory for any repeat; never reuse a prior observation as the baseline.",
+  "prerequisites": [
+    "An assigned observer has an isolated disposable DragonFly amd64 environment and an ordinary account with equal nonzero real and effective UIDs. No elevation, privilege broker or real-user mount may be used.",
+    "Provide the actual native adapter built from the authorized revision, with its absolute path recorded as ADAPTER. The supplied Linux binaries are not substitutes. Missing native build availability is an unavailable prerequisite, not a passing refusal.",
+    "Provide a quiet disposable native environment in which no other actor changes mount state during the observation. The executable must have no set-user-ID or other privilege handoff configured.",
+    "Provide the native OS mount observer /sbin/mount and standard shell and id utilities. Estimated procedure time is 120 seconds once the environment and adapter are available."
+  ],
+  "resources": [
+    "One fresh caller-owned temporary directory with a synthetic marker file",
+    "One read-only directory descriptor inherited by the native invocation",
+    "Observer evidence containing identity, command, exit status and before/after mount inventory; no credentials"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "equal-nonroot-uids",
+      "inputs": {
+        "fsid": "00",
+        "leaf": "close-refusal-leaf",
+        "marker": "close-refusal-marker",
+        "source": "close-refusal-source"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "verify-identity",
+      "action": "The observer records the target OS, adapter path and build provenance, then records id -ru and id -u from the shell that will invoke the adapter. Confirm that both numeric UIDs are equal and nonzero. If the environment cannot meet this prerequisite, leave the variant unverified rather than treating another refusal as evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "equal-nonroot-identity",
+          "observed": "The recorded real and effective UIDs are equal and both are nonzero.",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Timestamped native-platform record containing both numeric UID outputs and the invoking account context.",
+          "required": true,
+          "manual_by": "Assigned DragonFly native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "record-baseline",
+      "action": "Immediately before the request, record the complete output and successful status of /sbin/mount as the independent baseline. Record CASE_DIR's identity, directory entries and marker.txt contents. Confirm that no mount exists at CASE_DIR or its synthetic leaf. If the mount observer fails or the environment is changing independently, stop and leave the variant unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-detach",
+      "action": "In the verified nonroot shell, substitute the literal variant operands into this invocation: ( exec 3<\"$CASE_DIR\"; \"$ADAPTER\" unmount 00 3 close-refusal-leaf close-refusal-source ); rc=$?; printf 'adapter_status=%s\\n' \"$rc\". Record stdout, stderr and the adapter status immediately. Descriptor 3 is a read-only handle to the disposable directory. The intentionally short FSID must not be replaced with a real mount identity. No sudo, doas or broker is allowed. If the request has not returned within 10 seconds, record failure and stop only the owned invocation; do not attempt any mount cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "fsid",
+        "leaf",
+        "source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "detach-refused",
+          "observed": "Native adapter exit status recorded as adapter_status.",
+          "comparison": "eq",
+          "expected": 77,
+          "evidence": "Timestamped exact invocation, stdout, stderr and immediately recorded numeric exit status, paired with the verified identity evidence.",
+          "required": true,
+          "manual_by": "Assigned DragonFly native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-before-cleanup",
+      "action": "Before deleting any fixture, take a fresh /sbin/mount observation and compare it with the recorded baseline. Also inspect CASE_DIR and marker.txt for unexpected effects. Preserve both observations even when the status check failed. Do not infer retention merely from the absence of the synthetic leaf.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mount-inventory-preserved",
+          "observed": "Independent native mount inventory after the request compared with the inventory immediately before it.",
+          "comparison": "judgment",
+          "expected": "The same mount rows, targets, sources, filesystem types and reported options must remain; ignore display ordering only. Any added, removed or changed row fails. Independent environmental changes invalidate the comparison and require a fresh isolated run.",
+          "evidence": "Timestamped complete before and after /sbin/mount outputs and their statuses, with the observer's row comparison recorded before cleanup.",
+          "required": true,
+          "manual_by": "Assigned DragonFly native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-disposable-state",
+      "action": "After preserving release/refusal evidence, ensure the owned invocation has ended and its descriptor is closed. Inspect CASE_DIR before removing only the known marker and empty disposable directory. If unexpected mount state or files exist, preserve evidence and stop for environment-owner recovery; do not unmount anything or recursively remove an unexpected tree. Record cleanup completion or the explicit outstanding recovery need.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve identity, exit-status and both mount observations before cleanup. End only the owned invocation if needed, close the owned descriptor, and remove only the known disposable marker and empty directory after inspection. Never use cleanup to conceal an unexpected mount effect."
+}
