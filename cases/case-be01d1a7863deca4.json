@@ -1,0 +1,203 @@
+{
+  "schema_version": 1,
+  "id": "case-be01d1a7863deca4",
+  "revision": 1,
+  "title": "Report conservative filesystem authority",
+  "suite_id": "session-status-ebc8d751",
+  "obligation_ids": [
+    "obl_c08784a6611847d9a792ce4c93077757"
+  ],
+  "guarantee": "A uniquely targeted JSON report returns filesystem_authority none without a mount and unknown for mounted backend/mode pairs not recognized by the authority table.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/route.rs:39-49 defines mount precedence and exact backend/mode pairs; :272-298 selects a target and emits filesystem_authority. CLI dispatch is evidenced at lurker/crates/lurker-cli/src/cli.rs:212-237, but action registration and inventory setup are absent.",
+  "risk": "An implementation derives authority solely from privilege mode. The unmounted rows would incorrectly report login-user or administrator; the mounted rows deliberately reverse recognized backend/mode pairings and must remain unknown.",
+  "failure_check": "authority",
+  "open_questions": [],
+  "actor": "Session-report consumer",
+  "operation": "Invoke the public Session action with its confirmed JSON selector and a unique source target.",
+  "boundary": "Built lurker executable, normal request parser, real cli_sessions/native_sessions inventory path and JSON report output; no direct call to session_details or injected inventory.",
+  "real_components": [
+    "lurker executable",
+    "Request parsing and Session dispatch",
+    "Real session inventory loader",
+    "Target matching and JSON serialization"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Native ownership correctness and session lifecycle certification",
+    "Recognized authority labels beyond the two conservative rules",
+    "Private inventory injection or unsupported journal fabrication"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "mounted",
+      "backend",
+      "mode"
+    ],
+    "rows": [
+      {
+        "backend": "lurker-luks",
+        "mode": "unprivileged",
+        "mounted": false
+      },
+      {
+        "backend": "cryptsetup",
+        "mode": "privileged",
+        "mounted": false
+      },
+      {
+        "backend": "cryptsetup",
+        "mode": "unprivileged",
+        "mounted": true
+      },
+      {
+        "backend": "lurker-luks",
+        "mode": "privileged",
+        "mounted": true
+      }
+    ]
+  },
+  "setup": "Reset to a separate disposable workspace for every variant. Create a synthetic source named status-a.img with marker authority-source-v1 and an empty mount-a directory. Through a confirmed supported setup, establish exactly one tracked row with that source and the variant's backend, effective mode and mount presence. Independently establish these inputs before reporting; a report is not evidence of its own input state. For unmounted rows, mountpoint must be absent, not merely an empty path. For mounted rows, preserve the real ownership and state required by the supported setup. Do not create a mount in the sandbox.",
+  "prerequisites": [
+    "Confirm the public Session action spelling, target operand layout and JSON option registration. Request::sessions(&self, Vec<ActiveVolume>) -> AppResult<String> is confirmed, but is not the CLI invocation.",
+    "Supply a supported, isolated, nonprivileged way for the real loader to obtain each exact backend/mode/mount combination below. No such setup interface is supplied; these rows are not currently runnable.",
+    "Confirm the serialized source identity field so the writer can normalize it relative to the disposable working directory without changing its meaning.",
+    "If any row requires mounts or elevated services, do not automate it in the authorized sandbox. Record the unavailable capability rather than substituting a private hook."
+  ],
+  "resources": [
+    "Disposable directory containing status-a.img and an empty mount-a directory; no shared storage or credentials",
+    "180 seconds estimated reporting budget across the four rows once supported setup exists; setup availability is separate"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "unmounted-user",
+      "inputs": {
+        "backend": "lurker-luks",
+        "mode": "unprivileged",
+        "mounted": false,
+        "source": "status-a.img"
+      },
+      "expected": {
+        "authority": "none"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unmounted-admin",
+      "inputs": {
+        "backend": "cryptsetup",
+        "mode": "privileged",
+        "mounted": false,
+        "source": "status-a.img"
+      },
+      "expected": {
+        "authority": "none"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mounted-user-unknown",
+      "inputs": {
+        "backend": "cryptsetup",
+        "mode": "unprivileged",
+        "mounted": true,
+        "source": "status-a.img"
+      },
+      "expected": {
+        "authority": "unknown"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mounted-admin-unknown",
+      "inputs": {
+        "backend": "lurker-luks",
+        "mode": "privileged",
+        "mounted": true,
+        "source": "status-a.img"
+      },
+      "expected": {
+        "authority": "unknown"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "report",
+      "action": "After independently confirming the row's input state, invoke the confirmed public targeted Session JSON command for source. Wait for process exit; retain stdout, stderr and exit status. Parse stdout as a single JSON object and inspect the selected source and filesystem_authority. Normalize the source path relative to this workspace only.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "mounted",
+        "backend",
+        "mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "report-success",
+          "observed": "process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Command arguments, stdout, stderr and exit status",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "selected-source",
+          "observed": "normalized source identity in targeted JSON object",
+          "comparison": "eq",
+          "expected": {
+            "$input": "source"
+          },
+          "evidence": "Raw JSON and independent setup identity",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "authority",
+          "observed": "targeted JSON object's filesystem_authority",
+          "comparison": "eq",
+          "evidence": "Raw JSON field alongside independently recorded mount presence, backend and effective mode",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Use the supported teardown for owned disposable state, if established. Observe that owned sessions, mounts and child processes have been released before deleting files. On failure preserve diagnostics and do not delete backing storage while resources remain attached.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit release only resources owned by this variant through the supported teardown, record release, then remove its disposable workspace. Do not edit shared inventory or touch unrelated sessions."
+}

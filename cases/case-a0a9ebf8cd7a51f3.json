@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "id": "case-a0a9ebf8cd7a51f3",
+  "revision": 1,
+  "title": "Read authoritative nonce-bound live guardian status",
+  "suite_id": "session-status-ebc8d751",
+  "obligation_ids": [
+    "obl_af093301d3dfc128a65b62942714d382"
+  ],
+  "guarantee": "Authenticated QUERY requests receive fresh replies with the exact owned binding and request nonce. A sticky-failed live session reports RETAINED even when its separately observed status file appears clean.",
+  "basis": "lurker/native/shared/lkl/guardian-protocol.h:14-27 defines protocol version 2, QUERY, REPLY, RUNNING, RETAINED and RELEASED_CLEAN; lines 2-6 explicitly deny status-file completion authority. guardian-runtime.h:311-324 requires native authentication and exact binding/native identity, lines 328-332 refuse provisional clean state, and lines 346-354 echo the nonce and override sticky failures to RETAINED. Assignment obl_af093301d3dfc128a65b62942714d382 requires the actual authenticated transport and independent state evidence, not a direct lfgr_reply call.",
+  "risk": "A status consumer or service could substitute a clean-looking persisted record for a live reply, presenting RELEASED_CLEAN for a sticky-failed session or returning an old reply with the previous request nonce.",
+  "failure_check": "second-state",
+  "open_questions": [
+    "Which shipping native bindings and supported OS/configuration combinations expose this authenticated QUERY operation? The catalog target list alone does not establish LKL availability."
+  ],
+  "actor": "Native-authenticated session client owning a disposable session",
+  "operation": "Send protocol-v2 QUERY through the shipping native guardian transport and inspect fresh authenticated replies.",
+  "boundary": "Actual native transport, peer authentication and live guardian binding, with independent session-state and status-file observations. Synthetic frames or direct calls to the static handler cannot establish this integration guarantee.",
+  "real_components": [
+    "Shipping native guardian binding and authenticated transport",
+    "Actual owning client and disposable session",
+    "Independent native session-state observers and separate status-file reader"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No invented guardian CLI command, endpoint, private injection hook or assumed linkage to the visible CLI session command.",
+    "No close, retirement, migration, mount-support or durability guarantee is inferred from QUERY.",
+    "No real devices, credentials, user data, networks or privileged services. Any setup requiring elevation or mounts remains an unavailable prerequisite under the authorized environment."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "service",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "session_condition"
+    ],
+    "rows": [
+      {
+        "session_condition": "normal-running"
+      },
+      {
+        "session_condition": "sticky-failed-with-clean-looking-status-file"
+      }
+    ]
+  },
+  "setup": "Each variant starts independently with a fresh owned disposable session, synthetic names and backing data only, using non-secret credential_profile session-viewer. Establish the row's state through independent native evidence and hold it stable through two QUERY requests. Record the exact expected supervision binding and native identity from the owned setup, not from replies. Generate two distinct valid request nonces at runtime using the confirmed nonce layout. In the failed row establish sticky failure and separately verify that the persisted status record appears RELEASED_CLEAN before queries. In the normal row establish RUNNING independently; inspect any status record without imposing an unsupported persistence-state requirement. Never treat stored bytes as authentication or completion authority.",
+  "prerequisites": [
+    "Confirm a shipping native binding and its supported environment, actual transport endpoint, client request interface, peer-authentication mechanism and ownership checks. These are absent from the supplied evidence.",
+    "Provide an owned disposable session and independent observers that establish a stable normal RUNNING state without deriving it from the reply or status file under test.",
+    "Provide an authorized controlled sticky-failure setup that independently establishes a latched failure while leaving a clean-looking RELEASED_CLEAN status file readable. The failure operation, persistence behavior and independent observer are missing; do not fabricate them or replace them with a handler hook.",
+    "Confirm the complete public protocol message layout, including native binding fields and nonce width, so structurally valid QUERY requests can be bound to this session. The supplied excerpt names the interface but does not supply its complete transport encoding.",
+    "Provide independent mount/process/backing-custody observations appropriate to the confirmed binding for evidence before cleanup. No current deployment or runnable environment is established."
+  ],
+  "resources": [
+    "Assigned intended procedure estimate: 180 seconds once a supported environment, sessions and independent observers are available; missing setup capabilities are not included as an asserted runnable path."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "normal-live",
+      "inputs": {
+        "credential_profile": {
+          "credential_profile": "session-viewer"
+        },
+        "session_condition": "normal-running"
+      },
+      "expected": {
+        "first-state": "RUNNING",
+        "second-state": "RUNNING"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sticky-failure-clean-file",
+      "inputs": {
+        "credential_profile": {
+          "credential_profile": "session-viewer"
+        },
+        "session_condition": "sticky-failed-with-clean-looking-status-file"
+      },
+      "expected": {
+        "first-state": "RETAINED",
+        "second-state": "RETAINED"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-row",
+      "action": "Establish and independently record the selected live session condition, expected binding/native identity and authenticated peer identity. Generate and record two distinct request nonces. Read the status file separately if present; in the failed row require independently evidenced sticky failure and a clean-looking RELEASED_CLEAN file before continuing. If the setup cannot be established, report the exact missing prerequisite rather than a product failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "session_condition",
+        "credential_profile"
+      ],
+      "captures": [
+        "expected-binding",
+        "nonce-one",
+        "nonce-two",
+        "status-record",
+        "independent-state"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "query-first",
+      "action": "Using the actual authenticated native client transport, send a structurally valid version-2 QUERY for establish-row.expected-binding carrying establish-row.nonce-one. Wait for the corresponding live reply and retain request, authenticated peer evidence and reply separately from the status-file read.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-binding",
+          "observed": "Live reply's complete supervision binding and native identity",
+          "comparison": "eq",
+          "expected": {
+            "$output": "establish-row.expected-binding"
+          },
+          "evidence": "Decoded live request/reply fields, exact setup binding and native peer-authentication evidence.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "first-nonce",
+          "observed": "Live reply request nonce",
+          "comparison": "eq",
+          "expected": {
+            "$output": "establish-row.nonce-one"
+          },
+          "evidence": "First request nonce and corresponding authenticated live reply nonce.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "first-state",
+          "observed": "Authenticated live reply state",
+          "comparison": "eq",
+          "evidence": "Reply state compared with the variant expectation and independent state evidence; failed-row status-file evidence retained separately.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "query-second",
+      "action": "Without changing the independently established session condition, send another valid QUERY on the actual authenticated interface with establish-row.nonce-two and the same expected binding. Await its live reply. Reconfirm the independent session condition and read the status file separately before cleanup; no file observation substitutes for the reply.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "second-binding",
+          "observed": "Second live reply's complete supervision binding and native identity",
+          "comparison": "eq",
+          "expected": {
+            "$output": "establish-row.expected-binding"
+          },
+          "evidence": "Second authenticated request/reply and setup binding, with independent evidence that this remains the owned session.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "second-nonce",
+          "observed": "Second live reply request nonce",
+          "comparison": "eq",
+          "expected": {
+            "$output": "establish-row.nonce-two"
+          },
+          "evidence": "Both distinct request nonces and both live replies, exposing cached first replies.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "second-state",
+          "observed": "Second authenticated live reply state",
+          "comparison": "eq",
+          "evidence": "Second reply compared with the variant's independent expected state. In the failed row retain independent sticky-failure evidence and the separately read clean-looking status record; RELEASED_CLEAN is not accepted in place of RETAINED.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "Before removing any fixture, record independent mount, owned-process and backing-custody observations. Then use only the confirmed binding's supported cleanup route for the owned session. Preserve failure evidence and do not infer release from a status file, force-detach unrelated storage or delete backing data whose ownership remains uncertain.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "The writer must bind the confirmed native implementation's safe session cleanup interface before execution. On all exits, record independent resource observations before cleanup could hide retained state. Stop only owned services and remove only safely released disposable state; report retained ownership or cleanup failure rather than claiming completion."
+}
