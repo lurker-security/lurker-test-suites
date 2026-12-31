@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "id": "case-9779466687efe5d7",
+  "revision": 1,
+  "title": "Timeout leaves the original close running",
+  "suite_id": "storage-close-4121b471",
+  "obligation_ids": [
+    "obl_2df374d8fca9284f6f81ae225e6ce653"
+  ],
+  "guarantee": "A timed-close wait expiry returns error code 124 and warns that close may still run, without terminating the original worker; that worker can subsequently complete.",
+  "basis": "lurker/crates/lurker-cli/src/session_close.rs:65–85 supplies timed(args: &[std::ffi::OsString], seconds: u64, output: &Output) -> AppResult<()> and deadline handling. Lines 95–120 launch the current executable in its own process group and wait for it. Lines 123–147 distinguish completion from timeout and return 124 with a still-running warning without killing the child. Assignment obl_2df374d8fca9284f6f81ae225e6ce653 requires independent observation of that original worker.",
+  "risk": "A timeout implementation kills the worker before returning the otherwise correct error and warning. Checking only error code 124 would pass; observing the original worker while its completion gate remains closed exposes the mistake.",
+  "failure_check": "original-worker-alive",
+  "open_questions": [],
+  "actor": "Unprivileged timed-close caller.",
+  "operation": "Invoke the real non-macOS timed wrapper around an owned synthetic close worker held beyond its wait interval.",
+  "boundary": "Real timed-wrapper deadline, subprocess ownership, wait and result handling, with a controlled close operation below the actual worker entry. No native filesystem or mount claim.",
+  "real_components": [
+    "session_close::timed",
+    "Actual CLI worker subprocess and process-group behavior",
+    "session_close::wait_for_close and timeout error construction"
+  ],
+  "replacements": [
+    "Only the storage-close operation reached by the real worker is controlled; it uses private IPC and no storage adapter."
+  ],
+  "exclusions": [
+    "Native resource release",
+    "Lost-reply retry or idempotency guarantees",
+    "macOS, where the supplied CLI timeout dispatch is excluded"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Proposed isolated nonroot Linux setup: use a private runtime directory and synthetic source under a private temporary directory. Remove LURKER_SHUTDOWN_DEADLINE and LURKER_CLOSE_WORKER from the caller environment after saving their prior values. Arrange a supported controlled close operation that signals readiness through a private IPC channel, then remains alive until an explicit completion signal and exits successfully. It must be the child spawned by the actual wrapper, not an unrelated stand-in process. Keep its PID and birth identity independently observable. The wrapper must retain its real spawn, process-group, logging and wait behavior. Start with an empty worker ledger for every run.",
+  "prerequisites": [
+    "Missing: an importable supported test-build entry for lurker-cli::session_close::timed and construction of the real Output value.",
+    "Missing: a supported way for the actual re-executed CLI worker to reach a controlled, nonprivileged close operation without native mounts. timed uses current_exe(); no executable override or worker hook is supplied. Do not invent a flag, replace the wrapper, or substitute a different executable and claim the real spawn path was tested.",
+    "Missing: a supported child-identity observer and ownership/reaping arrangement for the child spawned inside timed. The observer must distinguish a running original process from a zombie or a reused PID.",
+    "Readiness must be established before the wait expires. If the worker never reaches its hold point, classify that run as an unavailable prerequisite rather than a product timeout result.",
+    "Until these interfaces are supplied, this is a blocked component-test description, not a runnable invocation of the installed binary."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "worker-outlives-caller",
+      "inputs": {
+        "seconds": 1,
+        "worker_exit_code": 0
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "start-timed",
+      "action": "Call session_close::timed with seconds from the variant, the real Output, and OsString arguments for close --method gocryptfs --timeout 1 followed by the absolute synthetic source path. Observe the actual spawned worker's readiness and independently record its PID plus birth identity while the completion gate remains closed. Capture the AppResult and diagnostic when the wrapper returns. Do not send a completion or termination signal before the next step.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "seconds"
+      ],
+      "captures": [
+        "worker_identity"
+      ],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "timeout-code",
+          "observed": "returned AppError.exit_code",
+          "comparison": "eq",
+          "expected": 124,
+          "evidence": "Wrapper return value after the ready worker remained held past the one-second wait.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "timeout-warning",
+          "observed": "returned AppError.message",
+          "comparison": "contains",
+          "expected": "Close may still be running. Keep the session available and check its state before retrying.",
+          "evidence": "Actual returned timeout diagnostic, retained separately from worker output.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-original-worker",
+      "action": "With the completion gate still closed, independently inspect the process named by start-timed.worker_identity immediately after the wrapper returns. Require matching birth identity and a running, non-zombie process; do not rely solely on the PID in the diagnostic. Record its process state before any cleanup or retry.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "original-worker-alive",
+          "observed": "the original worker identity still denotes a live non-zombie process",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent process observation paired with the readiness identity and the still-closed completion gate.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "finish-original-worker",
+      "action": "Send the controlled completion signal to that same owned worker. Wait for its completion acknowledgement and actual exit status, then reap it through the supported ownership arrangement. Do not create a replacement close worker.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "worker_exit_code"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "worker-completed",
+          "observed": "actual exit code of the originally observed worker after completion acknowledgement",
+          "comparison": "eq",
+          "expected": {
+            "$input": "worker_exit_code"
+          },
+          "evidence": "Completion-channel event and OS exit status for the recorded PID and birth identity.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "worker-reaped",
+          "observed": "original worker remains live or unreaped after completion collection",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Ownership-aware wait/reap result and independent process observation before fixture removal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On failure, first preserve process and result evidence, then release the completion gate and collect only the owned worker. If exceptional cleanup needs termination, label it cleanup and never use that termination as a timeout observation. Close private channels and remove only the owned temporary/runtime files; restore prior environment.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Successful completion and reaping are required observations before removal of fixture state. Failure cleanup must not conceal whether the timeout itself terminated the worker. Never signal a process solely by an unvalidated PID."
+}

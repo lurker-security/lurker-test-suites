@@ -1,0 +1,628 @@
+{
+  "schema_version": 1,
+  "id": "case-bc0af16f614f3a63",
+  "revision": 1,
+  "title": "Classify configured close before dispatch",
+  "suite_id": "storage-close-4121b471",
+  "obligation_ids": [
+    "obl_5abb4526128389f4aec347955d59b1a7"
+  ],
+  "guarantee": "Configured close enforces host, existing-authority and source-class gates before dispatch. Allowed rows forward the supplied method, ownership mode and source. Refused rows do not dispatch or change source or session state.",
+  "basis": "Assignment obl_5abb4526128389f4aec347955d59b1a7 establishes the authority and source rules attributed to lurker/crates/lurker-cli/src/session_close.rs:14-59. Visible :14-25 excludes PEFS and OpenBSD native CryFS from login-directory classification and makes unprivileged mode Linux-only; :57-62 refuses invalid sources before dispatch. The signature at :18 is close(command: UnmountCommand, output: &Output) -> AppResult<()>. The authority branch and source classification are partially omitted, so the assigned expectations are not inferred from missing lines.",
+  "risk": "Treating every directory method as login-user storage incorrectly includes PEFS and OpenBSD native CryFS. With a nonzero controlled UID and a directory source, pefs-user or openbsd-cryfs-user would call the downstream close instead of refusing.",
+  "failure_check": "downstream-count",
+  "open_questions": [
+    "Confirm the registered configured-close hook and downstream identity contract that distinguish an encrypted directory source from its mountpoint. The directory-target refusal here concerns a file-vault method and does not prove the general mountpoint refusal."
+  ],
+  "actor": "Configured-close caller with controlled effective identity",
+  "operation": "Call session_close::close with a disposable UnmountCommand",
+  "boundary": "Real configured-close classification and forwarding to run_configured_close; controlled identity and counted downstream neighbor. Routing success is not completed native closure.",
+  "real_components": [
+    "Configured-close authority and source classification",
+    "Filesystem metadata on disposable paths",
+    "Trusted privileged source validation where reached"
+  ],
+  "replacements": [
+    "Supported effective-identity control without changing process credentials",
+    "Counted run_configured_close neighbor returning success without storage effects",
+    "Disposable synthetic owner/session state"
+  ],
+  "exclusions": [
+    "Selection is a sample of interacting conditions, not a complete Cartesian host/provider matrix.",
+    "Native closure, resource release and actual privilege transitions",
+    "General mountpoint-versus-encrypted-directory discrimination not established by these excerpts"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "host",
+      "kind",
+      "mode",
+      "euid",
+      "source_class"
+    ],
+    "rows": [
+      {
+        "euid": 1001,
+        "host": "linux",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "file"
+      },
+      {
+        "euid": 0,
+        "host": "linux",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "file"
+      },
+      {
+        "euid": 1001,
+        "host": "macos",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "file"
+      },
+      {
+        "euid": 1001,
+        "host": "freebsd",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "file"
+      },
+      {
+        "euid": 1001,
+        "host": "openbsd",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "file"
+      },
+      {
+        "euid": 1001,
+        "host": "netbsd",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "file"
+      },
+      {
+        "euid": 1001,
+        "host": "dragonfly",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "file"
+      },
+      {
+        "euid": 1001,
+        "host": "linux",
+        "kind": "Gocryptfs",
+        "mode": "Privileged",
+        "source_class": "directory"
+      },
+      {
+        "euid": 0,
+        "host": "linux",
+        "kind": "Gocryptfs",
+        "mode": "Privileged",
+        "source_class": "directory"
+      },
+      {
+        "euid": 1001,
+        "host": "freebsd",
+        "kind": "Pefs",
+        "mode": "Privileged",
+        "source_class": "directory"
+      },
+      {
+        "euid": 0,
+        "host": "freebsd",
+        "kind": "Pefs",
+        "mode": "Privileged",
+        "source_class": "directory"
+      },
+      {
+        "euid": 1001,
+        "host": "openbsd",
+        "kind": "Cryfs",
+        "mode": "Privileged",
+        "source_class": "directory"
+      },
+      {
+        "euid": 0,
+        "host": "openbsd",
+        "kind": "Cryfs",
+        "mode": "Privileged",
+        "source_class": "directory"
+      },
+      {
+        "euid": 1001,
+        "host": "linux",
+        "kind": "Luks",
+        "mode": "Privileged",
+        "source_class": "file"
+      },
+      {
+        "euid": 0,
+        "host": "linux",
+        "kind": "Luks",
+        "mode": "Privileged",
+        "source_class": "file"
+      },
+      {
+        "euid": 1001,
+        "host": "linux",
+        "kind": "Gocryptfs",
+        "mode": "Privileged",
+        "source_class": "file"
+      },
+      {
+        "euid": 1001,
+        "host": "linux",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "directory"
+      },
+      {
+        "euid": 1001,
+        "host": "linux",
+        "kind": "Gocryptfs",
+        "mode": "Privileged",
+        "source_class": "missing"
+      }
+    ]
+  },
+  "setup": "Plan 90 seconds of component execution once prerequisites exist. For each row independently use the target-native build and fresh disposable state. Create a regular source file containing configured-source-v1, or a directory containing marker.txt with those bytes; for missing reserve an absent path. Establish a synthetic active owner record and prepare a command for the row's volume type, mode and absolute source. Use documented neutral settings for other fields. Control the observed effective UID without changing actual runner credentials. The counted downstream neighbor returns Ok and changes no state. Do not mount, elevate, launch native storage tools or execute as real root. Root-authority rows additionally require a safe trusted-source fixture accepted by real validation; otherwise mark setup unavailable rather than bypassing validation.",
+  "prerequisites": [
+    "Missing supported importable test-build access to lurker-cli's session_close::close and documented Output construction. The visible signature is not evidence of an externally importable library.",
+    "Missing supported effective-identity control and downstream-dispatch interception. No invented export, private flag or real privilege change may substitute for these interfaces.",
+    "Confirm complete UnmountCommand construction and the omitted authority/source branch before implementation. session.rs:69-76 shows target, volume_type, privilege_mode, assert_file_vault, force and tag, but not the complete configured-call contract.",
+    "Root-authority rows need a safe administrator-controlled disposable trusted-source fixture without elevated test execution. Do not replace trusted source validation with unconditional acceptance.",
+    "Use actual target-native builds: the host gate uses cfg!(target_os = linux), not an injected host string. Missing builds or hooks are unavailable prerequisites, not passing refusals."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "linux-unprivileged-user",
+      "inputs": {
+        "euid": 1001,
+        "host": "linux",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "file"
+      },
+      "expected": {
+        "downstream-count": 1,
+        "forwarded-fields": {
+          "$output": "baseline.command_projection"
+        },
+        "route-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-unprivileged-root",
+      "inputs": {
+        "euid": 0,
+        "host": "linux",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "file"
+      },
+      "expected": {
+        "downstream-count": 0,
+        "forwarded-fields": null,
+        "route-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-unprivileged",
+      "inputs": {
+        "euid": 1001,
+        "host": "macos",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "file"
+      },
+      "expected": {
+        "downstream-count": 0,
+        "forwarded-fields": null,
+        "route-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-unprivileged",
+      "inputs": {
+        "euid": 1001,
+        "host": "freebsd",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "file"
+      },
+      "expected": {
+        "downstream-count": 0,
+        "forwarded-fields": null,
+        "route-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-unprivileged",
+      "inputs": {
+        "euid": 1001,
+        "host": "openbsd",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "file"
+      },
+      "expected": {
+        "downstream-count": 0,
+        "forwarded-fields": null,
+        "route-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd-unprivileged",
+      "inputs": {
+        "euid": 1001,
+        "host": "netbsd",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "file"
+      },
+      "expected": {
+        "downstream-count": 0,
+        "forwarded-fields": null,
+        "route-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-unprivileged",
+      "inputs": {
+        "euid": 1001,
+        "host": "dragonfly",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "file"
+      },
+      "expected": {
+        "downstream-count": 0,
+        "forwarded-fields": null,
+        "route-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "login-directory-user",
+      "inputs": {
+        "euid": 1001,
+        "host": "linux",
+        "kind": "Gocryptfs",
+        "mode": "Privileged",
+        "source_class": "directory"
+      },
+      "expected": {
+        "downstream-count": 1,
+        "forwarded-fields": {
+          "$output": "baseline.command_projection"
+        },
+        "route-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "login-directory-root",
+      "inputs": {
+        "euid": 0,
+        "host": "linux",
+        "kind": "Gocryptfs",
+        "mode": "Privileged",
+        "source_class": "directory"
+      },
+      "expected": {
+        "downstream-count": 0,
+        "forwarded-fields": null,
+        "route-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "pefs-user",
+      "inputs": {
+        "euid": 1001,
+        "host": "freebsd",
+        "kind": "Pefs",
+        "mode": "Privileged",
+        "source_class": "directory"
+      },
+      "expected": {
+        "downstream-count": 0,
+        "forwarded-fields": null,
+        "route-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "pefs-root",
+      "inputs": {
+        "euid": 0,
+        "host": "freebsd",
+        "kind": "Pefs",
+        "mode": "Privileged",
+        "source_class": "directory"
+      },
+      "expected": {
+        "downstream-count": 1,
+        "forwarded-fields": {
+          "$output": "baseline.command_projection"
+        },
+        "route-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-cryfs-user",
+      "inputs": {
+        "euid": 1001,
+        "host": "openbsd",
+        "kind": "Cryfs",
+        "mode": "Privileged",
+        "source_class": "directory"
+      },
+      "expected": {
+        "downstream-count": 0,
+        "forwarded-fields": null,
+        "route-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-cryfs-root",
+      "inputs": {
+        "euid": 0,
+        "host": "openbsd",
+        "kind": "Cryfs",
+        "mode": "Privileged",
+        "source_class": "directory"
+      },
+      "expected": {
+        "downstream-count": 1,
+        "forwarded-fields": {
+          "$output": "baseline.command_projection"
+        },
+        "route-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-file-user",
+      "inputs": {
+        "euid": 1001,
+        "host": "linux",
+        "kind": "Luks",
+        "mode": "Privileged",
+        "source_class": "file"
+      },
+      "expected": {
+        "downstream-count": 0,
+        "forwarded-fields": null,
+        "route-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-file-root",
+      "inputs": {
+        "euid": 0,
+        "host": "linux",
+        "kind": "Luks",
+        "mode": "Privileged",
+        "source_class": "file"
+      },
+      "expected": {
+        "downstream-count": 1,
+        "forwarded-fields": {
+          "$output": "baseline.command_projection"
+        },
+        "route-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-method-file-source",
+      "inputs": {
+        "euid": 1001,
+        "host": "linux",
+        "kind": "Gocryptfs",
+        "mode": "Privileged",
+        "source_class": "file"
+      },
+      "expected": {
+        "downstream-count": 0,
+        "forwarded-fields": null,
+        "route-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-method-directory-source",
+      "inputs": {
+        "euid": 1001,
+        "host": "linux",
+        "kind": "Luks",
+        "mode": "Unprivileged",
+        "source_class": "directory"
+      },
+      "expected": {
+        "downstream-count": 0,
+        "forwarded-fields": null,
+        "route-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "missing-source",
+      "inputs": {
+        "euid": 1001,
+        "host": "linux",
+        "kind": "Gocryptfs",
+        "mode": "Privileged",
+        "source_class": "missing"
+      },
+      "expected": {
+        "downstream-count": 0,
+        "forwarded-fields": null,
+        "route-result": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Verify target-native build and supported controls, then create fresh row-specific state. Record source existence, kind, names and bytes and complete synthetic owner/session state. Independently prepare the expected command projection of volume_type, privilege_mode and absolute target from supplied inputs, not observed forwarding. Use a canonical accepted trusted fixture path where required. Reset downstream count and argument ledger.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "kind",
+        "mode",
+        "euid",
+        "source_class"
+      ],
+      "captures": [
+        "source_before",
+        "session_before",
+        "command_projection"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "classify-close",
+      "action": "Call session_close::close with the prepared UnmountCommand and Output using the supported component interface. Record AppResult and the downstream ledger. Missing controls or rejected trusted-fixture setup are blocked prerequisites, not expected product refusals.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "route-result",
+          "observed": "returned AppResult is Ok",
+          "comparison": "eq",
+          "evidence": "Return value and diagnostic; downstream neighbor has a fixed successful result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "downstream-count",
+          "observed": "run_configured_close invocation count",
+          "comparison": "eq",
+          "evidence": "Counted ledger including attempted calls.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "forwarded-fields",
+          "observed": "downstream volume_type, privilege_mode and target projection, or null if not called",
+          "comparison": "eq",
+          "evidence": "Actual downstream argument ledger compared with independently prepared input projection.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-retained",
+      "action": "Before teardown freshly inspect source and full owner/session state. The controlled downstream has no effects, so fixtures remain unchanged for allowed and refused routing rows.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-preserved",
+          "observed": "fresh source existence, kind, names and bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.source_before"
+          },
+          "evidence": "Independent filesystem snapshots, including continued absence for missing-source.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "session-preserved",
+          "observed": "fresh full synthetic owner/session state",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.session_before"
+          },
+          "evidence": "Independent before/after snapshots including active state and owner.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On every exit restore controls and observers, release handles and remove only disposable row-owned state. Start the next row with new state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Observe dispatch and retained state before removal. Restore process controls even on assertion failure; never acquire authority or invoke real native closure."
+}

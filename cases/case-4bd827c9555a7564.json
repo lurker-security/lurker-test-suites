@@ -1,0 +1,325 @@
+{
+  "schema_version": 1,
+  "id": "case-4bd827c9555a7564",
+  "revision": 1,
+  "title": "Recover an owned CryFS session after busy close",
+  "suite_id": "storage-close-4121b471",
+  "obligation_ids": [
+    "obl_6caa721bd4ad317452161d53b2b8236f"
+  ],
+  "guarantee": "An ordinary close of a demonstrably busy disposable FreeBSD CryFS mount refuses release while preserving usable custody and retry state. After the owned holder releases it, a fresh close completes, releases the owned mount and workers, and permits independent reopening with unchanged synthetic content. No forced unmount is used.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FOLDERS.md:8 defines open SOURCE MOUNTPOINT and close TARGET. FOLDERS.md:106–109 supports ordinary FreeBSD CryFS close/reopen separately from worker-loss qualification. DIRECTIVES/SPECS/FOLDER_SUPERVISION.md:40–45 requires identity validation and actual successful engine completion; :50 requires busy-close retry state. DIRECTIVES/SPECS/CATALOGS/PLATFORMS.md:124–128 specifies ordered owned-resource release without forced/lazy unmount. lurker/crates/lurker-core/src/actions/catalog.rs:43–47 admits CryFS create/open/close; :52 defines session status. Assignment case-4bd827c9555a7564 supplies the busy/release/retry sequence and 1200-second intended estimate.",
+  "risk": "A close implementation deletes its active recovery state when ordinary unmount returns busy. The first close may correctly return failure and leave the mount present, but after the holder releases it a new close can no longer find or finish the original session. The retry-completed check therefore tests recovery through a separate public invocation, not merely the first refusal.",
+  "failure_check": "retry-completed",
+  "open_questions": [],
+  "actor": "Disposable session owner, with a native FreeBSD resource observer",
+  "operation": "Public CLI close of an owned busy directory mount, followed by release, retry and independent open/read",
+  "boundary": "Installed native FreeBSD lurker CLI through the real core, CryFS supervisor/engine and native filesystem mount boundary. Use real process and mount inventory; do not replace the engine or invoke internal supervisor modes.",
+  "real_components": [
+    "Native FreeBSD lurker executable and bundled supported CryFS engine",
+    "Real UFS2 backing directory, writable plaintext mount and supervisor",
+    "FreeBSD mount and process inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No physical devices, shared vaults, arbitrary processes or forced/lazy unmounts.",
+    "No worker loss, crash persistence, deadline expiry, retry after lost replies or retry-idempotency claim.",
+    "Optional Sessions rows are supporting evidence, not proof of custody or resource release.",
+    "This concrete row covers FreeBSD CryFS on UFS2, not every OS/backend combination or inaccessible internal journal ordering."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "In the isolated FreeBSD environment, create a unique owner-only directory ROOT using mktemp -d on the disposable UFS2 scratch filesystem; record its absolute path and restrict it to mode 0700. All paths below are children of that new directory. Create empty ROOT/plain and provision ROOT/cipher with lurker create --method cryfs \"$ROOT/cipher\", entering the disposable runtime credential interactively. Treat unsuccessful provisioning as an unavailable prerequisite. Before each independent run use a newly provisioned ROOT, verify no mount at ROOT/plain and record baseline mount -p and ps -axo pid,ppid,lstart,command inventories. Use three owner terminals: controller, holder and independent observer. Retain timestamped redacted transcripts outside the vault. Never reuse another run's mounted state.",
+  "prerequisites": [
+    "Assigned session owner and native observer have an isolated FreeBSD amd64 environment, supported native installation, writable UFS2 scratch storage and existing authority to mount and ordinarily unmount CryFS. Missing OS or authority is an unavailable prerequisite, not product refusal.",
+    "Use disposable credentials supplied at runtime by credential_profile viewer; do not place credentials in commands, environment variables, transcripts or this record.",
+    "The observer can identify the owned backend and monitor by process ancestry and source/mount associations, recording PID and process start identity rather than PID alone. FreeBSD ps -axo pid,ppid,lstart,command and procstat -f PID provide process/owned-directory evidence; mount -p provides native mount inventory. If ownership cannot be established, do not terminate or clean those resources.",
+    "Provisioning must successfully create and open the disposable supported fixture before interpreting any close result. Allow approximately 20 minutes for the whole manual sequence, excluding environment provisioning."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "busy-then-retry",
+      "inputs": {
+        "first_file": "first.txt",
+        "first_payload": "lurker-busy-first-001\n",
+        "mountpoint": "plain",
+        "second_file": "second.txt",
+        "second_payload": "lurker-busy-second-002\n",
+        "source": "cipher"
+      },
+      "expected": {},
+      "setup": "Resolve source and mountpoint relative to the unique ROOT from setup. This variant runs alone from a newly created, unopened fixture.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open",
+      "action": "In the controller terminal invoke lurker open --method cryfs \"$ROOT/cipher\" \"$ROOT/plain\" using the source and mountpoint input names under ROOT. Enter the runtime fixture credential. After the command returns, independently inspect mount -p and process inventory. Record the owned mount association and backend/monitor PID plus start identities, and run lurker session status \"$ROOT/cipher\" --json as supporting evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "mountpoint"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "opened",
+          "observed": "Open exit status and independently observed writable owned mount",
+          "comparison": "judgment",
+          "expected": "Open exits zero and the observer confirms the newly mounted writable CryFS session at ROOT/plain, associated with ROOT/cipher and identified owned processes.",
+          "evidence": "Timestamped open transcript, native mount inventory and process ancestry/start-identity observations.",
+          "required": true,
+          "manual_by": "Native FreeBSD resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "write",
+      "action": "Write exactly first_payload to ROOT/plain/first_file and second_payload to ROOT/plain/second_file, with no additional bytes. Run sync, read both files back, and record exact bytes. Keep both separate files through the remainder of the case so the first write cannot be hidden by the second.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "first_file",
+        "first_payload",
+        "second_file",
+        "second_payload"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "written",
+          "observed": "Initial contents of both synthetic files",
+          "comparison": "judgment",
+          "expected": "first.txt contains exactly lurker-busy-first-001 followed by one LF; second.txt contains exactly lurker-busy-second-002 followed by one LF. Both are readable after sync.",
+          "evidence": "Byte-oriented readback of both files, filenames and successful write/sync transcript.",
+          "required": true,
+          "manual_by": "Session owner",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "hold",
+      "action": "In the holder terminal change the shell working directory to ROOT/plain and leave that shell alive in that directory. Print pwd and the shell PID. The observer records its start identity and uses procstat -f PID to verify the current directory belongs to the mounted filesystem. Do not use a background writer, force flags or process termination.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mountpoint"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "busy-close",
+      "action": "While that verified holder remains in ROOT/plain, invoke lurker close \"$ROOT/cipher\" in the controller terminal, without --force or --timeout. Record the completed command's status and diagnostics before changing the holder. If it remains pending rather than refusing, preserve evidence, do not launch a retry, and safely release the owned holder during recovery; do not report a passing busy-refusal check.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "busy-refused",
+          "observed": "Completed busy-close exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Controller exit status and diagnostics, with observer evidence that the holder still occupied the mount during the request.",
+          "required": true,
+          "manual_by": "Session owner",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-retained",
+      "action": "Before releasing the holder or performing cleanup, refresh mount -p, the recorded process/start identities and lurker session status \"$ROOT/cipher\" --json. Through the holder's existing directory, read both synthetic files. Record whether the original mount and workers remain. Do not infer internal journal contents from optional session rows.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "custody-retained",
+          "observed": "Native mount and worker continuity, and data access after refused close",
+          "comparison": "judgment",
+          "expected": "The mount association and owned backend/monitor identities equal those recorded after open; the holder is still alive in that mount, and both known payloads remain readable. There is no completed-release claim while this busy mount remains.",
+          "evidence": "Both before/after native mount and process observations, holder directory evidence, exact payload readback and close/status diagnostics.",
+          "required": true,
+          "manual_by": "Native FreeBSD resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-holder",
+      "action": "Only in the holder terminal, change directory from ROOT/plain to ROOT and exit that owned shell normally. Independently confirm that holder has exited and refresh the mount/worker inventory before retry. Do not kill the backend, remove session files or otherwise repair product state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "retry",
+      "action": "After confirming the first close has returned and the holder is gone, invoke a new lurker close \"$ROOT/cipher\" in the controller terminal. Wait for that command's completion and record its exit status and diagnostic. Do not reopen, delete private state or use force between the two close calls.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retry-completed",
+          "observed": "Exit status of the independent public close retry",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Second close transcript and exit status, following recorded first refusal and holder release without intervening product-state repair.",
+          "required": true,
+          "manual_by": "Session owner",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-release",
+      "action": "Before any cleanup or reopen could conceal survivors, inspect mount -p and all recorded backend/monitor identities. Confirm the original mount is absent and each recorded owned process identity has exited. Inspect ROOT/plain as its original empty underlying directory and verify ROOT/cipher remains present. Record a fresh session-status result as supporting evidence only.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "resources-released",
+          "observed": "Post-retry mount, owned process and retained backing-directory state",
+          "comparison": "judgment",
+          "expected": "The owned plaintext mount is absent, the recorded backend and monitor process identities are gone, the underlying mountpoint is empty and the ciphertext source still exists. An absent session row alone is insufficient.",
+          "evidence": "Native inventories before and after close, process start-identity comparisons and source/underlying-directory inspection, recorded before cleanup.",
+          "required": true,
+          "manual_by": "Native FreeBSD resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen",
+      "action": "Use a new public invocation lurker open --method cryfs \"$ROOT/cipher\" \"$ROOT/plain\" with the runtime credential. Observe a fresh native mount and record its newly owned worker identities; do not reuse an old holder or cached file descriptor.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "mountpoint"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reopened",
+          "observed": "Independent reopen exit status and fresh mount",
+          "comparison": "judgment",
+          "expected": "Open exits zero and a newly observed writable CryFS mount exposes the same disposable source at ROOT/plain.",
+          "evidence": "Fresh open transcript and post-open native mount/process inventory.",
+          "required": true,
+          "manual_by": "Native FreeBSD resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-reopened",
+      "action": "From a fresh process read both named files through the newly opened mount. Inspect exact bytes, not cached terminal output from the original session.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "first_file",
+        "second_file"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "payload-retained",
+          "observed": "Freshly reopened file contents",
+          "comparison": "judgment",
+          "expected": "first.txt contains exactly lurker-busy-first-001 followed by one LF, and second.txt contains exactly lurker-busy-second-002 followed by one LF. Both independent writes survive busy refusal and successful retry.",
+          "evidence": "Timestamped fresh byte-oriented reads of both files through the reopened mount.",
+          "required": true,
+          "manual_by": "Session owner",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Leave the reopened mount in every test-owned terminal and close it normally with lurker close \"$ROOT/cipher\". Observe mount absence and exit of the newly recorded owned workers before removing only this run's ROOT. On failure, first record inventories, release only the owned holder, and attempt ordinary product close after any outstanding close has finished. If release or identity remains uncertain, retain ROOT and evidence for owner recovery; do not force unmount, kill unrelated processes or delete recovery state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, record resource observations before cleanup. Release only the controlled holder, avoid overlapping close requests, and use ordinary public close for each remaining owned session. Delete only the unique disposable ROOT after independently confirmed unmount and owned-worker exit. Otherwise preserve the fixture and report unresolved custody to the native observer; never conceal a surviving mount or worker by deleting state."
+}

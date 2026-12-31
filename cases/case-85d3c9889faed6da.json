@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "id": "case-85d3c9889faed6da",
+  "revision": 1,
+  "title": "Refuse new shutdown authority",
+  "suite_id": "storage-close-4121b471",
+  "obligation_ids": [
+    "obl_42bfbea8165ee45d660f64205f7802b3"
+  ],
+  "guarantee": "A close request requiring new authority refuses while a shutdown deadline is present, without requesting elevation or changing its source or existing session.",
+  "basis": "Assignment obl_42bfbea8165ee45d660f64205f7802b3 and supplied Q4 establish the shutdown authority prohibition. DIRECTIVES/SPECS/CATALOGS/PLATFORMS.md:135–144 prohibits requesting credentials or confirmation during shutdown. lurker/crates/lurker-cli/src/cli.rs:196–235 supplies run(args: &[OsString]) -> AppResult<()> and the non-Linux/non-macOS elevation dispatch at lines 229–233. The elevate implementation and supported interception interface are not supplied.",
+  "risk": "The BSD dispatch requests sudo authority before checking the shutdown deadline. Its elevation neighbor would be invoked even if it subsequently refuses, so checking only the final error would miss the mistake.",
+  "failure_check": "no-elevation",
+  "open_questions": [],
+  "actor": "Shutdown CLI caller represented by a nonroot FreeBSD process identity.",
+  "operation": "Call the CLI dispatch for a native configured file-vault close with a shutdown deadline already present.",
+  "boundary": "Real CLI parsing, routing and authority decision; counted, nonexecuting authority and storage neighbors. No native interoperability claim.",
+  "real_components": [
+    "CLI request parser and route selection",
+    "Shutdown deadline authority guard"
+  ],
+  "replacements": [
+    "Established controlled identity seam reporting a nonzero effective UID",
+    "Counted elevation neighbor that never executes an external command",
+    "Storage neighbor restricted to synthetic owned state"
+  ],
+  "exclusions": [
+    "Actual elevation, native mounts and backend authentication",
+    "Expired timed-wrapper deadline behavior"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Proposed isolated FreeBSD-target component setup: create a private temporary directory, a regular source file containing the bytes shutdown-source-v1, and a disposable synthetic owned-session record. Use no real mount or storage provider. Arrange a nonzero effective UID through an established supported identity seam. Set LURKER_SHUTDOWN_DEADLINE to the current Unix epoch seconds plus 60; do not supply --timeout, so this tests authority refusal rather than the timed wrapper's expired-deadline branch. Preserve prior environment values for restoration. Prepare CLI arguments close --method geli --mode privileged followed by the absolute disposable source path. An authority observer must count attempts without executing any command.",
+  "prerequisites": [
+    "Missing: a supported test-build entry into lurker-cli's cli::run(&[OsString]) and a documented way to intercept its elevation boundary without executing sudo or doas. The supplied source shows the call but not an importable module or supported hook.",
+    "Missing: a supported controlled effective-identity and disposable session-state interface. Do not invent exports, flags, session-record formats or a real privilege transition.",
+    "Require confirmation that this input reaches the elevation decision before any native source authentication. An earlier parse or route failure is an unavailable setup, not evidence of the required refusal.",
+    "Until these interfaces are supplied, report this test as blocked by prerequisites; do not launch the CLI against real authority services."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "deadline-present",
+      "inputs": {
+        "deadline_offset_seconds": 60,
+        "source_text": "shutdown-source-v1"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Create the isolated source and owned session described in setup. Record the source bytes and full disposable session state before invoking product code. Reset the elevation-attempt counter. Record the arranged identity and deadline as setup evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_text",
+        "deadline_offset_seconds"
+      ],
+      "captures": [
+        "source_before",
+        "session_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-close",
+      "action": "Through the supported test-build entry, call cli::run with the described OsString arguments while the deadline is present. Observe the AppResult and all authority attempts. Do not allow the neighbor to execute elevation even if incorrectly invoked.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "returned AppResult is an error",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Returned error and dispatch trace demonstrating that the request reached the authority decision rather than failing parsing.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-elevation",
+          "observed": "number of elevation-boundary invocations",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Counted authority-neighbor invocation ledger, including attempted calls that the neighbor blocked.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-retained",
+      "action": "Before teardown, freshly read the disposable source and inspect the owned session through the supplied state interface.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-preserved",
+          "observed": "fresh source bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.source_before"
+          },
+          "evidence": "Before and after byte observations of the same disposable file.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "session-preserved",
+          "observed": "fresh full disposable session state",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.session_before"
+          },
+          "evidence": "Before and after session snapshots, including ownership and active-state fields.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Restore prior environment and identity controls, release observers, and delete only this variant's synthetic session and temporary directory on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Observe source and session preservation before teardown. Restore process environment and all controlled neighbors even after assertion failure; remove only owned disposable files and records. No real authority process may be started."
+}
