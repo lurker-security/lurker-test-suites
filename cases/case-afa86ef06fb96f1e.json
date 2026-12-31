@@ -1,0 +1,326 @@
+{
+  "schema_version": 1,
+  "id": "case-afa86ef06fb96f1e",
+  "revision": 1,
+  "title": "Close-all eligibility and blocked interaction",
+  "suite_id": "close-sessions-b8207253",
+  "obligation_ids": [
+    "obl_cc9e99df1eb2c7a285d459c2fbf5709a"
+  ],
+  "guarantee": "With bulk mode initially idle, CloseAll is eligible only when live-count is positive and all four blockers are absent. Blocked public activation must not initiate bulk closure or change existing session/resource ownership. The idle control is hidden when details are open in the short presentation.",
+  "basis": "Current UI behavior in lurker/crates/lurker-desktop/ui/app-window.slint:263-278: SessionPage contains CloseAll; height is zero for details-open && short && bulk-mode == 0; enabled requires live-count > 0, !busy, !session-dialog, empty message and empty device-names. MainWindow.close-all(bool) is declared at :57 and forwarded at :278. Backend closure results and the child interaction are not supplied.",
+  "risk": "An implementation omits the message blocker from the eligibility expression. In the message-only row, two disposable sessions remain live while a message is displayed; CloseAll becomes operable and can start closure. Inspecting eligibility before the attempt exposes this even if closure later fails.",
+  "failure_check": "control-eligibility",
+  "open_questions": [
+    "Which native hosts/builds support this desktop interface?",
+    "Can public actions hold all four blockers simultaneously and expose blocked controls long enough to attempt activation?",
+    "Can each blocked condition coexist with details-open and short presentations? If not, identify the unreachable combinations rather than using private setters."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Inspect and attempt the public CloseAll control on the Sessions page under eligible and blocked conditions.",
+  "boundary": "Real native Lurker desktop, rendered control and public input handling. No direct property mutation, callback invocation or substitute UI is a public test route.",
+  "real_components": [
+    "Native desktop executable and its Sessions page",
+    "Real public blocker-producing actions",
+    "Disposable sessions and independently observed owned resources"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No assertion of successful normal or forced bulk closure, force forwarding, or backend retry semantics.",
+    "Do not infer closure from bulk-mode or a pending indicator.",
+    "No real devices, shared sessions or privileged sandbox operations."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "live_count",
+      "busy",
+      "session_dialog",
+      "message_present",
+      "device_picker_present"
+    ],
+    "rows": [
+      {
+        "busy": false,
+        "device_picker_present": false,
+        "live_count": 2,
+        "message_present": false,
+        "session_dialog": false
+      },
+      {
+        "busy": false,
+        "device_picker_present": false,
+        "live_count": 0,
+        "message_present": false,
+        "session_dialog": false
+      },
+      {
+        "busy": true,
+        "device_picker_present": false,
+        "live_count": 2,
+        "message_present": false,
+        "session_dialog": false
+      },
+      {
+        "busy": false,
+        "device_picker_present": false,
+        "live_count": 2,
+        "message_present": false,
+        "session_dialog": true
+      },
+      {
+        "busy": false,
+        "device_picker_present": false,
+        "live_count": 2,
+        "message_present": true,
+        "session_dialog": false
+      },
+      {
+        "busy": false,
+        "device_picker_present": true,
+        "live_count": 2,
+        "message_present": false,
+        "session_dialog": false
+      },
+      {
+        "busy": true,
+        "device_picker_present": true,
+        "live_count": 2,
+        "message_present": true,
+        "session_dialog": true
+      }
+    ]
+  },
+  "setup": "Reserve approximately 480 seconds of observation after native setup is available; report additional setup time separately. Start with an isolated disposable profile, Sessions page selected, bulk mode idle and no unrelated sessions. For every variant independently establish the requested live count and blockers using documented public actions. Use message text 'airstrike eligibility message' where the public flow permits choosing text; otherwise record the public flow's actual nonempty message. A device picker must be opened without selecting any real device. Record session IDs, resource identities and synthetic content availability before the blocked attempt. Repeat the full step sequence from a reset baseline for ordinary layout, details-open non-short layout, and details-open short layout where publicly reachable. For zero sessions, record that opening details may be unavailable; do not manufacture a selected row.",
+  "prerequisites": [
+    "An authorized observer, native display and confirmed supported desktop build are required; these are unavailable in the sandbox.",
+    "The writer must identify public procedures for creating two disposable sessions, producing each blocker separately and together, and independently reading session/resource identities. These procedures are not supplied; do not substitute private state setters.",
+    "The writer must identify the actual child control's visible label and supported activation gestures before binding. CloseAll and MainWindow.close-all(bool) are confirmed component/callback names, not confirmed visible labels.",
+    "Confirm public reachability of each layout and blocker combination. Inability to establish a row is an unavailable prerequisite, not a passing refusal.",
+    "Any resource-bearing manual setup requires separate authorization in a disposable native environment. Use a runtime credential profile named viewer if credentials are necessary; store no credential material."
+  ],
+  "resources": [
+    "Disposable profile and directory named airstrike-close-all",
+    "Two owned disposable sessions with distinct synthetic content markers session-a and session-b",
+    "Observer evidence identifying sessions and their resources without credentials"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "eligible",
+      "inputs": {
+        "busy": false,
+        "device_picker_present": false,
+        "live_count": 2,
+        "message_present": false,
+        "session_dialog": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "zero-sessions",
+      "inputs": {
+        "busy": false,
+        "device_picker_present": false,
+        "live_count": 0,
+        "message_present": false,
+        "session_dialog": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "busy",
+      "inputs": {
+        "busy": true,
+        "device_picker_present": false,
+        "live_count": 2,
+        "message_present": false,
+        "session_dialog": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "session-dialog",
+      "inputs": {
+        "busy": false,
+        "device_picker_present": false,
+        "live_count": 2,
+        "message_present": false,
+        "session_dialog": true
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "message",
+      "inputs": {
+        "busy": false,
+        "device_picker_present": false,
+        "live_count": 2,
+        "message_present": true,
+        "session_dialog": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "device-picker",
+      "inputs": {
+        "busy": false,
+        "device_picker_present": true,
+        "live_count": 2,
+        "message_present": false,
+        "session_dialog": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "combined-blockers",
+      "inputs": {
+        "busy": true,
+        "device_picker_present": true,
+        "live_count": 2,
+        "message_present": true,
+        "session_dialog": true
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-row",
+      "action": "Using the resolved public setup procedures, establish this row and the current presentation. Record observer, host/build, time, actual blockers, live session IDs, resource identities and bulk-idle evidence. A busy operation must be unrelated to closure and must not itself change these session resources. If the required state cannot be established or observed, leave that presentation unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "live_count",
+        "busy",
+        "session_dialog",
+        "message_present",
+        "device_picker_present"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-control",
+      "action": "Before any activation, inspect CloseAll in the current presentation; record screenshots and public input/accessibility evidence as available. Distinguish hidden from disabled and from an overlay preventing pointer access.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "control-visibility",
+          "observed": "Rendered presence of the idle CloseAll control",
+          "comparison": "judgment",
+          "expected": "Hidden when details-open and short are both true; otherwise present in the Sessions page. A modal may cover the control but must not be mistaken for the short-layout hiding rule.",
+          "evidence": "Screenshot and recorded presentation, detail selection and bulk-idle state.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "control-eligibility",
+          "observed": "Public operability of the rendered CloseAll control before activation",
+          "comparison": "judgment",
+          "expected": "In a visible presentation, enabled only if live_count > 0 and busy, session_dialog, message_present and device_picker_present are all false. In a hidden presentation it has no user-operable target. Evaluate each independent blocker; inability to observe enabled state is unverified, not a pass.",
+          "evidence": "Pre-interaction screenshot and available public enabled/focus evidence, tied to the established row.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attempt-blocked",
+      "action": "For every blocked row, attempt activation at the visible control using the child's resolved normal public gesture and any supported keyboard activation route. For a hidden presentation, verify no focusable CloseAll target or activation remains. Do not dismiss the blocker to perform the attempt. Repeat only while the required state remains established. The eligible row is an enabled-state baseline and does not dispatch closure in this case.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "blocked-no-initiation",
+          "observed": "Public response to the blocked activation attempt",
+          "comparison": "judgment",
+          "expected": "For blocked rows, no bulk-close initiation, close confirmation or close-induced pending transition occurs. Observe through the attempted input and the following UI event processing while the blocker remains established. This check applies to blocked rows only.",
+          "evidence": "Time-linked recording of blocker, attempted input and resulting UI. Record any state loss during the attempt as an invalid setup, not a refusal.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-blocked-state",
+      "action": "For blocked rows, independently inspect the same sessions and owned resources before any cleanup. If the blocker prevents an in-app read, use the authorized independent resource observer; after safely dismissing the blocker, obtain a fresh public session read without invoking close. Preserve evidence from before dismissal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "blocked-state-preserved",
+          "observed": "Session identities, resource identities and synthetic content availability after blocked interaction",
+          "comparison": "judgment",
+          "expected": "For blocked rows, session IDs and owned-resource identities equal those recorded before the attempt, and their original synthetic content remains available. With zero sessions, no session/resource is created or closed. Require evidence of both observations; no pending indicator substitutes for this comparison. This check applies to blocked rows only.",
+          "evidence": "Before/after public session observations and independent owned-resource observations taken before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reset-owned-state",
+      "action": "After preserving lifetime observations, cancel disposable prompts/operations through public controls, close only owned sessions using the established safe recovery route, independently confirm owned resources are released, and remove the disposable profile/data. Perform this recovery on success or failure and record unresolved owned resources for the observer; never operate on unrelated resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "The observer owns recovery on every exit path. Record resource lifetime before cleanup can conceal an unintended close or leak; then cancel blockers, release only owned sessions/resources and delete disposable data. Do not continue to another presentation or variant with residual state."
+}
