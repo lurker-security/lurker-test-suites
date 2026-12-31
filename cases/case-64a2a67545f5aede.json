@@ -1,0 +1,267 @@
+{
+  "schema_version": 1,
+  "id": "case-64a2a67545f5aede",
+  "revision": 1,
+  "title": "Progress framing follows stderr terminal status",
+  "suite_id": "output-4bbb1f94",
+  "obligation_ids": [
+    "obl_9cf041936158ce975ba9637af82dc442"
+  ],
+  "guarantee": "A progress update writes carriage return plus message to terminal stderr, or message plus newline to piped stderr. Finish adds exactly one newline only for terminal stderr. Neither operation writes stdout, regardless of color mode.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/output.rs:81-98 constructs the terminal sink from actual descriptors; :154-159 exposes progress and finish_progress; :197-213 implements their distinct framing and flushing. Assigned obligation requires both observation checkpoints under Auto, Always and Never.",
+  "risk": "An implementation branches on enabled color rather than stderr TTY status. With Always and piped stderr it would write carriage-return progress; with Never and terminal stderr it would write newline progress. The update checkpoint exposes both before finish can obscure the framing error.",
+  "failure_check": "progress-update",
+  "open_questions": [],
+  "actor": "Public output API consumer",
+  "operation": "Construct Output, update progress, then finish progress",
+  "boundary": "Real lurker_core::Output public API with independently owned stdout pipe and stderr pipe or pseudo-terminal. Capture actual descriptor bytes, not buffered output entries.",
+  "real_components": [
+    "Output::new(ColorMode)",
+    "Output::progress(&str)",
+    "Output::finish_progress()",
+    "Operating-system descriptor terminal detection and writes"
+  ],
+  "replacements": [
+    "The external consumer replaces an application caller only; no output sink, TTY detector or writer is replaced."
+  ],
+  "exclusions": [
+    "Buffered and silent sinks",
+    "CLI forwarding and caller-specific messages",
+    "Native desktop integration"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "stderr_tty",
+      "color_mode"
+    ],
+    "rows": [
+      {
+        "color_mode": "Auto",
+        "stderr_tty": false
+      },
+      {
+        "color_mode": "Always",
+        "stderr_tty": false
+      },
+      {
+        "color_mode": "Never",
+        "stderr_tty": false
+      },
+      {
+        "color_mode": "Auto",
+        "stderr_tty": true
+      },
+      {
+        "color_mode": "Always",
+        "stderr_tty": true
+      },
+      {
+        "color_mode": "Never",
+        "stderr_tty": true
+      }
+    ]
+  },
+  "setup": "Use a fresh child and fresh descriptors for every row. Attach stdout to its own pipe. Attach stderr as specified; for a pseudo-terminal disable output postprocessing so newline bytes are not changed by the terminal driver, while preserving terminal identity. Attach descriptors before Output construction. Keep the control channel separate from stdout/stderr. After each API call returns, have the consumer acknowledge and pause; the observer drains each nonblocking capture to empty while the consumer remains paused. Retain cumulative captures. Use only the synthetic message phase-17. No account-home state or credentials are needed. Allow approximately 90 seconds for the six rows on a prepared native build.",
+  "prerequisites": [
+    "An importable lurker_core build from the assigned revision, including the public Output and ColorMode API. The existing CLI binaries alone do not provide an arbitrary-message API consumer.",
+    "An external test consumer able to call the public API in an owned child, with a separate control channel for checkpoint acknowledgements. This channel belongs to the test consumer, not a product hook.",
+    "Pipe and pseudo-terminal support on the intended supported host. Run against native builds on the six declared Linux distributions, Apple-silicon macOS and the four declared BSDs; unavailable host capacity is a prerequisite limitation, not a product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "pipe-auto",
+      "inputs": {
+        "color_mode": "Auto",
+        "message": "phase-17",
+        "stderr_tty": false
+      },
+      "expected": {
+        "progress-finish": "phase-17\n",
+        "progress-update": "phase-17\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "pipe-always",
+      "inputs": {
+        "color_mode": "Always",
+        "message": "phase-17",
+        "stderr_tty": false
+      },
+      "expected": {
+        "progress-finish": "phase-17\n",
+        "progress-update": "phase-17\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "pipe-never",
+      "inputs": {
+        "color_mode": "Never",
+        "message": "phase-17",
+        "stderr_tty": false
+      },
+      "expected": {
+        "progress-finish": "phase-17\n",
+        "progress-update": "phase-17\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "tty-auto",
+      "inputs": {
+        "color_mode": "Auto",
+        "message": "phase-17",
+        "stderr_tty": true
+      },
+      "expected": {
+        "progress-finish": "\rphase-17\n",
+        "progress-update": "\rphase-17"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "tty-always",
+      "inputs": {
+        "color_mode": "Always",
+        "message": "phase-17",
+        "stderr_tty": true
+      },
+      "expected": {
+        "progress-finish": "\rphase-17\n",
+        "progress-update": "\rphase-17"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "tty-never",
+      "inputs": {
+        "color_mode": "Never",
+        "message": "phase-17",
+        "stderr_tty": true
+      },
+      "expected": {
+        "progress-finish": "\rphase-17\n",
+        "progress-update": "\rphase-17"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "construct",
+      "action": "Start the isolated public API consumer with the selected descriptors. Map color_mode to lurker_core::ColorMode::{Auto,Always,Never} and call lurker_core::Output::new(color_mode). Wait for the consumer's construction acknowledgement without emitting application text.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "stderr_tty",
+        "color_mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "update",
+      "action": "In that same consumer call Output::progress(message: &str). Wait for the post-return acknowledgement, keep the consumer paused, then drain stdout and stderr separately and inspect cumulative bytes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "message"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "progress-update",
+          "observed": "Cumulative stderr bytes after progress returns, represented as a lossless UTF-8 string",
+          "comparison": "eq",
+          "evidence": "Separate raw stderr capture at the update acknowledgement, with descriptor configuration and color mode recorded.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "update-stdout",
+          "observed": "Cumulative stdout bytes after progress returns",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Separate raw stdout capture at the same update checkpoint.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "finish",
+      "action": "Resume only to call Output::finish_progress() on the same Output. Wait for its post-return acknowledgement and pause again. Drain both streams separately, preserving the earlier update bytes in the cumulative captures.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "progress-finish",
+          "observed": "Cumulative stderr bytes after finish_progress returns, represented as a lossless UTF-8 string",
+          "comparison": "eq",
+          "evidence": "Raw stderr captures from both checkpoints, distinguishing finish's additional bytes from the update.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "finish-stdout",
+          "observed": "Cumulative stdout bytes after finish_progress returns",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Separate raw stdout capture after finish, including the earlier checkpoint.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Permit the consumer to exit normally and wait for it. Record termination and any still-owned child before cleanup. Close owned capture and control descriptors only after collecting final bytes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, record child termination or survival before intervening; stop and reap only the owned consumer if necessary, close owned pipes and pseudo-terminals, and remove the disposable consumer workspace. Never reuse descriptors or consumer state between rows."
+}

@@ -1,0 +1,375 @@
+{
+  "schema_version": 1,
+  "id": "case-a6c36bfc328a25b7",
+  "revision": 1,
+  "title": "Retain ordered buffered records without terminal delivery",
+  "suite_id": "output-4bbb1f94",
+  "obligation_ids": [
+    "obl_d7000aa644ce97398569f076cd5e88d6"
+  ],
+  "guarantee": "A fresh buffered sink retains each emitted record's level and exact message in order, including empty raw records. Progress creates a Progress entry; finish_progress creates no entry and preserves all prior records. Neither stream receives bytes.",
+  "basis": "Supplied lurker/crates/lurker-core/src/output.rs:12-28 defines serialized levels and entries; :50-53 exposes OutputBuffer::entries(); :100-109 constructs the public sink/buffer pair; :126-159 exposes delivery calls; :243-262 stores records, maps raw and progress levels, and makes finish_progress a no-op. These source fragments resolve the progress/finish mapping left unspecified by the summary.",
+  "risk": "An implementation clears buffered history when progress finishes. The sequence retains unique message-A and empty raw records through progress and finish; finish-entries compares the entire final sequence against fixed fixture entries and therefore catches that loss.",
+  "failure_check": "finish-entries",
+  "open_questions": [],
+  "actor": "External public Rust API consumer",
+  "operation": "Call Output::buffered() -> (Output, OutputBuffer), emit public &str delivery calls, and inspect OutputBuffer::entries() -> Vec<OutputEntry>.",
+  "boundary": "Real public buffered output API and public entry accessor, with independently captured real stdout and stderr. Inspect only public entry fields or their supplied Serialize representation; do not access the internal mutex or OutputSink.",
+  "real_components": [
+    "Output::buffered",
+    "BufferedOutput",
+    "OutputBuffer::entries",
+    "OutputEntry and OutputLevel serialization",
+    "Real stdout and stderr pipes"
+  ],
+  "replacements": [
+    "Synthetic external API consumer only"
+  ],
+  "exclusions": [
+    "Buffered capture does not establish terminal formatting, TTY behavior or inherited child stdout behavior."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan approximately 60 seconds per available host build, excluding consumer compilation. Start a fresh isolated consumer and independent stream captures before calling Output::buffered(). Retain both returned objects. Observe entries by serializing each public OutputEntry, using the source-defined snake_case level names. Route observer reports through the separate control channel, never tested stdout/stderr. Delimit and drain captures after every completed delivery call. Use a new process and empty buffer for every run.",
+  "prerequisites": [
+    "An importable lurker-core build exposing the supplied public output API. The excerpt does not supply public export registration or an external consumer build recipe; these must be available before compiling, without private access.",
+    "A disposable external consumer with independent stdout/stderr capture and a separate harness-owned result/control channel for reporting entries and completed-call boundaries.",
+    "Use each declared supported host build as it becomes available; unavailable native builds are prerequisites, not sink refusals."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "buffered",
+      "inputs": {
+        "final_expected": [
+          {
+            "level": "message",
+            "message": "message-A"
+          },
+          {
+            "level": "detail",
+            "message": "detail-B"
+          },
+          {
+            "level": "success",
+            "message": "success-C"
+          },
+          {
+            "level": "warning",
+            "message": "warning-D"
+          },
+          {
+            "level": "error",
+            "message": "error-E"
+          },
+          {
+            "level": "raw_stdout",
+            "message": ""
+          },
+          {
+            "level": "raw_stdout",
+            "message": "raw-out\nsegment"
+          },
+          {
+            "level": "raw_stderr",
+            "message": ""
+          },
+          {
+            "level": "raw_stderr",
+            "message": "raw-err\nsegment"
+          },
+          {
+            "level": "progress",
+            "message": "progress-F"
+          }
+        ],
+        "formatted": [
+          {
+            "method": "msg",
+            "value": "message-A"
+          },
+          {
+            "method": "msg2",
+            "value": "detail-B"
+          },
+          {
+            "method": "success",
+            "value": "success-C"
+          },
+          {
+            "method": "warn",
+            "value": "warning-D"
+          },
+          {
+            "method": "error",
+            "value": "error-E"
+          }
+        ],
+        "formatted_expected": [
+          {
+            "level": "message",
+            "message": "message-A"
+          },
+          {
+            "level": "detail",
+            "message": "detail-B"
+          },
+          {
+            "level": "success",
+            "message": "success-C"
+          },
+          {
+            "level": "warning",
+            "message": "warning-D"
+          },
+          {
+            "level": "error",
+            "message": "error-E"
+          }
+        ],
+        "progress": "progress-F",
+        "raw": [
+          {
+            "method": "raw_stdout",
+            "value": ""
+          },
+          {
+            "method": "raw_stdout",
+            "value": "raw-out\nsegment"
+          },
+          {
+            "method": "raw_stderr",
+            "value": ""
+          },
+          {
+            "method": "raw_stderr",
+            "value": "raw-err\nsegment"
+          }
+        ],
+        "raw_expected": [
+          {
+            "level": "message",
+            "message": "message-A"
+          },
+          {
+            "level": "detail",
+            "message": "detail-B"
+          },
+          {
+            "level": "success",
+            "message": "success-C"
+          },
+          {
+            "level": "warning",
+            "message": "warning-D"
+          },
+          {
+            "level": "error",
+            "message": "error-E"
+          },
+          {
+            "level": "raw_stdout",
+            "message": ""
+          },
+          {
+            "level": "raw_stdout",
+            "message": "raw-out\nsegment"
+          },
+          {
+            "level": "raw_stderr",
+            "message": ""
+          },
+          {
+            "level": "raw_stderr",
+            "message": "raw-err\nsegment"
+          }
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "inspect-initial",
+      "action": "Immediately after obtaining the fresh sink/buffer pair, call the public buffer.entries() and serialize its returned entries for inspection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "initial-entries",
+          "observed": "Initial serialized entry vector",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Public entries() result before any emission.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "emit-formatted",
+      "action": "Invoke every public method in formatted in listed order with its value as &str. Delimit stream captures after each completed call. After all five calls, perform a fresh buffer.entries() read.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "formatted"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "formatted-entries",
+          "observed": "Complete serialized entry vector after formatted emissions",
+          "comparison": "eq",
+          "expected": {
+            "$input": "formatted_expected"
+          },
+          "evidence": "Fresh public entries() result including level, exact content and sequence position.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "emit-raw",
+      "action": "Invoke the four public methods in raw in listed order, including both empty values. Delimit stream captures after each completed call, then perform a fresh buffer.entries() read.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "raw"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "raw-entries",
+          "observed": "Complete serialized entry vector after raw emissions",
+          "comparison": "eq",
+          "expected": {
+            "$input": "raw_expected"
+          },
+          "evidence": "Fresh entries() result retaining the five original records and all four raw records, including empty strings.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "emit-progress",
+      "action": "Call Output::progress(&progress) on the same sink, delimit its completed-call captures, then freshly read buffer.entries().",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "progress"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "progress-entries",
+          "observed": "Complete serialized entry vector after progress",
+          "comparison": "eq",
+          "expected": {
+            "$input": "final_expected"
+          },
+          "evidence": "Fresh entries() result with one Progress record and all earlier records unchanged; no terminal escape rendering.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "finish-progress",
+      "action": "Call Output::finish_progress() on the same sink. After the call completes, delimit and drain both streams, freshly read buffer.entries(), and inspect all accumulated per-call captures before dropping either object.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "finish-entries",
+          "observed": "Complete serialized entry vector after finish_progress",
+          "comparison": "eq",
+          "expected": {
+            "$input": "final_expected"
+          },
+          "evidence": "Fresh public entries() result after finish, independently compared with the fixed ten-entry fixture rather than an observation under test.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "buffered-stdout",
+          "observed": "Concatenated stdout bytes from construction through completed finish_progress, including every delimited delivery interval",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Independent stdout capture with per-call boundaries and final drain; observer reports use the separate channel.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "buffered-stderr",
+          "observed": "Concatenated stderr bytes from construction through completed finish_progress, including every delimited delivery interval",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Independent stderr capture with per-call boundaries and final drain, saved before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After saving entry and stream observations, drop both Output and OutputBuffer, terminate or reap the isolated consumer, close capture/control handles, and remove its disposable files. Apply the same release on failure or timeout.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Drop both public objects and release the isolated consumer and all capture/control resources on every exit path. No persistent product state is involved."
+}

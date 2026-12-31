@@ -1,0 +1,378 @@
+{
+  "schema_version": 1,
+  "id": "case-c752b9e14cc2d3ca",
+  "revision": 1,
+  "title": "Color selection is independent for each stream",
+  "suite_id": "output-4bbb1f94",
+  "obligation_ids": [
+    "obl_a4f2dfd0b68bb1afd27e060dbfa3e9d2"
+  ],
+  "guarantee": "Across all four stdout/stderr terminal combinations, Auto colors only terminal streams, Always colors both and Never colors neither. The synthetic message remains on stdout and warning remains on stderr with unchanged text and prefixes.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/output.rs:81-98 detects each stream independently and applies ColorMode; :134-147 exposes msg and warn; :172-178 routes their levels; :217-234 specifies exact colored and uncolored formatting. Color constants are defined at :6-9.",
+  "risk": "A shared stdout-derived TTY decision controls both streams. Auto with stdout piped and stderr terminal would suppress warning color incorrectly; the opposite mixed row would inject warning escapes into a pipe. Exact per-stream records also expose color overrides that change routing or content.",
+  "failure_check": "stderr-record",
+  "open_questions": [],
+  "actor": "Public output API consumer",
+  "operation": "Emit one message and one warning through a terminal Output sink",
+  "boundary": "Real lurker_core::Output API and actual independently attached stdout/stderr pipes or pseudo-terminals. Neither terminal detection nor formatting is replaced.",
+  "real_components": [
+    "Output::new(ColorMode)",
+    "Output::msg(&str)",
+    "Output::warn(&str)",
+    "Operating-system terminal detection and output descriptors"
+  ],
+  "replacements": [
+    "Only the application caller is replaced by the external API consumer."
+  ],
+  "exclusions": [
+    "Buffered output is not used as terminal evidence.",
+    "Caller-specific CLI or desktop sink selection",
+    "Other output levels and progress framing"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "color_mode",
+      "stdout_tty",
+      "stderr_tty"
+    ],
+    "rows": [
+      {
+        "color_mode": "Auto",
+        "stderr_tty": false,
+        "stdout_tty": false
+      },
+      {
+        "color_mode": "Auto",
+        "stderr_tty": false,
+        "stdout_tty": true
+      },
+      {
+        "color_mode": "Auto",
+        "stderr_tty": true,
+        "stdout_tty": false
+      },
+      {
+        "color_mode": "Auto",
+        "stderr_tty": true,
+        "stdout_tty": true
+      },
+      {
+        "color_mode": "Always",
+        "stderr_tty": false,
+        "stdout_tty": false
+      },
+      {
+        "color_mode": "Always",
+        "stderr_tty": false,
+        "stdout_tty": true
+      },
+      {
+        "color_mode": "Always",
+        "stderr_tty": true,
+        "stdout_tty": false
+      },
+      {
+        "color_mode": "Always",
+        "stderr_tty": true,
+        "stdout_tty": true
+      },
+      {
+        "color_mode": "Never",
+        "stderr_tty": false,
+        "stdout_tty": false
+      },
+      {
+        "color_mode": "Never",
+        "stderr_tty": false,
+        "stdout_tty": true
+      },
+      {
+        "color_mode": "Never",
+        "stderr_tty": true,
+        "stdout_tty": false
+      },
+      {
+        "color_mode": "Never",
+        "stderr_tty": true,
+        "stdout_tty": true
+      }
+    ]
+  },
+  "setup": "Reset to a fresh consumer and fresh captures for every row. Attach each stream to its own pipe or its own pseudo-terminal as specified before constructing Output. Disable pseudo-terminal output postprocessing to preserve exact LF bytes without changing terminal identity. Keep the control channel separate. Use literal non-secret messages color-out-17 and color-err-29. No filesystem state beyond the disposable consumer workspace is required. Allow approximately 120 seconds for the twelve rows on a prepared native build.",
+  "prerequisites": [
+    "An importable lurker_core build from the assigned revision exposing Output and ColorMode; the supplied CLI executables do not themselves provide arbitrary-message emission.",
+    "An external API consumer with an independent acknowledgement channel and owned process descriptors. No product-private setter or test flag is required.",
+    "Native pipe and pseudo-terminal support. Apply the table to native builds on the six declared Linux distributions, Apple-silicon macOS and the four declared BSDs; missing host capacity does not imply unsupported behavior."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "auto-pipe-pipe",
+      "inputs": {
+        "color_mode": "Auto",
+        "message": "color-out-17",
+        "stderr_tty": false,
+        "stdout_tty": false,
+        "warning": "color-err-29"
+      },
+      "expected": {
+        "stderr-record": "warning: color-err-29\n",
+        "stdout-record": "==> color-out-17\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "auto-tty-pipe",
+      "inputs": {
+        "color_mode": "Auto",
+        "message": "color-out-17",
+        "stderr_tty": false,
+        "stdout_tty": true,
+        "warning": "color-err-29"
+      },
+      "expected": {
+        "stderr-record": "warning: color-err-29\n",
+        "stdout-record": "\u001b[1;32m==>\u001b[0m color-out-17\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "auto-pipe-tty",
+      "inputs": {
+        "color_mode": "Auto",
+        "message": "color-out-17",
+        "stderr_tty": true,
+        "stdout_tty": false,
+        "warning": "color-err-29"
+      },
+      "expected": {
+        "stderr-record": "\u001b[1;33mwarning:\u001b[0m color-err-29\n",
+        "stdout-record": "==> color-out-17\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "auto-tty-tty",
+      "inputs": {
+        "color_mode": "Auto",
+        "message": "color-out-17",
+        "stderr_tty": true,
+        "stdout_tty": true,
+        "warning": "color-err-29"
+      },
+      "expected": {
+        "stderr-record": "\u001b[1;33mwarning:\u001b[0m color-err-29\n",
+        "stdout-record": "\u001b[1;32m==>\u001b[0m color-out-17\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "always-pipe-pipe",
+      "inputs": {
+        "color_mode": "Always",
+        "message": "color-out-17",
+        "stderr_tty": false,
+        "stdout_tty": false,
+        "warning": "color-err-29"
+      },
+      "expected": {
+        "stderr-record": "\u001b[1;33mwarning:\u001b[0m color-err-29\n",
+        "stdout-record": "\u001b[1;32m==>\u001b[0m color-out-17\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "always-tty-pipe",
+      "inputs": {
+        "color_mode": "Always",
+        "message": "color-out-17",
+        "stderr_tty": false,
+        "stdout_tty": true,
+        "warning": "color-err-29"
+      },
+      "expected": {
+        "stderr-record": "\u001b[1;33mwarning:\u001b[0m color-err-29\n",
+        "stdout-record": "\u001b[1;32m==>\u001b[0m color-out-17\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "always-pipe-tty",
+      "inputs": {
+        "color_mode": "Always",
+        "message": "color-out-17",
+        "stderr_tty": true,
+        "stdout_tty": false,
+        "warning": "color-err-29"
+      },
+      "expected": {
+        "stderr-record": "\u001b[1;33mwarning:\u001b[0m color-err-29\n",
+        "stdout-record": "\u001b[1;32m==>\u001b[0m color-out-17\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "always-tty-tty",
+      "inputs": {
+        "color_mode": "Always",
+        "message": "color-out-17",
+        "stderr_tty": true,
+        "stdout_tty": true,
+        "warning": "color-err-29"
+      },
+      "expected": {
+        "stderr-record": "\u001b[1;33mwarning:\u001b[0m color-err-29\n",
+        "stdout-record": "\u001b[1;32m==>\u001b[0m color-out-17\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "never-pipe-pipe",
+      "inputs": {
+        "color_mode": "Never",
+        "message": "color-out-17",
+        "stderr_tty": false,
+        "stdout_tty": false,
+        "warning": "color-err-29"
+      },
+      "expected": {
+        "stderr-record": "warning: color-err-29\n",
+        "stdout-record": "==> color-out-17\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "never-tty-pipe",
+      "inputs": {
+        "color_mode": "Never",
+        "message": "color-out-17",
+        "stderr_tty": false,
+        "stdout_tty": true,
+        "warning": "color-err-29"
+      },
+      "expected": {
+        "stderr-record": "warning: color-err-29\n",
+        "stdout-record": "==> color-out-17\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "never-pipe-tty",
+      "inputs": {
+        "color_mode": "Never",
+        "message": "color-out-17",
+        "stderr_tty": true,
+        "stdout_tty": false,
+        "warning": "color-err-29"
+      },
+      "expected": {
+        "stderr-record": "warning: color-err-29\n",
+        "stdout-record": "==> color-out-17\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "never-tty-tty",
+      "inputs": {
+        "color_mode": "Never",
+        "message": "color-out-17",
+        "stderr_tty": true,
+        "stdout_tty": true,
+        "warning": "color-err-29"
+      },
+      "expected": {
+        "stderr-record": "warning: color-err-29\n",
+        "stdout-record": "==> color-out-17\n"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "construct",
+      "action": "Start the isolated API consumer with independently configured descriptors. Map color_mode to lurker_core::ColorMode::{Auto,Always,Never}, call lurker_core::Output::new(color_mode), and acknowledge construction through the separate control channel.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "color_mode",
+        "stdout_tty",
+        "stderr_tty"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "emit",
+      "action": "On that Output call msg(message: &str), then warn(warning: &str), each exactly once. Acknowledge only after both calls return and pause the consumer. Drain each capture independently to empty while paused. Compare complete raw records without stripping ANSI escapes or combining streams.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "message",
+        "warning"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "stdout-record",
+          "observed": "Complete stdout bytes after both emissions, represented as a lossless UTF-8 string",
+          "comparison": "eq",
+          "evidence": "Raw stdout bytes, selected color mode, actual pipe/pseudo-terminal attachment and post-emission acknowledgement.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "stderr-record",
+          "observed": "Complete stderr bytes after both emissions, represented as a lossless UTF-8 string",
+          "comparison": "eq",
+          "evidence": "Separate raw stderr bytes at the same checkpoint and its independent descriptor attachment.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Permit normal consumer exit and wait for it. Record termination or surviving owned children before cleanup, and collect any final capture bytes before closing descriptors.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    }
+  ],
+  "cleanup": "On either result, first record release observations. Stop and reap only the owned consumer if still running, close its owned pipes, control channel and pseudo-terminals, and remove the disposable consumer workspace. Reset all descriptors and process state before another row."
+}

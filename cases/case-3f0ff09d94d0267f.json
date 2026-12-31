@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "id": "case-3f0ff09d94d0267f",
+  "revision": 1,
+  "title": "Route terminal records and preserve raw bytes",
+  "suite_id": "output-4bbb1f94",
+  "obligation_ids": [
+    "obl_86a9347f6aa07199e918b559783cbcb4"
+  ],
+  "guarantee": "With color disabled, formatted records use the prescribed separate streams; raw calls preserve their UTF-8 bytes exactly, including empty strings and embedded newlines, without appending a newline.",
+  "basis": "Current behavior in supplied lurker/crates/lurker-core/src/output.rs:81-98 defines Output::new(ColorMode); :126-151 exposes string delivery methods; :172-194 routes records and writes raw bytes; :217-234 defines uncolored prefixes and newline formatting. This is not a claim of a separate format-stability policy.",
+  "risk": "A common formatted-record implementation writes warnings and errors to stdout. In this sequence warn follows three stdout records; its stderr delta would be empty instead of the expected warning line, so formatted-stderr detects the mistake even if combined output looks correct.",
+  "failure_check": "formatted-stderr",
+  "open_questions": [],
+  "actor": "External public Rust API consumer",
+  "operation": "Construct Output::new(ColorMode::Never) and call msg, msg2, success, warn, error, raw_stdout and raw_stderr with &str arguments.",
+  "boundary": "Real public output API in the output module of lurker-core, through real process stdout and stderr connected to independently owned pipes. No private OutputSink calls or simulated terminal writer.",
+  "real_components": [
+    "Output::new and public delivery methods",
+    "TerminalOutput implementation",
+    "Operating-system stdout and stderr pipes"
+  ],
+  "replacements": [
+    "Synthetic library consumer instead of a first-party caller; no output dependency replacement"
+  ],
+  "exclusions": [
+    "TTY and color-selection behavior, progress formatting, inherited child stdout, CLI forwarding and output I/O failure behavior are outside this assignment."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan approximately 60 seconds per available host build, excluding consumer compilation. Start a fresh isolated consumer with separate stdout/stderr pipes and no unrelated writers. Begin capture before constructing Output::new(ColorMode::Never). Use only the fixed synthetic values below. Each stream-delta observation is the exact UTF-8 byte sequence emitted by one completed call, represented as a JSON string without trimming or newline conversion. Use a harness completion handshake and drain barrier after every call, rather than sleep-based sampling.",
+  "prerequisites": [
+    "An importable build of lurker-core exposing the supplied public output API and model::ColorMode. Public module export registration and the external consumer build recipe are not included in the excerpt and must be available before compiling the consumer; do not substitute private access or invent a CLI flag.",
+    "A disposable external Rust consumer and capture controller able to delimit completed calls without using tested stdout or stderr for coordination. Use a separate harness-owned control channel and drain both streams independently.",
+    "Run against each declared supported host build when available: the six specified Linux distributions, Apple-silicon macOS, FreeBSD, OpenBSD, NetBSD and DragonFly BSD. Native build availability is a prerequisite, not a refusal result."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "terminal-records",
+      "inputs": {
+        "formatted": [
+          {
+            "method": "msg",
+            "value": "message-A"
+          },
+          {
+            "method": "msg2",
+            "value": "detail-B"
+          },
+          {
+            "method": "success",
+            "value": "success-C"
+          },
+          {
+            "method": "warn",
+            "value": "warning-D"
+          },
+          {
+            "method": "error",
+            "value": "error-E"
+          }
+        ],
+        "raw": [
+          {
+            "method": "raw_stdout",
+            "value": ""
+          },
+          {
+            "method": "raw_stdout",
+            "value": "raw-out\nsegment"
+          },
+          {
+            "method": "raw_stderr",
+            "value": ""
+          },
+          {
+            "method": "raw_stderr",
+            "value": "raw-err\nsegment"
+          }
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "emit-formatted",
+      "action": "Using the public Output constructed in setup, invoke each method in formatted in listed order with its value as &str. After each call completes, drain and record that call's separate stdout/stderr byte deltas before allowing the next call. Compare the ordered delta arrays; retain individual call boundaries in the evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "formatted"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "formatted-stdout",
+          "observed": "Ordered stdout byte deltas for the five completed calls",
+          "comparison": "eq",
+          "expected": [
+            "==> message-A\n",
+            "  -> detail-B\n",
+            "==> success-C\n",
+            "",
+            ""
+          ],
+          "evidence": "Per-call stdout capture, method name and completion acknowledgement; preserve leading spaces and final LF.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "formatted-stderr",
+          "observed": "Ordered stderr byte deltas for the five completed calls",
+          "comparison": "eq",
+          "expected": [
+            "",
+            "",
+            "",
+            "warning: warning-D\n",
+            "error: error-E\n"
+          ],
+          "evidence": "Per-call stderr capture paired with the same call boundaries as stdout, not merged output.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "emit-raw",
+      "action": "Invoke the public methods in raw in listed order on the same Output, passing each value as &str. At every completed call, independently drain both streams and record only that call's byte deltas. Empty calls must still receive a completion acknowledgement and capture barrier.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "raw"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "raw-stdout",
+          "observed": "Ordered stdout byte deltas for the four raw calls",
+          "comparison": "eq",
+          "expected": [
+            "",
+            "raw-out\nsegment",
+            "",
+            ""
+          ],
+          "evidence": "Four delimited stdout byte captures; no trimming, line splitting or newline normalization.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "raw-stderr",
+          "observed": "Ordered stderr byte deltas for the four raw calls",
+          "comparison": "eq",
+          "expected": [
+            "",
+            "",
+            "",
+            "raw-err\nsegment"
+          ],
+          "evidence": "Four delimited stderr byte captures, including both empty-string calls and the absence of a trailing newline.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After saving observations, drop Output, terminate or reap the isolated consumer, close capture/control handles and remove consumer-owned temporary files. On failure, retain evidence before terminating the child and perform the same release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release all consumer processes and pipe/control handles on success, assertion failure or timeout; remove only this variant's disposable files. No product filesystem state is created."
+}

@@ -1,0 +1,212 @@
+{
+  "schema_version": 1,
+  "id": "case-9ab57a84d2b21dd7",
+  "revision": 1,
+  "title": "Discard every silent-sink delivery",
+  "suite_id": "output-4bbb1f94",
+  "obligation_ids": [
+    "obl_320d3f4c3626b3866572be293c58a063"
+  ],
+  "guarantee": "Every exposed formatted, raw, progress and finish call on Output::silent() emits zero bytes to both stdout and stderr, individually and over the complete sequence.",
+  "basis": "Supplied lurker/crates/lurker-core/src/output.rs:112-116 exposes Output::silent(); :126-159 exposes the delivery methods; :265-278 implements silent delivery methods as no-ops. No retained-entry accessor for a silent instance is established or needed.",
+  "risk": "SilentOutput::raw_stdout accidentally delegates to the terminal raw writer. The nonempty raw_stdout call follows the empty one and would emit raw-out-D, so silent-stdout-deltas would fail at that exact call even if other methods remain silent.",
+  "failure_check": "silent-stdout-deltas",
+  "open_questions": [],
+  "actor": "External public Rust API consumer",
+  "operation": "Construct Output::silent() and invoke all exposed delivery methods with synthetic &str values, plus finish_progress() with no arguments.",
+  "boundary": "Real public Output::silent and delivery API through separate real process stdout/stderr pipes. No inspection of private sink state or invented retained-entry API.",
+  "real_components": [
+    "Output::silent",
+    "All public delivery methods",
+    "Real stdout and stderr pipes"
+  ],
+  "replacements": [
+    "Synthetic external API consumer instead of first-party callers"
+  ],
+  "exclusions": [
+    "No silent retained-state assertion, terminal-format assertion or CLI sink-selection assertion is made."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan approximately 30 seconds per available host build, excluding consumer compilation. Start a fresh isolated consumer with both streams independently captured before constructing Output::silent(). Keep harness diagnostics and completion acknowledgements off the tested streams. After each call, use a separate completion handshake and drain barrier before proceeding. Do not infer silence from a timeout. No filesystem, device, credential or privileged product operations are required.",
+  "prerequisites": [
+    "An importable lurker-core build exposing the supplied public output API. Public export registration and external consumer build instructions are not present in the excerpt and must be available before compilation; no private hook may replace that interface.",
+    "A disposable external API consumer and capture controller with a separate harness-owned completion channel and independent stdout/stderr draining.",
+    "Apply the same sequence to each declared supported host build when available. Missing native build capacity is not a product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "silent-stream-effects",
+      "inputs": {
+        "calls": [
+          {
+            "method": "msg",
+            "value": "message-A"
+          },
+          {
+            "method": "msg2",
+            "value": "detail-B"
+          },
+          {
+            "method": "success",
+            "value": "success-C"
+          },
+          {
+            "method": "warn",
+            "value": "warning-D"
+          },
+          {
+            "method": "error",
+            "value": "error-E"
+          },
+          {
+            "method": "raw_stdout",
+            "value": ""
+          },
+          {
+            "method": "raw_stdout",
+            "value": "raw-out-D\nsegment"
+          },
+          {
+            "method": "raw_stderr",
+            "value": ""
+          },
+          {
+            "method": "raw_stderr",
+            "value": "raw-err-E\nsegment"
+          },
+          {
+            "method": "progress",
+            "value": "progress-F"
+          },
+          {
+            "method": "finish_progress"
+          }
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "emit-silent-sequence",
+      "action": "On the fresh public silent Output, invoke the methods in calls in listed order. Pass each value as &str; finish_progress has no argument. After every call completes, independently drain both streams and record that call's exact byte deltas before invoking the next call. Compare all eleven delimited observations, including empty raw calls and finish_progress.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "calls"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "silent-stdout-deltas",
+          "observed": "Ordered stdout byte deltas for all eleven completed delivery calls",
+          "comparison": "eq",
+          "expected": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "evidence": "Eleven stdout byte captures associated with method names and completion acknowledgements; no trimming or combined-stream capture.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "silent-stderr-deltas",
+          "observed": "Ordered stderr byte deltas for all eleven completed delivery calls",
+          "comparison": "eq",
+          "expected": [
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            "",
+            ""
+          ],
+          "evidence": "Eleven independent stderr byte captures at the same completed-call boundaries.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-complete",
+      "action": "After the acknowledged finish_progress call and final capture drain, inspect each entire stream from before silent-sink construction through sequence completion. Preserve this evidence before dropping the sink or closing the child.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "silent-final-stdout",
+          "observed": "Complete stdout byte sequence through sequence completion",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Whole-run stdout capture, including construction and intervals between calls.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "silent-final-stderr",
+          "observed": "Complete stderr byte sequence through sequence completion",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Whole-run stderr capture, independent of stdout and including intervals between calls.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After preserving observations, drop the silent Output, terminate or reap the consumer, close all capture/control handles and remove its disposable files. On any failure or timeout, preserve available captures and release the same resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release the fresh consumer and all owned capture/control resources on success or failure. No persistent product state is created."
+}
