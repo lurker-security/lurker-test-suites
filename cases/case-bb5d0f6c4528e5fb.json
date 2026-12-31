@@ -1,0 +1,293 @@
+{
+  "schema_version": 1,
+  "id": "case-bb5d0f6c4528e5fb",
+  "revision": 1,
+  "title": "Associate Linux inventory mounts by exact source rules",
+  "suite_id": "session-inventory-c96b6ca2",
+  "obligation_ids": [
+    "obl_12bf9e8e829f90cd0cf2b5f5775fedc0"
+  ],
+  "guarantee": "Linux inventory excludes control and unrelated mapper names, sorts eligible rows by mapper_name, matches ZFS only by exact mapper name, and matches other filesystems only through an absolute source with equal canonical device identity. Unmatched rows retain no mount association.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/lib.rs:417-430 exposes list_active_volumes() -> AppResult<Vec<ActiveVolume>>. Filtering is at :458-465; matching at :469-478 distinguishes ZFS name equality from absolute canonical-device equality; metadata fallback at :480-482 explicitly sets source_path=None and suspended=false when metadata is absent; mount-derived fields are assigned at :490-494; sorting is at :498. ActiveVolume fields are declared in lurker/crates/lurker-core/src/api.rs:303-321. The supplied excerpts resolve suspended semantics for the deliberately selected metadata-absent setup; recognized metadata semantics are not needed here.",
+  "risk": "The implementation uses a single permissive source comparison for all filesystems, accepting a relative device alias or a ZFS device path or similar name. Because a matching-looking mount is supplied before listing, it incorrectly assigns that mountpoint, filesystem and readonly state to the target mapper. Name-only assertions would miss the wrong association.",
+  "failure_check": "target-association",
+  "open_questions": [],
+  "actor": "Session consumer calling the core inventory API",
+  "operation": "Invoke lurker_core::list_active_volumes() and inspect the returned Linux ActiveVolume vector.",
+  "boundary": "Real public core list dispatch, mapper filtering, mount-source matching, row construction and sorting. Discovery inputs and canonical-resolution neighbors are controlled; no real device, mount or privileged adapter is used.",
+  "real_components": [
+    "lurker_core::list_active_volumes and Linux inventory assembly",
+    "Mapper filtering, source-association predicate, ActiveVolume construction and final ordering"
+  ],
+  "replacements": [
+    "Userspace and folder inventory discovery return empty vectors.",
+    "Mapper discovery yields the synthetic entries and canonical identities specified in setup.",
+    "Mount discovery returns exactly the selected variant's mount row.",
+    "Metadata lookup returns None for every eligible mapper; canonical resolution uses the synthetic mapping specified in setup."
+  ],
+  "exclusions": [
+    "No claim about actual mount acquisition, real canonical-device discovery, recognized metadata backends, duplicate mounts or non-Linux inventory adapters.",
+    "No native mapper, host mount-table modification or helper invocation."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "filesystem",
+      "mount_source"
+    ],
+    "rows": [
+      {
+        "filesystem": "ext4",
+        "mount_source": "/dev/airstrike-target-alias"
+      },
+      {
+        "filesystem": "ext4",
+        "mount_source": "airstrike-target-alias"
+      },
+      {
+        "filesystem": "zfs",
+        "mount_source": "lurker_a_target"
+      },
+      {
+        "filesystem": "zfs",
+        "mount_source": "lurker_a_target_extra"
+      },
+      {
+        "filesystem": "zfs",
+        "mount_source": "/dev/mapper/lurker_a_target"
+      }
+    ]
+  },
+  "setup": "Reset all controlled discovery state before every variant. Enumerate paths in this exact unsorted order: /dev/mapper/lurker_z_unmatched, /dev/mapper/control, /dev/mapper/unrelated_airstrike, /dev/mapper/lurker_a_target, /dev/mapper/lurker_m_unmatched. Assign distinct synthetic canonical identities: target -> /dev/dm-71, m_unmatched -> /dev/dm-72, z_unmatched -> /dev/dm-73. Both /dev/airstrike-target-alias and relative airstrike-target-alias resolve to the target's synthetic canonical identity; this deliberately makes absolute-path admission independently decisive. The target's own /dev/mapper path also resolves to /dev/dm-71. These are controlled discovery values, not devices to create. Metadata returns None for each eligible mapper. The sole mount record has source=mount_source, fs_type=filesystem, mount_point=/airstrike/target-mount and readonly=true. No mount exists for either unmatched mapper. Intended total execution estimate after prerequisites are met: 60 seconds.",
+  "prerequisites": [
+    "An importable Linux build at the authorized source revision is needed.",
+    "Missing capability: safe control of directory entries, mount-table discovery, userspace/folder inventory, canonical_device_path results and mapper_session results while calling the unchanged no-argument exported list function. No supplied hook provides these capabilities. The writer must resolve dependency interception without replacing the matching or sorting logic under test; this plan is not presently a runnable public invocation for synthetic discovery."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "canonical-absolute-device",
+      "inputs": {
+        "filesystem": "ext4",
+        "mount_source": "/dev/airstrike-target-alias"
+      },
+      "expected": {
+        "target-association": {
+          "filesystem_type": "ext4",
+          "mountpoint": "/airstrike/target-mount",
+          "readonly": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "relative-device-rejected",
+      "inputs": {
+        "filesystem": "ext4",
+        "mount_source": "airstrike-target-alias"
+      },
+      "expected": {
+        "target-association": {
+          "filesystem_type": null,
+          "mountpoint": null,
+          "readonly": false
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "zfs-exact-name",
+      "inputs": {
+        "filesystem": "zfs",
+        "mount_source": "lurker_a_target"
+      },
+      "expected": {
+        "target-association": {
+          "filesystem_type": "zfs",
+          "mountpoint": "/airstrike/target-mount",
+          "readonly": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "zfs-similar-name-rejected",
+      "inputs": {
+        "filesystem": "zfs",
+        "mount_source": "lurker_a_target_extra"
+      },
+      "expected": {
+        "target-association": {
+          "filesystem_type": null,
+          "mountpoint": null,
+          "readonly": false
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "zfs-device-path-rejected",
+      "inputs": {
+        "filesystem": "zfs",
+        "mount_source": "/dev/mapper/lurker_a_target"
+      },
+      "expected": {
+        "target-association": {
+          "filesystem_type": null,
+          "mountpoint": null,
+          "readonly": false
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "configure-discovery",
+      "action": "Reset discovery neighbors and supply the fixed mapper entries, canonical identities and metadata outcomes from setup. Supply exactly one mount row using filesystem and mount_source, mountpoint /airstrike/target-mount and readonly true. Keep the returned row order from directory enumeration unsorted.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "filesystem",
+        "mount_source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "list",
+      "action": "Invoke lurker_core::list_active_volumes() once. Record the complete Result and all returned ActiveVolume fields. For comparisons represent paths as their supplied strings and option None as null. Locate target and unmatched rows by exact mapper_name, not by their positions alone.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inventory-success",
+          "observed": "Result is Ok",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Returned Result discriminant.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "ordered-identities",
+          "observed": "Returned rows projected to mapper_name and mapper_path in returned order",
+          "comparison": "eq",
+          "expected": [
+            {
+              "mapper_name": "lurker_a_target",
+              "mapper_path": "/dev/mapper/lurker_a_target"
+            },
+            {
+              "mapper_name": "lurker_m_unmatched",
+              "mapper_path": "/dev/mapper/lurker_m_unmatched"
+            },
+            {
+              "mapper_name": "lurker_z_unmatched",
+              "mapper_path": "/dev/mapper/lurker_z_unmatched"
+            }
+          ],
+          "evidence": "Complete returned vector, including enough identity evidence to show control and unrelated_airstrike are absent and eligible rows are sorted.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "target-association",
+          "observed": "Exact lurker_a_target row projected to mountpoint, filesystem_type and readonly",
+          "comparison": "eq",
+          "evidence": "Target row and the independently supplied mount row, including its exact source and filesystem.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unmatched-associations",
+          "observed": "Rows lurker_m_unmatched then lurker_z_unmatched projected to mapper_name, mountpoint, filesystem_type and readonly",
+          "comparison": "eq",
+          "expected": [
+            {
+              "filesystem_type": null,
+              "mapper_name": "lurker_m_unmatched",
+              "mountpoint": null,
+              "readonly": false
+            },
+            {
+              "filesystem_type": null,
+              "mapper_name": "lurker_z_unmatched",
+              "mountpoint": null,
+              "readonly": false
+            }
+          ],
+          "evidence": "Both complete unmatched rows; neither may borrow the target mount.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "source-and-suspended",
+          "observed": "All returned rows in order projected to source_path and suspended",
+          "comparison": "eq",
+          "expected": [
+            {
+              "source_path": null,
+              "suspended": false
+            },
+            {
+              "source_path": null,
+              "suspended": false
+            },
+            {
+              "source_path": null,
+              "suspended": false
+            }
+          ],
+          "evidence": "Complete rows and configured metadata-absent outcomes. source_path is metadata-derived and must not be filled from mount-table source.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "Release results and restore every controlled discovery and canonical-resolution neighbor on success or failure before another variant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Discard synthetic discovery values and restore process state. No actual devices or mounts are created or cleaned up."
+}

@@ -1,0 +1,197 @@
+{
+  "schema_version": 1,
+  "id": "case-4060a656157f343f",
+  "revision": 1,
+  "title": "Failed Sessions refresh clears observations, not resources",
+  "suite_id": "session-inventory-c96b6ca2",
+  "obligation_ids": [
+    "obl_52391b036adca023cdca8161f2814618"
+  ],
+  "guarantee": "A failed listing replaces live inventory with an empty inventory, preserves drafts, and displays an error. Empty failed inventory is not evidence of resource release.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/src/sessions.rs:26-49 installs an empty inventory on listing error and passes the error to show; :219-236 merges rows and sets live count. sessions/rows.rs:110-133 retains non-live drafts. main.rs:65-74 projects errors into the window message.",
+  "risk": "The refresh failure branch leaves cached live rows and their old count installed, making stale observations appear current.",
+  "failure_check": "live-empty",
+  "open_questions": [],
+  "actor": "Desktop user and assigned desktop test observer",
+  "operation": "Refresh Sessions through the actual desktop listing consumer",
+  "boundary": "Real desktop Sessions refresh, helper/core listing path, and rendered rows/count/message; an independent resource observation distinguishes listing failure from release.",
+  "real_components": [
+    "lurker-desktop Sessions listing consumer",
+    "helper::list_desktop_volumes and the selected real listing adapter",
+    "Rendered Sessions model and error presentation"
+  ],
+  "replacements": [
+    "Synthetic file-backed storage and names replace user data; the controlled failure affects listing availability only."
+  ],
+  "exclusions": [
+    "No claim about busy-close or force-close behavior.",
+    "No inference of resource release from the empty model.",
+    "No fabricated private callback or model setter as a public refresh interface."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "In a disposable native desktop environment, establish exactly one synthetic live session using an installed supported adapter and one separate unsubmitted draft. Use only an isolated test account and disposable file-backed storage; no arbitrary devices or existing user storage. Keep the live session idle. Give the draft source and destination the unique names draft-pending.vault and draft-pending-view under the disposable root. Record the live session identity, resource observations, draft fields and initial rendered live count. Estimate 600 seconds after environment preparation. Start this variant from fresh state.",
+  "prerequisites": [
+    "A native display, supported installed adapter/helper, and an assigned observer are unavailable in the sandbox.",
+    "A confirmed, reversible listing-only failure mechanism that reaches the actual Sessions inventory consumer without closing the disposable resource is required. The supplied evidence does not provide such a mechanism; do not substitute an invocation of install with an empty vector.",
+    "Identify the actual visible Refresh control and error-message presentation before binding these manual steps; no desktop automation interface is supplied.",
+    "An independent read-only mount/mapping/process or adapter observation must identify the same disposable resource while listing is unavailable. Record the chosen observer and its identity comparison before starting.",
+    "The intended environment must permit creating and later closing the disposable file-backed session through supported product actions. No such operations are proposed for the sandbox."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "listing-failure",
+      "inputs": {
+        "draft_destination_name": "draft-pending-view",
+        "draft_source_name": "draft-pending.vault"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "On Sessions, verify the single live resource is shown and the separate unsubmitted draft has the specified source and destination. Record a screenshot and an independent resource observation before inducing failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "draft_source_name",
+        "draft_destination_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline-live",
+          "observed": "rendered live count",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Timestamped Sessions screenshot.",
+          "required": true,
+          "manual_by": "Assigned desktop test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "baseline-draft",
+          "observed": "draft source and destination",
+          "comparison": "judgment",
+          "expected": "The separate non-live draft displays both supplied names.",
+          "evidence": "Screenshot of the draft fields before refresh.",
+          "required": true,
+          "manual_by": "Assigned desktop test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fail-refresh",
+      "action": "Apply the preconfirmed listing-only failure, invoke the visible Sessions refresh operation once, and remain on Sessions. Do not invoke close, close-all, or change any draft. Wait for the refresh to finish, identified by the desktop leaving its busy state; if it never finishes, leave the result unverified rather than treating a timeout as an empty completed inventory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "live-empty",
+          "observed": "live rows after completed failed refresh",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Screenshot after busy state ends, identifying all remaining rows as drafts rather than live observations.",
+          "required": true,
+          "manual_by": "Assigned desktop test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "live-count-zero",
+          "observed": "rendered live count after completed failed refresh",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Screenshot of the completed refresh and count.",
+          "required": true,
+          "manual_by": "Assigned desktop test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "draft-retained",
+          "observed": "draft fields after failed refresh",
+          "comparison": "judgment",
+          "expected": "The non-live draft source and destination equal those recorded before failure; the draft is not presented as a live observation.",
+          "evidence": "Before and after screenshots showing both fields and row classification.",
+          "required": true,
+          "manual_by": "Assigned desktop test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "error-visible",
+          "observed": "desktop error presentation after refresh",
+          "comparison": "judgment",
+          "expected": "A listing failure error is displayed, not a successful listing or closure message. Exact error wording is not asserted.",
+          "evidence": "Screenshot of the rendered error and recorded induced failure.",
+          "required": true,
+          "manual_by": "Assigned desktop test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-survivor",
+      "action": "While the listing dependency is still unavailable and before cleanup, use the independent read-only observer to inspect the previously recorded resource identity.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "resource-survives",
+          "observed": "independent resource identity and continued existence",
+          "comparison": "judgment",
+          "expected": "The same disposable resource recorded at baseline still exists; disappearance from the failed Sessions listing must not be recorded as resource release.",
+          "evidence": "Timestamped independent observations from baseline and after failed refresh, before restoring the dependency.",
+          "required": true,
+          "manual_by": "Assigned desktop test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "After preserving the release-independent evidence, reverse the listing-only failure, refresh Sessions, and close only the disposable session through its supported product action. Independently confirm its release, discard the draft, exit the disposable desktop, and remove only owned disposable files. If normal closure fails, retain the isolated environment and report the surviving resource for authorized recovery; do not force-close unrelated resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve screenshots and independent resource evidence before restoring listing. Reverse the controlled failure and close the owned disposable session, verify release independently, discard the draft and remove owned files. Record any incomplete recovery."
+}

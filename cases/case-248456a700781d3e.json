@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "id": "case-248456a700781d3e",
+  "revision": 1,
+  "title": "Preserve unknown mapper authority",
+  "suite_id": "session-inventory-c96b6ca2",
+  "obligation_ids": [
+    "obl_97360691ebf1753e605bea1b29d9ec15"
+  ],
+  "guarantee": "An eligible Linux mapper with unrecognized metadata remains observable but has Unknown authority, method unknown, and no backend or source path.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/lib.rs:417-430 exposes list_active_volumes() -> AppResult<Vec<ActiveVolume>>; :465 admits lurker_ names; :480-489 explicitly supplies (None, None, unknown, false) and Unknown authority when mapper_session returns None. ActiveVolume fields are declared in lurker/crates/lurker-core/src/api.rs:303-321. These numbered source excerpts resolve the assignment's earlier uncertainty about backend and source fallbacks.",
+  "risk": "The implementation treats the presence of an eligible mapper as evidence of privileged ownership even though metadata discovery returns None. The row still appears, so checking its name alone would miss the unsafe authority inference.",
+  "failure_check": "unknown-authority",
+  "open_questions": [],
+  "actor": "Session consumer calling the core inventory API",
+  "operation": "Call lurker_core::list_active_volumes() with no arguments and inspect its returned ActiveVolume row.",
+  "boundary": "Real Linux list_active_volumes dispatch, mapper filtering, metadata fallback and ActiveVolume construction; controlled discovery neighbors only.",
+  "real_components": [
+    "lurker_core::list_active_volumes and the Linux inventory assembly code",
+    "ActiveVolume construction and PrivilegeMode classification"
+  ],
+  "replacements": [
+    "Controlled mount discovery returns an empty table.",
+    "Controlled userspace and folder inventories return empty vectors.",
+    "Controlled mapper discovery supplies only /dev/mapper/lurker_airstrike_unknown; metadata discovery for that exact path returns None."
+  ],
+  "exclusions": [
+    "No authorization command, native mapper creation, mount, helper elevation or downstream client behavior is exercised.",
+    "This Linux-specific obligation does not establish other platforms' inventory behavior."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use fresh isolated in-process state. Configure only the controlled neighbors described above; give the mapper a distinct synthetic canonical identity. No actual device or credential is needed. Reset all neighbors before this variant. Intended execution estimate after prerequisites are met: 30 seconds.",
+  "prerequisites": [
+    "An importable Linux build from source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165 is needed for the direct call.",
+    "Missing capability: a supported way to control /dev/mapper enumeration, mount discovery, userspace/folder discovery, canonical-device resolution and mapper_session results while invoking the unchanged exported list function. No such hook is supplied, and list_active_volumes accepts no discovery arguments. Do not modify real /dev/mapper, create devices, or represent a proposed private hook as an available public interface.",
+    "Before binding, the writer must resolve safe dependency interception and its restoration; an unavailable prerequisite is not a product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "unknown-metadata",
+      "inputs": {},
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "list",
+      "action": "Invoke lurker_core::list_active_volumes() once. Record the complete Result and, on Ok, every ActiveVolume field. Represent enum authority in the evidence by its Rust variant name, not an assumed serialized spelling.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inventory-success",
+          "observed": "Result is Ok",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Returned Result discriminant.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "mapper-identity",
+          "observed": "Returned rows projected to mapper_name and mapper_path",
+          "comparison": "eq",
+          "expected": [
+            {
+              "mapper_name": "lurker_airstrike_unknown",
+              "mapper_path": "/dev/mapper/lurker_airstrike_unknown"
+            }
+          ],
+          "evidence": "Complete returned row and its identity projection.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unknown-authority",
+          "observed": "The sole returned row's privilege_mode Rust variant name",
+          "comparison": "eq",
+          "expected": "Unknown",
+          "evidence": "Complete ActiveVolume including authority, method, backend and source_path.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unknown-method",
+          "observed": "The sole returned row's method",
+          "comparison": "eq",
+          "expected": "unknown",
+          "evidence": "Returned method string.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unknown-backend",
+          "observed": "The sole returned row's backend, with None represented as null",
+          "comparison": "eq",
+          "expected": null,
+          "evidence": "Returned backend option.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unknown-source",
+          "observed": "The sole returned row's source_path, with None represented as null",
+          "comparison": "eq",
+          "expected": null,
+          "evidence": "Returned source_path option; this is distinct from mount-table source.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "Release the returned data and restore all controlled discovery neighbors and process state, including after a failed check.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Restore interception and discard synthetic state on success or failure. Do not touch system devices or mounts."
+}

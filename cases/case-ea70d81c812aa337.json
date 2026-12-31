@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "id": "case-ea70d81c812aa337",
+  "revision": 1,
+  "title": "Distinguish missing mapper directory from read failure",
+  "suite_id": "session-inventory-c96b6ca2",
+  "obligation_ids": [
+    "obl_e891d5cc17311f947a57b0c5b43550c3"
+  ],
+  "guarantee": "A NotFound mapper-directory error returns the already collected userspace and folder rows unchanged; a different directory-read error returns Err rather than apparent complete inventory.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/lib.rs:417-430 exposes list_active_volumes() -> AppResult<Vec<ActiveVolume>>. Linux assembly at :447-453 reads mount information, collects userspace rows, appends folder rows, and then distinguishes NotFound from other fs::read_dir errors. NotFound returns before the sorting at :498. ActiveVolume fields: lurker/crates/lurker-core/src/api.rs:303-321.",
+  "risk": "An implementation catches all mapper-directory failures as if they were absence and returns an apparently successful partial inventory on PermissionDenied. Alternatively, its NotFound branch returns an empty vector, losing both previously collected rows.",
+  "failure_check": "inventory-outcome",
+  "open_questions": [],
+  "actor": "Session consumer calling the core inventory API",
+  "operation": "Call lurker_core::list_active_volumes() after controlling the result of mapper-directory enumeration.",
+  "boundary": "Real Linux inventory collection and error classification; replace discovery dependencies, not the Result returned by the entry point.",
+  "real_components": [
+    "lurker_core::list_active_volumes and Linux inventory assembly",
+    "Product error propagation and preservation of earlier inventory rows"
+  ],
+  "replacements": [
+    "Mount-table discovery succeeds with an empty table.",
+    "Userspace discovery returns the single synthetic row U specified in setup; folder discovery returns the single synthetic row F.",
+    "The /dev/mapper directory-open operation returns the variant's std::io::ErrorKind without touching the real directory."
+  ],
+  "exclusions": [
+    "No host directory permissions, device nodes, system mounts or actual user sessions are changed.",
+    "Errors while iterating an already-open directory and errors in earlier inventory providers are outside this assigned two-row table."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "directory_error"
+    ],
+    "rows": [
+      {
+        "directory_error": "NotFound"
+      },
+      {
+        "directory_error": "PermissionDenied"
+      }
+    ]
+  },
+  "setup": "Fresh isolated process state for each variant. Supply U from userspace discovery as {method:synthetic-userspace,suspended:false,backend:synthetic-u,privilege_mode:Unprivileged,source_path:/airstrike/u.vault,readonly:false,mapper_name:lurker_z_user,mapper_path:/airstrike/user-mapper,mountpoint:/airstrike/user-mount,filesystem_type:ext4}. Supply F from folder discovery as {method:synthetic-folder,suspended:false,backend:synthetic-f,privilege_mode:Unprivileged,source_path:/airstrike/folder-source,readonly:false,mapper_name:lurker_a_folder,mapper_path:/airstrike/folder-mapper,mountpoint:/airstrike/folder-mount,filesystem_type:fuse.synthetic}. These are controlled ActiveVolume values, not claims about adapter-produced literals. Their intentionally descending names distinguish the NotFound early return from later sorting. All paths are synthetic labels, not system resources. Intended total execution estimate after prerequisites are met: 45 seconds.",
+  "prerequisites": [
+    "An importable Linux build at the authorized source revision is needed.",
+    "Missing capability: controlled mount/userspace/folder discovery and interception of the fs::read_dir(/dev/mapper) result through the exported no-argument list function. No supplied interface provides this injection. The writer must resolve a safe dependency boundary before binding; do not emulate a product result or alter real /dev/mapper."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "mapper-directory-missing",
+      "inputs": {
+        "directory_error": "NotFound"
+      },
+      "expected": {
+        "inventory-outcome": true,
+        "read-error-context": false,
+        "retained-rows": [
+          {
+            "backend": "synthetic-u",
+            "filesystem_type": "ext4",
+            "mapper_name": "lurker_z_user",
+            "mapper_path": "/airstrike/user-mapper",
+            "method": "synthetic-userspace",
+            "mountpoint": "/airstrike/user-mount",
+            "privilege_mode": "Unprivileged",
+            "readonly": false,
+            "source_path": "/airstrike/u.vault",
+            "suspended": false
+          },
+          {
+            "backend": "synthetic-f",
+            "filesystem_type": "fuse.synthetic",
+            "mapper_name": "lurker_a_folder",
+            "mapper_path": "/airstrike/folder-mapper",
+            "method": "synthetic-folder",
+            "mountpoint": "/airstrike/folder-mount",
+            "privilege_mode": "Unprivileged",
+            "readonly": false,
+            "source_path": "/airstrike/folder-source",
+            "suspended": false
+          }
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mapper-directory-read-error",
+      "inputs": {
+        "directory_error": "PermissionDenied"
+      },
+      "expected": {
+        "inventory-outcome": false,
+        "read-error-context": true,
+        "retained-rows": null
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "configure-error",
+      "action": "Reset the controlled neighbors, supply U then F from their respective providers, and set mapper-directory open to return the selected directory_error. Earlier providers must succeed; do not let setup failure substitute for the tested error.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "directory_error"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "list",
+      "action": "Invoke lurker_core::list_active_volumes() once and record its complete Result, including every field of a successful payload or the error message on failure. Normalize PathBuf values to their supplied path strings, option None to null, and privilege_mode to its Rust variant name.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inventory-outcome",
+          "observed": "Result is Ok",
+          "comparison": "eq",
+          "evidence": "Returned Result discriminant for the selected directory error.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "retained-rows",
+          "observed": "Full successful ActiveVolume vector in returned order, or null when the Result is Err",
+          "comparison": "eq",
+          "evidence": "Complete normalized returned payload; null here denotes absence of an Ok payload, not an empty successful list.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "read-error-context",
+          "observed": "Result is Err and its message contains Failed to inspect /dev/mapper",
+          "comparison": "eq",
+          "evidence": "Error discriminant and complete error message. Do not require platform-specific OS error wording.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "Release results and restore all controlled providers and error interception even if a check fails.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Discard the synthetic rows and restore process state after each independently runnable variant. No native storage cleanup is required."
+}
