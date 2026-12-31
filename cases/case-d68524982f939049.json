@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "id": "case-d68524982f939049",
+  "revision": 1,
+  "title": "Refuse occupied key-file destinations without changing them",
+  "suite_id": "key-file-655feff4",
+  "obligation_ids": [
+    "obl_0f170c8dfaa46d3351ddbcf94d5e71ba"
+  ],
+  "guarantee": "generateKeyFile refuses occupied regular files, directories and symbolic links without changing the selected entry or its disposable referent.",
+  "basis": "lurker/crates/lurker-core/src/actions/catalog.rs:64 defines generateKeyFile with one FILE operand and no options. actions/common.rs:112-115 calls generate_keyfile; actions/route.rs:332 selects generation. credentials.rs:25-31 uses symlink_metadata and refuses any occupied entry; credentials.rs:45-47 publishes without clobbering.",
+  "risk": "An implementation that follows a symbolic link or opens the destination for writing before checking occupancy could truncate protected bytes even if it later reports refusal. The symlink-file row points to a nonempty control file, and preservation is checked after the command has exited.",
+  "failure_check": "occupied-state-preserved",
+  "open_questions": [],
+  "actor": "Unprivileged CLI user",
+  "operation": "Invoke generateKeyFile with one occupied destination path.",
+  "boundary": "Real matching Lurker executable, command dispatch, credential generation and disposable local filesystem. No replacement filesystem, random source or publication implementation.",
+  "real_components": [
+    "/product/lurker",
+    "Public generateKeyFile action",
+    "Actual destination filesystem"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No devices, shared paths, external services or real credentials.",
+    "No claim about internal call ordering, crash durability or staging-retention policy.",
+    "This entry-type table does not claim the separate supported-host matrix."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "entry_type"
+    ],
+    "rows": [
+      {
+        "entry_type": "regular"
+      },
+      {
+        "entry_type": "directory"
+      },
+      {
+        "entry_type": "symlink-file"
+      },
+      {
+        "entry_type": "symlink-dangling"
+      }
+    ]
+  },
+  "setup": "For each variant create a fresh owned temporary root, using it as the command working directory and for isolated HOME and temporary directories. Under root/data create control.bin containing the ASCII bytes control-sentinel-0123456789. Create the selected occupied entry root/data/chosen as specified by the row. Use only paths beneath this root. Reserve approximately 60 seconds for the four rows in a preprovisioned worker.",
+  "prerequisites": [
+    "Matching Linux x86_64 executable at /product/lurker and pytest process control.",
+    "An isolated writable local filesystem supporting regular files, directories and symbolic links; run without elevation."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "regular",
+      "inputs": {
+        "destination": "data/chosen",
+        "entry_type": "regular"
+      },
+      "expected": {},
+      "setup": "Create data/chosen as a regular file containing the ASCII bytes occupied-sentinel-ABCDEFGHIJKLMNOPQRSTUVWXYZ.",
+      "required": true
+    },
+    {
+      "id": "directory",
+      "inputs": {
+        "destination": "data/chosen",
+        "entry_type": "directory"
+      },
+      "expected": {},
+      "setup": "Create data/chosen as a directory containing a regular file child.bin with the ASCII bytes directory-child-sentinel.",
+      "required": true
+    },
+    {
+      "id": "symlink-file",
+      "inputs": {
+        "destination": "data/chosen",
+        "entry_type": "symlink-file"
+      },
+      "expected": {},
+      "setup": "Create data/chosen as a relative symbolic link to control.bin in the same directory.",
+      "required": true
+    },
+    {
+      "id": "symlink-dangling",
+      "inputs": {
+        "destination": "data/chosen",
+        "entry_type": "symlink-dangling"
+      },
+      "expected": {},
+      "setup": "Create data/chosen as a relative symbolic link to missing.bin; ensure data/missing.bin is absent.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Before invoking the product, capture protected_state: the selected entry's lstat device, inode, type and mode; its readlink text if applicable; regular-file bytes; directory member names and each child's corresponding metadata and bytes; control.bin metadata and bytes; and whether missing.bin exists. Exclude access times and parent-directory timestamps. Keep byte values only in disposable runtime memory, not in the report.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "entry_type",
+        "destination"
+      ],
+      "captures": [
+        "protected_state"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke",
+      "action": "From the disposable root invoke /product/lurker generateKeyFile data/chosen, with the destination operand supplied by destination and no options. Close stdin, capture stdout and stderr, and wait for process exit. A timeout is an execution failure, not a product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "completed process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Executable identity, argument vector, completed exit status and captured diagnostic output; do not include any credential bytes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "After process exit, freshly inspect and reopen the same protected paths and construct protected_state_after using precisely the baseline fields. Use lstat for the selected entry before following any referent. Inspect the dangling-link referent's absence independently.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "occupied-state-preserved",
+          "observed": "protected_state_after",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.protected_state"
+          },
+          "evidence": "Before/after entry identities, types, modes, link text, directory inventory, byte-equality results and referent existence. Report comparisons rather than raw credential material.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-and-clean",
+      "action": "Record whether the owned command has exited before removing any files. On timeout terminate and wait for only that owned child. Remove the complete disposable root without traversing symbolic links; execute this cleanup on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always reap owned child processes before deleting disposable state. Remove only the owned root, without following symbolic links. Do not turn staging-file observations into an unsupported cleanup guarantee."
+}

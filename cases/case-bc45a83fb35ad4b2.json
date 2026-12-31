@@ -1,0 +1,196 @@
+{
+  "schema_version": 1,
+  "id": "case-bc45a83fb35ad4b2",
+  "revision": 1,
+  "title": "Generate a key file and refuse replay without changing it",
+  "suite_id": "key-file-655feff4",
+  "obligation_ids": [
+    "obl_bb004988c60d2997233d95f08e2dca76"
+  ],
+  "guarantee": "Generation at an absent destination succeeds and publishes exactly 32 bytes. Repeating the same request refuses the occupied name and leaves the original bytes intact for a fresh reader.",
+  "basis": "lurker/crates/lurker-core/src/actions/catalog.rs:64 specifies generateKeyFile FILE with one operand and no options. actions/common.rs:112-115 delegates to crate::generate_keyfile, and actions/route.rs:332 routes the action to generation. credentials.rs:25-48 refuses an occupied name and stages, synchronizes and publishes 32 bytes without clobbering.",
+  "risk": "An implementation that opens the destination with truncation before checking existence can damage the first credential even if the replay reports failure. Comparing a fresh read after the replay with the first completed publication detects that damage; checking only refusal would miss it.",
+  "failure_check": "saved-bytes-preserved",
+  "open_questions": [],
+  "actor": "Nonprivileged CLI user represented by a process-control test writer",
+  "operation": "Generate a disposable key file, read it, repeat generation at the same name and reread it",
+  "boundary": "Real /product/lurker generateKeyFile key.bin invocation and fresh filesystem reads; native matching executable on other declared hosts. No backend, filesystem or randomness replacement.",
+  "real_components": [
+    "Registered generateKeyFile CLI action",
+    "generate_keyfile publication and refusal behavior",
+    "Native filesystem and OS randomness"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No statistical randomness or cryptographic-hardness assessment.",
+    "No permission-mode assertion without a supplied exact permission contract.",
+    "No mounts, helper invocation, elevation or use of existing credentials."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create a fresh private scratch root for the variant with an empty writable output directory and separate isolated home, XDG config/data and temporary directories. Run commands from the output directory with explicit HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME, TMPDIR and LC_ALL=C pointing to owned resources as appropriate. Exclude inherited credential-related environment settings. Verify key.bin is initially absent with lstat. Reserve approximately 45 seconds per run.",
+  "prerequisites": [
+    "Matching built executable and process-control runner; Linux workers supply /product/lurker and pytest.",
+    "A writable disposable local directory. Matching native artifacts and runners are needed for other declared hosts; missing capacity is a prerequisite issue, not a refusal result."
+  ],
+  "resources": [
+    "Owned CLI children",
+    "Disposable generated credential",
+    "Runtime-only baseline byte buffer"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "new-name-and-replay",
+      "inputs": {
+        "destination": "key.bin"
+      },
+      "expected": {},
+      "setup": "Start from a new scratch root with the destination absent; no other variant supplies state.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "generate-new",
+      "action": "Run argv ['/product/lurker','generateKeyFile',destination] with the isolated cwd and environment and empty stdin; on another declared host substitute its matching executable path. Wait for process exit and retain its exit code and stdout/stderr. Exit is the completion signal, not merely process creation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 15000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "generation-success",
+          "observed": "First process exit-success boolean",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Actual return code and captured stdout/stderr after completion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-first-publication",
+      "action": "Using a fresh read-only open of destination after generate-new completes, inspect file type and read all bytes. Capture the bytes as key_bytes in runtime memory only, then close the reader. Do not print or persist credential bytes in evidence. Record the complete read length; a missing file, nonregular file or failed read fails the check.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination"
+      ],
+      "captures": [
+        "key_bytes"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "new-file-size",
+          "observed": "Fresh reader confirms a regular file containing exactly 32 bytes",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh-open result, file type and total bytes read after the successful command.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "repeat-generation",
+      "action": "Run exactly the same executable argv and isolated environment against the now-occupied destination. Wait for completion, retaining return code and stdout/stderr independently of the first command.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 15000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "replay-refused",
+          "observed": "Repeated process exit-success boolean",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Actual replay return code and completion record.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-reason",
+          "observed": "Combined replay stdout/stderr",
+          "comparison": "contains",
+          "expected": "Key file destination already exists.",
+          "evidence": "Captured replay diagnostic showing an occupied-name refusal rather than an unavailable prerequisite.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-saved-file",
+      "action": "After repeat-generation completes, open destination anew and read all bytes. Compare the result against read-first-publication.key_bytes in memory. Report only equality and read lengths, not credential contents. Treat absence or a read failure as preservation failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "saved-bytes-preserved",
+          "observed": "Complete bytes obtained by the fresh post-refusal read",
+          "comparison": "eq",
+          "expected": {
+            "$output": "read-first-publication.key_bytes"
+          },
+          "evidence": "In-memory comparison result and both complete-read lengths, with credential values omitted from retained evidence.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-owned-state",
+      "action": "On success or failure, record owned child completion and remaining output-directory entries before cleanup. Terminate and reap only owned children still running, close readers, discard the runtime baseline and remove the run's private scratch root.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always close readers, reap owned children and discard generated bytes. Remove only the disposable scratch root after saving non-secret completion and pre-cleanup observations."
+}

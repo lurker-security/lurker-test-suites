@@ -1,0 +1,285 @@
+{
+  "schema_version": 1,
+  "id": "case-1a3edeb4df6d599a",
+  "revision": 1,
+  "title": "Validate key-file generation arguments without unintended writes",
+  "suite_id": "key-file-655feff4",
+  "obligation_ids": [
+    "obl_74938effb2200b9aab0c243316d79784"
+  ],
+  "guarantee": "generateKeyFile accepts one destination and no action options. Malformed argument shapes refuse without publishing a key file or changing protected disposable entries.",
+  "basis": "lurker/crates/lurker-core/src/actions/catalog.rs:64 registers generateKeyFile with exactly one operand and an empty action-option list. actions/common.rs:112–115 identifies the generation effect and success message; actions/route.rs:332 routes generation. credentials.rs:25–47 supplies new-file publication behavior.",
+  "risk": "A parser may ignore extra operands or unsupported options and generate at the first positional path. The extra-path and unsupported-option rows therefore include an absent first destination whose appearance exposes that mistake even if the protected sentinel survives.",
+  "failure_check": "directory-entries",
+  "open_questions": [],
+  "actor": "Unprivileged CLI user",
+  "operation": "Invoke /product/lurker generateKeyFile with the variant's argument vector.",
+  "boundary": "Real executable, public argument parser, generation route and local filesystem publication. No dependency replacements.",
+  "real_components": [
+    "/product/lurker built from the authorized source revision",
+    "Public CLI parser and generation action",
+    "Disposable local filesystem"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Randomness quality or cryptographic hardness assessment",
+    "Publication races, interruption durability and permission-policy tests",
+    "Mounts, elevation, devices, helper and desktop behavior"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "argument_shape"
+    ],
+    "rows": [
+      {
+        "argument_shape": "one-path"
+      },
+      {
+        "argument_shape": "missing-path"
+      },
+      {
+        "argument_shape": "extra-path"
+      },
+      {
+        "argument_shape": "unsupported-force"
+      },
+      {
+        "argument_shape": "unsupported-method"
+      }
+    ]
+  },
+  "setup": "For every variant independently, allocate a fresh private working directory and isolated HOME/XDG directories outside that working directory. Create only sentinel.txt containing the exact ASCII bytes KEEP-SENTINEL followed by LF. Leave candidate.key absent. Set the command working directory to this directory, close stdin and use no credentials. Record output as text, but never collect generated key-file bytes.",
+  "prerequisites": [
+    "Matching executable and an unprivileged writable disposable filesystem. catalog.rs:64 supplies the exact registered spelling generateKeyFile.",
+    "Use target-native builds for other declared hosts; unavailable host capacity is a scheduling prerequisite, not a refusal outcome."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "one-path",
+      "inputs": {
+        "argument_shape": "one-path",
+        "argv": [
+          "generateKeyFile",
+          "candidate.key"
+        ]
+      },
+      "expected": {
+        "destination-size": 32,
+        "directory-entries": [
+          "candidate.key",
+          "sentinel.txt"
+        ],
+        "error-report": false,
+        "exit-success": true,
+        "sentinel-preserved": "KEEP-SENTINEL\n",
+        "success-report": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "missing-path",
+      "inputs": {
+        "argument_shape": "missing-path",
+        "argv": [
+          "generateKeyFile"
+        ]
+      },
+      "expected": {
+        "destination-size": null,
+        "directory-entries": [
+          "sentinel.txt"
+        ],
+        "error-report": true,
+        "exit-success": false,
+        "sentinel-preserved": "KEEP-SENTINEL\n",
+        "success-report": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "extra-path",
+      "inputs": {
+        "argument_shape": "extra-path",
+        "argv": [
+          "generateKeyFile",
+          "candidate.key",
+          "sentinel.txt"
+        ]
+      },
+      "expected": {
+        "destination-size": null,
+        "directory-entries": [
+          "sentinel.txt"
+        ],
+        "error-report": true,
+        "exit-success": false,
+        "sentinel-preserved": "KEEP-SENTINEL\n",
+        "success-report": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unsupported-force",
+      "inputs": {
+        "argument_shape": "unsupported-force",
+        "argv": [
+          "generateKeyFile",
+          "--force",
+          "candidate.key"
+        ]
+      },
+      "expected": {
+        "destination-size": null,
+        "directory-entries": [
+          "sentinel.txt"
+        ],
+        "error-report": true,
+        "exit-success": false,
+        "sentinel-preserved": "KEEP-SENTINEL\n",
+        "success-report": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unsupported-method",
+      "inputs": {
+        "argument_shape": "unsupported-method",
+        "argv": [
+          "generateKeyFile",
+          "--method",
+          "openssl",
+          "candidate.key"
+        ]
+      },
+      "expected": {
+        "destination-size": null,
+        "directory-entries": [
+          "sentinel.txt"
+        ],
+        "error-report": true,
+        "exit-success": false,
+        "sentinel-preserved": "KEEP-SENTINEL\n",
+        "success-report": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke",
+      "action": "Proposed invocation: execute /product/lurker with argv as separate arguments, not through a shell. Wait for process completion; record status, stdout and stderr. A timeout is an execution failure, not a valid refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "exit-success",
+          "observed": "process exit status equals zero",
+          "comparison": "eq",
+          "evidence": "Completed process status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "success-report",
+          "observed": "stdout contains Created a private 32-byte key file.",
+          "comparison": "eq",
+          "evidence": "Captured stdout at process completion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "error-report",
+          "observed": "stderr contains a non-whitespace diagnostic",
+          "comparison": "eq",
+          "evidence": "Captured stderr at process completion; do not require an undocumented exact parser error.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "After process completion and before cleanup, freshly enumerate all working-directory entries, including hidden staging entries. Read sentinel.txt as bytes. Independently stat candidate.key; report its byte length if it is a regular file, null if absent, and an explicit nonregular marker otherwise. Do not read or log generated key bytes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "directory-entries",
+          "observed": "sorted relative working-directory entry names",
+          "comparison": "eq",
+          "evidence": "Fresh directory enumeration including hidden entries.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-preserved",
+          "observed": "sentinel.txt bytes decoded as ASCII",
+          "comparison": "eq",
+          "evidence": "Fresh independent read of the synthetic sentinel.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "destination-size",
+          "observed": "candidate.key regular-file byte length or null when absent",
+          "comparison": "eq",
+          "evidence": "Fresh lstat/stat result; nonregular entries must not be treated as absent.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-owned-data",
+      "action": "After observations, remove the owned working directory and isolated user-state directories on success or failure. Terminate and reap only the owned child if a timeout occurred.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always remove only this variant's disposable directories after collecting post-completion state. Never publish or retain generated key bytes in evidence."
+}

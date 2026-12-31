@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "id": "case-9c58832a711dfb8b",
+  "revision": 1,
+  "title": "Competing key-file requests preserve one complete publication",
+  "suite_id": "key-file-655feff4",
+  "obligation_ids": [
+    "obl_4c566edd5985e758e98fdb5a94550a44"
+  ],
+  "guarantee": "Two ordinary executable invocations for one initially absent destination finish with one success, one publication refusal and one complete 32-byte file, without owned staging remnants.",
+  "basis": "actions/catalog.rs:64 registers generateKeyFile FILE with exactly one operand and no options; actions/common.rs:112-115 calls crate::generate_keyfile; actions/route.rs:332 selects generation. All paths are under lurker/crates/lurker-core/src/. credentials.rs:25-48 checks absence, stages 32 bytes, synchronizes and publishes with persist_noclobber. Supplied Q7 supports ordinary competing invocations but not a guaranteed internal ordering.",
+  "risk": "Replacing persist_noclobber with overwriting publication can let both requests report success, replacing the first credential. With the two requests launched before either is awaited, publication-outcomes detects both successes; complete-file separately detects concatenation or partial final data.",
+  "failure_check": "publication-outcomes",
+  "open_questions": [],
+  "actor": "Two test-owned CLI processes acting as competing users of the same disposable pathname",
+  "operation": "Invoke generateKeyFile twice for one absent file",
+  "boundary": "Two real processes running /product/lurker generateKeyFile key.bin on Linux; use the matching native lurker executable with the same arguments on other declared hosts. Filesystem publication and OS randomness remain real.",
+  "real_components": [
+    "Public generateKeyFile CLI action",
+    "generate_keyfile filesystem staging and no-clobber publication",
+    "Native local filesystem and system randomness"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No internal pause, debugger barrier or modified product build.",
+    "No claim that ordinary overlap proves either deterministic internal publication order.",
+    "No cryptographic-strength, crash-durability or elevated-operation testing."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant create a fresh private scratch root containing an empty writable output directory and separate home, config, data and temporary directories. Set the child cwd to the output directory, HOME and XDG directories to owned directories, TMPDIR to the separate owned temporary directory, and LC_ALL=C. Do not inherit credential-related environment settings. Confirm key.bin is absent using lstat. Use only the matching revision's executable and nonprivileged filesystem state. Reserve approximately 30 seconds per run.",
+  "prerequisites": [
+    "Matching built executable; /product/lurker is supplied on Linux x86_64 workers.",
+    "A process-control runner and writable private local filesystem. Other declared hosts need matching native artifacts and a runner; unavailable capacity is not a product refusal."
+  ],
+  "resources": [
+    "Two owned child processes",
+    "One private output directory and its generated credential"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "ordinary-concurrency",
+      "inputs": {
+        "destination": "key.bin"
+      },
+      "expected": {},
+      "setup": "Use fresh shared setup; neither request has run and the destination is absent.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "launch-publishers",
+      "action": "Launch A and immediately launch B with argv ['/product/lurker','generateKeyFile',destination], using the isolated cwd and environment. On another declared host substitute only its matching executable path. Pipe stdin from an empty source and capture stdout/stderr independently. Do not wait for A before starting B and do not introduce an internal barrier. Capture the two owned process handles as publishers.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination"
+      ],
+      "captures": [
+        "publishers"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "collect-completions",
+      "action": "Wait for both publishers from launch-publishers to exit. Record each exit status and stdout/stderr. Sort the two exit-success booleans. Classify the unsuccessful process as the loser only after collecting both results. Check that its combined diagnostic identifies an occupied destination or failed keyfile publication, rather than an unavailable executable or environment failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 20000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "publication-outcomes",
+          "observed": "Sorted exit-success booleans after both processes have exited",
+          "comparison": "eq",
+          "expected": [
+            false,
+            true
+          ],
+          "evidence": "Process identities, actual return codes and completion records for both invocations.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "loser-refusal",
+          "observed": "Combined stdout/stderr of the unsuccessful invocation",
+          "comparison": "matches",
+          "expected": "(?s).*(Key file destination already exists\\.|Could not publish keyfile).*",
+          "evidence": "Captured loser diagnostic, distinguishing publication refusal from prerequisite failure.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-publication",
+      "action": "After both completions, freshly open destination read-only using a new reader, inspect its type and read its complete contents. Record the byte count without logging credential bytes. Enumerate the output directory for .lurker-key- staging names before deleting anything. A missing destination or failed read fails complete-file.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "complete-file",
+          "observed": "Fresh reader confirms a regular file containing exactly 32 bytes",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh-open result, file type and complete read byte count after both processes exited.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "staging-released",
+          "observed": "Names in the private output directory beginning .lurker-key-",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Directory enumeration after both completions and before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-owned-state",
+      "action": "On success or failure, record child completion or termination and remaining owned directory entries before removal. Terminate and reap only surviving owned children, close reader handles, discard generated bytes and remove only this run's scratch root.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always reap both owned children and close readers. Preserve completion and pre-cleanup directory evidence before removing the disposable credential and scratch root. Never touch paths outside that root."
+}
