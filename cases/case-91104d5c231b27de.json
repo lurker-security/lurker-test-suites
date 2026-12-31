@@ -1,0 +1,265 @@
+{
+  "schema_version": 1,
+  "id": "case-91104d5c231b27de",
+  "revision": 1,
+  "title": "Admit only eligible private tracking records",
+  "suite_id": "session-list-ab2b5a89",
+  "obligation_ids": [
+    "obl_b75a7249a6a3e0edc0352b1dea267a1e"
+  ],
+  "guarantee": "With a matching live observation proven by a private regular control, sessions admits the caller-owned 0600 regular record and rejects group-readable, other-readable, symlink and FIFO record paths without modifying those inputs or their referents.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/tracking.rs:26–39 checks private directory, opens record with O_NOFOLLOW|O_NONBLOCK, requires a regular effective-user-owned file with no group/other permissions, and decodes at most 65536 bytes. The exported sessions(native: impl FnOnce() -> AppResult<Vec<ActiveVolume>>) -> AppResult<Vec<ActiveVolume>> reads records and obtains live observations at tracking.rs:124–147; lib.rs:33 exports it.",
+  "risk": "The reader omits its mode or file-type checks and accepts a readable but ineligible record as a live tracked session. An empty-list assertion without a successful live control would miss a broken observation setup.",
+  "failure_check": "admitted-rows",
+  "open_questions": [],
+  "actor": "Unprivileged session consumer",
+  "operation": "Call the exported lurker_core::sessions with the confirmed native callback and isolated record storage.",
+  "boundary": "Real tracking record admission and listing return, real filesystem mode/type behavior, and fresh filesystem preservation observations; backend liveness must be controlled separately.",
+  "real_components": [
+    "Exported sessions and actual record eligibility checks",
+    "Private caller-owned filesystem directories",
+    "Actual regular files, symlinks and FIFOs"
+  ],
+  "replacements": [
+    "A controlled matching ActiveVolume observation, only through a confirmed binding; its availability is a prerequisite, not an assumed product interface."
+  ],
+  "exclusions": [
+    "Different-owner files are outside these safe, nonprivileged rows.",
+    "This case does not test native authorization, private-directory validation internals, oversized JSON handling or live backend discovery itself."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "record_type",
+      "record_mode"
+    ],
+    "rows": [
+      {
+        "record_mode": "0600",
+        "record_type": "regular"
+      },
+      {
+        "record_mode": "0640",
+        "record_type": "regular"
+      },
+      {
+        "record_mode": "0604",
+        "record_type": "regular"
+      },
+      {
+        "record_mode": "referent-0600",
+        "record_type": "symlink"
+      },
+      {
+        "record_mode": "0600",
+        "record_type": "fifo"
+      }
+    ]
+  },
+  "setup": "For each row start with an empty isolated tracking root and private 0700 record directories. Define one synthetic row A with source sources/vault.img, mapping mappings/vault, name airstrike-control and Unprivileged mode, unless the confirmed observation binding requires the Privileged enum value for BSD supplementation; use that same value throughout the row and its control. Record this binding explicitly before execution. Prepare valid serialized record bytes for A and a separate 0600 regular referent containing those same bytes. All objects are owned by the effective user. First install a private regular 0600 control record, with no candidate present. The independent expected live row is A, not an observation obtained from the listing under test. Reset the complete root between rows.",
+  "prerequisites": [
+    "Resolve an actual isolated paths::tracking binding and its private-directory requirements. Neither its selector nor complete validation is supplied. Do not use the real account's registry or invent an environment variable.",
+    "Resolve ActiveVolume construction, Record serialization and privilege-mode encoding from the authorized implementation before binding synthetic data.",
+    "Provide a confirmed nonprivileged way to supply a matching selected_volumes observation to sessions without real devices, mounts or privileged services. No such seam is supplied. The native FnOnce callback is real, but alone is insufficient on Linux/macOS because selected_volumes is queried first and native supplementation is BSD-specific. Do not claim runnable coverage until this capability exists.",
+    "When a confirmed seam is available, configure the same known live row for both control and candidate calls. Exercise only how tracking consumes the observation, not backend implementation behavior.",
+    "Run on a Unix filesystem supporting the specified modes, symlinks and FIFO creation, with effective-user ownership of all data. Use native hosts for platform-specific confirmation."
+  ],
+  "resources": [
+    "Fresh private disposable root per row; no other account or shared data; estimated duration 240 seconds for the row family once prerequisites exist."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "private-regular",
+      "inputs": {
+        "record_mode": "0600",
+        "record_type": "regular"
+      },
+      "expected": {
+        "admitted-rows": [
+          "A"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "group-readable",
+      "inputs": {
+        "record_mode": "0640",
+        "record_type": "regular"
+      },
+      "expected": {
+        "admitted-rows": []
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "other-readable",
+      "inputs": {
+        "record_mode": "0604",
+        "record_type": "regular"
+      },
+      "expected": {
+        "admitted-rows": []
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "symlink",
+      "inputs": {
+        "record_mode": "referent-0600",
+        "record_type": "symlink"
+      },
+      "expected": {
+        "admitted-rows": []
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fifo",
+      "inputs": {
+        "record_mode": "0600",
+        "record_type": "fifo"
+      },
+      "expected": {
+        "admitted-rows": []
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prove-live-control",
+      "action": "Call exported sessions(native) with only the valid private regular control installed and the matching controlled live row A available. Normalize returned identities against the independently defined A. If this prerequisite control fails, do not interpret a subsequent empty result as candidate refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "live-control",
+          "observed": "Returned tracked live identities",
+          "comparison": "eq",
+          "expected": [
+            "A"
+          ],
+          "evidence": "Successful AppResult and returned row fields matched to independently defined A.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "install-candidate",
+      "action": "Remove only the test-owned control record directory. Install one candidate record directory for the current input row. Regular candidates contain exactly the valid control bytes with the specified mode. The symlink leaf named record points to the owned 0600 referent; do not chmod through the link. The FIFO leaf named record has no producer, reader or payload. Keep parent directories private. Independently verify the actual type, mode and ownership. Snapshot candidate identity, type, permissions, link target or regular-file bytes as applicable, plus parent directory entries; capture candidate_snapshot. Snapshot the referent's identity, permissions and bytes as referent_snapshot. Exclude access time from preservation comparisons.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "record_type",
+        "record_mode"
+      ],
+      "captures": [
+        "candidate_snapshot",
+        "referent_snapshot"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "read-candidate",
+      "action": "Call exported sessions(native) again with the same controlled live row A and only the candidate installed. Wait for return; the FIFO must not require a producer. Normalize each returned row to the independently defined identity A, preserving unexpected rows as failures rather than discarding them.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "admitted-rows",
+          "observed": "Returned tracked live identities after successful listing completion",
+          "comparison": "eq",
+          "evidence": "AppResult, complete returned rows and completion within the 10000 ms test deadline. This deadline is a test guard, not a product latency promise.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-preservation",
+      "action": "After listing returns, obtain a fresh non-following candidate metadata snapshot and fresh regular-file reads where applicable. Inspect the FIFO only by metadata; never open it in a blocking reader. Independently reopen the ordinary referent and read its bytes. Compare before any cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "candidate-preserved",
+          "observed": "Candidate snapshot including identity, type, permissions, applicable bytes/link target and parent entries",
+          "comparison": "eq",
+          "expected": {
+            "$output": "install-candidate.candidate_snapshot"
+          },
+          "evidence": "Before/after lstat and directory enumeration; fresh bytes for regular candidates only.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "referent-preserved",
+          "observed": "Referent snapshot including identity, permissions and bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "install-candidate.referent_snapshot"
+          },
+          "evidence": "Before/after metadata and independent fresh referent reads.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-and-remove",
+      "action": "After preservation observations, release owned handles and controlled neighbors, restore process configuration and remove only the disposable root. Remove a symlink as a link and a FIFO as a directory entry, without following or draining either. Perform this on failure too.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve evidence, close owned handles, restore process state, release the controlled observation binding and remove only owned test data on every exit. No real mount or session is created or closed."
+}

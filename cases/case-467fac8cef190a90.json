@@ -1,0 +1,306 @@
+{
+  "schema_version": 1,
+  "id": "case-467fac8cef190a90",
+  "revision": 1,
+  "title": "Retain opened-session records across replay and name collision",
+  "suite_id": "session-list-ab2b5a89",
+  "obligation_ids": [
+    "obl_6d7319bc126c9f23551236ecb61ec14b"
+  ],
+  "guarantee": "Applying Opened(A), Opened(A), then Opened(B) retains exactly two distinct records. Replay preserves A's record identity; B uses a suffixed identity without changing A's source, mapping, name or privilege mode.",
+  "basis": "Current behavior: tracking.rs:174–184 defines SessionUpdate::Opened(ActiveVolume) and pub fn apply(&self). Supplied Q6 and assignment establish identical-record reuse and collision suffixing at lurker/crates/lurker-core/src/tracking.rs:73–88. Record matching compares source, mapping, name and privilege mode at tracking.rs:18–22. SessionUpdate is exported at lib.rs:33.",
+  "risk": "A save implementation replaces the tracked set with only the latest update, or overwrites the same-basename directory. Applying B alone last would then erase A even though both earlier checkpoints passed.",
+  "failure_check": "retained-values",
+  "open_questions": [],
+  "actor": "Session update consumer in an isolated unprivileged process",
+  "operation": "Construct SessionUpdate::Opened for each synthetic ActiveVolume and call its exported apply(&self).",
+  "boundary": "Real exported SessionUpdate::apply, real private filesystem persistence and independent fresh record reads; no storage backend is opened.",
+  "real_components": [
+    "lurker-core SessionUpdate::Opened and apply",
+    "Tracking save implementation",
+    "Private directories and regular record files"
+  ],
+  "replacements": [
+    "Synthetic ActiveVolume values instead of real sessions; even the Privileged mode value is only persisted data and does not authorize an operation."
+  ],
+  "exclusions": [
+    "This case does not establish live inventory, backend liveness, closure reconciliation, elevation behavior or concurrent publication."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create a fresh caller-owned private root with no tracking records or colliding entry names. Keep the working directory inside that root. The source and mapping strings in the variant are inert case-local PathBuf values, not device names; create synthetic source files if construction requires filesystem identity. Initialize persistence using the confirmed isolated binding. Normalize stored owner enum values to the enum labels Unprivileged and Privileged for comparisons, without assuming their JSON spelling. A record identity is its directory name relative to the tracking root. Do not carry state from another variant or host.",
+  "prerequisites": [
+    "Resolve the ActiveVolume construction fields and source() representation, which are absent from the supplied declarations. Populate additional required fields with inert synthetic values; confirm source() returns each specified source.",
+    "Resolve the actual paths::tracking configuration and private-directory requirements before binding. The supplied evidence contains no supported isolated storage selector. Do not guess an environment variable, use the real account registry or invent an export.",
+    "Provide an independent reader for the actual record format and directory layout. Record fields are shown, but the complete enumeration and storage configuration are not. Reopen files after every apply; do not use sessions(), which filters against live backend observations, as the persistence reader.",
+    "Use an importable build of the authorized revision. Each native platform run requires its own unprivileged host and confirmed isolated storage binding; no privileged services or mounts are needed."
+  ],
+  "resources": [
+    "One exclusively owned disposable filesystem root and an isolated process; estimated duration 240 seconds per intended setup."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "replay-then-collision",
+      "inputs": {
+        "a": {
+          "mapping": "mappings/left",
+          "mode": "Unprivileged",
+          "name": "airstrike-left",
+          "source": "left/vault.img"
+        },
+        "b": {
+          "mapping": "mappings/right",
+          "mode": "Privileged",
+          "name": "airstrike-right",
+          "source": "right/vault.img"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "apply-first",
+      "action": "Construct A from input a and call SessionUpdate::Opened(A).apply(). Wait for the synchronous return, then release all caller-owned writer handles. The unit return is not evidence that persistence succeeded.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "a"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "read-first",
+      "action": "Open a new independent reader, enumerate all persisted records, record their relative directory identities and normalized field tuples, capture A's identity as a_identity, and close every reader handle.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "a_identity"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-count",
+          "observed": "Number of persisted records",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Fresh enumeration with directory names and decoded records.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "first-identity",
+          "observed": "A's relative record-directory identity",
+          "comparison": "eq",
+          "expected": "vault.img",
+          "evidence": "Fresh directory enumeration.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "first-values",
+          "observed": "A's normalized source/mapping/name/mode tuple",
+          "comparison": "eq",
+          "expected": {
+            "$input": "a"
+          },
+          "evidence": "Decoded record from the fresh reader.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "apply-replay",
+      "action": "Construct the identical A again from input a and call SessionUpdate::Opened(A).apply(). Release caller-owned writer handles after return.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "a"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "read-replay",
+      "action": "Use another newly opened independent reader to enumerate and decode persisted records, then close it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "replay-count",
+          "observed": "Number of persisted records",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Fresh enumeration after the identical replay.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "replay-identity",
+          "observed": "A's relative record-directory identity",
+          "comparison": "eq",
+          "expected": {
+            "$output": "read-first.a_identity"
+          },
+          "evidence": "Replay enumeration and captured first-read identity.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "replay-values",
+          "observed": "A's normalized source/mapping/name/mode tuple",
+          "comparison": "eq",
+          "expected": {
+            "$input": "a"
+          },
+          "evidence": "Decoded record after replay.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "apply-collision",
+      "action": "Construct only B from input b and call SessionUpdate::Opened(B).apply(). Do not include A in this update or reapply A afterward. Release caller-owned writer handles after return.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "b"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "read-final",
+      "action": "Use a new independent reader to enumerate and decode all persisted records. Inspect A and B separately before releasing reader handles and before any cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-count",
+          "observed": "Number of persisted records",
+          "comparison": "eq",
+          "expected": 2,
+          "evidence": "Complete final directory enumeration and decoded records.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "retained-identity",
+          "observed": "A's relative record-directory identity, or null if absent",
+          "comparison": "eq",
+          "expected": {
+            "$output": "read-first.a_identity"
+          },
+          "evidence": "First and final record identities.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "retained-values",
+          "observed": "A's final normalized source/mapping/name/mode tuple, or null if absent",
+          "comparison": "eq",
+          "expected": {
+            "$input": "a"
+          },
+          "evidence": "Final fresh-read record for A, including all four fields.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "collision-identity",
+          "observed": "B's relative record-directory identity",
+          "comparison": "eq",
+          "expected": "vault.img-1",
+          "evidence": "Final enumeration; the initially empty root excludes unrelated suffix collisions.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "collision-values",
+          "observed": "B's final normalized source/mapping/name/mode tuple",
+          "comparison": "eq",
+          "expected": {
+            "$input": "b"
+          },
+          "evidence": "Final fresh-read record for B.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-and-remove",
+      "action": "After final observations, release all owned reader and writer handles, restore any process-local configuration and remove only the owned disposable root. Apply this cleanup on failure as well.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit close owned handles, restore isolated process configuration and remove the owned root. Preserve failure evidence before removal. Never inspect or remove the invoking account's real tracking directory."
+}

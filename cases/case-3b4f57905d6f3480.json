@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "id": "case-3b4f57905d6f3480",
+  "revision": 1,
+  "title": "Reconcile tracked records with independent live observations",
+  "suite_id": "session-list-ab2b5a89",
+  "obligation_ids": [
+    "obl_9bc19e6d922b8b1a758de0625de57fb9"
+  ],
+  "guarantee": "cli_sessions returns only matching live identities, deduplicated and sorted. With reconciliation updates enabled, definitively stale records are removed without losing matching records.",
+  "basis": "tracking.rs:227–231 confirms pub fn cli_sessions(native: impl FnOnce() -> AppResult<Vec<ActiveVolume>>) -> AppResult<Vec<ActiveVolume>>, selecting the CLI account before sessions(native). lib.rs:33 exports this interface. Supplied Q5 and Q6 cite tracking.rs:108–124,184–195 for matching, sorting, deduplication and optional reconciliation; Q10 explicitly states that saved records alone do not establish liveness. tracking.rs:139–145 limits native supplementation to non-root BSD callers.",
+  "risk": "Listing returns saved records directly, so the saved-only phantom appears as live and remains on disk. Alternatively it concatenates observations without sorting or deduplication. The reverse-ordered live observations and duplicate row distinguish these mistakes from a correct implementation.",
+  "failure_check": "live-identities",
+  "open_questions": [],
+  "actor": "Isolated direct-call test as a disposable invoking account",
+  "operation": "Call exported lurker_core::cli_sessions with independently controlled live observations; inspect its returned ActiveVolume identities and freshly read persisted records after enabled reconciliation completes.",
+  "boundary": "Real exported tracking entry point, account selection, record reading/matching and persistence. Only backend discovery is controlled. This is a tracking component claim, not evidence of real mounted storage.",
+  "real_components": [
+    "lurker_core::cli_sessions and sessions",
+    "Private record validation, reconciliation, deduplication, sorting and record persistence"
+  ],
+  "replacements": [
+    "Independently supplied backend live observations at an established discovery seam; no real mount, native helper or device access"
+  ],
+  "exclusions": [
+    "Public CLI formatting and targeted lookup",
+    "Real backend liveness and elevated account resolution",
+    "Uncertain mapping observations, concurrent publication and record-size limits"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "scenario"
+    ],
+    "rows": [
+      {
+        "scenario": "matched"
+      },
+      {
+        "scenario": "saved-only"
+      },
+      {
+        "scenario": "duplicate-observations"
+      }
+    ]
+  },
+  "setup": "Budget 300 seconds for the three rows once the missing binding capabilities exist. Use a fresh isolated process per row because cli_sessions can permanently change process authority. Set directory permissions to 0700 and regular effective-user-owned record files to 0600 using the confirmed format. Define canonical identity tuples in source, mapping, name, privilege order: A = [/disposable/lurker-tracking/alpha.vault, /disposable/lurker-tracking/map-alpha, alpha, unprivileged]; Z = [/disposable/lurker-tracking/zeta.vault, /disposable/lurker-tracking/map-zeta, zeta, unprivileged]; P = [/disposable/lurker-tracking/phantom.vault, /disposable/lurker-tracking/map-phantom, phantom, unprivileged]. These are synthetic descriptors, not device paths to access. Give observations distinct source paths ordered consistently with the confirmed source ordering. All non-identity ActiveVolume fields are fixed valid values required by its declaration, to be resolved before binding. Never derive expected liveness from records.",
+  "prerequisites": [
+    "Supply a supported isolated tracking-directory/account setup for a disposable nonprivileged process. Directory and record encoding, private-directory validation and complete ActiveVolume construction are not supplied; bind them before execution without reading or changing real account state.",
+    "Provide an established way to control selected_volumes independently of saved records. No such seam is shown. The supplied native callback alone cannot control Linux/macOS discovery and must not be represented as doing so.",
+    "A non-root BSD native-callback route may be used only after confirming it applies and independently controlling or establishing the other discovery result. Do not invent a private hook or claim this draft is runnable without these capabilities.",
+    "Resolve how reconciliation updates are enabled and completed through the supplied entry point or an established supported associated interface. The complete sessions signature and update-selection mechanism are missing. Enable updates before asserting deletion; do not assume listing is read-only or deletion is unconditional."
+  ],
+  "resources": [
+    "One disposable isolated process and private tracking root per variant",
+    "Synthetic identity descriptors only; no credentials, actual mounts or block devices"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "matched",
+      "inputs": {
+        "live_identities": [
+          "Z",
+          "A"
+        ],
+        "saved_identities": [
+          "A",
+          "Z"
+        ],
+        "scenario": "matched"
+      },
+      "expected": {
+        "live-identities": [
+          [
+            "/disposable/lurker-tracking/alpha.vault",
+            "/disposable/lurker-tracking/map-alpha",
+            "alpha",
+            "unprivileged"
+          ],
+          [
+            "/disposable/lurker-tracking/zeta.vault",
+            "/disposable/lurker-tracking/map-zeta",
+            "zeta",
+            "unprivileged"
+          ]
+        ],
+        "record-reconciliation": [
+          [
+            "/disposable/lurker-tracking/alpha.vault",
+            "/disposable/lurker-tracking/map-alpha",
+            "alpha",
+            "unprivileged"
+          ],
+          [
+            "/disposable/lurker-tracking/zeta.vault",
+            "/disposable/lurker-tracking/map-zeta",
+            "zeta",
+            "unprivileged"
+          ]
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "saved-only",
+      "inputs": {
+        "live_identities": [
+          "Z",
+          "A"
+        ],
+        "saved_identities": [
+          "A",
+          "Z",
+          "P"
+        ],
+        "scenario": "saved-only"
+      },
+      "expected": {
+        "live-identities": [
+          [
+            "/disposable/lurker-tracking/alpha.vault",
+            "/disposable/lurker-tracking/map-alpha",
+            "alpha",
+            "unprivileged"
+          ],
+          [
+            "/disposable/lurker-tracking/zeta.vault",
+            "/disposable/lurker-tracking/map-zeta",
+            "zeta",
+            "unprivileged"
+          ]
+        ],
+        "record-reconciliation": [
+          [
+            "/disposable/lurker-tracking/alpha.vault",
+            "/disposable/lurker-tracking/map-alpha",
+            "alpha",
+            "unprivileged"
+          ],
+          [
+            "/disposable/lurker-tracking/zeta.vault",
+            "/disposable/lurker-tracking/map-zeta",
+            "zeta",
+            "unprivileged"
+          ]
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "duplicate-observations",
+      "inputs": {
+        "live_identities": [
+          "Z",
+          "A",
+          "Z",
+          "A"
+        ],
+        "saved_identities": [
+          "A",
+          "Z"
+        ],
+        "scenario": "duplicate-observations"
+      },
+      "expected": {
+        "live-identities": [
+          [
+            "/disposable/lurker-tracking/alpha.vault",
+            "/disposable/lurker-tracking/map-alpha",
+            "alpha",
+            "unprivileged"
+          ],
+          [
+            "/disposable/lurker-tracking/zeta.vault",
+            "/disposable/lurker-tracking/map-zeta",
+            "zeta",
+            "unprivileged"
+          ]
+        ],
+        "record-reconciliation": [
+          [
+            "/disposable/lurker-tracking/alpha.vault",
+            "/disposable/lurker-tracking/map-alpha",
+            "alpha",
+            "unprivileged"
+          ],
+          [
+            "/disposable/lurker-tracking/zeta.vault",
+            "/disposable/lurker-tracking/map-zeta",
+            "zeta",
+            "unprivileged"
+          ]
+        ]
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Create exactly the row's private saved identities in the confirmed record format. Configure independent discovery to return exactly live_identities in the given order, with P definitively absent rather than uncertain. Select the established updates-enabled mode. Retain separate copies of the input descriptors and initial record inventory as evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "saved_identities",
+        "live_identities"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "list",
+      "action": "Call exported cli_sessions with the confirmed native callback binding. On return, project each ActiveVolume to its source, mapper path, name and privilege tuple without reordering or deduplicating the returned sequence. A returned error is not a successful empty result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "live-identities",
+          "observed": "Successful returned ActiveVolume identity sequence in product order",
+          "comparison": "eq",
+          "evidence": "Call result or error, raw returned rows, projected identity sequence and independent discovery input",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-record-read",
+      "action": "After the established reconciliation completion signal, close prior read handles and freshly enumerate and decode the private record directory. Compare the sorted logical identity tuples, ignoring record filenames but not duplicate record identities. Do not use a cached listing result as the persistence observation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "record-reconciliation",
+          "observed": "Fresh persisted logical record identities after enabled reconciliation completes",
+          "comparison": "eq",
+          "evidence": "Update-mode and completion evidence, initial and fresh record inventories and decoded tuples; include P's initial record and subsequent absence in saved-only",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Release controlled discovery and file handles, retire the isolated process, then remove only its disposable tracking root. Restore any isolated runner process state before the next variant; do not restore privileges within a process whose authority was permanently released.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run release on every exit, preserving assertion and persistence evidence first. No mounts or native resources are created."
+}

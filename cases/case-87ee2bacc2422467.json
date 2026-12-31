@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "id": "case-87ee2bacc2422467",
+  "revision": 1,
+  "title": "Retain uncertain tracking while removing stale records",
+  "suite_id": "session-list-ab2b5a89",
+  "obligation_ids": [
+    "obl_86df700af24bbc4fe2325bab8557621b"
+  ],
+  "guarantee": "Update-enabled reconciliation retains an independently uncertain mapping record, removes a definitively stale control and retains a matching live control. Retention alone never makes an uncertain record a returned live session.",
+  "basis": "Supplied Q5 and the assignment establish uncertain-versus-stale behavior at lurker/crates/lurker-core/src/tracking.rs:108–120,147,184–195. The excerpt confirms SessionUpdate::Opened(ActiveVolume), SessionUpdate::Closed(Vec<ActiveVolume>, Option<PrivilegeMode>), apply(&self) at lines 174–189, and sessions(native: impl FnOnce() -> AppResult<Vec<ActiveVolume>>) -> AppResult<Vec<ActiveVolume>> at lines 124–147. lib.rs:33 reexports these interfaces. The exact uncertainty predicate and isolated storage binding are omitted.",
+  "risk": "Reconciliation treats every unmatched record as definitively stale and deletes the uncertain record. The stale control demonstrates that updates actually ran; a fresh independent storage read distinguishes deletion from mere filtering of returned rows.",
+  "failure_check": "uncertain-retained",
+  "open_questions": [],
+  "actor": "Tracking consumer through a direct native test",
+  "operation": "Publish disposable records with SessionUpdate::Opened, reconcile with SessionUpdate::Closed and inspect storage and session output independently.",
+  "boundary": "Direct calls to exported tracking interfaces using real tracking persistence and reconciliation. Only classified backend neighbors may be controlled; do not replace record matching, retention logic or storage reads.",
+  "real_components": [
+    "Exported SessionUpdate::apply and sessions",
+    "Actual private record persistence and fresh storage reads",
+    "Actual record matching and reconciliation"
+  ],
+  "replacements": [
+    "Independently classified backend observations for U, S and L, only if an isolated direct-test control is available; discovery delivery is outside this claim"
+  ],
+  "exclusions": [
+    "CLI privilege dropping and native authorization transport",
+    "Real mounts, devices or privileged services",
+    "Scope-policy variants and update-failure suppression not assigned here"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "observation_set",
+      "updates"
+    ],
+    "rows": [
+      {
+        "observation_set": "uncertain-stale-and-live-controls",
+        "updates": "enabled"
+      }
+    ]
+  },
+  "setup": "Use a fresh private temporary tracking environment owned by the effective test user. Prepare three distinct synthetic ActiveVolume fixtures with absolute sources under disposable/reconcile/uncertain/vault.bin, disposable/reconcile/stale/vault.bin and disposable/reconcile/live/vault.bin, distinct mapping identities and the same unprivileged owner mode. Designate them U, S and L. The independent observation fixture must classify U as uncertain without a matching ActiveVolume, S as definitively stale, and L as exactly live and matching on source, mapping, mapper name and privilege mode. Record these inputs before reconciliation. No real devices, mounts, authorization or shared tracking state may be used.",
+  "prerequisites": [
+    "Supply the full ActiveVolume construction interface and exact independently classified uncertain-observation representation. The partial excerpt omits the uncertainty predicate; arbitrary missing mappings must not be called uncertain.",
+    "Supply a supported isolated binding for paths::tracking and an independent fresh record reader for private disposable storage. Neither path override nor reader interface is provided in the evidence; no environment variable or export is assumed.",
+    "Supply a controlled nonprivileged backend observation capability for sessions() that presents the same classified observation set without accessing host storage. The native closure is not a general injection point: tracking.rs:138 calls selected_volumes first, and lines 139–145 use native only for qualifying non-root BSD privileged records. This unprivileged setup cannot rely on that closure to replace discovery.",
+    "If the required observation control or isolated storage binding does not exist, retain this as a defined but unavailable direct test. Do not turn an invented private hook into a claimed runnable public interface."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "uncertain-versus-stale",
+      "inputs": {
+        "live_source": "disposable/reconcile/live/vault.bin",
+        "observation_set": "uncertain-stale-and-live-controls",
+        "stale_source": "disposable/reconcile/stale/vault.bin",
+        "uncertain_source": "disposable/reconcile/uncertain/vault.bin",
+        "updates": "enabled"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "publish-records",
+      "action": "Resolve the three relative fixture sources beneath the disposable root. Call SessionUpdate::Opened(row).apply() for U, S and L in that order. Reopen persistence through the independent fresh reader and identify records by full source/mapping/name/owner identity rather than directory basename.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "uncertain_source",
+        "stale_source",
+        "live_source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "initial-records",
+          "observed": "Fresh storage contains all three independently specified record identities after the final Opened call",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Constructed row values, call order and fresh storage identity set. Require U and S still present after L is published.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reconcile",
+      "action": "Present the independently classified uncertain mapping observation for U, definite staleness for S and exact matching live row L. Call SessionUpdate::Closed(the prepared observation vector, None).apply(), using None for unrestricted owner scope. Wait for this synchronous call to return; its unit return is not proof of persistence success. Immediately reopen storage independently before invoking another reconciling reader.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "observation_set",
+        "updates"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "uncertain-retained",
+          "observed": "Fresh storage still contains U with its original full record identity",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent U uncertainty classification, pre-update identity and fresh post-update record contents.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "stale-removed",
+          "observed": "Fresh storage contains S's full record identity",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Independent definite-staleness classification and pre/post storage observations, demonstrating that update-enabled reconciliation actually removed the stale control.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "live-retained",
+          "observed": "Fresh storage still contains L with its original full record identity",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Prepared matching live row and independent post-update storage read.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-live",
+      "action": "With the same controlled observation set still in effect, call exported sessions(native) in fresh reader state. Bind its FnOnce native callback according to the actual platform branch; do not claim it overrides selected_volumes. Wait for synchronous completion and compare returned full identities separately from the already recorded storage observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "returned-identities"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "live-output",
+          "observed": "sessions returns successfully with exactly L's independently specified matching live identity, once, and neither U nor S",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Return result and full identity list beside the independent observation fixture and earlier storage read. Retained U alone is not evidence of liveness.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-state",
+      "action": "Release controlled neighbors and file handles, restore all process-global path/observation state, then remove only the private disposable tracking tree. Perform this on every exit, including setup or assertion failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "No actual sessions or native resources are created. Release handles and controlled observation state, restore process state, and remove the owned temporary tree on success or failure. Estimated isolated execution effort is 240 seconds once prerequisites exist."
+}

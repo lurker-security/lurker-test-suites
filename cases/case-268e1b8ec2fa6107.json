@@ -1,0 +1,314 @@
+{
+  "schema_version": 1,
+  "id": "case-268e1b8ec2fa6107",
+  "revision": 1,
+  "title": "Track same-basename vaults through closure",
+  "suite_id": "session-list-ab2b5a89",
+  "obligation_ids": [
+    "obl_0cfdf3dd8af6137e24870636fc6ede4b"
+  ],
+  "guarantee": "Fresh session consumers distinguish both product-opened same-basename vaults, return matching live rows sorted and deduplicated, and after closing the first omit only that session while preserving a readable survivor.",
+  "basis": "Supplied Q1/Q5/Q6 and tracking.rs:18–22,73–88,108–120,124–147,227–231 describe identity matching, suffix allocation, live-only reconciliation and invoking-account reads. actions/route.rs:272–286 performs target selection; Q2 identifies accepted aliases. lib.rs:77–115 and cli.rs:235,237 connect successful storage operations to tracking updates and fresh CLI reports. All paths are under lurker/crates/lurker-core/src except lurker/crates/lurker-cli/src/cli.rs. The host families are supplied by product P4; the exact admitted adapter matrix is not supplied.",
+  "risk": "Saving the second vault under the shared basename overwrites the first record. A later list hides the first still-live vault, or closing the first removes the survivor's tracking. The checkpoint immediately after the second open requires both identities, and the post-close fresh read requires the survivor.",
+  "failure_check": "both-visible",
+  "open_questions": [],
+  "actor": "Assigned login-user observer on an authorized disposable host",
+  "operation": "Open two same-basename synthetic vaults, consume fresh lists and targeted reports, close the first, read the survivor, then close it.",
+  "boundary": "Real public CLI open/list/inspect/close lifecycle and independent host backend observations; no synthetic record injection substitutes for product-opened sessions.",
+  "real_components": [
+    "Public CLI storage and reporting interfaces",
+    "Actual supported backend adapter and owned fixture sessions",
+    "Login-user tracking updates and fresh-process reconciliation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Unrelated devices, shared user data and existing installations",
+    "Elevation/account-equivalence testing beyond the assigned lifecycle",
+    "Unsupported adapters and recovery or upgrade policy"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "On the selected host use an isolated disposable login account and private tracking state. Prepare two small synthetic file vaults in private directories a/vault.bin and b/vault.bin with distinct mountpoints mount-a and mount-b. Use marker.txt containing exactly LURKER-A-01 in A and LURKER-B-02 in B. Record absolute source identities, expected mapping identities and ownership. Credentials, if needed, are supplied at runtime through credential_profile viewer and are never recorded. Begin with neither fixture open and verify neither fixture has a live backend observation. Use an admitted adapter supporting the required writable fixture lifecycle; do not infer admission from host availability. Reset completely between runs.",
+  "prerequisites": [
+    "An assigned observer with an authorized disposable host, required native facilities and independent read-only backend observer. These facilities are unavailable in the sandbox; no real mounts or privileged actions are authorized there.",
+    "Confirm public CLI action spellings, open/close operands, report JSON option and supported target aliases before binding steps. Evidenced route: CLI main -> cli::run -> Request::parse; storage via run_observed(..., update.finish_cli()), reports via cli_sessions(native_sessions) and Request::sessions.",
+    "Supply the admitted host/adapter matrix and independently observable backend identity, liveness and release criteria. Linux distribution availability alone does not prove an adapter is usable.",
+    "For non-root BSD privileged records, provide authorized native supplementation used by the actual CLI; lack of authorization is an unavailable prerequisite, not an empty-list oracle."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "linux-lifecycle",
+      "inputs": {
+        "host_family": "Linux x86_64",
+        "host_matrix": [
+          "Arch Linux",
+          "Debian",
+          "Ubuntu",
+          "Fedora",
+          "openSUSE Leap",
+          "Gentoo"
+        ],
+        "marker_a": "LURKER-A-01",
+        "marker_b": "LURKER-B-02"
+      },
+      "expected": {},
+      "setup": "Run independently for each admitted Linux distribution/adapter pairing; record exact host and adapter. Never combine starting states.",
+      "required": true
+    },
+    {
+      "id": "macos-lifecycle",
+      "inputs": {
+        "host_family": "macOS arm64",
+        "host_matrix": [
+          "Apple-silicon macOS"
+        ],
+        "marker_a": "LURKER-A-01",
+        "marker_b": "LURKER-B-02"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-lifecycle",
+      "inputs": {
+        "host_family": "FreeBSD x86_64",
+        "host_matrix": [
+          "FreeBSD"
+        ],
+        "marker_a": "LURKER-A-01",
+        "marker_b": "LURKER-B-02"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-lifecycle",
+      "inputs": {
+        "host_family": "OpenBSD x86_64",
+        "host_matrix": [
+          "OpenBSD"
+        ],
+        "marker_a": "LURKER-A-01",
+        "marker_b": "LURKER-B-02"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd-lifecycle",
+      "inputs": {
+        "host_family": "NetBSD x86_64",
+        "host_matrix": [
+          "NetBSD"
+        ],
+        "marker_a": "LURKER-A-01",
+        "marker_b": "LURKER-B-02"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-lifecycle",
+      "inputs": {
+        "host_family": "DragonFly BSD x86_64",
+        "host_matrix": [
+          "DragonFly BSD"
+        ],
+        "marker_a": "LURKER-A-01",
+        "marker_b": "LURKER-B-02"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-first",
+      "action": "Using the confirmed public open interface, open A and wait for completed success, not merely request acceptance. Independently establish A's live mapping and mount identity. Start a fresh process for the session report.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-visible",
+          "observed": "Fresh report for A and independent backend liveness",
+          "comparison": "judgment",
+          "expected": "A appears exactly once with its recorded source and current mapping identity; the backend independently shows A live and its marker is LURKER-A-01.",
+          "evidence": "Observer, host/adapter, time, completed open result, independent backend observation, fresh report and marker read.",
+          "required": true,
+          "manual_by": "Assigned host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "open-second",
+      "action": "Open B without closing A and wait for completed success. Independently establish both sessions live. Start a fresh process for a whole-list report; compare source order using the product's path ordering, not locale display order.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "both-visible",
+          "observed": "Fresh whole-list report after B opens",
+          "comparison": "judgment",
+          "expected": "Exactly A and B occur as distinct matching live fixture rows, each once, sorted by source. A remains visible after the second save despite both sources ending in vault.bin.",
+          "evidence": "Both independent live identities, initial A report and post-B fresh report with complete source ordering.",
+          "required": true,
+          "manual_by": "Assigned host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-identities",
+      "action": "In fresh processes inspect each session through its exact source, mountpoint, mapping path and mapper name where that alias is supported and uniquely identifies the row. Include filesystem identity aliases when the confirmed public interface admits them. Record any unavailable alias as unverified rather than inventing a command.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "aliases-correct",
+          "observed": "Targeted report identity for each supported unique alias",
+          "comparison": "judgment",
+          "expected": "Every successful unique alias resolves to the same session identity recorded for that fixture; no alias for A reports B or vice versa.",
+          "evidence": "Alias inputs, completed targeted reports and both setup identity records. Compare identities explicitly, not basenames.",
+          "required": true,
+          "manual_by": "Assigned host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-first",
+      "action": "Close only A using its confirmed unambiguous public target. Wait for completed closure and independently inspect backend release before any deletion. Keep B open.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-released",
+          "observed": "A backend identity after completed close",
+          "comparison": "judgment",
+          "expected": "A's owned mapping/mount resources are released; B remains independently live. A close-request acknowledgment alone does not satisfy release.",
+          "evidence": "Completed close result and independent A/B backend observations taken before cleanup.",
+          "required": true,
+          "manual_by": "Assigned host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "consume-survivor",
+      "action": "Start another fresh process for the whole-list report, then read B/marker.txt through B's live mount. Do not reopen B or repair tracking before these observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "survivor-listed",
+          "observed": "Fresh whole-list report after closing A",
+          "comparison": "judgment",
+          "expected": "A is absent and B appears exactly once with the same source and live identity recorded after its open. No saved-only A row is presented as live.",
+          "evidence": "Post-close report, pre-close identity records and independent backend state.",
+          "required": true,
+          "manual_by": "Assigned host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "survivor-usable",
+          "observed": "Contents of B/marker.txt through the surviving mount",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker_b"
+          },
+          "evidence": "Read action, mounted path and exact marker contents without reopening B.",
+          "required": true,
+          "manual_by": "Assigned host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-survivor",
+      "action": "Close B through its unambiguous public interface, wait for completed closure, observe release and obtain a final fresh list before deleting data.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-released",
+          "observed": "Independent release observations and final fresh report",
+          "comparison": "judgment",
+          "expected": "Neither owned fixture has live backend resources or a live report row. Record this before removing disposable account data.",
+          "evidence": "Completed B close result, backend observations and final fresh list.",
+          "required": true,
+          "manual_by": "Assigned host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-disposable-data",
+      "action": "After verified release remove only the owned fixture directories and isolated account-data state. On failure first recover by closing still-owned sessions using recorded identities; if release cannot be established, retain backing data and flag recovery for the responsible host operator.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Success and failure both require explicit observer-recorded release before deleting backing files. Never close an identity whose fixture ownership cannot be established. Estimated total intended-host effort is 7200 seconds across the admitted host/adapter family, excluding unavailable-prerequisite provisioning."
+}

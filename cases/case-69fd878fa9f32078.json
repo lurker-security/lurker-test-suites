@@ -1,0 +1,220 @@
+{
+  "schema_version": 1,
+  "id": "case-69fd878fa9f32078",
+  "revision": 1,
+  "title": "Preserve session report shape and authority",
+  "suite_id": "session-list-ab2b5a89",
+  "obligation_ids": [
+    "obl_ea38d32c1042e65a29a171ef6b11f442"
+  ],
+  "guarantee": "Whole-list JSON is an array and uniquely selected JSON is an object. Reported state, kind, effective_mode, backend and filesystem_authority preserve independently established live-row values, including Unknown authority. Empty text must not present session rows; its exact message remains an oracle gap.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/route.rs:272–288 establishes selection and JSON branching; assigned obligation obl_ea38d32c1042e65a29a171ef6b11f442 supplies the five-field and object/array contract. tracking.rs:124–147 requires matching live observations. CLI main.rs:12–15 calls cli::run; cli.rs:196–212 parses Request; route.rs:330 selects Route::Sessions. The complete CLI reporting caller and public grammar are not shown. Unlike the prior draft, this record does not assert missing route.rs:307–308 wording as confirmed evidence.",
+  "risk": "The formatter emits an array for selected output or infers privileged filesystem authority from a display path. The selected variant exposes the first mistake; independently characterized differing authorities, including Unknown, expose the second.",
+  "failure_check": "report-values",
+  "open_questions": [
+    "What exact message and output channel are specified for an empty text report? The assigned evidence explicitly leaves this wording unresolved. The empty-text check below covers absence of session rows, not exact message conformance."
+  ],
+  "actor": "Session consumer",
+  "operation": "Invoke the built lurker CLI's session-report operation in JSON or empty text mode using confirmed public grammar.",
+  "boundary": "Real executable, parser, tracking, live discovery and stdout formatting. No direct formatter injection or saved-only records stand in for live CLI reporting.",
+  "real_components": [
+    "lurker executable and Request parser",
+    "Tracking reconciliation with real backend observations",
+    "Session JSON and text report formatting"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Exact empty-text message comparison remains an oracle gap pending the missing contract.",
+    "Target ambiguity, authorization and upgrade behavior outside this formatting obligation",
+    "Authority inferred solely from displayed paths",
+    "Private report injection"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "selection",
+      "format",
+      "population"
+    ],
+    "rows": [
+      {
+        "format": "json",
+        "population": "differentiated-live",
+        "selection": "all"
+      },
+      {
+        "format": "json",
+        "population": "differentiated-live",
+        "selection": "unique-source"
+      },
+      {
+        "format": "json",
+        "population": "empty",
+        "selection": "all"
+      },
+      {
+        "format": "text",
+        "population": "empty",
+        "selection": "all"
+      }
+    ]
+  },
+  "setup": "Use a fresh private disposable account-data environment and working directory for each variant. Populated variants require product-opened synthetic sessions at disposable/report/a/vault.bin and disposable/report/b/vault.bin with distinct mappings and mountpoints. Before reporting, establish an independent manifest keyed by absolute source identity with exact JSON values for state, kind, effective_mode, backend and filesystem_authority. Include differing backend, mode and authority values, including Unknown authority, using additional owned sessions if needed. Derive expectations from the admitted adapter contract and independent backend observations, not from the report under test. Empty variants have no fixture tracking records or live fixture sessions. Reset between variants. Estimate 900 seconds in a provisioned applicable environment.",
+  "prerequisites": [
+    "Resolve the registered public session action spelling, operands and JSON option, and confirm its caller reaches cli_sessions and Request::sessions. Known CLI entry is cli::run(args: &[OsString]) -> AppResult<()>. Do not infer grammar from paths.len()==2. Prefer /product/lurker on available Linux workers.",
+    "Supply publicly reachable differentiated live-session fixtures and their independently established exact-value manifest. No public arbitrary-row injection interface is supplied; tracking files alone do not establish liveness.",
+    "Resolve exact serialization for effective_mode, backend and filesystem_authority, including Unknown, from the missing session-details implementation or an independent contract before binding field expectations. state and kind can be established from session.rs:30–48 and independently known row properties.",
+    "Only isolated nonprivileged local-file checks may be automated. No native mounts, elevated operations, authorization transport or network access may be assumed available. A fixture requiring those capabilities remains unavailable to this CLI implementation in the sandbox.",
+    "Resolve supported account-data isolation and product open/close grammar before provisioning fixtures; do not invent an environment variable or command flag."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "all-json",
+      "inputs": {
+        "format": "json",
+        "population": "differentiated-live",
+        "selection": "all",
+        "source": "disposable/report/a/vault.bin"
+      },
+      "expected": {
+        "empty-text": null,
+        "report-shape": "array"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "single-json",
+      "inputs": {
+        "format": "json",
+        "population": "differentiated-live",
+        "selection": "unique-source",
+        "source": "disposable/report/a/vault.bin"
+      },
+      "expected": {
+        "empty-text": null,
+        "report-shape": "object"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-json",
+      "inputs": {
+        "format": "json",
+        "population": "empty",
+        "selection": "all",
+        "source": "disposable/report/a/vault.bin"
+      },
+      "expected": {
+        "empty-text": null,
+        "report-shape": "array"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-text",
+      "inputs": {
+        "format": "text",
+        "population": "empty",
+        "selection": "all",
+        "source": "disposable/report/a/vault.bin"
+      },
+      "expected": {
+        "empty-text": true,
+        "report-shape": "text"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-population",
+      "action": "Establish the variant population. Record fixture ownership, absolute identities, known row properties and the independent manifest before reporting. If required fixtures are unavailable, leave the variant unavailable rather than treating an empty report as success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "population"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "report",
+      "action": "Start a fresh lurker process using confirmed reporting grammar with the requested format and selection. For unique-source use the absolute identity corresponding to source. Wait for process exit and record status, stdout and stderr. For JSON parse stdout; for text retain stdout as text. Define report-shape as the parsed top-level JSON type for JSON and the literal text classification for text. Define the empty-text observation as null for JSON, and for text as whether the empty-population output contains no rendered session rows. These projections are explicit so every shared check has an expectation in every variant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selection",
+        "format",
+        "source"
+      ],
+      "captures": [
+        "report-output"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "report-shape",
+          "observed": "Completed report representation classification: array, object or text",
+          "comparison": "eq",
+          "evidence": "Exact invocation, completed exit status, stdout, stderr and JSON parse result when requested. Malformed JSON fails rather than being classified as text.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "report-values",
+          "observed": "Report success and content correctness: JSON identities and five-field values exactly match the independent manifest restricted to selection; empty JSON equals []; empty text completes successfully without rendered session rows",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Exit status and original output; for populated JSON retain the pre-report manifest and exact typed comparisons for state, kind, effective_mode, backend and filesystem_authority. Require all selected identities and no extras. For empty JSON require []; for empty text retain the complete output and row-absence comparison.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "empty-text",
+          "observed": "Empty-text row-absence result for text, otherwise null",
+          "comparison": "eq",
+          "evidence": "For empty-text retain complete stdout and stderr and verify no session rows are presented. No exact wording is asserted. For JSON this projection is null and does not claim text behavior.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Close only owned fixture sessions through the confirmed public interface. Independently observe backend release before deleting disposable files. Preserve evidence and flag unreleased resources on failure; remove isolated account data only after release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure close owned sessions, observe release, stop owned children and remove only disposable state. Never delete backing files when release is unverified."
+}

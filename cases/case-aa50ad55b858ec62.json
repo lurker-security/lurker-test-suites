@@ -1,0 +1,358 @@
+{
+  "schema_version": 1,
+  "id": "case-aa50ad55b858ec62",
+  "revision": 1,
+  "title": "Select exactly one live session through the public CLI",
+  "suite_id": "session-list-ab2b5a89",
+  "obligation_ids": [
+    "obl_e6ccb17a6749298761f92deb92a841c5"
+  ],
+  "guarantee": "An inspection target matching one tracked live row selects that identity through supported source, mountpoint, mapping path/name or filesystem-identity aliases. Zero matches reports Target is untracked.; multiple matches reports Ambiguous session target. Inspection leaves all disposable sessions and synthetic content unchanged.",
+  "basis": "Current behavior: supplied Q2 and lurker/crates/lurker-core/src/actions/route.rs:26–33 establish accepted identity matching. Request::sessions at route.rs:272–286 filters a target and requires exactly one match; macOS /dev targets use apple_device at lines 276–283. The real caller is lurker/crates/lurker-cli/src/cli.rs:212,226,237: Request::parse, route, cli_sessions(native_sessions), then req.sessions. main.rs:13–15 prints AppError.message and exits with its exit_code. The public action's exact grammar is not supplied and must not be inferred from paths.len()==2.",
+  "risk": "Selection compares only literal source paths or chooses the first matching row. Alias rows then fail incorrectly, or the two-match row silently selects an arbitrary session. A read-only-looking inspection might also accidentally close or mutate a selected session.",
+  "failure_check": "selection-result",
+  "open_questions": [],
+  "actor": "Login user inspecting disposable tracked live sessions",
+  "operation": "Invoke the public session-inspection action of lurker with one target operand using grammar confirmed by its public help/parser contract.",
+  "boundary": "Built CLI process through public parsing, tracking, real native/backend live discovery, target matching and formatted result. No private route invocation or injected CLI rows.",
+  "real_components": [
+    "Built lurker executable and public parser",
+    "cli_sessions and real live backend observations",
+    "Platform filesystem identity matching",
+    "Native macOS device resolver for its dedicated row"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No assertion about inaccessible internal dispatch-call counts is made. No-close and no-mutation observations are made at the public session, native lifecycle and content boundaries.",
+    "This case does not establish elevation account equivalence, JSON enrichment fields or whole-list sorting.",
+    "The macOS device-alias row is macOS-only; it is not a requirement for Linux or BSD."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "target_role",
+      "match_count"
+    ],
+    "rows": [
+      {
+        "match_count": 1,
+        "target_role": "source-A"
+      },
+      {
+        "match_count": 1,
+        "target_role": "mountpoint-A"
+      },
+      {
+        "match_count": 1,
+        "target_role": "mapping-path-A"
+      },
+      {
+        "match_count": 1,
+        "target_role": "mapping-name-A"
+      },
+      {
+        "match_count": 1,
+        "target_role": "source-symlink-A"
+      },
+      {
+        "match_count": 1,
+        "target_role": "source-hardlink-A"
+      },
+      {
+        "match_count": 0,
+        "target_role": "unmatched"
+      },
+      {
+        "match_count": 2,
+        "target_role": "shared-alias-A-B"
+      },
+      {
+        "match_count": 1,
+        "target_role": "macos-device-alias-A"
+      }
+    ]
+  },
+  "setup": "Reset to an independent starting state for every variant. Through confirmed public product operations, create and open disposable sessions A and B from distinct case-local directories left/vault.img and right/vault.img. Use distinct mountpoints and mappings where supported, and unique synthetic sentinel contents A-sentinel-v1 and B-sentinel-v1. Record exact backend-assigned identities in the independent manifest. For filesystem-alias rows, create only owned source symlink and hardlink aliases and independently verify link resolution or device/inode equality. Use a nonexistent case-local path for unmatched. The ambiguity row requires its own confirmed public setup and manifest rather than assuming the ordinary A/B setup is ambiguous. Before inspection, record whole-list output, independent native mount/process observations and sentinel bytes. Ensure there are no unrelated sessions in this disposable environment. Manual records must include both observations; they are not automated captures.",
+  "prerequisites": [
+    "Confirm the public Session action name, required operands and supported output option from public help or parser registration before binding. Do not invent a session command or flags. Use /product/lurker on supplied Linux workers when the full setup is available.",
+    "Establish a supported public creation/opening workflow for disposable sessions and an isolated account tracking directory. The supplied material does not include complete invocation syntax or storage configuration. No private hook may substitute for public CLI setup.",
+    "The intended setup requires real live backend observations. Sandbox mounts, devices, elevated services and native desktops are unavailable, so these live rows are not runnable in the supplied sandbox. A native test operator must provide an isolated disposable environment and perform any necessary device or privilege operations manually; do not automate them under this assignment.",
+    "Before binding each variant, produce a manifest of exact public target strings and independently verified source, mountpoint, mapping path/name and filesystem identities. target_role is a manifest lookup label, not a literal CLI operand or invented product parameter.",
+    "For two-matches, establish through supported public operations a real two-row configuration whose chosen target independently matches both rows. The supplied evidence does not give a reproducible public construction. If unavailable, report this row as prerequisite-blocked; do not inject ActiveVolume rows, assume duplicate opens are supported or count an untracked error as ambiguity coverage.",
+    "For the macOS row, use the actual target-specific apple_device resolver and a test-owned native device alias whose resolved target matches A. The exact alias and safe session setup are missing; never substitute an arbitrary /dev path or a mocked resolver.",
+    "Use native host builds for Arch, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86_64, macOS arm64 and the four declared BSD x86_64 hosts where the selected backend and alias are supported. Mapping-specific rows require a supported backend exposing that identity; unavailable capability is not a product refusal."
+  ],
+  "resources": [
+    "Dedicated native test environment with only disposable session data; runtime disposable credentials supplied by a non-secret profile such as credential_profile=viewer, never stored in the record.",
+    "Estimated operator procedure duration 900 seconds for the row family in a prepared intended environment, excluding provisioning of missing capabilities."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "source-path",
+      "inputs": {
+        "match_count": 1,
+        "target_role": "source-A"
+      },
+      "expected": {
+        "selected-identity": "The reported row must be A from the independent manifest, not B.",
+        "selection-result": {
+          "diagnostic": null,
+          "success": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mountpoint-path",
+      "inputs": {
+        "match_count": 1,
+        "target_role": "mountpoint-A"
+      },
+      "expected": {
+        "selected-identity": "The reported row must be A from the independent manifest, not B.",
+        "selection-result": {
+          "diagnostic": null,
+          "success": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mapping-path",
+      "inputs": {
+        "match_count": 1,
+        "target_role": "mapping-path-A"
+      },
+      "expected": {
+        "selected-identity": "The reported row must be A from the independent manifest, not B.",
+        "selection-result": {
+          "diagnostic": null,
+          "success": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mapping-name",
+      "inputs": {
+        "match_count": 1,
+        "target_role": "mapping-name-A"
+      },
+      "expected": {
+        "selected-identity": "The reported row must be A from the independent manifest, not B.",
+        "selection-result": {
+          "diagnostic": null,
+          "success": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "source-symlink",
+      "inputs": {
+        "match_count": 1,
+        "target_role": "source-symlink-A"
+      },
+      "expected": {
+        "selected-identity": "The reported row must be A from the independent manifest, not B.",
+        "selection-result": {
+          "diagnostic": null,
+          "success": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "source-hardlink",
+      "inputs": {
+        "match_count": 1,
+        "target_role": "source-hardlink-A"
+      },
+      "expected": {
+        "selected-identity": "The reported row must be A from the independent manifest, not B.",
+        "selection-result": {
+          "diagnostic": null,
+          "success": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "no-match",
+      "inputs": {
+        "match_count": 0,
+        "target_role": "unmatched"
+      },
+      "expected": {
+        "selected-identity": "No selected session row may be reported.",
+        "selection-result": {
+          "diagnostic": "Target is untracked.",
+          "success": false
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "two-matches",
+      "inputs": {
+        "match_count": 2,
+        "target_role": "shared-alias-A-B"
+      },
+      "expected": {
+        "selected-identity": "No selected session row may be reported; choosing either A or B is a failure.",
+        "selection-result": {
+          "diagnostic": "Ambiguous session target.",
+          "success": false
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-device-alias",
+      "inputs": {
+        "match_count": 1,
+        "target_role": "macos-device-alias-A"
+      },
+      "expected": {
+        "selected-identity": "The reported row must be A from the independent manifest after actual native device resolution, not B.",
+        "selection-result": {
+          "diagnostic": null,
+          "success": true
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "verify-target",
+      "action": "Resolve target_role to the exact operand in the independently prepared manifest. Verify the initial live sessions and the target's match set using exact identities, filesystem metadata and native resolver evidence where applicable. Do not use the targeted inspection result to establish its own match count. Save the exact intended argv for review after public syntax is confirmed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target_role",
+        "match_count"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "known-match-count",
+          "observed": "Independently established number of matching tracked live rows",
+          "comparison": "eq",
+          "expected": {
+            "$input": "match_count"
+          },
+          "evidence": "Manifest, baseline whole-list result, native live observations and path/device identity evidence. Missing setup is prerequisite-blocked, not a refusal.",
+          "required": true,
+          "manual_by": "Native test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-target",
+      "action": "Invoke the built executable in a fresh process using the confirmed public inspection grammar and the manifest operand for target_role. Record exact argv, exit status, stdout and stderr through process completion. Use the supported output format that exposes source identity; no particular flag is presumed. Normalize the result to success=(exit status is zero) and diagnostic=null on successful inspection or the emitted AppError message on failure, removing only the evidenced main.rs prefix lurker: and terminal newline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target_role"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selection-result",
+          "observed": "Completed process result normalized to success and diagnostic",
+          "comparison": "eq",
+          "evidence": "Exact invocation, exit status, full stdout/stderr and completion within the 60000 ms test guard; the guard is not a product latency guarantee.",
+          "required": true,
+          "manual_by": "Native test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "selected-identity",
+          "observed": "Identity of any session row reported by targeted inspection",
+          "comparison": "judgment",
+          "evidence": "Targeted output and independently recorded manifest. Apply the variant's explicit identity rule; no self-derived expectation.",
+          "required": true,
+          "manual_by": "Native test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-preservation",
+      "action": "Before cleanup, list again from a fresh public CLI process, independently inspect native session/mount/process presence and reread both sentinels through their still-open sessions. Compare to the baseline recorded before inspection. Also verify owned aliases and source files remain unchanged. Observe lifecycle continuity during the inspection where the native environment provides it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sessions-preserved",
+          "observed": "Session identities, native lifecycle presence, mountpoints and mappings before and after inspection",
+          "comparison": "judgment",
+          "expected": "Every disposable session present before inspection must remain live with the same identity, mapping and mountpoint afterward; no closure or lifecycle mutation may be observed during inspection.",
+          "evidence": "Baseline and fresh whole-list output plus independent native lifecycle observations, collected before cleanup.",
+          "required": true,
+          "manual_by": "Native test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "content-preserved",
+          "observed": "Sentinel contents and owned source/alias state after inspection",
+          "comparison": "judgment",
+          "expected": "A and B must retain exactly A-sentinel-v1 and B-sentinel-v1 respectively; source identities and owned alias targets must equal the baseline.",
+          "evidence": "Before/after sentinel reads and source/alias metadata.",
+          "required": true,
+          "manual_by": "Native test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-and-remove",
+      "action": "Only after preservation observations, manually close the test-owned sessions through supported public product operations. Confirm their native resources have been released before deleting owned files. On failure retain evidence and identify any unreleased owned resource; never close an unrelated session or force an arbitrary device.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure the native operator closes only the sessions identified in the manifest, verifies their release, then removes owned aliases, files and isolated tracking state. Keep diagnostics and preservation evidence before cleanup can conceal a leak. Do not remove mounted paths or operate on shared storage."
+}
