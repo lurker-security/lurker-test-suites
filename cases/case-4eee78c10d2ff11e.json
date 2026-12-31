@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "id": "case-4eee78c10d2ff11e",
+  "revision": 1,
+  "title": "Accept only a single displayable regular-file drop",
+  "suite_id": "prepare-inputs-6dac24bb",
+  "obligation_ids": [
+    "obl_013633108ac1c1db448f4410ada9c144"
+  ],
+  "guarantee": "At the editable source field, dropping one displayable regular file selects that file. Dropping multiple files, a symbolic link, a directory or a nondisplayable path does not replace the existing selection.",
+  "basis": "Assigned obligation obl_013633108ac1c1db448f4410ada9c144 and supplied Desktop workflows answer Q2 establish the drop contract, citing lurker/crates/lurker-desktop/src/logic.rs:656 and :755. lurker/crates/lurker-desktop/ui/app-window.slint:402-434 identifies the editable source field and distinguishes it from a locked live-dialog source. No backend acceptance of file contents is asserted.",
+  "risk": "The handler accepts a single path without checking its original file type, follows a symbolic link, or takes the first member of a multi-file drop. With a different baseline selected before each drop, the source-after-drop check exposes the unintended replacement.",
+  "failure_check": "source-after-drop",
+  "open_questions": [
+    "Which catalog hosts and native display/file-manager integrations are supported for this desktop build? This determines scheduling, not the supplied drop acceptance expectations."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Use the native file manager to drag the specified local filesystem selection onto the desktop action form's editable source field.",
+  "boundary": "Real native drag-and-drop integration, public desktop drop handler and resulting source field. Keep the real desktop event delivery and form state. No helper substitution, backend submission, mount, privileged service or device is involved.",
+  "real_components": [
+    "Installed Lurker desktop",
+    "Native display and native filesystem drag-and-drop",
+    "Real editable source field and public drop handler"
+  ],
+  "replacements": [
+    "User files are replaced with disposable synthetic local files; their contents need not be valid encrypted volumes because no operation is submitted."
+  ],
+  "exclusions": [
+    "Backend interpretation or opening of dropped file contents",
+    "Locked-source behavior, arbitrary devices, mounts and privileged operations",
+    "A particular refusal message, because its wording or presentation is not supplied"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "drop_kind"
+    ],
+    "rows": [
+      {
+        "drop_kind": "one-displayable-regular-file"
+      },
+      {
+        "drop_kind": "two-displayable-regular-files"
+      },
+      {
+        "drop_kind": "one-symbolic-link"
+      },
+      {
+        "drop_kind": "one-directory"
+      },
+      {
+        "drop_kind": "one-nondisplayable-regular-file"
+      }
+    ]
+  },
+  "setup": "Propose preparation of a dedicated local directory /tmp/lurker-drop-review only if that path does not already exist; otherwise stop preparation without modifying it. It contains baseline.bin, accepted.bin, first.bin and second.bin as separate small regular files with synthetic content; folder as an empty directory; and link.bin as a symbolic link to accepted.bin. Where supported, also prepare a regular file whose basename is the single raw byte 0xFF. Do not use a filename containing a newline or other displayable replacement for this last fixture. Keep the file manager on this directory. Start the desktop normally, select the public Open action in the vault-file workspace where exposed, and locate its editable source field. Keep source selection and every other form setting fixed except for the tested drop. Before every row, reselect baseline.bin using the normal source field or file picker. Each row starts independently; never use a previous row's resulting selection as its baseline. Evidence records the observer, time, host, action and source field, not credentials.",
+  "prerequisites": [
+    "An assigned observer has an installed native desktop build from source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165, a native display and a local file manager capable of actual filesystem drag-and-drop. No action is proposed for execution in the supplied headless sandbox.",
+    "Reach an action form with an editable source field, for example the exposed Open action in the vault-file workspace. Do not use a live-session dialog with a locked source. Confirm that this form receives native file drops before collecting results; absence of the integration is an unavailable prerequisite, not a tested refusal.",
+    "Confirm desktop support for each intended host before scheduling it. The catalog host list alone does not establish desktop readiness. Apply these rows on each confirmed supported native desktop integration; record host, build, display backend and file manager.",
+    "For the nondisplayable-path row, the host must permit a regular filename containing a non-UTF-8 byte and the native file manager must deliver that filesystem selection to the product. If the host or file manager cannot represent or deliver it, record the row as unavailable, not passed or product-refused."
+  ],
+  "resources": [
+    "Approximately 600 seconds for all rows in one prepared native desktop environment; unavailable prerequisites are recorded separately."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "regular-file",
+      "inputs": {
+        "baseline_source": "/tmp/lurker-drop-review/baseline.bin",
+        "drop_kind": "one-displayable-regular-file",
+        "payload": [
+          "/tmp/lurker-drop-review/accepted.bin"
+        ]
+      },
+      "expected": {
+        "source-after-drop": "/tmp/lurker-drop-review/accepted.bin"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "multiple-files",
+      "inputs": {
+        "baseline_source": "/tmp/lurker-drop-review/baseline.bin",
+        "drop_kind": "two-displayable-regular-files",
+        "payload": [
+          "/tmp/lurker-drop-review/first.bin",
+          "/tmp/lurker-drop-review/second.bin"
+        ]
+      },
+      "expected": {
+        "source-after-drop": "/tmp/lurker-drop-review/baseline.bin"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "symbolic-link",
+      "inputs": {
+        "baseline_source": "/tmp/lurker-drop-review/baseline.bin",
+        "drop_kind": "one-symbolic-link",
+        "payload": [
+          "/tmp/lurker-drop-review/link.bin"
+        ]
+      },
+      "expected": {
+        "source-after-drop": "/tmp/lurker-drop-review/baseline.bin"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory",
+      "inputs": {
+        "baseline_source": "/tmp/lurker-drop-review/baseline.bin",
+        "drop_kind": "one-directory",
+        "payload": [
+          "/tmp/lurker-drop-review/folder"
+        ]
+      },
+      "expected": {
+        "source-after-drop": "/tmp/lurker-drop-review/baseline.bin"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nondisplayable-path",
+      "inputs": {
+        "baseline_source": "/tmp/lurker-drop-review/baseline.bin",
+        "drop_kind": "one-nondisplayable-regular-file",
+        "payload": {
+          "basename_bytes_hex": "ff",
+          "parent": "/tmp/lurker-drop-review"
+        }
+      },
+      "expected": {
+        "source-after-drop": "/tmp/lurker-drop-review/baseline.bin"
+      },
+      "setup": "Confirm the raw-byte filename fixture is a regular file and can be delivered as one filesystem item. Do not substitute a Unicode replacement-character filename or a text drag.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "reset-source",
+      "action": "Using the normal editable source control or its file picker, select baseline_source. Wait for the field to display that selection. Record the complete source value before attempting the drop. Do not submit Open.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "baseline_source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-before-drop",
+          "observed": "Editable source field's full selected filesystem path before the drop",
+          "comparison": "eq",
+          "expected": {
+            "$input": "baseline_source"
+          },
+          "evidence": "Observer and timestamp plus screenshot or transcription of the complete source field. If it is elided, inspect the editable value without changing it.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "drop-selection",
+      "action": "In the native file manager, select exactly the filesystem items specified by payload and drag them together onto the editable source field. For a link, drag the link itself rather than opening it or dragging its resolved target. For the raw-byte row, deliver the actual filesystem item, not its displayed replacement text. Record the selected items, their pre-established types and the drop location. Wait for the native drop interaction to finish and inspect the source before any subsequent selection or submission. Record any refusal presentation without requiring particular wording.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "drop_kind",
+        "payload"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-after-drop",
+          "observed": "Editable source field's complete selected filesystem path after the completed native drop interaction",
+          "comparison": "eq",
+          "evidence": "Observer and timestamp, native selection evidence and post-drop source screenshot or full-value transcription. The completion point is the end of the drag interaction and any resulting product dialog; if no inspectable outcome is available within 10000 ms, leave the check unverified rather than infer rejection.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "leave-form",
+      "action": "After recording the post-drop value, dismiss any refusal dialog, leave the action without submitting it and close the dedicated desktop instance. Record cleanup completion. If another row is planned, reopen or reset the form and independently establish its baseline first.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or interruption, preserve the source-field evidence before resetting or closing the form. Never submit the synthetic source to a backend. Close only the dedicated desktop instance and file-manager window. Remove only the directory created for this case and its known synthetic entries, deleting link.bin as a link rather than following its target. Do not remove any pre-existing path. Record any preparation artifacts that could not be removed."
+}
