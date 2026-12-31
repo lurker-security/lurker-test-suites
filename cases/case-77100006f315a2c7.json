@@ -1,0 +1,216 @@
+{
+  "schema_version": 1,
+  "id": "case-77100006f315a2c7",
+  "revision": 1,
+  "title": "Route session Repair to the selected observed source",
+  "suite_id": "desktop-repair-0c0ab9d5",
+  "obligation_ids": [
+    "obl_277ae62be9eb2cdd4924f49b5653a25e"
+  ],
+  "guarantee": "An eligible observed session offers Repair, an observed catalog-ineligible decoy does not, and opening Repair retains the selected session's source and method. The observer dismisses the form without submitting repair.",
+  "basis": "lurker/crates/lurker-core/src/actions/catalog.rs:74–75 limits MetadataRepair to luks1 and luks2. lurker/crates/lurker-desktop/src/navigation.rs:121 labels it Repair; lines 17–34 show host filtering, with the remainder omitted. lurker/crates/lurker-desktop/src/sessions/rows.rs:19–61 filters row actions through navigation::methods and the observed ActiveVolume method; lines 91–98 populate observed row method and source. Confirmed function signature: pub fn action(row: &SessionRow, live: Option<&ActiveVolume>, item: &str) -> Option<Action>. This is internal routing evidence, not a public test invocation.",
+  "risk": "Opening Repair uses a stale or neighboring session rather than the selected row. The selected source is deliberately distinct from a previously selected ineligible decoy, so repair-source fails if routing retains that decoy.",
+  "failure_check": "repair-source",
+  "open_questions": [
+    "Which host-policy branches admit LUKS1 or LUKS2 MetadataRepair? The supplied navigation filter is partial, so the complete cross-host qualification matrix cannot be asserted.",
+    "Does the Repair form publicly expose both the selected source and effective method? The supplied row-action evidence does not include the complete form-binding and rendering path."
+  ],
+  "actor": "Assigned native desktop observer",
+  "operation": "Select a live session row and choose its Metadata menu item Repair, inspect the resulting form, then dismiss it without submission.",
+  "boundary": "Real native desktop session inventory, row menu and Repair navigation, using real helper/backend observations. No repair execution is included.",
+  "real_components": [
+    "Native lurker-desktop UI and navigation",
+    "Real session inventory and helper/backend observations",
+    "Actual catalog host and method filtering"
+  ],
+  "replacements": [
+    "Only session sources and credentials are replaced with disposable synthetic material."
+  ],
+  "exclusions": [
+    "Submitting MetadataRepair or changing volume metadata",
+    "Repair efficacy, damaged-data recovery and persistence guarantees",
+    "Direct invocation of rows::action or fabricated ActiveVolume records",
+    "Claims that every catalog host admits Repair"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan approximately 1800 seconds for the family across applicable host-policy branches and cancellation. Use an isolated native desktop profile with no unrelated sessions. Prepare two independently identified disposable observed entries: repair-selected with the variant's LUKS method, and repair-decoy with VeraCrypt. Give them distinct absolute source paths and record source identity, displayed row source and method before navigation. Store credentials only in runtime disposable profiles. Reset the UI to Sessions and recreate the independent starting state before each variant. Verify host eligibility independently from the complete catalog rather than using presence of Repair as its own oracle.",
+  "prerequisites": [
+    "Provide an authorized native graphical desktop, compatible helper, real eligible backend and observer. Native display, mounts and authorization are unavailable in the supplied sandbox.",
+    "Provide complete host-policy catalog rows and the remainder of navigation::methods before host qualification. Run each method row on every distinct admitted host-policy branch; unavailable hosts remain unverified rather than being inferred supported from worker availability.",
+    "Provide two distinguishable procedure-owned observed session entries: the variant's eligible LUKS source and a catalog-supported VeraCrypt decoy on the intended host. The decoy must be a real observed entry, not a draft with an unknown method.",
+    "Identify the public row Metadata menu, any source and method presentation in the Repair form, and the actual dismiss-without-submit interaction. No public desktop automation interface or exact dismissal control label is supplied.",
+    "If source or effective method is not observable through the public form, record the missing presentation capability and leave that check unverified; do not substitute a helper-only request or private hook."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "eligible-luks1",
+      "inputs": {
+        "decoy_method": "veracrypt",
+        "decoy_source_name": "repair-decoy",
+        "selected_method": "luks1",
+        "selected_method_label": "LUKS1",
+        "selected_source_name": "repair-selected"
+      },
+      "expected": {},
+      "setup": "Use an observed LUKS1 selected source on a host independently confirmed to admit MetadataRepair for LUKS1, plus the observed VeraCrypt decoy.",
+      "required": true
+    },
+    {
+      "id": "eligible-luks2",
+      "inputs": {
+        "decoy_method": "veracrypt",
+        "decoy_source_name": "repair-decoy",
+        "selected_method": "luks2",
+        "selected_method_label": "LUKS2",
+        "selected_source_name": "repair-selected"
+      },
+      "expected": {},
+      "setup": "Use an observed LUKS2 selected source on a host independently confirmed to admit MetadataRepair for LUKS2, plus the observed VeraCrypt decoy.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "inspect-decoy",
+      "action": "Record both observed rows' complete source identities and methods. First select the VeraCrypt decoy and inspect its Metadata menu, then dismiss that menu. This prior selection makes stale-row routing distinguishable from correct routing.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_source_name",
+        "selected_method",
+        "decoy_source_name",
+        "decoy_method"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "ineligible-repair-absent",
+          "observed": "Whether the observed VeraCrypt row's Metadata menu offers Repair",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Observer identity, host, time, observed decoy source and method, and complete rendered Metadata menu.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "select-repair",
+      "action": "Select repair-selected, verify its recorded observed source and method, and open that row's Metadata menu. Inspect the menu before choosing any action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_source_name",
+        "selected_method"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "repair-offered",
+          "observed": "Rendered eligible row Metadata menu",
+          "comparison": "contains",
+          "expected": "Repair",
+          "evidence": "Independent host eligibility reference and screenshot or transcription showing selected row identity, method and its Metadata menu.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-repair-form",
+      "action": "Choose Repair from the selected row. When the Repair form is rendered, inspect its source and method before any submission. Do not activate a repair submission or confirmation control.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_method_label"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "repair-source",
+          "observed": "Source presented by the opened Repair form",
+          "comparison": "judgment",
+          "expected": "The Repair form's source equals the complete source identity recorded for repair-selected, not repair-decoy; equivalent display formatting must resolve unambiguously to that same source.",
+          "evidence": "Both the pre-navigation selected-row source record and the rendered Repair source, with the decoy source retained for contrast.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "repair-method",
+          "observed": "Effective method presented by the opened Repair form",
+          "comparison": "judgment",
+          "expected": "The form retains the selected_method_label supplied for this variant, or an explicitly equivalent presentation of that same method; it must not show the decoy's VeraCrypt method or Automatic selection.",
+          "evidence": "Selected row's observed method, variant's independent expected method label and rendered form method.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dismiss-repair",
+      "action": "Use the identified public dismissal interaction without submitting repair. Wait for dismissal and return to the session view; record any unexpected execution or result dialog.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "repair-dismissed",
+          "observed": "Repair form state after dismissal",
+          "comparison": "judgment",
+          "expected": "The Repair form is dismissed and the session view is available without a repair submission or repair-completion result. Unexpected execution is a failure, not a cleanup action.",
+          "evidence": "Observer action log identifying the dismissal interaction and the resulting rendered session view or unexpected result.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-sessions",
+      "action": "Retain form and menu evidence. Inspect procedure-owned attachments and workers before cleanup, then normally close only owned sessions through their supported interfaces. Record release completion or unresolved resources before removing disposable sources and the isolated desktop profile.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, dismiss any still-open form without submission. Preserve routing evidence and inspect native resource identities before normal release. Remove only procedure-owned material after release is confirmed; do not force-close unrelated resources or execute repair as recovery."
+}
