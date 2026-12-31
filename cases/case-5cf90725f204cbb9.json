@@ -1,0 +1,269 @@
+{
+  "schema_version": 1,
+  "id": "case-5cf90725f204cbb9",
+  "revision": 1,
+  "title": "Honor custom passphrase character policies through the CLI",
+  "suite_id": "passphrase-363ded33",
+  "obligation_ids": [
+    "obl_d6846ba4c0488d045bd961b71af02c81"
+  ],
+  "guarantee": "Valid policy requests succeed with exactly the requested or default length, characters only from the allowed alphabet, and at least one member of every selected class. Length alone uses the URL-safe alphabet; sets without length use 43 characters.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/passphrase.rs:7-13 defines the five sets; :21-51 selects policies, default length 43 and the URL-safe fallback; :43-49 allows spaces with another set when length suffices; :72-80 checks length and every selected set. actions/route.rs:332 routes GeneratePassphrase to generation. lurker-cli/src/main.rs:12-15 invokes cli::run and reports errors; cli.rs:196-212 accepts process arguments and parses Request. Parser registration and generation output framing are not supplied.",
+  "risk": "The CLI or generation path drops one or more selected options and falls back to the length-only URL-safe policy. An uppercase-only row detects disallowed output; the two-character uppercase-plus-space row necessarily requires one uppercase character and one literal space, so dropping the space option cannot pass selected-coverage.",
+  "failure_check": "selected-coverage",
+  "open_questions": [],
+  "actor": "Credential requester using the built CLI",
+  "operation": "Request the evidenced GeneratePassphrase action with the supplied optional length and selected character-set options.",
+  "boundary": "Real executable argument parsing, generation routing, custom generation and public result delivery. No replacement generator or randomness source.",
+  "real_components": [
+    "Built lurker CLI and Request parsing",
+    "GeneratePassphrase routing and custom-policy generation",
+    "Real system randomness source"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Legacy generation with both policy options omitted",
+    "Invalid policies and length-limit refusals, covered separately",
+    "Statistical uniqueness, distribution, timing guarantees and cryptographic strength",
+    "Desktop controls, whose complete policy interface is not supplied"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "length_text",
+      "sets"
+    ],
+    "rows": [
+      {
+        "length_text": "43",
+        "sets": []
+      },
+      {
+        "length_text": "16",
+        "sets": [
+          "uppercase"
+        ]
+      },
+      {
+        "length_text": "12",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers"
+        ]
+      },
+      {
+        "length_text": "2",
+        "sets": [
+          "uppercase",
+          "space"
+        ]
+      },
+      {
+        "length_text": null,
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters",
+          "space"
+        ]
+      }
+    ]
+  },
+  "setup": "Use a fresh disposable working directory and isolated user-data environment for each variant. No credentials, files to encrypt, network, elevation or devices are needed. Use the built /product/lurker on Linux. For native platforms, use the matching revision's CLI. A null length_text means omit the length option entirely, not a literal null or empty argument. An empty sets list means omit every set flag. Expected character classes are uppercase ASCII 65-90, lowercase ASCII 97-122, numbers ASCII 48-57, space ASCII 32, and special-characters ASCII punctuation in inclusive ranges 33-47, 58-64, 91-96 and 123-126. With explicit sets, the allowed alphabet is exactly their union. Without sets, it is ASCII uppercase, lowercase, digits, hyphen and underscore. Each variant runs independently. Estimated execution is 90 seconds for all rows per host, excluding provisioning.",
+  "prerequisites": [
+    "Resolve the registered public CLI spelling of GeneratePassphrase and confirm how the five evidenced option keys bind to flags. The supplied CLI supports help and help NAME and formats options as --KEY, including --length N; action registration, aliases and FLAGS membership are not supplied. Bind the real CLI rather than inventing a command spelling.",
+    "Confirm the generation result framing and extract exactly one credential without trimming its characters. In particular, leading and trailing spaces are credential data; remove only independently confirmed framing.",
+    "A working system randomness source and a matching CLI build for each catalogued environment. Linux binaries are supplied; native macOS and BSD builds and execution environments are not supplied. These are unavailable environment prerequisites, not grounds to infer unsupported product behavior."
+  ],
+  "resources": [
+    "Catalogued Linux x86_64: Arch Linux, Debian, Fedora, Gentoo, openSUSE Leap and Ubuntu",
+    "Catalogued macOS arm64 and FreeBSD, OpenBSD, NetBSD and DragonFly BSD x86_64; repeat the same requests and observations in isolated native environments when available"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "length-only",
+      "inputs": {
+        "length_text": "43",
+        "sets": []
+      },
+      "expected": {
+        "requested-length": 43
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "uppercase-only",
+      "inputs": {
+        "length_text": "16",
+        "sets": [
+          "uppercase"
+        ]
+      },
+      "expected": {
+        "requested-length": 16
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "multiple-classes",
+      "inputs": {
+        "length_text": "12",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers"
+        ]
+      },
+      "expected": {
+        "requested-length": 12
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "spaces-with-uppercase",
+      "inputs": {
+        "length_text": "2",
+        "sets": [
+          "uppercase",
+          "space"
+        ]
+      },
+      "expected": {
+        "requested-length": 2
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sets-default-length",
+      "inputs": {
+        "length_text": null,
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers",
+          "special-characters",
+          "space"
+        ]
+      },
+      "expected": {
+        "requested-length": 43
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "request-policy",
+      "action": "In the fresh isolated environment invoke the built CLI's confirmed GeneratePassphrase command, supplying length_text only when non-null and exactly the selected set options. Supply no target operand or unrelated generation options. Retain process status and public streams in transient memory until completion. On a native host without a runner, the platform reviewer performs the same resolved invocation in a disposable terminal environment and applies the same comparisons; an unavailable invocation is not a refusal result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "length_text",
+        "sets"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 15000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "command-success",
+          "observed": "Process exit status after termination",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Executable identity, non-secret arguments, host identity and exit status; timeout is an incomplete attempt, not success.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-credential",
+      "action": "At process completion identify the credential from request-policy using the confirmed public framing. Inspect it before disposal, preserving all credential spaces. Compute character count, allowed-alphabet membership and selected-class membership from the independent ASCII definitions in setup. Do not require coverage of unselected classes or all members of the URL-safe alphabet.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sets"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "one-credential",
+          "observed": "Number of credential values returned",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Transient framed-output inspection; retain only credential count and framing description.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "requested-length",
+          "observed": "Credential character count",
+          "comparison": "eq",
+          "evidence": "Measured count, without recording the generated credential.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "allowed-alphabet",
+          "observed": "Every returned character belongs to the independently defined allowed alphabet",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Boolean membership result and count of forbidden characters; do not retain generated characters.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "selected-coverage",
+          "observed": "Every explicitly selected set has at least one member in the credential; true when no sets were explicitly selected",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Per-selected-set membership booleans computed before disposal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "discard-result",
+      "action": "Discard the credential and transient output buffers, stop any owned process if still running, and remove the variant's disposable directory and isolated user-data state on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Keep only invocation metadata and functional assertion results. Discard generated credentials and captured streams and remove disposable state, including after failed checks."
+}

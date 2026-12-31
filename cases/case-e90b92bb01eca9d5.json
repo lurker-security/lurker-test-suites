@@ -1,0 +1,287 @@
+{
+  "schema_version": 1,
+  "id": "case-e90b92bb01eca9d5",
+  "revision": 1,
+  "title": "Enforce inclusive custom-policy length boundaries",
+  "suite_id": "passphrase-363ded33",
+  "obligation_ids": [
+    "obl_f225568abd928ccd504b37ddb27a5aee"
+  ],
+  "guarantee": "Custom-policy lengths 1 through 4096 are accepted only when length also covers every selected set. Accepted results contain exactly the requested number of characters; invalid lengths return an explicit refusal and no credential.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/passphrase.rs:31-36 parses ASCII-digit length text and requires 1..=4096; :40-41 supplies the URL-safe alphabet for length-only requests; :46-49 refuses lengths below the selected-set count; :72-80 returns completed candidates at the requested length. actions/route.rs:332 identifies generation routing. lurker-cli/src/main.rs:12-15 invokes cli::run and prints returned AppError messages. CLI registration and generation framing remain prerequisites.",
+  "risk": "An off-by-one range check accepts 4097 or refuses 4096, or an incorrect class-count check accepts length two for three selected classes or refuses length three. The independent range rows and three-class neighbors expose both errors without applying custom-policy limits to legacy generation.",
+  "failure_check": "accepted",
+  "open_questions": [],
+  "actor": "Credential requester using the built CLI",
+  "operation": "Invoke public GeneratePassphrase with explicit length text and otherwise valid character-policy options.",
+  "boundary": "Real CLI parsing, policy validation, generation and public acceptance/refusal result. No mocked validation, generator or randomness source.",
+  "real_components": [
+    "Built lurker CLI and Request parser",
+    "Actual custom-policy length and set-count validation",
+    "Actual generation and public result presentation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Limits on the legacy path, where length and all sets are omitted",
+    "Malformed length text, spaces-only policies and duplicate-option behavior",
+    "Randomness quality and cryptographic strength",
+    "Unrelated storage, encryption and privileged operations"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 4096,
+    "unit": "characters"
+  },
+  "setup": "Use fresh disposable working and user-data directories for every variant. Every row supplies a length option, so none enters the separate legacy path. The six global-boundary rows omit all set options and therefore use the URL-safe fallback. The three class-count rows select uppercase ASCII A-Z, lowercase ASCII a-z and numbers ASCII 0-9, giving a minimum length of three. The secondary boundary is inclusive minimum 3 with neighbors 2, 3 and 4; the global lower boundary is inclusive minimum 1 with neighbors 0, 1 and 2. Reset fully between rows. Estimated execution is 90 seconds for all rows per host, excluding provisioning.",
+  "prerequisites": [
+    "Resolve the registered public CLI spelling for GeneratePassphrase and selected-set flag binding. The supplied cli.rs:54 documents --length N and cli.rs:207-209 documents help and help NAME, but action registration and set-flag classification are absent. Do not substitute a guessed spelling or a legacy generator.",
+    "Confirm the public generation output framing and diagnostic extraction. Preserve credential characters exactly, removing only confirmed framing; identify a validation AppError message independently of the credential field. main.rs:14 supplies the diagnostic prefix lurker: for errors returned from cli::run.",
+    "Use /product/lurker on supplied Linux workers and matching revision CLI builds on other catalogued native hosts. Non-Linux builds and runners are not supplied. A functioning system randomness source is required for accepted rows; environment failure is not a policy refusal."
+  ],
+  "resources": [
+    "Repeat on Arch Linux, Debian, Fedora, Gentoo, openSUSE Leap and Ubuntu x86_64",
+    "Repeat in isolated native macOS arm64 and FreeBSD, OpenBSD, NetBSD and DragonFly BSD x86_64 environments when provisioned"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "length-0",
+      "inputs": {
+        "length_text": "0",
+        "sets": []
+      },
+      "expected": {
+        "accepted": false,
+        "credential-count": 0,
+        "returned-length": null,
+        "validation-message": "Choose a length from 1 to 4096 characters."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "length-1",
+      "inputs": {
+        "length_text": "1",
+        "sets": []
+      },
+      "expected": {
+        "accepted": true,
+        "credential-count": 1,
+        "returned-length": 1,
+        "validation-message": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "length-2",
+      "inputs": {
+        "length_text": "2",
+        "sets": []
+      },
+      "expected": {
+        "accepted": true,
+        "credential-count": 1,
+        "returned-length": 2,
+        "validation-message": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "length-4095",
+      "inputs": {
+        "length_text": "4095",
+        "sets": []
+      },
+      "expected": {
+        "accepted": true,
+        "credential-count": 1,
+        "returned-length": 4095,
+        "validation-message": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "length-4096",
+      "inputs": {
+        "length_text": "4096",
+        "sets": []
+      },
+      "expected": {
+        "accepted": true,
+        "credential-count": 1,
+        "returned-length": 4096,
+        "validation-message": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "length-4097",
+      "inputs": {
+        "length_text": "4097",
+        "sets": []
+      },
+      "expected": {
+        "accepted": false,
+        "credential-count": 0,
+        "returned-length": null,
+        "validation-message": "Choose a length from 1 to 4096 characters."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "class-count-below",
+      "inputs": {
+        "length_text": "2",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers"
+        ]
+      },
+      "expected": {
+        "accepted": false,
+        "credential-count": 0,
+        "returned-length": null,
+        "validation-message": "Allow at least one character per selected set."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "class-count-at",
+      "inputs": {
+        "length_text": "3",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers"
+        ]
+      },
+      "expected": {
+        "accepted": true,
+        "credential-count": 1,
+        "returned-length": 3,
+        "validation-message": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "class-count-above",
+      "inputs": {
+        "length_text": "4",
+        "sets": [
+          "uppercase",
+          "lowercase",
+          "numbers"
+        ]
+      },
+      "expected": {
+        "accepted": true,
+        "credential-count": 1,
+        "returned-length": 4,
+        "validation-message": null
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "submit-length",
+      "action": "Invoke the built CLI's confirmed GeneratePassphrase action in the isolated environment with explicit length_text and exactly the selected set options. Wait for process termination and retain status and public streams transiently. Do not treat process start as acceptance. On a native host without a runner, a platform reviewer performs the same resolved invocation and comparisons in a disposable terminal environment.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "length_text",
+        "sets"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 15000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "accepted",
+          "observed": "Process terminated with exit status zero",
+          "comparison": "eq",
+          "evidence": "Host, executable revision, non-secret arguments and exit status. A timeout or missing prerequisite is not a policy refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-length-result",
+      "action": "Inspect submit-length's completed public result using the confirmed framing. Count returned credential values, measure character count when one is present, and extract the explicit validation error message when present. Represent an absent credential length and an absent validation message as null, not zero or an empty string. Unexpected additional payloads or messages remain failures rather than being discarded during normalization.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "credential-count",
+          "observed": "Number of credential values returned",
+          "comparison": "eq",
+          "evidence": "Framed-result inspection and credential count, without retained credential contents.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "returned-length",
+          "observed": "Returned credential character count, or null when no credential was returned",
+          "comparison": "eq",
+          "evidence": "Measured count or recorded absence before disposal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "validation-message",
+          "observed": "Validation error message, excluding confirmed presentation framing, or null when absent",
+          "comparison": "eq",
+          "evidence": "Returned diagnostic message and exit-status evidence; refusal rows must not be satisfied by an unrelated environment or parser failure.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-disposable-state",
+      "action": "After all result observations, discard credentials and transient streams, stop any owned child still running, and remove the isolated directories on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Discard all generated values and transient command output; retain only non-secret invocation metadata, counts, status and expected validation diagnostics. Remove disposable state before another row."
+}

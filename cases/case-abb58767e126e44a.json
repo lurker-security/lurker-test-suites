@@ -1,0 +1,161 @@
+{
+  "schema_version": 1,
+  "id": "case-abb58767e126e44a",
+  "revision": 1,
+  "title": "Display desktop generation results and failures truthfully",
+  "suite_id": "passphrase-363ded33",
+  "obligation_ids": [
+    "obl_06c55b505286045df9b36ba676e79473"
+  ],
+  "guarantee": "A completed successful generation displays its returned value. A subsequent generation failure displays an error and does not represent the preceding value as a new successful result.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/src/main.rs:119 invokes req.generate(); :182-188 handles completion, sets generated on success and shows an error on failure. Assigned obligation supplies the stale-output presentation requirement. Public registration, controls and a reproducible failure condition are not supplied.",
+  "risk": "The shared completion handler leaves the previous generated text visible while presenting a failed second request as successfully completed. The failure checkpoint must follow a successful generation so stale text is present to expose this mistake.",
+  "failure_check": "stale-not-new",
+  "open_questions": [],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Use the public desktop generatePassphrase action, first successfully and then under a supported generation-failure condition.",
+  "boundary": "Real desktop public action, asynchronous completion and rendered result/error presentation. No direct callback invocation or private property injection.",
+  "real_components": [
+    "lurker-desktop public generation action",
+    "Real generation request and completion handling",
+    "Native window and rendered generated-value/error presentation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Cryptographic strength, randomness quality and output uniqueness",
+    "Session updates, confirmation workflows and unrelated desktop submissions",
+    "A requirement to erase previous text on failure; retaining it is acceptable if it is not presented as newly generated"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a disposable desktop profile with no real credentials, storage targets or user data. Start at the public generation view, idle, with a prior generated value or a distinguishable placeholder obtainable through supported controls. Record the initial presentation without retaining credential text. Bind the missing public controls and failure setup before attempting their respective checks. Plan approximately 240 seconds per intended native configuration once those prerequisites exist. Use the applicable supported Linux, Apple-silicon macOS or x86-64 BSD desktop; on Linux include X11 and Wayland where the application is supported.",
+  "prerequisites": [
+    "A native graphical environment, disposable application state and this revision's desktop executable are required; the sandbox has no native display.",
+    "The writer must establish the public navigation, generation control, completion indication and generated-value/error locations. Their labels and registration are absent from the supplied evidence; internal callbacks are not substitutes.",
+    "A supported, reproducible public setup that makes generation return an error is missing. It must preserve the prior displayed value and must not require privileged changes, interference with host randomness or private fault injection. Until supplied, the failure branch is unverified, not a demonstrated refusal.",
+    "An independent public observation of the returned successful value is missing. Without it, the visible-result check remains possible, but exact return-to-display correspondence must remain unverified; nonempty text is not proof of equality."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {
+        "failure_condition": "Supported reproducible public generation-failure condition; concrete setup is not supplied.",
+        "success_options": "Omit length and character-policy selections."
+      },
+      "expected": {},
+      "setup": "Start with fresh disposable state. Both requests belong to this one ordered variant; do not restart or clear the generated field between them.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-prior",
+      "action": "Record the initial generated-field presentation and idle state. Record the observer, host, display backend and time. Do not copy credential text into retained evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "generate-success",
+      "action": "Through the confirmed public generation control, request generation with success_options. Keep this action selected and observe its completion. At the actual completion indication, inspect the generated-value field and any result/error presentation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "success_options"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "generated-visible",
+          "observed": "Generated-value field and completion presentation after the successful request",
+          "comparison": "judgment",
+          "expected": "The completed successful request visibly supplies a generated value, rather than only leaving an initial placeholder or displaying an error. Do not require it to differ from an earlier random value.",
+          "evidence": "Observer records action, completion indication and rendered result presence, with credential text omitted.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "returned-value-displayed",
+          "observed": "Independent public returned value compared with the rendered generated value",
+          "comparison": "judgment",
+          "expected": "The complete displayed value equals the value returned by this request, without truncation or substitution. Require evidence of both observations; leave this check unverified if no independent public returned-value observation exists.",
+          "evidence": "Observer attests to comparison of both public observations without retaining the generated credential. A screenshot of the field alone cannot establish correspondence.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "generate-failure",
+      "action": "Keep the successful request's displayed value in place. Apply the bound supported failure_condition and invoke the same public generation action. At failed completion inspect the error, generated field and any success/completion presentation together. An unavailable failure prerequisite is not a passing error check.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "failure_condition"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "failure-visible",
+          "observed": "Visible error presentation for the failed generation request",
+          "comparison": "judgment",
+          "expected": "The observer can see an error associated with this failed generation request after it completes.",
+          "evidence": "Record failure setup, public action, failed completion and visible error, omitting credential text.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "stale-not-new",
+          "observed": "Prior output and result presentation after failed completion",
+          "comparison": "judgment",
+          "expected": "The prior value is not represented as newly generated by the failed request. It may remain visible as prior output, but the error and surrounding presentation must not claim fresh successful generation.",
+          "evidence": "Record the before-failure output state and after-failure error/result state and the observer's explicit comparison. Do not infer failure merely from unchanged text or require random outputs to be unique.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-disposable-desktop",
+      "action": "After recording the result/error presentation, close the owned desktop instance, clear any copied value and remove its disposable profile. Perform this on success, failure or an unavailable prerequisite.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Inspect the final presentation before closing the window. Close only the owned instance and remove disposable state on every exit; do not retain generated values in screenshots, clipboard contents or reports."
+}

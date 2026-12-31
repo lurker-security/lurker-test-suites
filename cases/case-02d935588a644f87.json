@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "id": "case-02d935588a644f87",
+  "revision": 1,
+  "title": "Fail custom generation without returning a partial credential",
+  "suite_id": "passphrase-363ded33",
+  "obligation_ids": [
+    "obl_2f0de491915a7aac8f3f91278d826062"
+  ],
+  "guarantee": "A read error before any random bytes or after an incomplete later read returns an explicit generation error and no successful credential.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/passphrase.rs:21-51 validates custom options; :56 declares pub(super) fn generate(self) -> AppResult<String>; :60-65 opens /dev/urandom and propagates read_exact errors with context Could not read system randomness. Lines 63-82 accumulate and return only completed candidates. actions/route.rs:332 routes GeneratePassphrase to generation.",
+  "risk": "An implementation catches a later read error and returns the accumulated 256-character candidate as success. Requesting 300 characters ensures that the first completed buffer cannot legitimately finish generation; the later injected error must not deliver that prefix.",
+  "failure_check": "generation-error",
+  "open_questions": [],
+  "actor": "Credential requester, represented by a native component test",
+  "operation": "Construct valid custom options through Request::passphrase_options and exercise the actual Options::generate implementation with controlled read failures.",
+  "boundary": "The custom generation component, including option validation, candidate accumulation and error propagation. Replace only the system-randomness read outcome; do not replace the generator or error mapping.",
+  "real_components": [
+    "Request::passphrase_options(&self) -> AppResult<Option<Options>>",
+    "Options::generate(self) -> AppResult<String>",
+    "Actual candidate accumulation and AppError mapping"
+  ],
+  "replacements": [
+    "Only reads from the generation operation's randomness source, according to the variant read plan; this capability is not supplied by the evidenced product interface."
+  ],
+  "exclusions": [
+    "Randomness quality, predictability, bias and cryptographic strength",
+    "Open failures, allocation failures, legacy generation and client error framing",
+    "Any modification of /dev/urandom or privileged host setup"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "read_scenario"
+    ],
+    "rows": [
+      {
+        "read_scenario": "before-bytes"
+      },
+      {
+        "read_scenario": "after-partial"
+      }
+    ]
+  },
+  "setup": "Use fresh disposable in-process state for each variant. Request length text 300 and the uppercase set only. The source alphabet is A through Z; injected zero bytes therefore produce accepted characters without candidate rejection. Both variants require the randomness file open to succeed. Estimated execution is 30 seconds for both variants together, excluding acquisition of the missing test capability.",
+  "prerequisites": [
+    "A permitted native binding that can reach the pub(super) Request::passphrase_options and Options::generate methods. Their signatures are known, but an externally callable custom-policy entry point is not supplied. The separately exported legacy generate_passphrase function is not a confirmed substitute.",
+    "A controlled, operation-local read-failure capability for the File used by Options::generate, preserving real read_exact semantics. No supported hook is evidenced: the implementation hardcodes File::open(/dev/urandom). This case is specified but cannot be claimed runnable with the supplied interfaces.",
+    "The capability must permit a successful open, record read progress and inject errors without changing a host device, shared filesystem namespace or another process. If unavailable, report the prerequisite as unavailable rather than treating that as a product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "read-before-bytes",
+      "inputs": {
+        "length_text": "300",
+        "read_plan": "Successful open; first read_exact encounters an injected I/O error before supplying any bytes.",
+        "read_scenario": "before-bytes",
+        "sets": [
+          "uppercase"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "read-after-partial",
+      "inputs": {
+        "length_text": "300",
+        "read_plan": "Successful open; first read_exact supplies exactly 256 zero bytes. The next read_exact receives seven zero bytes through its underlying reads, then encounters an injected I/O error before its 256-byte buffer is complete.",
+        "read_scenario": "after-partial",
+        "sets": [
+          "uppercase"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-options",
+      "action": "Create a fresh Request with exactly the supplied length text and selected set. Obtain Some(Options) from passphrase_options. Successful preparation is a precondition for this read-failure test; do not count parser or binding failure as a generation result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "length_text",
+        "sets"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "generate-with-read-failure",
+      "action": "Configure the operation-local read control with read_plan, then call generate on the Options produced by prepare-options. Record control evidence confirming the specified read checkpoint was reached. Observe the returned AppResult before dropping test state; a missing injection checkpoint makes this an invalid test attempt, not a product pass.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "read_scenario",
+        "read_plan"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "generation-error",
+          "observed": "Returned AppResult is Err",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Native return discriminator and read-control checkpoint trace; do not retain candidate contents.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "error-context",
+          "observed": "Returned AppError message",
+          "comparison": "contains",
+          "expected": "Could not read system randomness",
+          "evidence": "Error message from the returned Err, with no candidate contents.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "credential-absent",
+          "observed": "Number of successful String payloads returned by this invocation",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Returned result discriminator and successful-payload count, inspected before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-state",
+      "action": "After recording the return and injection evidence, release operation-local read controls and handles, discard any returned candidate, and restore all process-local test state even after failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release read controls and handles on success or failure and discard generated data. No persistent product data is required. Never alter the actual randomness device."
+}

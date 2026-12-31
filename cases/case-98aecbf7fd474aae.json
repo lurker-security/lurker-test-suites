@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "id": "case-98aecbf7fd474aae",
+  "revision": 1,
+  "title": "Preserve generation with policy options omitted",
+  "suite_id": "passphrase-363ded33",
+  "obligation_ids": [
+    "obl_0cb6fa9b6f9575a96f11a8f00d98b5fe"
+  ],
+  "guarantee": "Omitting both policy options delivers the legacy generation result or an explicit generation failure, without imposing custom-policy validation or reporting partial output as success.",
+  "basis": "lurker/crates/lurker-core/src/actions/passphrase.rs:21-29 selects the legacy path when sets and length are absent; route.rs:332 recognizes generation work. CLI main.rs:12-15 invokes cli::run and reports AppError messages and exit codes. cli.rs:196-212 supplies public help and request parsing. Exact action spelling and generation output framing are not supplied.",
+  "risk": "A refactor requires a policy length even when no policy is supplied, causing the omitted-options request to fail with a policy-validation error instead of reaching legacy generation.",
+  "failure_check": "no-policy-refusal",
+  "open_questions": [],
+  "actor": "Credential requester through an isolated CLI wrapper",
+  "operation": "Invoke the built CLI's public passphrase-generation action with neither length nor character-set options.",
+  "boundary": "Real executable argument parsing, generation routing and process output; no direct invocation of private generation functions.",
+  "real_components": [
+    "Built lurker executable",
+    "Public Request parsing and generation route",
+    "Actual legacy generator and normal system randomness"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Exact legacy length or alphabet assertions not established by this assignment's public-output contract",
+    "Custom-policy bounds, randomness quality and cryptographic strength",
+    "Fault injection into system randomness and internal proof of branch selection"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create an empty disposable working directory and isolated application environment. Use no credentials, files, storage targets or selected character policies. Keep normal system randomness available; do not modify host services or devices. Use the built executable rather than a replacement generator. Run independently on the six declared Linux distributions and, when the prerequisites are supplied, on macOS, FreeBSD, OpenBSD, NetBSD and DragonFly BSD. Budget approximately 30 seconds per target. Inspect generated text only in process memory and redact it from retained output.",
+  "prerequisites": [
+    "Bind the actual public action spelling and output/error framing before writing the invocation or output classifier. The writer can use the evidenced public help interfaces: lurker help and lurker help ACTION. No action alias or output wrapper is assumed.",
+    "The output binding must distinguish a delivered value, a generation failure, and a policy-validation refusal. An unrelated invocation/parser failure cannot count as a generation failure.",
+    "The Linux executable is /product/lurker. Native binaries and an unprivileged process runner are required for the declared Apple-silicon macOS and x86-64 BSD targets; these are not supplied in the sandbox."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default-delivery",
+      "inputs": {
+        "policy_options": []
+      },
+      "expected": {},
+      "setup": "Start from fresh isolated state with no inherited passphrase-policy arguments or application settings.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "request-default",
+      "action": "Invoke the bound public passphrase-generation action on the built executable with policy_options empty: omit length and all five character-set options entirely. Wait for process termination, retaining exit status and stdout/stderr only in memory for classification. Record timeout as an incomplete test, not an explicit generation failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "policy_options"
+      ],
+      "captures": [
+        "reply"
+      ],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-policy-refusal",
+          "observed": "reply classified as refusing omitted options because of policy validation",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Record argument omission, exit status and redacted error classification. Length-required, length-range or selected-set validation on this omitted-options request fails this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "legacy-delivery",
+          "observed": "reply outcome classification",
+          "comparison": "matches",
+          "expected": "^(delivered-legacy-value|explicit-generation-failure)$",
+          "evidence": "Record which outcome occurred. A delivered result requires successful completion and a complete nonempty value in the confirmed public result framing. A failure requires explicit generation-error reporting, not help, routing failure, timeout or malformed invocation. Do not claim internal branch observation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-partial-success",
+          "observed": "reply reports an incomplete value or a value accompanying a generation failure as successful output",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Inspect the completed result and error channels together using the confirmed output framing. Retain status and classification only, not credential text.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-default-state",
+      "action": "After checking termination and output classification, release in-memory output and remove disposable state. If the owned process did not terminate, stop and reap it before removal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release generated values and remove only owned disposable state after output inspection. Stop and reap any owned unfinished process on every exit."
+}
