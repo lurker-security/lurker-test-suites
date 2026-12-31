@@ -1,0 +1,296 @@
+{
+  "schema_version": 1,
+  "id": "case-2f369223fa2b875e",
+  "revision": 1,
+  "title": "Reject unbound FreeBSD guardian reconciliation",
+  "suite_id": "guardian-state-2a745a98",
+  "obligation_ids": [
+    "obl_f20b7ff901fe0c3af371e59a1bdb2558"
+  ],
+  "guarantee": "Persisted reservation, child-publication and readiness records cannot independently authorize release. Reconciliation must refuse unavailable live evidence, a mismatched existing provider, or incomplete live release proof, while retaining custody.",
+  "basis": "Assignment obl_f20b7ff901fe0c3af371e59a1bdb2558. lurker/crates/lurker-core/src/bsd/freebsd/guardian.rs:704-723 saves reservation, child identity and checked readiness separately. Lines 726-744 require live query evidence and complete state-6 proofs; lines 746-754 reject a captured provider that differs from the lease provider. Lines 1-2 distinguish discovery records from release authority. Native bound RPC context checks are evidenced at lurker/native/freebsd/lkl/guardian-launch.h:298-329. The reconciliation source after line 778 is incomplete; these rows exercise refusal branches shown before that point, not successful reconciliation mutations.",
+  "risk": "An implementation treats a sufficiently published saved record as authoritative and returns success without fresh binding checks, or accepts a complete-looking release reply for a different provider. The readiness-published rows retain the strongest stale record; unavailable live evidence and an explicitly different provider must still prevent success.",
+  "failure_check": "trust-denied",
+  "open_questions": [
+    "What additional Registry mutations and successful reconciliation outcomes are permitted by the omitted remainder of reconcile? This case does not require an exact whole-record equality assertion or establish a positive acceptance contract."
+  ],
+  "actor": "FreeBSD reconciliation client in an isolated direct-call test",
+  "operation": "Call pub(in crate::bsd) fn reconcile(registry: &Registry, session: &mut Session) -> AppResult<()> in lurker/crates/lurker-core/src/bsd/freebsd/guardian.rs:729 with a freshly loaded session at the selected publication checkpoint.",
+  "boundary": "Real reconciliation, persisted Session/Registry ownership and available production session/reply/provider comparison logic. Controlled neighbors supply live-query failure or correlated replies and synthetic provider observations. This is a component trust-decision test, not evidence of native storage release.",
+  "real_components": [
+    "FreeBSD guardian reconcile function",
+    "Production Session and Registry persistence/read behavior within disposable state",
+    "Lease session validation and available reply/context validation",
+    "Release-proof predicates and provider identity equality decision"
+  ],
+  "replacements": [
+    "Controlled live-query neighbor supplies unavailable transport or a fresh reply correlated with the tested lease; it must not replace reconcile or its trust decision.",
+    "Controlled native provider observation supplies an existing synthetic mapped path and either the lease provider identity or a distinct identity of the same provider kind.",
+    "Release-related native effects, if reachable, are intercepted and recorded rather than performed. No real worker, mount, provider or outer detach is used."
+  ],
+  "exclusions": [
+    "No public CLI dispatch, native lifecycle completion, device access, privileged services, mount operations or networks.",
+    "No claim about successful reconciliation mutations, retained-record upgrades, retries, or native release correctness.",
+    "No requirement that a malformed or incomplete checkpoint reach transport or provider capture: earlier production refusal is valid. Record those call counts rather than imposing an unevidenced minimum."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "checkpoint",
+      "live_case"
+    ],
+    "rows": [
+      {
+        "checkpoint": "reservation-only",
+        "live_case": "unavailable"
+      },
+      {
+        "checkpoint": "child-published",
+        "live_case": "unavailable"
+      },
+      {
+        "checkpoint": "readiness-published",
+        "live_case": "unavailable"
+      },
+      {
+        "checkpoint": "reservation-only",
+        "live_case": "provider-mismatch"
+      },
+      {
+        "checkpoint": "child-published",
+        "live_case": "provider-mismatch"
+      },
+      {
+        "checkpoint": "readiness-published",
+        "live_case": "provider-mismatch"
+      },
+      {
+        "checkpoint": "reservation-only",
+        "live_case": "incomplete-release-proof"
+      },
+      {
+        "checkpoint": "child-published",
+        "live_case": "incomplete-release-proof"
+      },
+      {
+        "checkpoint": "readiness-published",
+        "live_case": "incomplete-release-proof"
+      }
+    ]
+  },
+  "setup": "Run each variant independently with a new private temporary root. Keep an original disposable source sentinel and a separate independent reference to the session's recorded ownership and lease. Represent the requested checkpoint exactly as produced by the publication sequence at guardian.rs:712-723; do not add later child or readiness fields to an earlier checkpoint. Use controlled native observations rather than mounting anything. For all rows configure an existing synthetic mapped-provider observation. Keep all unrelated session, backend and context fields valid for that checkpoint. In unavailable rows, live query cannot supply a reply. In provider-mismatch rows, supply a fresh correlated reply with state=6, flags=127, checks=1023, wait_kind=1 and wait_value=0, but return an existing provider identity different from the saved lease provider. In incomplete-release-proof rows, use matching provider identity and the same live reply except flags=126. Fresh correlation and all other reply checks must be satisfied rather than bypassed. Checkpoint-specific early refusal is permitted and must be distinguishable in the evidence. Planning estimate: approximately 90 seconds for the complete table once the missing direct-call capabilities are available; this is not a native end-to-end time bound.",
+  "prerequisites": [
+    "An unprivileged direct-call build capable of exercising the FreeBSD-gated reconciliation code is required. Available Linux executables do not establish this capability; no supported cross-platform invocation is supplied.",
+    "The module-scoped reconcile signature is confirmed, but direct test access and Session/Registry constructors and readers are not supplied. The writer must resolve those interfaces before binding, without inventing a public export or CLI command.",
+    "Missing capability: create and reload isolated Registry records representing each actual publication checkpoint using production record types, without spawning a guardian or modifying /var/run/lurker.",
+    "Missing capability: control and record the live-query transport result while retaining production session/context validation and reply-proof checks; record any provider-capture and release-related calls. A private hook is not an existing runnable product interface.",
+    "Missing capability: supply synthetic path-existence and Provider::capture observations for an existing mapped provider without using a device or privileges. Preserve the production provider equality decision.",
+    "Missing capability: independently reload persisted custody through a fresh Registry reader. Do not substitute the mutated in-memory Session for this read."
+  ],
+  "resources": [
+    "A fresh private temporary directory and production-format synthetic Registry records per variant",
+    "Synthetic session identifier guardian-reconcile-01 and disposable source file containing guardian-reconcile-sentinel",
+    "Independent in-memory lease-provider reference and same-kind alternate provider reference; neither refers to an actual device"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "reservation-unavailable",
+      "inputs": {
+        "checkpoint": "reservation-only",
+        "live_case": "unavailable"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "child-unavailable",
+      "inputs": {
+        "checkpoint": "child-published",
+        "live_case": "unavailable"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "readiness-unavailable",
+      "inputs": {
+        "checkpoint": "readiness-published",
+        "live_case": "unavailable"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "reservation-provider-mismatch",
+      "inputs": {
+        "checkpoint": "reservation-only",
+        "live_case": "provider-mismatch"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "child-provider-mismatch",
+      "inputs": {
+        "checkpoint": "child-published",
+        "live_case": "provider-mismatch"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "readiness-provider-mismatch",
+      "inputs": {
+        "checkpoint": "readiness-published",
+        "live_case": "provider-mismatch"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "reservation-incomplete-proof",
+      "inputs": {
+        "checkpoint": "reservation-only",
+        "live_case": "incomplete-release-proof"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "child-incomplete-proof",
+      "inputs": {
+        "checkpoint": "child-published",
+        "live_case": "incomplete-release-proof"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "readiness-incomplete-proof",
+      "inputs": {
+        "checkpoint": "readiness-published",
+        "live_case": "incomplete-release-proof"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "load-checkpoint",
+      "action": "Prepare the selected persisted checkpoint and controlled live/provider observations as specified in setup. Close the preparing Registry handle and load the session with a new Registry reader. Keep independent native references for the expected lease/provider and original ownership. For mismatch rows ensure the alternate identity actually differs under the production provider equality comparison; preserve that difference in memory. Begin recording query attempts, decoded replies, context checks, provider captures and intercepted release effects. Do not run mount, spawn or detach operations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "checkpoint",
+        "live_case"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "reconcile",
+      "action": "Call the real reconcile function once with the fresh Registry and loaded Session. Record its returned AppResult, Boolean result.is_ok(), query operation labels and counts, context/provider-check observations, and all intercepted release-related effects. Wait for the direct call to return; an unavailable test capability or a nonreturning call is not a successful refusal. Inspect release effects before cleanup. A local validation refusal may precede a query; preserve that distinction in evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "trust-denied",
+          "observed": "reconcile AppResult::is_ok()",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Returned result and error, checkpoint record, configured live evidence and provider identities, plus the call trace showing the refusal point.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "query-only",
+          "observed": "Boolean that every recorded reconciliation RPC operation label equals query",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Complete ordered RPC attempt log, including an explicit empty log when production validation refuses before RPC. This check does not claim that an RPC occurred.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-release",
+          "observed": "Recorded release-related native effect calls",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Effect log captured before cleanup, covering source/provider release and outer detach requests; intercepted calls must be reported even though they were not performed.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-custody-read",
+      "action": "Without cleanup, close the reconciliation reader and independently reload the same Registry from disk. Using the production record representation, compare its session ownership and guardian-custody association with the independent references retained at setup. Keep native objects in memory for the comparison and expose only the Boolean result. Require the same session/source ownership and retained guardian custody; do not require every ancillary Registry field or serialization byte to remain unchanged.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "custody-retained",
+          "observed": "Boolean that a fresh Registry read retains the original session/source ownership and guardian-custody association",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh-reader record, original independent ownership/lease references and the native comparison result. In-memory reconciliation state alone is insufficient.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "After recording the fresh custody read and effect log, close all test-owned readers, controlled transports and handles. Remove only this variant's temporary Registry and synthetic files. Perform the same disposal on failure; never invoke product storage release to clean up this synthetic component test.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve diagnostic traces before closing handles and deleting only the variant's disposable root. Restore any controlled-neighbor or process-local state before another variant. No native resources should have been acquired."
+}

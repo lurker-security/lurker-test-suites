@@ -1,0 +1,433 @@
+{
+  "schema_version": 1,
+  "id": "case-042b7520063ea797",
+  "revision": 1,
+  "title": "FreeBSD guardian query authority and inventory admission",
+  "suite_id": "guardian-state-2a745a98",
+  "obligation_ids": [
+    "obl_882aa4f286eea7936cb5f8e1c1bdaaca"
+  ],
+  "guarantee": "The evidenced native query admission rejects root callers for regular sessions, non-root callers for provider sessions, and mismatched real/effective user or group IDs before exchanging a control request. The native inventory boundary independently refuses jailed enumeration before getfsstat. Rejected calls preserve synthetic session/provider custody. All native calls require a genuine FreeBSD build; this does not establish an unshown public query-to-inventory route.",
+  "basis": "Current behavior: lurker/native/freebsd/lkl/guardian-launch.h:298-303 declares lfbd_rpc_bound(const char *directory, const char *operation, int provider, const struct lfg_message *expected), recognizes query and enforces caller-role gates; :305-329 supplies subsequent metadata and identity requirements. guardian-platform.h:7-8 rejects compilation without __FreeBSD__. guardian-native.h:25-50 declares lfbn_table(struct statfs **out), rejects jailed inventory at :27-29, and requires consistent before/copied/after counts. guardian.rs:729-734 shows reconciliation requesting query, but does not establish that this query invokes lfbn_table. Assignment input explicitly permits controlled role, native-binding and inventory observations; no controlled caller hook or complete public routing is supplied.",
+  "risk": "A reversed or omitted provider-role predicate admits a non-root provider query. With otherwise valid synthetic metadata and identities, the provider-user-refused row reaches the exchange observer instead of returning at the role gate; exchange-count changes from the independently expected zero to one. Separately, omitting the jailed check accepts the controlled complete-looking inventory as authority.",
+  "failure_check": "exchange-count",
+  "open_questions": [
+    "Which supported caller, if any, routes a guardian query through lfbn_table before control exchange? The excerpts establish the two gates separately, not a query-wide jailed refusal contract.",
+    "Which public operation selects regular versus provider query routing, and what additional provider admission contract applies? This component family asserts only the supplied native predicates, not complete public provider admission."
+  ],
+  "actor": "FreeBSD query client, represented by controlled caller observations without acquiring administrator authority",
+  "operation": "Directly exercise native query admission and its separate native inventory admission boundary",
+  "boundary": "Component-level admission in lfbd_rpc_bound and function-level inventory admission in lfbn_table. Preserve the actual product predicates and request construction. Controlled OS observations and an exchange recorder replace external identity, filesystem, process and transport dependencies. No real provider, mount, guardian service or privileged operation is involved.",
+  "real_components": [
+    "Native FreeBSD compile-time binding requirement",
+    "lfbd_rpc_bound operation decoding, role admission, subsequent identity validation and query request construction",
+    "lfbn_table jail check and inventory consistency validation"
+  ],
+  "replacements": [
+    "Controlled caller IDs, used only as observations consumed by the product; no real UID/GID changes",
+    "Synthetic filesystem, executable and process identity observations satisfying all unrelated admission checks",
+    "Controlled sysctlbyname jail result and LFBN_GETFSSTAT inventory responses; no real mount enumeration",
+    "Contained control-exchange recorder and valid response, once the actual exchange interface is identified; no guardian service or network",
+    "Independent synthetic session/provider custody sentinels; these do not prove native resource release"
+  ],
+  "exclusions": [
+    "No macOS behavior, close/retire lifecycle, provider admission beyond the evidenced gates, real provider access or native release proof.",
+    "No invented CLI command, public routing flag, runtime operating-system switch or private hook claimed as a runnable public interface.",
+    "The non-FreeBSD compile guard is a build prerequisite, not an invented runtime refusal row. This family does not independently exercise cross-platform compilation.",
+    "Jailed inventory refusal is asserted at lfbn_table only. The supplied sources do not establish whether a public query invokes inventory before dispatch; that integration claim remains untested."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "boundary",
+      "provider",
+      "uid",
+      "euid",
+      "gid",
+      "egid",
+      "jailed"
+    ],
+    "rows": [
+      {
+        "boundary": "rpc",
+        "egid": 1001,
+        "euid": 1001,
+        "gid": 1001,
+        "jailed": 0,
+        "provider": false,
+        "uid": 1001
+      },
+      {
+        "boundary": "rpc",
+        "egid": 0,
+        "euid": 0,
+        "gid": 0,
+        "jailed": 0,
+        "provider": true,
+        "uid": 0
+      },
+      {
+        "boundary": "rpc",
+        "egid": 0,
+        "euid": 0,
+        "gid": 0,
+        "jailed": 0,
+        "provider": false,
+        "uid": 0
+      },
+      {
+        "boundary": "rpc",
+        "egid": 1001,
+        "euid": 1001,
+        "gid": 1001,
+        "jailed": 0,
+        "provider": true,
+        "uid": 1001
+      },
+      {
+        "boundary": "rpc",
+        "egid": 1001,
+        "euid": 1002,
+        "gid": 1001,
+        "jailed": 0,
+        "provider": false,
+        "uid": 1001
+      },
+      {
+        "boundary": "rpc",
+        "egid": 1002,
+        "euid": 1001,
+        "gid": 1001,
+        "jailed": 0,
+        "provider": false,
+        "uid": 1001
+      },
+      {
+        "boundary": "inventory",
+        "egid": 1001,
+        "euid": 1001,
+        "gid": 1001,
+        "jailed": 0,
+        "provider": false,
+        "uid": 1001
+      },
+      {
+        "boundary": "inventory",
+        "egid": 1001,
+        "euid": 1001,
+        "gid": 1001,
+        "jailed": 1,
+        "provider": false,
+        "uid": 1001
+      }
+    ]
+  },
+  "setup": "Create fresh in-memory session and provider custody sentinels for every variant: session ID guardian-admission-01, source identity {device:41,inode:73}, provider identity {device:43,inode:79}, held-source=true and attached=true. Keep independent deep copies and any native ownership references in memory. Use a disposable canonical temporary directory ending in guardian-admission-01, with synthetic directory mode 0700 and regular status-file mode 0600, one link and the product-defined LFG_FRAME_SIZE. For RPC rows, supply valid decoded discovery context, matching status device/inode, component digest, guardian birth identity and boot identity through controlled observations. Regular contexts have source kind LFG_SOURCE_REGULAR and identity.uid=1001; provider contexts have source kind LFG_SOURCE_CHAR_PROVIDER, identity.uid=1001 and root-owned guardian/metadata observations. Provider ancestry observations are root-owned and not group/world writable. These are synthetic return values, not real root-owned files or character devices. Keep all non-varied checks valid, including a valid expected context supplied to lfbd_rpc_bound. For inventory rows, supply one well-formed synthetic statfs row with fsid [17,19], owner 1001, terminated names and a disposable target name; each getfsstat phase returns count 1. Never enumerate actual mounts. Reset counters, errno, output pointers, controlled responses and sentinels between variants. Planned component execution budget is approximately 60 seconds for the family after the missing harness capabilities are available; this is not a product deadline.",
+  "prerequisites": [
+    "A genuine FreeBSD native build environment is required by guardian-platform.h:7-8. The supplied Linux executables cannot provide this boundary. Compilation provenance must identify the actual FreeBSD host/toolchain, rather than a Linux build with a forged __FreeBSD__ definition.",
+    "A native runner must be able to call the evidenced static-inline lfbd_rpc_bound and lfbn_table interfaces in their translation-unit context. No callable test binding is supplied; this plan does not claim one exists or that the case can currently run.",
+    "Controlled observations are needed for getuid/geteuid/getgid/getegid, metadata and canonical-path checks, executable/process identity checks, sysctlbyname and native inventory. LFBN_GETFSSTAT is an evidenced replacement point; replacement points for the other observations are not supplied. The writer must establish safe native test bindings without changing the product admission predicates or using actual privilege changes.",
+    "An observer at the actual control exchange boundary must count exchanged requests and inspect their kind, with all external transport contained. The complete exchange implementation and its binding are absent from the supplied excerpt. Valid-role controls require the complete implementation and a valid controlled response before they can be bound.",
+    "Independent custody-state observation is required before teardown: compare session/provider identities, held-source ownership and attached state against the pre-call references. No supplied public interface exposes these synthetic component observations."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd-admission",
+      "inputs": {
+        "boundary": "rpc",
+        "egid": 1001,
+        "euid": 1001,
+        "gid": 1001,
+        "jailed": 0,
+        "provider": false,
+        "uid": 1001
+      },
+      "expected": {
+        "disposition": "admitted-to-exchange",
+        "exchange-count": 1,
+        "route": {
+          "provider": false,
+          "query_kind_matches": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "provider-admitted",
+      "inputs": {
+        "boundary": "rpc",
+        "egid": 0,
+        "euid": 0,
+        "gid": 0,
+        "jailed": 0,
+        "provider": true,
+        "uid": 0
+      },
+      "expected": {
+        "disposition": "admitted-to-exchange",
+        "exchange-count": 1,
+        "route": {
+          "provider": true,
+          "query_kind_matches": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "regular-root-refused",
+      "inputs": {
+        "boundary": "rpc",
+        "egid": 0,
+        "euid": 0,
+        "gid": 0,
+        "jailed": 0,
+        "provider": false,
+        "uid": 0
+      },
+      "expected": {
+        "disposition": "refused-with-return-1",
+        "exchange-count": 0,
+        "route": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "provider-user-refused",
+      "inputs": {
+        "boundary": "rpc",
+        "egid": 1001,
+        "euid": 1001,
+        "gid": 1001,
+        "jailed": 0,
+        "provider": true,
+        "uid": 1001
+      },
+      "expected": {
+        "disposition": "refused-with-return-1",
+        "exchange-count": 0,
+        "route": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "uid-mismatch-refused",
+      "inputs": {
+        "boundary": "rpc",
+        "egid": 1001,
+        "euid": 1002,
+        "gid": 1001,
+        "jailed": 0,
+        "provider": false,
+        "uid": 1001
+      },
+      "expected": {
+        "disposition": "refused-with-return-1",
+        "exchange-count": 0,
+        "route": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gid-mismatch-refused",
+      "inputs": {
+        "boundary": "rpc",
+        "egid": 1002,
+        "euid": 1001,
+        "gid": 1001,
+        "jailed": 0,
+        "provider": false,
+        "uid": 1001
+      },
+      "expected": {
+        "disposition": "refused-with-return-1",
+        "exchange-count": 0,
+        "route": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "inventory-admitted",
+      "inputs": {
+        "boundary": "inventory",
+        "egid": 1001,
+        "euid": 1001,
+        "gid": 1001,
+        "jailed": 0,
+        "provider": false,
+        "uid": 1001
+      },
+      "expected": {
+        "disposition": "inventory-return-1-with-expected-row",
+        "exchange-count": 0,
+        "route": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "jailed-inventory-refused",
+      "inputs": {
+        "boundary": "inventory",
+        "egid": 1001,
+        "euid": 1001,
+        "gid": 1001,
+        "jailed": 1,
+        "provider": false,
+        "uid": 1001
+      },
+      "expected": {
+        "disposition": "inventory-return-minus-1-EPERM-no-getfsstat-output-unchanged",
+        "exchange-count": 0,
+        "route": null
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "verify-native-build",
+      "action": "Before binding any controlled observations, inspect native runner compilation provenance and the actual host identity. Record whether the native product boundary was built on genuine FreeBSD without forging the operating-system definition. Do not substitute Linux execution for this prerequisite.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "native-binding",
+          "observed": "build_provenance.genuine_freebsd",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Native host/toolchain provenance and compilation configuration for the translation unit containing guardian-platform.h.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "prepare-row",
+      "action": "Initialize the disposable state described in setup and independent custody references. Configure controlled caller observations from the row. For RPC rows, make all non-role identity and metadata observations valid for the selected provider argument; record zero exchanges initially. For inventory rows, return the row's jailed integer with the exact sizeof(int) sysctl length and use the single consistent synthetic inventory. Initialize the lfbn_table output pointer to NULL. Keep expected native objects and ownership references in memory rather than serializing their addresses.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "boundary",
+        "provider",
+        "uid",
+        "euid",
+        "gid",
+        "egid",
+        "jailed"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "exercise-admission",
+      "action": "For boundary=rpc, call lfbd_rpc_bound with the disposable canonical directory, operation exactly query, the row's provider argument and the independently prepared matching expected context. Observe the real exchange boundary, not merely entry into the function. Represent an observed exchange route as {provider: actual selected provider argument, query_kind_matches: native comparison of the emitted request kind against LFG_QUERY}; use null when no request is exchanged. Classify a gate return of 1 without exchange as refused-with-return-1; classify crossing the exchange boundary as admitted-to-exchange, without claiming completed or healthy session state. For boundary=inventory, call lfbn_table with the initialized output pointer, and do not invoke the RPC function. Classify success only when return=1 and the returned native row equals the independent supplied row. Classify jailed refusal only when return=-1, errno=EPERM, getfsstat call count=0 and the output pointer remains NULL. Other results must remain distinguishable failures, not be coerced into these expected classifications. Record query exchange count as zero for this independent inventory call.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "boundary",
+        "provider"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "disposition",
+          "observed": "admission.disposition",
+          "comparison": "eq",
+          "evidence": "Native return and exchange checkpoint for RPC rows; return, errno, getfsstat call trace and in-memory independent row/output-pointer comparison for inventory rows.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "route",
+          "observed": "admission.exchanged_route",
+          "comparison": "eq",
+          "evidence": "Actual request-boundary observation, including native comparison to LFG_QUERY; null means no exchange, not a missing observer.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "exchange-count",
+          "observed": "control_exchange.count",
+          "comparison": "eq",
+          "evidence": "Contained exchange recorder covering the complete admission call. Refusal rows must return before any control request exchange.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-custody",
+      "action": "Before freeing inventory output, resetting controlled state or releasing any handles, compare synthetic session/provider identity and custody against the independent pre-call references. In memory, compare native identities and ownership references directly where required; separately compare session ID, source/provider identity facts, held-source=true and attached=true. Observe one Boolean that is true only if every comparison succeeds. Ignore observer counters and newly allocated inventory buffers, which are not custody state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "custody-unchanged",
+          "observed": "custody.matches_independent_before_state",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Before/after JSON custody facts and Boolean results of exact native identity and ownership comparisons, obtained before teardown can conceal a change.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-row",
+      "action": "After recording custody observations, free any inventory allocation returned by the product, release test-owned descriptors and buffers, restore all controlled observations and process-local error/counter state, and remove only this variant's disposable temporary directory. Perform this teardown on success or failure. Do not detach, close or otherwise manipulate any real provider or mount.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Each variant owns fresh disposable state. Observe custody before teardown; then free returned inventory memory, release test-owned resources, restore controlled observations and remove the isolated temporary directory on success or failure. No native storage cleanup is authorized."
+}

@@ -1,0 +1,483 @@
+{
+  "schema_version": 1,
+  "id": "case-19b34183f6a4dbeb",
+  "revision": 1,
+  "title": "Gate macOS guardian queries before exchange",
+  "suite_id": "guardian-state-2a745a98",
+  "obligation_ids": [
+    "obl_7d73886c4d5a13a4866395ac04572cb7"
+  ],
+  "guarantee": "A query reaches the exchange boundary only for a non-root caller with matching real/effective UID and GID, caller-owned private discovery metadata, matching context UID and a regular-source context. Each independently invalid row returns 77 without exchange or source/discovery mutation.",
+  "basis": "Current behavior: lurker/native/macos/guardian-client.h:10-13 declares lgc_request(const char *session_directory, const char *action, const uint8_t *component_sha256) and credential refusal; :24-32 checks directory/status ownership and privacy; :35-45 checks decoded context UID and LFG_SOURCE_REGULAR; :57 invokes lg_call for query; :70-72 returns 1 on exchange failure. Assignment obl_7d73886c4d5a13a4866395ac04572cb7 defines the admission scope and controlled-observation setup.",
+  "risk": "An implementation omits one admission predicate, allowing that row to reach lg_call. The controlled exchange then returns failure, making both the unexpected exchange count and result distinguishable from refusal while preserving disposable state.",
+  "failure_check": "exchange-count",
+  "open_questions": [],
+  "actor": "Automated native component test acting as the macOS guardian client",
+  "operation": "Call lgc_request(session_directory, \"query\", NULL) once per independently initialized row.",
+  "boundary": "The real macOS lgc_request admission code through its query lg_call boundary. Credential and selected ownership observations are controlled without changing process credentials; exchange is replaced. Real disposable filesystem entries retain their actual identities. No live guardian or native storage operation participates.",
+  "real_components": [
+    "lgc_request admission predicates and query control flow",
+    "Disposable directory, regular status file, regular source, directory source and FIFO entries",
+    "Actual protocol encoding and decoding",
+    "Canonical path resolution, file opening, reads and entry identities"
+  ],
+  "replacements": [
+    "Credential getters return only the selected synthetic observations; the process retains its real unprivileged credentials.",
+    "Metadata ownership observations report the row's synthetic owner while preserving real type, mode, link count, size, device and inode facts.",
+    "lg_call records invocation count and returns a deterministic nonzero failure without accessing a socket, writing files or modifying source/discovery state. It must not apply admission policy itself."
+  ],
+  "exclusions": [
+    "No live query health, release, close or retirement guarantee",
+    "No FreeBSD paths, provider devices, mounts, actual privilege changes or live credentials",
+    "No claim that a private binding is a runnable public interface",
+    "No additional path-length, malformed-frame, link-count or timing matrix"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "credentials",
+      "directory_policy",
+      "status_policy",
+      "context_owner_matches",
+      "source_class"
+    ],
+    "rows": [
+      {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      {
+        "context_owner_matches": true,
+        "credentials": "root",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      {
+        "context_owner_matches": true,
+        "credentials": "uid-mismatch",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      {
+        "context_owner_matches": true,
+        "credentials": "gid-mismatch",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "foreign-owner",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "group-access",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "other-access",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "foreign-owner"
+      },
+      {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "group-access"
+      },
+      {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "other-access"
+      },
+      {
+        "context_owner_matches": false,
+        "credentials": "login",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "private",
+        "source_class": "directory",
+        "status_policy": "private"
+      },
+      {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "private",
+        "source_class": "fifo",
+        "status_policy": "private"
+      }
+    ]
+  },
+  "setup": "For each row create a fresh short canonical temporary session directory containing a single-link regular status file, plus a separate disposable source fixture. Use source payload 'guardian-admission-source-v1\\n' for regular files, a directory containing a regular child with that payload for directory rows, and an unopened FIFO for the other nonregular row. Build a valid discovery frame using the actual product protocol: exact LFG_FRAME_SIZE, current boot identity, status dev/ino bound to the actual status entry, valid remaining context fields, and the row's context UID/source classification. Pass NULL for component_sha256. Credentials are controlled observations: login=(uid 1001,euid 1001,gid 1001,egid 1001); root=(0,0,1001,1001); uid-mismatch=(1001,1002,1001,1001); gid-mismatch=(1001,1001,1001,1002). Private directory/status modes are 0700/0600. Group-access modes are 0750/0640; other-access modes are 0705/0604. Private and access-policy rows report ownership equal to the controlled real UID; foreign-owner reports UID 1002. Context UID equals controlled real UID unless context_owner_matches=false, which uses 1002. Apply modes only to disposable entries. Control ownership observations rather than performing chown or credential changes. Directory/FIFO source rows exercise the nonregular context gate, not an unevidenced source-path inspection.",
+  "prerequisites": [
+    "A callable native test binding to the static-inline lgc_request in lurker/native/macos/guardian-client.h is not supplied. The writer must establish a binding to that exact code; no CLI dispatch is established by the evidence.",
+    "Controlled getuid/geteuid/getgid/getegid observations, selected fstat owner observations, and an lg_call interception/counting capability are not supplied. Their feasibility must be established before execution; no existing hook is claimed.",
+    "The included native dependency and protocol definitions are absent from the excerpts. The writer needs the actual frame encoder, constants and valid context construction, including how a nonregular source class is represented. Do not invent a directory/FIFO protocol tag or let malformed-frame rejection substitute for the source-class checkpoint.",
+    "The directory/FIFO rows require a valid decoded context whose source_kind is not LFG_SOURCE_REGULAR, with all unrelated context fields valid. Establish that checkpoint through the actual binding before interpreting those rows.",
+    "A compatible macOS native build environment is needed unless the real client code can be bound with faithfully controlled platform dependencies. Available Linux executables do not establish this capability."
+  ],
+  "resources": [
+    "Fresh disposable local filesystem tree per variant",
+    "Provisional 60-second runner allocation; fixture/binding preparation is separate and execution feasibility is unestablished"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "valid",
+      "inputs": {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      "expected": {
+        "admission-result": 1,
+        "exchange-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "root",
+      "inputs": {
+        "context_owner_matches": true,
+        "credentials": "root",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      "expected": {
+        "admission-result": 77,
+        "exchange-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "uid-mismatch",
+      "inputs": {
+        "context_owner_matches": true,
+        "credentials": "uid-mismatch",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      "expected": {
+        "admission-result": 77,
+        "exchange-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gid-mismatch",
+      "inputs": {
+        "context_owner_matches": true,
+        "credentials": "gid-mismatch",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      "expected": {
+        "admission-result": 77,
+        "exchange-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-owner",
+      "inputs": {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "foreign-owner",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      "expected": {
+        "admission-result": 77,
+        "exchange-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-group-access",
+      "inputs": {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "group-access",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      "expected": {
+        "admission-result": 77,
+        "exchange-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-other-access",
+      "inputs": {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "other-access",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      "expected": {
+        "admission-result": 77,
+        "exchange-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "status-owner",
+      "inputs": {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "foreign-owner"
+      },
+      "expected": {
+        "admission-result": 77,
+        "exchange-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "status-group-access",
+      "inputs": {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "group-access"
+      },
+      "expected": {
+        "admission-result": 77,
+        "exchange-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "status-other-access",
+      "inputs": {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "other-access"
+      },
+      "expected": {
+        "admission-result": 77,
+        "exchange-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "context-owner",
+      "inputs": {
+        "context_owner_matches": false,
+        "credentials": "login",
+        "directory_policy": "private",
+        "source_class": "regular",
+        "status_policy": "private"
+      },
+      "expected": {
+        "admission-result": 77,
+        "exchange-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-source",
+      "inputs": {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "private",
+        "source_class": "directory",
+        "status_policy": "private"
+      },
+      "expected": {
+        "admission-result": 77,
+        "exchange-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fifo-source",
+      "inputs": {
+        "context_owner_matches": true,
+        "credentials": "login",
+        "directory_policy": "private",
+        "source_class": "fifo",
+        "status_policy": "private"
+      },
+      "expected": {
+        "admission-result": 77,
+        "exchange-count": 0
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Construct the fresh row using the setup mappings; reset the exchange counter and install only the declared controlled observations. Validate frame construction independently of the admission result. Record a pre-call baseline of source payload/tree, discovery bytes and names, modes and entry identities. Keep native identity references in memory; serialize device/inode numbers as decimal strings and bytes losslessly. Do not open or read the FIFO payload.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credentials",
+        "directory_policy",
+        "status_policy",
+        "context_owner_matches",
+        "source_class"
+      ],
+      "captures": [
+        "baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "query",
+      "action": "Invoke the real lgc_request with the prepared canonical session directory, literal action query and NULL component_sha256. Wait for its synchronous return. Observe the return value and recorded lg_call invocation count. The valid row intentionally returns 1 because its admitted exchange is replaced with deterministic failure; this is not an admission refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "admission-result",
+          "observed": "lgc_request return integer",
+          "comparison": "eq",
+          "evidence": "Return value from the direct call, with the selected row and controlled exchange outcome recorded.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "exchange-count",
+          "observed": "Number of lg_call invocations during this call",
+          "comparison": "eq",
+          "evidence": "Invocation record from the exchange replacement, reset immediately before the call.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-preservation",
+      "action": "Before cleanup, independently reread disposable source/discovery state and compare against prepare.baseline in memory. Compare regular-file bytes and directory child names/content; for FIFO compare its entry and metadata without reading payload. Compare discovery bytes and names, modes, and each entry's device/inode identity separately. Observe Boolean equality results, not formatted identity text. Exclude read-induced access-time changes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-preserved",
+          "observed": "Source content/tree and applicable mode equality against pre-call baseline",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Pre-call and post-call source snapshots and explicit equality result; FIFO evidence is nonblocking entry/metadata inspection.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "discovery-preserved",
+          "observed": "Discovery bytes, directory names and modes equality against pre-call baseline",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Lossless before/after status bytes and discovery listings/modes, collected before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "entry-identities-preserved",
+          "observed": "All source and discovery entry device/inode identities equal their pre-call references",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent before/after lstat identities and the in-memory equality result, including absence of added or missing entries.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After preservation evidence is collected, restore controlled observations and exchange replacement, release fixture/test handles, and remove only this variant's disposable tree. Perform the same restoration on failure. Use per-variant process isolation where necessary to contain descriptors retained by early-return paths.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always restore controlled process observations and release test resources. Observe preservation before removing the disposable tree; never touch real session directories. Each variant starts independently with fresh state."
+}
