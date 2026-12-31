@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "id": "case-300e7ffd74007c31",
+  "revision": 1,
+  "title": "Show the saved-current action only when available",
+  "suite_id": "console-reply-4cda5844",
+  "obligation_ids": [
+    "obl_fc12be84a7e9a81cc611120318c828bc"
+  ],
+  "guarantee": "The actual Console omits the saved-current action when current=false. When current=true, it displays Send current in compact mode and Send current passphrase otherwise.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/console.slint:67 conditionally creates and labels the action; :15 defines compact. app-window.slint:575-577 supplies console-current to the actual dialog. Assignment confines this case to visibility and label, independently of credential consumption.",
+  "risk": "The action is rendered unconditionally. With an independently established current=false prompt in the regular layout, current-action-presentation fails because an unavailable saved-credential action is offered.",
+  "failure_check": "current-action-presentation",
+  "open_questions": [
+    "Which supported public workflows independently establish current=false and current=true at this Console?",
+    "Which supported public layout controls and OS/backend combinations expose compact mode?",
+    "What public cleanup procedure removes only the disposable saved credential and releases the owned native workflow?"
+  ],
+  "actor": "Assigned desktop observer",
+  "operation": "Inspect the saved-current control at an actual public native password prompt without activating it",
+  "boundary": "Real Console current-action rendering reached through supported public prompt configurations and public layout controls; no private flag injection.",
+  "real_components": [
+    "Lurker desktop",
+    "Actual Console and public native prompt workflow",
+    "Real current-availability input supplied by that workflow"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No activation or claim about saved-current selection, typed-text substitution or native credential acceptance.",
+    "new-password has no assigned visibility obligation here; do not add unsupported state pins or infer a saved-new action.",
+    "No private callback, console-current setter or synthetic component harness substitutes for the public workflow."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "current",
+      "compact"
+    ],
+    "rows": [
+      {
+        "compact": false,
+        "current": false
+      },
+      {
+        "compact": true,
+        "current": false
+      },
+      {
+        "compact": false,
+        "current": true
+      },
+      {
+        "compact": true,
+        "current": true
+      }
+    ]
+  },
+  "setup": "Reserve approximately 240 seconds in the qualified intended desktop, excluding prerequisite provisioning. Prepare a fresh disposable workflow for every row, using synthetic names and fixture profile {\"credential_profile\":\"viewer\"} when a saved credential is needed. The fixture supplies disposable credentials at runtime; never record credential values. Independently document current availability through the approved public workflow or fixture contract, without using the control under test as its own oracle. Reach the specified layout with supported public controls and record dimensions, zoom, backend and host. Missing state-establishment or layout routes block the affected row rather than demonstrate a refusal.",
+  "prerequisites": [
+    "Authorized native desktop and an assigned observer, with disposable synthetic prompt workflows that independently establish current availability before the action is inspected.",
+    "The public workflow and how it establishes console-current are missing from supplied evidence. Document the public action sequence and independent current-state evidence before execution; absence of a fixture credential alone must not be assumed to prove current=false.",
+    "A supported public route must establish regular and compact layouts. Console compact requires its width below 610 times Style.z; the supplied MainWindow minimum size does not prove compact is reachable by ordinary resizing. Do not force private properties or unsupported sizes.",
+    "A documented public close/recovery procedure for each owned workflow is required."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "current-visibility-and-label",
+      "inputs": {
+        "compact": false,
+        "current": false
+      },
+      "expected": {
+        "current-action-presentation": {
+          "label": null,
+          "present": false
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "current-absent-compact",
+      "inputs": {
+        "compact": true,
+        "current": false
+      },
+      "expected": {
+        "current-action-presentation": {
+          "label": null,
+          "present": false
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "current-present-regular",
+      "inputs": {
+        "compact": false,
+        "current": true
+      },
+      "expected": {
+        "current-action-presentation": {
+          "label": "Send current passphrase",
+          "present": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "current-present-compact",
+      "inputs": {
+        "compact": true,
+        "current": true
+      },
+      "expected": {
+        "current-action-presentation": {
+          "label": "Send current",
+          "present": true
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-prompt-state",
+      "action": "Follow the prerequisite's documented public workflow to reach the native password prompt with the specified current availability and compact state. Record the independent state-establishment evidence and layout dimensions before inspecting the saved-current control. Do not activate any saved-credential action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "current",
+        "compact"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-current-action",
+      "action": "After the actual prompt finishes rendering, inspect the entire Console action area. Record the saved-current action's presence and exact label; when absent, record label as null, not an empty string. Do not click the control.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "current-action-presentation",
+          "observed": "Rendered saved-current action as {present: boolean, label: string or null}",
+          "comparison": "eq",
+          "evidence": "Assigned observer's timestamped full action-area image and transcription of presence and exact label, accompanied by the independent current-state and layout evidence from establish-prompt-state. Wait for completed prompt rendering before inspection.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-current-workflow",
+      "action": "After preserving the presentation evidence, close only the owned workflow through its documented public recovery procedure. Record release or unresolved survival before removing disposable state. Clear the fixture's disposable saved credential by its documented procedure and restore desktop dimensions and zoom; record cleanup completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Perform cleanup-current-workflow after success or failure. Reset the disposable credential and workflow state between all rows so they can run alone and in any order. Do not delete shared credentials or unrelated files."
+}

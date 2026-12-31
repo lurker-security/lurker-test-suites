@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "id": "case-415dbed60f93760b",
+  "revision": 1,
+  "title": "Cancel resets the native-console editor",
+  "suite_id": "console-reply-4cda5844",
+  "obligation_ids": [
+    "obl_8b7413035fbbc56ec62035a127712a79"
+  ],
+  "guarantee": "One Cancel activation clears a nonempty or empty draft and restores editor focus. Native operation and dialog survival are recorded separately; visual reset does not establish termination, delivery or rollback.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/console.slint:10-13 sends the choice and editor text, clears the editor and focuses it; :65 invokes this path for Cancel. app-window.slint:575-578 hosts the actual dialog and forwards replies. Assigned obligation limits verification to presentation and separate survival observation.",
+  "risk": "Cancel clears the draft but omits input.focus(), leaving keyboard input on the Cancel control. With the editor focused before clicking Cancel, draft-cleared would pass but editor-refocused would fail.",
+  "failure_check": "editor-refocused",
+  "open_questions": [
+    "What supported public workflow, synthetic fixture and OS/backend combination opens this Console and permits observing the post-Cancel editor?",
+    "What documented recovery procedure safely releases the owned operation if Cancel leaves it active? Cancellation lifecycle policy remains unresolved."
+  ],
+  "actor": "Assigned desktop observer",
+  "operation": "Activate the actual VeraCrypt Console Cancel control once",
+  "boundary": "Rendered ConsoleDialog inside the real Lurker desktop and its owned native workflow; no direct component construction or callback injection.",
+  "real_components": [
+    "Lurker desktop",
+    "Actual ConsoleDialog and reply forwarding",
+    "Native prompt transport and owned native operation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No claim about cancellation transport, pending reply disposal, credential lifetime, process termination or partial-operation rollback.",
+    "No automated native, privileged or mount operation and no private callback injection."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "draft"
+    ],
+    "rows": [
+      {
+        "draft": "cancel-draft-A17"
+      },
+      {
+        "draft": ""
+      }
+    ]
+  },
+  "setup": "Reserve approximately 180 seconds in the qualified intended environment, excluding prerequisite provisioning. Start each row independently through the documented public workflow using disposable synthetic files and names and fixture profile {\"credential_profile\":\"viewer\"} if credentials are needed. The fixture supplies credentials at runtime; do not put them in evidence. Record the workflow, target, backend, time, owned operation identity and initial dialog state. Do not use shared volumes, real devices or user data.",
+  "prerequisites": [
+    "Authorized native graphical desktop with the product revision and an assigned observer; the supplied nonprivileged CLI workers do not satisfy this prerequisite.",
+    "A documented supported public workflow must open the actual Console with an owned disposable native operation. Its menu sequence, safe synthetic fixture and supported OS/backend combinations are not supplied; obtain these before execution, without inventing a launcher flag or injecting private callbacks.",
+    "An authorized read-only process observer must identify the owned native operation independently of the dialog and must not inspect unrelated processes or credential contents.",
+    "A rendered post-Cancel editor observation must be possible. If the real receiver removes the dialog before this checkpoint can be observed, record that limitation rather than using a private receiver replacement."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "visible-cancel-reset",
+      "inputs": {
+        "draft": "cancel-draft-A17",
+        "focus_probe": "focus-probe-B29"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "visible-cancel-reset-empty",
+      "inputs": {
+        "draft": "",
+        "focus_probe": "focus-probe-B29"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-draft",
+      "action": "In the actual Console, focus the editor labelled VeraCrypt reply. Clear any existing draft, then enter draft without submitting it; for the empty row leave it empty. Record the masked nonempty state or empty placeholder, the owned operation identity and a timestamp. Do not activate Send or Enter.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "draft"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cancel",
+      "action": "Click the Console's Cancel control once. Immediately inspect the editor before any further typing, dismissal or external cleanup. Record the rendered result and timestamp.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "draft-cleared",
+          "observed": "Editor content immediately after Cancel",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Assigned observer's timestamped image or recording showing the empty placeholder and no masked draft characters after the single Cancel activation.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-focus",
+      "action": "Without clicking or navigating to any control after Cancel, inspect the editor focus indication, then type focus_probe without Enter. Record whether the masked characters appear in the reply editor; do not submit this probe.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "focus_probe"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "editor-refocused",
+          "observed": "Focus restored to the reply editor by Cancel",
+          "comparison": "judgment",
+          "expected": "The reply editor has focus immediately after Cancel, and typing the known focus probe without intervening focus navigation enters it into that editor.",
+          "evidence": "Continuous recording from Cancel through the highlighted editor and unsubmitted probe entry; include the observer's explicit focus judgment.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-survival",
+      "action": "Before any external cleanup, record whether the dialog remains visible and whether the independently identified owned native operation remains active. Include elapsed time since Cancel and the process observation. Do not infer lifecycle success from the editor reset.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "survival-recorded",
+          "observed": "Separate pre-cleanup dialog and owned-operation survival record",
+          "comparison": "judgment",
+          "expected": "Evidence explicitly records dialog presence and owned-operation activity before cleanup, or identifies an unavailable observation as unverified. No survival value is asserted as the required cancellation policy and no visual reset is described as proof of termination, delivery or rollback.",
+          "evidence": "Timestamped dialog image and authorized read-only observation of the previously identified owned operation, with observer attribution. An unavailable observation leaves this check unverified.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-workflow",
+      "action": "After preserving the survival evidence, discard the unsubmitted probe and close only the owned workflow using its documented recovery procedure. If it survives, use the authorized owned-operation recovery procedure and record completion; do not target arbitrary processes. Remove only this row's disposable files after release is confirmed. Record unresolved cleanup and leave it assigned for recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run cleanup-owned-workflow after success or failure. Preserve pre-cleanup observations first. Reset disposable desktop and native workflow state before the other row; neither row depends on the other."
+}

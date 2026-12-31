@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "id": "case-790ee6a728fed7dd",
+  "revision": 1,
+  "title": "New console output restores the latest line",
+  "suite_id": "console-reply-4cda5844",
+  "obligation_ids": [
+    "obl_be14a5405bda3e642b639938bd61f5a4"
+  ],
+  "guarantee": "After the observer scrolls away from the bottom of overflowing Console output, an output change makes the latest appended line visible in each publicly reachable assigned layout.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/console.slint:19 resets viewport-y on output change; :29-40 renders the output in the ScrollView. :15-16 define compact and short layout thresholds. app-window.slint:575-578 connects the actual Console to desktop output and replies. Assignment requires the scroll-away regression checkpoint.",
+  "risk": "An implementation appends output but preserves a manually scrolled viewport. The initial latest line can be visible and the output string can contain the new marker, yet latest-line-visible fails after scrolling away and appending another line.",
+  "failure_check": "latest-line-visible",
+  "open_questions": [
+    "Which safe public native workflow and output-producing action can deliver controlled overflow and append markers?",
+    "Which supported public actions, hosts and backends make compact and short Console layouts reachable? Do not silently omit a blocked layout row."
+  ],
+  "actor": "Assigned desktop observer",
+  "operation": "Scroll existing native-console output away from its end, then cause one supported synthetic output append",
+  "boundary": "Actual rendered Console reached through the public native workflow, including real output delivery and rendering; not an isolated Slint component or string inspection.",
+  "real_components": [
+    "Lurker desktop",
+    "Actual Console output transport",
+    "Console ScrollView and renderer"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No claim that storing a new output string proves visible delivery.",
+    "No unsupported forced window size, private property injection or fabricated output transport.",
+    "This case does not test typed reply routing or native credential acceptance."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reserve approximately 240 seconds in the intended qualified desktop, excluding prerequisite provisioning. Prepare a disposable synthetic native workflow with a controlled public output feed and no real credentials or user data. For each row start a fresh workflow, reach the specified layout using only supported public controls, and record host, backend, dimensions, zoom and the public steps used. A missing workflow, feed or layout route is a blocked prerequisite, not a passed check or a product refusal.",
+  "prerequisites": [
+    "Authorized native desktop, assigned observer and a supported public disposable VeraCrypt prompt workflow.",
+    "The public workflow and a safe output-producing action that delivers controlled synthetic lines through the real transport are not supplied. Identify and document them before execution; do not replace them with a private output setter.",
+    "Each layout row requires a supported public way to reach its layout. Record dimensions and product zoom. Console compact means width below 610 times Style.z; short means height below 400 times Style.z. The supplied MainWindow minimum dimensions do not establish that compact or short is reachable by ordinary resizing.",
+    "A documented safe close/recovery procedure for the owned workflow must be available."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "output-growth",
+      "inputs": {
+        "appended_line": "CONSOLE-APPENDED-END-B29",
+        "initial_last_line": "CONSOLE-INITIAL-END-A17",
+        "layout": "regular: compact=false, short=false"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "output-growth-compact",
+      "inputs": {
+        "appended_line": "CONSOLE-APPENDED-END-B29",
+        "initial_last_line": "CONSOLE-INITIAL-END-A17",
+        "layout": "compact: compact=true, short=false, only through a supported public route"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "output-growth-short",
+      "inputs": {
+        "appended_line": "CONSOLE-APPENDED-END-B29",
+        "initial_last_line": "CONSOLE-INITIAL-END-A17",
+        "layout": "short: compact=false, short=true, only through a supported public route"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "produce-overflow",
+      "action": "At layout, use the documented public synthetic output-producing workflow to deliver numbered harmless lines until output is taller than the viewport, ending with initial_last_line. Stop further output while positioning the viewport. Record the public producer action and rendered state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "layout",
+        "initial_last_line"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "overflow-established",
+          "observed": "Scrollable Console output before manual scrolling",
+          "comparison": "judgment",
+          "expected": "The Console contains more output than its viewport can display, and the known initial final marker is visible at the bottom before scrolling away.",
+          "evidence": "Timestamped image or recording showing the final marker and demonstrable vertical overflow, with observer attribution.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "scroll-away",
+      "action": "Using the Console output scrollbar or supported scrolling gesture, scroll upward until the known initial final marker is outside the visible viewport. Keep output paused and record this precondition before appending.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "scrolled-away",
+          "observed": "Viewport immediately before the new output change",
+          "comparison": "judgment",
+          "expected": "Earlier output is visible and CONSOLE-INITIAL-END-A17 is no longer visible; no output change has occurred since positioning the viewport.",
+          "evidence": "Continuous recording of the scroll and positioned viewport before the producer is resumed.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "append-output",
+      "action": "Through the same supported public output feed, append appended_line as a new final line while the observer does not touch the scrollbar. Wait for the real output change to render and inspect the viewport. If no output is delivered or rendered within 10000 ms, record that failure or blocked transport separately rather than claiming a scrolling result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "appended_line"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "latest-line-visible",
+          "observed": "Visible Console viewport after the appended output has rendered",
+          "comparison": "contains",
+          "expected": {
+            "$input": "appended_line"
+          },
+          "evidence": "Continuous recording establishing the scrolled-away precondition, the public append action and the rendered viewport containing the independently specified final marker, without intervening manual scrolling. Rendering of the changed output is the completion signal.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-output-workflow",
+      "action": "Preserve the viewport evidence, then close only the owned workflow using its documented public close/recovery procedure. Observe release before deleting its disposable files. Record recovery completion or an unresolved owned resource; restore the desktop dimensions and zoom before another row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always perform cleanup-output-workflow after success or failure. Each row starts independently with fresh output and native state; no row consumes another row's output."
+}

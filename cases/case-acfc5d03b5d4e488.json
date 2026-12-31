@@ -1,0 +1,237 @@
+{
+  "schema_version": 1,
+  "id": "case-acfc5d03b5d4e488",
+  "revision": 1,
+  "title": "Follow appended console output while drafting a reply",
+  "suite_id": "console-reply-4cda5844",
+  "obligation_ids": [
+    "obl_118e895dda586e74b1c9bbdc4f5352a6"
+  ],
+  "guarantee": "In each reachable layout, appending output beyond the viewport exposes its latest line while drafts remain masked; sending then clears the editor and restores focus. Native acceptance is not inferred.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/console.slint:19 moves the viewport on output change; :38 renders output; :56 masks input; :10-13 and :61 clear and refocus after Send. app-window.slint:575-578 connects the real dialog. Assigned obligation requires visual qualification in reachable regular, compact and short layouts.",
+  "risk": "The output viewport remains at an older scroll position after an append. With content already overflowing and scrolled away from the bottom, the newly appended marker is hidden; latest-output-visible detects this before any manual scrolling can conceal it.",
+  "failure_check": "latest-output-visible",
+  "open_questions": [
+    "Which supported public workflow supplies a safe, controllable real native output stream and the final synthetic marker while a draft is present?",
+    "Which public layout settings reach compact and short modes on supported host/backend combinations?",
+    "Which public controls and observers safely recover and identify resources owned by the native operation?"
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Read newly appended native console output, then send a synthetic reply",
+  "boundary": "Actual native Console dialog, its rendered scrolling output and reply controls; public native workflow and real prompt transport are retained.",
+  "real_components": [
+    "Assigned-revision Lurker desktop",
+    "Actual native prompt transport and owned native operation",
+    "Console scrolling, layout and keyboard routing"
+  ],
+  "replacements": [
+    "Only prompt data and operation data are synthetic; no direct assignment to console-output or private Slint callback injection is permitted."
+  ],
+  "exclusions": [
+    "Backend reply acceptance and transport framing",
+    "Unreachable layouts and unconfirmed host/backend routes",
+    "Assertions about native cancellation or release guarantees not supplied by the evidence"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reuse the suite's preparation recipe, but give each variant fresh disposable operation state. Start the desktop through its installed executable; the supplied Linux path is /product/lurker-desktop. Record host/backend, revision, public opening actions, dimensions/scale, observer and time. Keep all data synthetic and non-secret. Before the measured append, accumulate enough real native output that earlier content cannot fit in the viewport, then scroll away from the latest line. Allow approximately 360 seconds for the assigned visual observations after prerequisites and shared preparation are available.",
+  "prerequisites": [
+    "Identify a safe supported public workflow that opens the Console and naturally produces controllable synthetic output longer than its viewport, including a distinguishable final line. The evidence does not provide the opening workflow or output-feed action; these must be documented before execution.",
+    "Provide the real native desktop, backend, observer and a public way to reach the intended layout. Compact and short predicates are console.slint:15-16; MainWindow minimum dimensions must not be bypassed.",
+    "Provide a safe public action that appends output while a draft remains in the editor, and documented observation/recovery controls for the owned native operation."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "regular",
+      "inputs": {
+        "draft": "draft-output-check",
+        "focus_probe": "probe",
+        "latest_marker": "LURKER-VISUAL-LATEST",
+        "layout": "Regular: neither compact nor short"
+      },
+      "expected": {},
+      "setup": "Document publicly reached regular layout and use fresh owned state.",
+      "required": true
+    },
+    {
+      "id": "compact",
+      "inputs": {
+        "draft": "draft-output-check",
+        "focus_probe": "probe",
+        "latest_marker": "LURKER-VISUAL-LATEST",
+        "layout": "Compact: compact predicate true; record short predicate separately"
+      },
+      "expected": {},
+      "setup": "Document publicly reached compact layout and use fresh owned state; leave unverified if unreachable.",
+      "required": true
+    },
+    {
+      "id": "short",
+      "inputs": {
+        "draft": "draft-output-check",
+        "focus_probe": "probe",
+        "latest_marker": "LURKER-VISUAL-LATEST",
+        "layout": "Short: short predicate true; record compact predicate separately"
+      },
+      "expected": {},
+      "setup": "Document publicly reached short layout and use fresh owned state; leave unverified if unreachable.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-and-overflow",
+      "action": "Use the prerequisite-confirmed public workflow to open the actual Console. Reach the requested layout, accumulate native output beyond the viewport, and scroll upward so the latest existing line is not visible. Record this starting view.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "layout"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "type-draft",
+      "action": "Type draft into the editor labelled VeraCrypt reply. Do not send yet.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "draft"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "draft-masked",
+          "observed": "Presentation of the current synthetic draft",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Observer and screenshot demonstrating concealed draft characters before the append.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "append-output",
+      "action": "Use the prerequisite-confirmed public native action to append enough synthetic output to retain overflow, ending with latest_marker as a new final line. Do not scroll or resize after the append. Observe when that native append completes; if it does not complete, leave the visibility check unverified rather than treating silence as a rendering failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "latest_marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "latest-output-visible",
+          "observed": "Visibility of the final appended line without manual scrolling",
+          "comparison": "judgment",
+          "expected": "After the native append completes, the final line containing the input latest_marker is visible in the console viewport without scrolling or resizing; the retained draft is still masked.",
+          "evidence": "Continuous recording of the old scrolled view, public append action, completed native output and resulting viewport. Include the known marker and layout dimensions/scale.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "send-draft",
+      "action": "Click Send once and inspect the editor immediately, before typing again.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "send-cleared",
+          "observed": "Reply editor draft immediately following Send",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Recording showing Send followed by an empty reply editor; this is not evidence of native acceptance.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "probe-focus",
+      "action": "Without clicking or otherwise refocusing, type focus_probe. Record where it appears, then delete it locally without sending.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "focus_probe"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "send-refocused",
+          "observed": "Destination of keyboard input immediately following Send",
+          "comparison": "judgment",
+          "expected": "The probe enters the masked VeraCrypt reply editor without any refocus action and does not activate another control.",
+          "evidence": "Continuous recording from Send through probe typing, including editor focus indication.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-owned-operation",
+      "action": "Before cleanup, record the actual owned native operation's current state and any surviving owned resources through the prerequisite-confirmed native observers. Keep this observation separate from the visual checks.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "On success or failure, cancel or finish only the owned operation through its documented public path, inspect the final owned state, close the disposable desktop instance, and remove only its fixtures. Preserve evidence and record any resources that remain.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Observe owned native state before cleanup can conceal it. Follow documented public recovery controls on every exit, retain evidence of incomplete recovery, and reset disposable state before each variant."
+}
