@@ -1,31 +1,32 @@
 {
   "schema_version": 1,
   "id": "case-15276f82c4d4f217",
-  "revision": 1,
+  "revision": 2,
   "title": "Respect force when a destination appears during encryption",
   "suite_id": "file-encrypt-2e1e1dcc",
   "obligation_ids": [
     "obl_d78ec30011b90e1e3b3aa99d85958ddc"
   ],
-  "guarantee": "A late-created different regular destination is preserved without force and causes failure. With force it is intentionally replaced by complete ciphertext. Existing-before-invocation controls enforce the same destination policy.",
-  "basis": "Assignment obl_d78ec30011b90e1e3b3aa99d85958ddc and supplied Q7 require deterministic late-destination coverage. file_crypto/mod.rs:49 declares run(FileRequest, bool); :105–124 stages, completes provider work, synchronizes, revalidates and uses persist versus persist_noclobber. FILES.md:75–79 defines no-clobber and force replacement. lib.rs:13 confirms public file_crypto access.",
-  "risk": "Encryption checks for an absent output only at the start and later unconditionally persists the stage. In the late-no-force schedule, the independently created sentinel would be overwritten even though force was false.",
+  "guarantee": "A different regular destination introduced during encryption is preserved without force and publication fails. With force, successful publication intentionally replaces it with complete ciphertext. Existing-before-invocation controls enforce the same destination policy.",
+  "basis": "Assigned obligation and Q7 require deterministic late-destination coverage plus existing-destination controls for force off/on. lurker/crates/lurker-core/src/lib.rs:13 publicly exposes file_crypto. file_crypto/mod.rs:36–49 declares FileRequest and run(FileRequest, bool); :87 checks the initial destination; :105–124 stages provider output, synchronizes, revalidates and selects persist or persist_noclobber. DIRECTIVES/SPECS/CATALOGS/FILES.md:75–84 specifies destination policy and staged publication. Supplied declarations also identify Request::run_file at file_crypto/operations.rs:110; this case targets the public core boundary directly.",
+  "risk": "A wrong implementation checks absence only before encryption and later unconditionally publishes its stage. In late-no-force, B creates its sentinel after that initial check; unconditional replacement would destroy B's object and fail destination-preserved.",
   "failure_check": "destination-preserved",
   "open_questions": [],
   "actor": "File-processing caller A and independent destination writer B",
-  "operation": "Interleave one real encryption call with creation of a distinct regular output file.",
-  "boundary": "Public core file_crypto::run with real validation, provider output, synchronization, destination revalidation and filesystem publication. Only scheduling is controlled; B writes solely within the owned directory.",
+  "operation": "Interleave one real encryption call with creation of a different regular output file.",
+  "boundary": "Public lurker_core::file_crypto::run with real credential validation, initial destination validation, embedded age encryption, synchronization, destination revalidation and filesystem publication. B writes only within the owned disposable directory. Scheduling control must not substitute provider output or result.",
   "real_components": [
     "lurker_core::file_crypto::run(request: FileRequest, ask_passphrase: bool) -> AppResult<()>",
-    "Real embedded age provider, local filesystem staging, sync and persistence",
-    "Independent full-file age consumer for successful ciphertext"
+    "Embedded age provider and real local filesystem staging and publication",
+    "Independent compatible age consumer for full-file decryption of successful output"
   ],
   "replacements": [
-    "Scheduling control only: pause/resume at the provider checkpoint without changing provider bytes or result"
+    "Scheduling control only, conditional on an available supported provider pause/resume capability; retain real provider execution and output."
   ],
   "exclusions": [
-    "No exhaustive scheduler, arbitrary path substitution, symlink race, crash durability or cryptographic security assessment.",
-    "Public unsynchronized contention is not claimed to prove these deterministic orders."
+    "No exhaustive concurrency, symlink races, arbitrary paths, crash durability or cryptographic security assessment.",
+    "Unsynchronized public contention cannot establish the deterministic late order required here.",
+    "This case selects embedded age to isolate shared publication behavior; it does not claim separate GnuPG or CMS provider coverage."
   ],
   "method": "schedule",
   "method_version": 1,
@@ -36,20 +37,21 @@
       "A",
       "B"
     ],
-    "allowed": "Without force B's complete sentinel and identity survive and A fails; with force A succeeds and publishes complete decryptable ciphertext. Input is unchanged in every order.",
+    "allowed": "Without force, B's complete sentinel and identity survive and A fails. With force, A succeeds and publishes complete independently decryptable ciphertext. Input remains unchanged.",
     "orders": [
       "A.invoke A.validated A.paused B.create A.resume A.complete",
       "B.create A.invoke A.complete"
     ],
-    "pause": "A during provider work after successful initial validation and before provider completion; late orders only"
+    "pause": "For late variants only, A during provider work after successful initial destination validation and before provider completion."
   },
-  "setup": "Each row gets a new private tree. Input is a regular file containing hex 410042ff0a; output initially does not exist. B creates a different regular output containing hex 53454e54494e454c0a and records its device/inode and complete bytes. Construct FileRequest with backend Age, operation Encrypt, these paths, row force, a runtime passphrase from credential_profile viewer, key_file null, public_keys [], private_key null and certificate null. Call run(request, false). Do not store credentials in the case. Use real embedded age encryption and preserve its complete output; no fake successful ciphertext.",
+  "setup": "Run every variant independently in a new private directory with no shared state. Create a regular input containing exactly hex 410042ff0a; output initially does not exist. B's destination data is exactly hex 53454e54494e454c0a. For early variants B creates this file before A is invoked; for late variants B creates it only while A is confirmed paused. B closes its writing handle after completing the write. Retain a separate read-only handle to B's object until final inspection, preventing inode reuse from obscuring identity comparisons. Construct FileRequest with backend Age, operation Encrypt, the private input/output paths, the variant force value, a disposable passphrase supplied at runtime by credential_profile viewer, key_file null, public_keys [], private_key null and certificate null. Invoke run(request, false). Never store the passphrase in evidence. Preserve real embedded age output rather than synthesizing ciphertext. Intended total execution budget is approximately 240 seconds once required capabilities are available.",
   "prerequisites": [
-    "Provide an importable revision-matched core build. file_crypto::run and FileRequest are publicly declared in the supplied source; routine runner binding is left to the writer.",
-    "A supported deterministic provider pause/resume capability is not supplied. Late rows require an observed signal after initial validation, while the provider is active and before its completion, plus controlled release. A sleep or public contention run cannot establish this order.",
-    "Provide a non-mutating event observer confirming initial validation precedes the late pause, and stage-resource observation after return. No private export or existing hook is asserted.",
-    "Provide a standard compatible age consumer for independent full-file decryption of successful output with the disposable runtime credential. Never replace this with output-size or exit-status-only validation.",
-    "Native revision-matched builds/runners are needed for supported hosts not available in the sandbox. No elevated operations, mounts or shared paths are needed."
+    "Provide an importable revision-matched core build and native runner. Public file_crypto access, FileRequest fields and run's signature are confirmed; routine runner binding is left to the writer.",
+    "No supported deterministic provider pause/resume interface is established by the supplied evidence. Late variants require such a capability and native acknowledgments proving initial validation succeeded, the real provider is active and suspended before completion, and execution subsequently resumed. Until available, report those variants as unavailable, not refused or passed. A sleep, private invented hook or public contention run is insufficient.",
+    "A non-mutating native event observer is required to establish initial-validation, pause and resume order without changing publication behavior. No existing observer API or signal name is asserted. Early controls do not require provider suspension.",
+    "Provide observation of owned stage handles after return to support stage-release; directory inventory alone cannot establish handle release. This capability is not established in the supplied evidence.",
+    "Provide an independent compatible age consumer accepting the disposable runtime passphrase through a safe credential channel for full-file decryption. No actual consumer availability or interoperability result is supplied.",
+    "Native revision-matched builds and runners are needed on supported hosts unavailable in the sandbox. The catalog covers all eleven targets; available Linux workers do not establish other-host results. No elevation, mounts, network or real user credentials are needed."
   ],
   "resources": [],
   "fixtures": {},
@@ -141,8 +143,8 @@
   "steps": [
     {
       "id": "prepare",
-      "action": "Create the private input and absent output, construct the request, reset the event observer, and arm scheduling only for a late row. No prior row state is reused.",
-      "actor": "",
+      "action": "Create the private input and absent output; construct the request described in setup. Reset observers and arm scheduling only for late variants. Preserve the literal input bytes independently for later comparison. No prior variant state is reused.",
+      "actor": "A",
       "operation": "",
       "inputs": [
         "order",
@@ -158,8 +160,8 @@
     },
     {
       "id": "start",
-      "action": "For late order, invoke A, await the observed successful-initial-validation and provider-paused signals, and leave A paused. For early order, create B's complete sentinel first and leave A unstarted. Record each applicable event; do not infer a pause from elapsed time.",
-      "actor": "",
+      "action": "Late variants: invoke A, record A.invoke, and await native acknowledgments that initial destination validation succeeded and the real provider is now suspended before completion. Record A.validated and A.paused only from those observations; leave A paused. This is the conditional pause control. Early variants: do not invoke or suspend A; have B create and close its complete sentinel first, recording B.create only after the write is complete. Check the native state appropriate to the row; elapsed time is not evidence of suspension.",
+      "actor": "A",
       "operation": "",
       "inputs": [
         "order",
@@ -169,14 +171,26 @@
       "captures": [],
       "after": "",
       "timeout_ms": 30000,
-      "control": "",
+      "control": "pause",
       "cleanup": false,
-      "checks": []
+      "checks": [
+        {
+          "id": "pause-state",
+          "observed": "Native state confirms the row's pre-interleaving condition: late A passed initial validation and is suspended in active provider work before completion; early B's write completed and A remains uninvoked",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Late: native validation and suspension acknowledgments plus incomplete A execution. Early: completed B write and native invocation count zero for A.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
     },
     {
       "id": "introduce-destination",
-      "action": "For late order, while A remains paused, B creates the complete sentinel, closes its writing handle, and records B.create. For early order, use B's already created sentinel. Capture its device/inode and fresh complete bytes before any continuation of A.",
-      "actor": "",
+      "action": "Late variants: while the acknowledged suspension remains active, create output as a different regular file containing exactly hex 53454e54494e454c0a, finish and close the writing handle, then record B.create. Early variants: use the already completed B file. Open and retain a read-only handle to that object. Capture its device/inode as exact decimal strings and its complete bytes as hex; use fresh pathname stat/read to confirm that the path names this object before A continues. Do not resume A until B's write has completed.",
+      "actor": "B",
       "operation": "",
       "inputs": [
         "order"
@@ -193,8 +207,8 @@
     },
     {
       "id": "finish",
-      "action": "For late order, resume A and await its return. For early order, invoke A normally with no scheduling pause and await return. Record A.complete only after the call returns. Record result and the ordered event trace; early traces contain only B.create, A.invoke and A.complete.",
-      "actor": "",
+      "action": "Late variants: release the conditional provider suspension, await its native resume acknowledgment and record A.resume before awaiting A's return. Early variants: invoke A normally, record A.invoke and await return; no resume control is applied in this order. Record A.complete only after run returns, retaining its AppResult and sanitized diagnostics. Compare the observed ordered trace with the variant's explicit expected trace.",
+      "actor": "A",
       "operation": "",
       "inputs": [
         "order",
@@ -203,14 +217,25 @@
       "captures": [],
       "after": "",
       "timeout_ms": 30000,
-      "control": "",
+      "control": "resume",
       "cleanup": false,
       "checks": [
         {
-          "id": "event-order",
-          "observed": "Recorded schedule events",
+          "id": "resume-state",
+          "observed": "Native state confirms late A resumed after B completed its write and then returned, or early A was invoked after B completed its write and returned without a scheduling suspension",
           "comparison": "eq",
-          "evidence": "Observed pause/resume signals and completed B write for late rows; completed B write before invocation for early controls",
+          "expected": true,
+          "evidence": "Native resume acknowledgment and B-write completion for late variants; invocation and return observations following B-write completion for early variants.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "event-order",
+          "observed": "Recorded ordered schedule events",
+          "comparison": "eq",
+          "evidence": "Native validation, suspension and resume observations together with B's completed write and A's invocation/return. Early traces contain only B.create, A.invoke and A.complete.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -220,7 +245,7 @@
           "id": "result",
           "observed": "run returned Ok",
           "comparison": "eq",
-          "evidence": "Returned AppResult and sanitized error for no-force refusals",
+          "evidence": "Returned AppResult; retain sanitized error details for no-force refusals, distinguishing a destination refusal from an unavailable prerequisite.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -230,8 +255,8 @@
     },
     {
       "id": "inspect",
-      "action": "Before cleanup, freshly read input and output and stat output independently. Compare the final destination with the captured sentinel identity and bytes. For force rows independently decrypt the entire final ciphertext and compare all bytes with hex 410042ff0a; for no-force rows verify the final object is exactly B's sentinel, not an encryption output. Inspect stage paths and owned handles.",
-      "actor": "",
+      "action": "After A returns and before cleanup, independently reopen and completely read input and output and stat output. Compare final destination device/inode and complete bytes with sentinel_identity and sentinel_bytes captured by introduce-destination, retaining the sentinel handle through comparison. Observe the Boolean result of both comparisons together. For force variants, independently decrypt the entire final output using the runtime credential and compare every resulting byte with literal hex 410042ff0a; do not accept merely nonempty output or a successful product round trip. For no-force variants, require the final path still names B's sentinel with its exact bytes. Inventory hidden stage entries and inspect owned stage handles before releasing or deleting anything.",
+      "actor": "B",
       "operation": "",
       "inputs": [
         "force",
@@ -248,7 +273,7 @@
           "observed": "Fresh complete input bytes as hex",
           "comparison": "eq",
           "expected": "410042ff0a",
-          "evidence": "Complete post-return input read",
+          "evidence": "Complete independent post-return input read.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -256,9 +281,9 @@
         },
         {
           "id": "destination-preserved",
-          "observed": "Final destination has both the captured sentinel identity and captured sentinel bytes",
+          "observed": "Final destination has both the captured sentinel device/inode and captured sentinel bytes",
           "comparison": "eq",
-          "evidence": "B's captured device/inode and bytes from introduce-destination, plus fresh final stat/read; retain both observations",
+          "evidence": "Captured sentinel_identity and sentinel_bytes, retained read-only sentinel handle, and fresh final pathname stat/read; retain both observations.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -266,10 +291,10 @@
         },
         {
           "id": "complete-ciphertext",
-          "observed": "Final content satisfies the row policy: force output independently decrypts to exactly 410042ff0a; no-force output is exactly the captured sentinel",
+          "observed": "Final content satisfies the row policy: force output independently decrypts completely to hex 410042ff0a; no-force output is exactly B's captured sentinel",
           "comparison": "eq",
           "expected": true,
-          "evidence": "Full independent decryption result for force rows, or complete sentinel comparison for refusal rows; size alone is insufficient",
+          "evidence": "Full independent decryption and byte comparison for force variants; complete sentinel identity/byte comparison for no-force variants.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -280,7 +305,7 @@
           "observed": "No owned stage pathname or open stage handle remains after return",
           "comparison": "eq",
           "expected": true,
-          "evidence": "Output-directory inventory including hidden entries and owned-handle observation before cleanup",
+          "evidence": "Destination-directory inventory including hidden entries and native owned-stage-handle observation taken before cleanup. Exclude the deliberately retained sentinel reader from stage-handle accounting.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -290,8 +315,8 @@
     },
     {
       "id": "cleanup",
-      "action": "Record leaks before removing them. On success or failure release any paused owned worker, join or stop only owned execution, release handles, remove scheduling/observation controls and delete the owned tree and runtime credential state.",
-      "actor": "",
+      "action": "On success or failure, record any leftovers before removing them. Release any paused owned execution, join it or stop only that owned execution, close retained handles, remove scheduling and observation controls, and delete only the private tree and disposable runtime credential state. Reset all state before another variant.",
+      "actor": "A",
       "operation": "",
       "inputs": [],
       "captures": [],
@@ -302,5 +327,5 @@
       "checks": []
     }
   ],
-  "cleanup": "Reset the schedule and all state between independently runnable rows. Ensure no worker remains paused after failure. Intended execution budget is approximately 240 seconds once deterministic scheduling and observers are available."
+  "cleanup": "Always release paused execution and owned handles, then remove only owned disposable state. Inspect and record stage leftovers before cleanup can conceal them; reset scheduling and observations between variants."
 }
