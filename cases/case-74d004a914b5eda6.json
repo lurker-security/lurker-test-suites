@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "id": "case-74d004a914b5eda6",
+  "revision": 1,
+  "title": "Preserve the exact pre-repair prefix at the copy cap",
+  "suite_id": "repair-metadata-d929113c",
+  "obligation_ids": [
+    "obl_360f8a4088242e6b5c4a0d95c05d7eeb"
+  ],
+  "guarantee": "For an accepted disposable LUKS repair source, the published .before-repair sibling contains exactly the original first min(source length, 33554432) bytes, including when repair subsequently fails.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/luks.rs:290–303 stages a sibling, copies through take(32 * 1024 * 1024), publishes it, then invokes cryptsetup repair. Assignment obl_360f8a4088242e6b5c4a0d95c05d7eeb specifies neighboring accepted source lengths; the cap is not an admission limit.",
+  "risk": "An implementation copies from the wrong offset or from the source after repair. The artifact can have the correct length but different bytes; comparison with an independently preserved original prefix detects this. Neighboring lengths also expose an off-by-one cap.",
+  "failure_check": "prefix-bytes",
+  "open_questions": [],
+  "actor": "Assigned volume-maintenance observer",
+  "operation": "Request metadata repair through the resolved public Lurker maintenance interface for the selected disposable LUKS source.",
+  "boundary": "Real Linux Lurker maintenance route, sibling publication, filesystem reads and native cryptsetup repair. No direct invocation of a private Rust function and no replaced tool output.",
+  "real_components": [
+    "Lurker executable built from the authorized revision",
+    "Native LUKS maintenance tools",
+    "Disposable regular-file sources and writable sibling directories"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Repair success, recovery usability and artifact durability are not established by this prefix comparison.",
+    "No shared storage, arbitrary devices or sandbox elevated operations.",
+    "Do not interpret 33554432 bytes as the maximum accepted source size."
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 33554432,
+    "unit": "bytes"
+  },
+  "setup": "Use a separate private disposable directory for each variant, with one source named repair-cap.luks and no existing .before-repair sibling. Preserve valid accepted LUKS metadata while provisioning distinguishable synthetic content in the source, including near the cap where permitted. Before requesting repair, independently measure the complete source length and preserve a read-only copy of its original first min(length, 33554432) bytes outside the repair directory. Label the reference by variant and source identity. The reference must never be the repair input. Credentials, if needed, come from credential_profile=volume-owner at runtime and are not recorded. Reset to a fresh accepted source for every variant.",
+  "prerequisites": [
+    "An assigned observer needs an authorized disposable Linux environment with native LUKS tools and any required authorization; the supplied nonprivileged sandbox cannot qualify this native procedure.",
+    "Resolve the registered public metadata-repair invocation and source operand binding. MetadataRepair and the cryptsetup invocation in luks.rs establish behavior, not CLI spelling.",
+    "Provide independently accepted disposable LUKS sources of exactly 33554431, 33554432 and 33554433 bytes. Acceptance of these exact lengths is not demonstrated by the excerpts. If a source cannot reach the repair branch, leave that variant unverified rather than treating admission failure as a cap result.",
+    "Provide independent read access to each original source and its resulting sibling, and a native metadata inspection interface. No new private observation hook is assumed."
+  ],
+  "resources": [
+    "Planning allowance: 900 seconds for all three variants in the intended preprovisioned native environment; unresolved provisioning and authorization time is additional."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "below-cap",
+      "inputs": {
+        "source_length": 33554431,
+        "source_name": "repair-cap.luks"
+      },
+      "expected": {
+        "prefix-length": 33554431
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "at-cap",
+      "inputs": {
+        "source_length": 33554432,
+        "source_name": "repair-cap.luks"
+      },
+      "expected": {
+        "prefix-length": 33554432
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "above-cap",
+      "inputs": {
+        "source_length": 33554433,
+        "source_name": "repair-cap.luks"
+      },
+      "expected": {
+        "prefix-length": 33554432
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-original",
+      "action": "Independently verify source_length for source_name in this variant's private directory. Save its original prefix as specified in setup, record source identity and native metadata, and confirm the sibling destination is absent. Do not proceed on an incorrectly provisioned or unaccepted source.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "source_length"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-repair",
+      "action": "Using the resolved public maintenance invocation, request metadata repair on source_name. Record the actual invocation without secrets, request result, complete visible diagnostics and whether the request reached the repair operation. Wait for the invocation to return success or failure; acceptance alone is not completion. If completion cannot be established, record the variant as unverified and retain its resources for authorized recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-prefix",
+      "action": "After request completion or failure, independently reopen the .before-repair sibling produced for source_name. Measure its entire length and compare every byte against the read-only original-prefix reference recorded before repair. Record missing artifacts as failed observations when the repair branch was reached, not as successful refusals.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "prefix-length",
+          "observed": "Independently measured complete sibling length in bytes",
+          "comparison": "eq",
+          "evidence": "Observer identity, time, variant, source length, sibling path and independent length measurement after the request returned.",
+          "required": true,
+          "manual_by": "Assigned volume-maintenance observer",
+          "prohibited": "",
+          "unit": "bytes"
+        },
+        {
+          "id": "prefix-bytes",
+          "observed": "Complete sibling contents compared with the original-prefix reference",
+          "comparison": "judgment",
+          "expected": "The sibling is byte-for-byte identical to the independently saved original first min(source length, 33554432) bytes, with neither missing nor additional bytes.",
+          "evidence": "Preserve the original-prefix reference and the independently reopened sibling, plus the full comparison result and observer identity. A comparison with the post-repair source is insufficient.",
+          "required": true,
+          "manual_by": "Assigned volume-maintenance observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "record-source-after",
+      "action": "Before cleanup, independently inspect and record current source identity and native metadata, together with the repair result. Do not assert successful repair merely because the prefix exists.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After retaining comparison evidence, release any owned native resources through their supported interfaces, confirm release, then remove only this variant's disposable source, sibling, references and private directory. On failure preserve evidence and arrange authorized recovery before deletion; never force-release unrelated resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply cleanup-owned on success or failure. Record the observer, resource-release result and removal completion; retain evidence of any unresolved resource before cleanup could conceal it."
+}

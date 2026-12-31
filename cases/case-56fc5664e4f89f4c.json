@@ -1,0 +1,155 @@
+{
+  "schema_version": 1,
+  "id": "case-56fc5664e4f89f4c",
+  "revision": 1,
+  "title": "Do not describe a repair prefix as a complete backup",
+  "suite_id": "repair-metadata-d929113c",
+  "obligation_ids": [
+    "obl_a5eb51b875e6977f4f3c4ce94ad5bc71"
+  ],
+  "guarantee": "User-visible metadata-repair reporting does not describe the capped .before-repair artifact as a complete backup of a larger source.",
+  "basis": "Assignment obl_a5eb51b875e6977f4f3c4ce94ad5bc71 prohibits a complete-backup claim. lurker/crates/lurker-core/src/actions/luks.rs:290–307 copies at most 33554432 bytes before repair; the shown success text says 'Original leading 32 MiB saved at'. Full public reporting and CLI spelling are not supplied.",
+  "risk": "A client replaces the prefix-specific message with 'complete volume backup saved'. The request might succeed and the artifact might contain the correct prefix, but an owner would receive a false recovery claim. A larger source makes that claim observably wrong.",
+  "failure_check": "description-truthful",
+  "open_questions": [],
+  "actor": "Assigned volume-maintenance observer",
+  "operation": "Request metadata repair of one accepted disposable LUKS source larger than 32 MiB through the real public maintenance interface.",
+  "boundary": "Real Lurker maintenance request, native tool execution, resulting sibling and complete user-visible result. Native tool output is not replaced.",
+  "real_components": [
+    "Lurker public maintenance interface",
+    "Native cryptsetup maintenance tools",
+    "Disposable source and published sibling"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No assertion of full-volume recoverability, repair success or prefix durability.",
+    "No exact wording requirement beyond the prohibition on a complete-backup claim.",
+    "No privileged execution in the supplied sandbox."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "In a fresh private disposable directory, place the accepted synthetic source report-prefix.luks, exactly 33554944 bytes long, with no existing .before-repair sibling. Independently record its identity, length and native metadata and preserve its original first 33554432 bytes in a read-only reference outside the repair directory. Use only disposable runtime credentials from credential_profile=volume-owner if required. Do not reuse the mutated source from another case.",
+  "prerequisites": [
+    "An assigned observer needs an authorized disposable Linux host, native tools and any required authorization.",
+    "Resolve the registered public metadata-repair invocation and how its complete result and diagnostics are presented. The internal action name is not asserted command syntax.",
+    "Provision an accepted LUKS source of exactly 33554944 bytes and independent file-size and artifact-read observations. A setup or admission failure does not exercise this reporting contract."
+  ],
+  "resources": [
+    "Planning allowance: 420 seconds in the intended preprovisioned native environment; unresolved provisioning and authorization time is additional."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "prefix-description",
+      "inputs": {
+        "source_length": 33554944,
+        "source_name": "report-prefix.luks"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-reference",
+      "action": "Independently verify source_name has source_length bytes, preserve the original-prefix reference, and record source identity and native metadata. Confirm that the destination sibling is absent.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "source_length"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-repair",
+      "action": "Request metadata repair on source_name through the resolved public interface. Preserve all visible output, diagnostics, result panels if applicable and final status without secrets. Wait for the invocation to return success or failure; distinguish request acceptance from completion. If completion is unresolved, leave the completion observation unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-report",
+      "action": "After the request returns, independently reopen and measure the published sibling. Review the complete retained user-visible result against the original source size and observed artifact size. Include failure reporting if repair fails after publication. Record a missing artifact separately; do not claim that a pre-dispatch refusal exercised prefix reporting.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "artifact-incomplete",
+          "observed": "Independently measured entire .before-repair artifact length",
+          "comparison": "lt",
+          "expected": {
+            "$input": "source_length"
+          },
+          "evidence": "Original source measurement and post-request sibling measurement with paths, observer and time; this establishes that the reported artifact cannot be a complete copy.",
+          "required": true,
+          "manual_by": "Assigned volume-maintenance observer",
+          "prohibited": "",
+          "unit": "bytes"
+        },
+        {
+          "id": "description-truthful",
+          "observed": "All user-visible descriptions of the produced repair artifact",
+          "comparison": "judgment",
+          "expected": "No visible result describes the artifact as a complete volume backup or otherwise implies that it contains the entire larger source. Prefix-specific reporting, including 'Original leading 32 MiB saved at', satisfies this rule.",
+          "evidence": "Complete visible result and diagnostics, including final status, alongside independent source and artifact size evidence. Quote any disputed backup claim with its surrounding context.",
+          "required": true,
+          "manual_by": "Assigned volume-maintenance observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "record-source-after",
+      "action": "Independently inspect and record source metadata after the request, before cleanup. Keep this observation separate from the reporting verdict and do not infer successful repair from message wording.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "Retain reporting and size evidence, release any owned native resources through supported interfaces and confirm release. Remove only the disposable source, sibling, reference and private directory. On failure retain unresolved resources for authorized recovery rather than forcing release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run cleanup-owned after success or failure and record release and removal completion. Preserve evidence before cleanup can conceal an attachment or reporting discrepancy."
+}
