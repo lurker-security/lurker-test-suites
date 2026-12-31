@@ -1,0 +1,318 @@
+{
+  "schema_version": 1,
+  "id": "case-10fc548e8ecc3107",
+  "revision": 1,
+  "title": "Decode current and legacy mount requests",
+  "suite_id": "vault-open-d577e435",
+  "obligation_ids": [
+    "obl_a4fd5b2aa932f1d82635be4f6025f5cd"
+  ],
+  "guarantee": "MountCommand rejects unknown fields and legacy readonly=true, defaults omitted open_only to false, accepts omitted file_identity and legacy readonly=false, and never serializes readonly.",
+  "basis": "Current behavior in lurker/crates/lurker-core/src/api.rs:203-225 and 238-244: derived serde deserialization denies unknown fields; open_only and file_identity have defaults; readonly uses legacy_readonly and skip_serializing. VolumeType::Luks is referenced at api.rs:21. This case tests the exported request type only, not command dispatch or native effects.",
+  "risk": "Replacing legacy_readonly with ordinary Boolean deserialization would accept readonly=true. The legacy-true row supplies that field explicitly after constructing an otherwise valid request, so decode-result must expose the regression.",
+  "failure_check": "decode-result",
+  "open_questions": [],
+  "actor": "API consumer using a native Rust test harness",
+  "operation": "Deserialize a serde_json::Value into MountCommand and serialize successful values back to JSON.",
+  "boundary": "The serde implementations of MountCommand in lurker-core's api module. No CLI, helper, filesystem adapter, authentication or mount operation is invoked.",
+  "real_components": [
+    "MountCommand's derived Serialize and Deserialize implementations",
+    "legacy_readonly deserializer",
+    "Referenced model types and their actual serde implementations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Native dispatch, mount readiness, file-identity enforcement against actual files and access-capability resolution.",
+    "Concrete privilege-mode default and unspecified null, empty-credential or relative-path behavior."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "request_fields"
+    ],
+    "rows": [
+      {
+        "request_fields": {
+          "file_identity": [
+            17,
+            23
+          ],
+          "open_only": true
+        }
+      },
+      {
+        "request_fields": {
+          "file_identity": [
+            17,
+            23
+          ]
+        }
+      },
+      {
+        "request_fields": {
+          "open_only": true
+        }
+      },
+      {
+        "request_fields": {
+          "file_identity": [
+            17,
+            23
+          ],
+          "open_only": true,
+          "readonly": false
+        }
+      },
+      {
+        "request_fields": {
+          "file_identity": [
+            17,
+            23
+          ],
+          "open_only": true,
+          "readonly": true
+        }
+      },
+      {
+        "request_fields": {
+          "file_identity": [
+            17,
+            23
+          ],
+          "open_only": true,
+          "unexpected_mount_field": true
+        }
+      }
+    ]
+  },
+  "setup": "Use fresh in-memory values for every variant. Construct a typed MountCommand with source PathBuf::from(\"/synthetic/vault-open/source.img\"), mountpoint PathBuf::from(\"/synthetic/vault-open/mount\"), tag None, volume_type VolumeType::Luks, passphrase None, keyfile None, privilege_mode Default::default(), open_only true, file_identity Some((17_u64,23_u64)) and readonly false. These paths and identity numbers are inert serialization data; do not create or inspect them. Obtain the baseline JSON object with serde_json::to_value(&command). Remove open_only, file_identity and readonly before applying the variant's request_fields object. Do not infer or assert the concrete privilege-mode default or enum wire spelling.",
+  "prerequisites": [
+    "An importable build of lurker-core at source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165 and a native Rust harness able to reference the exported api::MountCommand and its model types.",
+    "The harness needs serde_json Value, from_value and to_value. Use the supplied source types rather than guessing their JSON enum spellings. No additional product hook is required."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "current-fields",
+      "inputs": {
+        "request_fields": {
+          "file_identity": [
+            17,
+            23
+          ],
+          "open_only": true
+        }
+      },
+      "expected": {
+        "decode-result": true,
+        "decoded-fields": {
+          "file_identity": [
+            17,
+            23
+          ],
+          "open_only": true,
+          "readonly": false
+        },
+        "serialized-readonly": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "default-open-only",
+      "inputs": {
+        "request_fields": {
+          "file_identity": [
+            17,
+            23
+          ]
+        }
+      },
+      "expected": {
+        "decode-result": true,
+        "decoded-fields": {
+          "file_identity": [
+            17,
+            23
+          ],
+          "open_only": false,
+          "readonly": false
+        },
+        "serialized-readonly": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "omitted-file-identity",
+      "inputs": {
+        "request_fields": {
+          "open_only": true
+        }
+      },
+      "expected": {
+        "decode-result": true,
+        "decoded-fields": {
+          "file_identity": null,
+          "open_only": true,
+          "readonly": false
+        },
+        "serialized-readonly": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "legacy-false",
+      "inputs": {
+        "request_fields": {
+          "file_identity": [
+            17,
+            23
+          ],
+          "open_only": true,
+          "readonly": false
+        }
+      },
+      "expected": {
+        "decode-result": true,
+        "decoded-fields": {
+          "file_identity": [
+            17,
+            23
+          ],
+          "open_only": true,
+          "readonly": false
+        },
+        "serialized-readonly": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "legacy-true",
+      "inputs": {
+        "request_fields": {
+          "file_identity": [
+            17,
+            23
+          ],
+          "open_only": true,
+          "readonly": true
+        }
+      },
+      "expected": {
+        "decode-result": false,
+        "decoded-fields": null,
+        "serialized-readonly": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unknown-field",
+      "inputs": {
+        "request_fields": {
+          "file_identity": [
+            17,
+            23
+          ],
+          "open_only": true,
+          "unexpected_mount_field": true
+        }
+      },
+      "expected": {
+        "decode-result": false,
+        "decoded-fields": null,
+        "serialized-readonly": null
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-request",
+      "action": "Construct the fresh typed baseline described in setup, serialize it with serde_json::to_value(&MountCommand), remove open_only, file_identity and readonly, then merge request_fields. Preserve all other baseline fields unchanged. Capture the resulting serde_json::Value as request and retain its exact JSON as evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "request_fields"
+      ],
+      "captures": [
+        "request"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "decode-request",
+      "action": "Call serde_json::from_value::<MountCommand> on a clone of prepare-request.request. Capture the Result as decoded. Record whether it is Ok. For Ok, inspect the Rust fields and form the projection {open_only, file_identity, readonly}, representing Some((dev,ino)) as a two-element JSON array and None as null. For Err, record the diagnostic and use null for the projection; do not fabricate a decoded value.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "decoded"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "decode-result",
+          "observed": "Result::is_ok() from MountCommand deserialization",
+          "comparison": "eq",
+          "evidence": "Exact submitted JSON and the decoder's success result or error diagnostic.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "decoded-fields",
+          "observed": "Projection of decoded open_only, file_identity and readonly, or null when decoding failed",
+          "comparison": "eq",
+          "evidence": "Inspected Rust field values on success; decoder error on rejection. Rejection must also satisfy decode-result independently.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "serialize-request",
+      "action": "If decode-request.decoded is Ok, call serde_json::to_value on that exact decoded MountCommand, require serialization to succeed, retain the emitted object and observe whether its top-level keys contain readonly. If decoding failed, do not serialize another value: record null and retain the rejection evidence. Null denotes absence of a decoded value, not successful serialization.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "serialized-readonly",
+          "observed": "Whether the emitted JSON object contains the readonly key, or null following decode rejection",
+          "comparison": "eq",
+          "evidence": "Complete emitted JSON and its top-level key list for successful decodes; recorded decoder rejection and absence of a serialization attempt otherwise.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "No cleanup is required for this pure in-memory serialization case. Drop each variant's values before constructing the next variant; no files, processes or global state are created."
+}
