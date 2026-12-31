@@ -1,0 +1,392 @@
+{
+  "schema_version": 1,
+  "id": "case-88335d8a94c62135",
+  "revision": 1,
+  "title": "Separate split-selector activation from menu opening",
+  "suite_id": "split-action-abdaf476",
+  "obligation_ids": [
+    "obl_3f3db474ce31ed8c3d260fa75c580d7d"
+  ],
+  "guarantee": "In a confirmed real split-selector consumer, active pointer, Return and Space main-region attempts produce the documented safe action result without changing selection. Active Down and chevron attempts open only the menu. Disabled and empty-item pointer/keyboard attempts neither activate nor open the menu and preserve selection.",
+  "basis": "controls.slint:122–132 supplies value, items, split, enabled and active = enabled && items.length > 0. controls.slint:178–202 separates menu opening from guarded pointer and keyboard activation; Return/Space activate and Down opens. The assigned public-consumer obligation supplies the visible-outcome contract. No actual application consumer or safe action binding is supplied.",
+  "risk": "The consumer mistakenly dispatches its main action when Down opens the menu. Starting each attempt without a prior action result makes an unexpected result visible at down-no-action rather than concealed by an earlier activation.",
+  "failure_check": "down-no-action",
+  "open_questions": [
+    "The actual consumer's safe action contract and reachable active/disabled/empty configurations are not supplied. Qualification must confirm that these source-level rows apply; a conflicting consumer contract requires review rather than an invented expectation."
+  ],
+  "actor": "Assigned native desktop reviewer",
+  "operation": "Use pointer and nonrepeating keyboard gestures on the main region and chevron of a real application split selector.",
+  "boundary": "Real application consumer, native rendering, focus and popup behavior, and its documented visible action result; no private component harness or callback counter.",
+  "real_components": [
+    "lurker-desktop native window and actual split-selector consumer",
+    "Real focus handling and popup system"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Accessibility activation and inactive accessibility gating",
+    "Unknown, mutating or privileged actions",
+    "Backend effects not established by the documented visible result"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "state"
+    ],
+    "rows": [
+      {
+        "state": "active"
+      },
+      {
+        "state": "disabled"
+      },
+      {
+        "state": "empty-items"
+      }
+    ]
+  },
+  "setup": "Use only the identified safe real consumer and disposable choices. Record host, backend, application revision, observer and the binding's documented action result. For active, use enabled=true and two disposable items with a recorded selected value. For disabled use the same items/value with enabled=false. For empty-items use enabled=true and no items, retaining the recorded value through a confirmed public configuration. Before EVERY gesture, restore that row's original configuration, dismiss owned popups, clear the prior visible action result and record baseline selection and result absence. Every row runs independently in any order. Estimate three minutes for the gesture matrix after environment and route qualification.",
+  "prerequisites": [
+    "Identify the actual public application screen and navigation path exposing split=true. The supplied sources contain no confirmed caller; do not invent a screen or substitute a private component harness.",
+    "Identify a documented nonmutating action bound to activate and its independently specified visible completion result. Record its exact controls, result, completion signal and bounded observation interval before binding these checks.",
+    "Provide real public configurations for active, disabled and empty items, including a retained disposable selected value. Identify how to reset the action result, dismiss the popup and restore selection between independent attempts without dispatching another action.",
+    "Provide a qualified native desktop, observer and disposable login state. Native graphics are unavailable in the sandbox. Confirm the application's supported host/backend configuration rather than inferring support from available workers.",
+    "For disabled and empty rows, identify a safe public keyboard-focus approach. If the inactive region is not focusable, record that fact and send the key only through the documented attempted focus route; never use a private focus override."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "active",
+      "inputs": {
+        "enabled": true,
+        "items": [
+          "trial-option",
+          "trial-other"
+        ],
+        "state": "active"
+      },
+      "expected": {
+        "chevron-menu": true,
+        "down-menu": true,
+        "pointer-menu": false,
+        "pointer-result": true,
+        "return-menu": false,
+        "return-result": true,
+        "space-menu": false,
+        "space-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "disabled",
+      "inputs": {
+        "enabled": false,
+        "items": [
+          "trial-option",
+          "trial-other"
+        ],
+        "state": "disabled"
+      },
+      "expected": {
+        "chevron-menu": false,
+        "down-menu": false,
+        "pointer-menu": false,
+        "pointer-result": false,
+        "return-menu": false,
+        "return-result": false,
+        "space-menu": false,
+        "space-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-items",
+      "inputs": {
+        "enabled": true,
+        "items": [],
+        "state": "empty-items"
+      },
+      "expected": {
+        "chevron-menu": false,
+        "down-menu": false,
+        "pointer-menu": false,
+        "pointer-result": false,
+        "return-menu": false,
+        "return-result": false,
+        "space-menu": false,
+        "space-result": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "pointer-main",
+      "action": "Restore and record this row's baseline. Click the main region, not the chevron. At the documented action completion signal, or after the qualified bounded no-result interval, record the result, popup visibility and selection before resetting anything.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "state",
+        "enabled",
+        "items"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pointer-result",
+          "observed": "Documented action result newly visible",
+          "comparison": "eq",
+          "evidence": "Observer, time, before/after screenshots and documented completion or no-result interval",
+          "required": true,
+          "manual_by": "Assigned native desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "pointer-menu",
+          "observed": "Selector menu visible after the attempt",
+          "comparison": "eq",
+          "evidence": "Post-attempt native screenshot",
+          "required": true,
+          "manual_by": "Assigned native desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "pointer-selection",
+          "observed": "Selection before and after pointer attempt",
+          "comparison": "judgment",
+          "expected": "The selection after the attempt equals the selection recorded immediately before it.",
+          "evidence": "Both baseline and post-attempt selection observations",
+          "required": true,
+          "manual_by": "Assigned native desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "return-main",
+      "action": "Independently restore and record this row's baseline. Attempt public keyboard focus of the main region and press Return once, without repeat. Observe at the documented completion signal or qualified bounded no-result interval before resetting.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "state",
+        "enabled",
+        "items"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "return-result",
+          "observed": "Documented action result newly visible",
+          "comparison": "eq",
+          "evidence": "Focus route, key, observer, time and before/after result evidence",
+          "required": true,
+          "manual_by": "Assigned native desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "return-menu",
+          "observed": "Selector menu visible after the attempt",
+          "comparison": "eq",
+          "evidence": "Post-attempt native screenshot",
+          "required": true,
+          "manual_by": "Assigned native desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "return-selection",
+          "observed": "Selection before and after Return attempt",
+          "comparison": "judgment",
+          "expected": "The selection after the attempt equals the selection recorded immediately before it.",
+          "evidence": "Both baseline and post-attempt selection observations",
+          "required": true,
+          "manual_by": "Assigned native desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "space-main",
+      "action": "Independently restore and record this row's baseline. Attempt public keyboard focus of the main region and press Space once, without repeat. Observe at the documented completion signal or qualified bounded no-result interval before resetting.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "state",
+        "enabled",
+        "items"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "space-result",
+          "observed": "Documented action result newly visible",
+          "comparison": "eq",
+          "evidence": "Focus route, key, observer, time and before/after result evidence",
+          "required": true,
+          "manual_by": "Assigned native desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "space-menu",
+          "observed": "Selector menu visible after the attempt",
+          "comparison": "eq",
+          "evidence": "Post-attempt native screenshot",
+          "required": true,
+          "manual_by": "Assigned native desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "space-selection",
+          "observed": "Selection before and after Space attempt",
+          "comparison": "judgment",
+          "expected": "The selection after the attempt equals the selection recorded immediately before it.",
+          "evidence": "Both baseline and post-attempt selection observations",
+          "required": true,
+          "manual_by": "Assigned native desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "down-main",
+      "action": "Independently restore and record this row's baseline, including absence of an action result. Attempt public keyboard focus of the main region and press Down once. Record popup state and selection immediately; also observe through the qualified bounded action-result interval to detect accidental dispatch. Do not choose a menu item.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "state",
+        "enabled",
+        "items"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "down-no-action",
+          "observed": "Documented action result newly visible",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Baseline absence and post-Down result evidence through the documented interval",
+          "required": true,
+          "manual_by": "Assigned native desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "down-menu",
+          "observed": "Selector menu visible after Down",
+          "comparison": "eq",
+          "evidence": "Post-Down native screenshot and focus route",
+          "required": true,
+          "manual_by": "Assigned native desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "down-selection",
+          "observed": "Selection before and after Down attempt",
+          "comparison": "judgment",
+          "expected": "The selection after the attempt equals the selection recorded immediately before it.",
+          "evidence": "Both baseline and post-attempt selection observations",
+          "required": true,
+          "manual_by": "Assigned native desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "chevron",
+      "action": "Independently restore and record this row's baseline, including absence of an action result. Click only the chevron. Record popup state and selection immediately and observe through the qualified bounded action-result interval. Do not select a menu item.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "state",
+        "enabled",
+        "items"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "chevron-no-action",
+          "observed": "Documented action result newly visible",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Baseline absence and post-chevron result evidence through the documented interval",
+          "required": true,
+          "manual_by": "Assigned native desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "chevron-menu",
+          "observed": "Selector menu visible after chevron attempt",
+          "comparison": "eq",
+          "evidence": "Post-attempt native screenshot showing click target",
+          "required": true,
+          "manual_by": "Assigned native desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "chevron-selection",
+          "observed": "Selection before and after chevron attempt",
+          "comparison": "judgment",
+          "expected": "The selection after the attempt equals the selection recorded immediately before it.",
+          "evidence": "Both baseline and post-attempt selection observations",
+          "required": true,
+          "manual_by": "Assigned native desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dismiss-owned-ui",
+      "action": "After preserving observations, dismiss the owned popup and safe result, close only test-owned windows and restore disposable configuration. Record cleanup completion or unresolved owned UI without interacting with unrelated windows.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve evidence first, dismiss only owned UI, restore the disposable configuration and close test-owned windows. Record observer and cleanup completion."
+}
