@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "id": "case-22d59e37450ec10b",
+  "revision": 1,
+  "title": "Filter filesystem choices for vault methods and targets",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_dc5db4647e8551b870bb48a4c009ec27"
+  ],
+  "guarantee": "The exported vault chooser returns no choices for Auto, directory methods or directory targets, and its macOS block choices contain no filesystem other than APFS for Apple or exFAT for VeraCrypt.",
+  "basis": "lurker/crates/lurker-core/src/api.rs:135 declares CreateFilesystem::for_vault(os: &str, method: VolumeType, target: SourceKind) -> Vec<Self>; :137–148 and assigned obligation obl_dc5db4647e8551b870bb48a4c009ec27 establish exclusions and macOS block filters. lurker/crates/lurker-core/src/lib.rs:46–56 exports CreateFilesystem, VolumeType and SourceKind. actions/catalog.rs:42 identifies the directory method names. This tests chooser filtering, not native adapter admission or installation.",
+  "risk": "The chooser could omit its method/target exclusion or apply the Apple block filter to VeraCrypt, offering filesystems that the selected route cannot use. Each input row makes any such forbidden returned value visible at the function return.",
+  "failure_check": "vault-filter",
+  "open_questions": [],
+  "actor": "Filesystem chooser consumer",
+  "operation": "Call lurker_core::CreateFilesystem::for_vault",
+  "boundary": "Exported pure chooser function with real enum values and supplied OS string; no CLI, adapters, mounts or provider substitutes.",
+  "real_components": [
+    "CreateFilesystem::for_vault",
+    "Real VolumeType, SourceKind and CreateFilesystem values"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Choice ordering, complete stable filesystem lists, provider installation and successful storage creation",
+    "Filesystem validation and client/native-adapter parity"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "os",
+      "method",
+      "target"
+    ],
+    "rows": [
+      {
+        "method": "auto",
+        "os": "linux",
+        "target": "regular-file"
+      },
+      {
+        "method": "gocryptfs",
+        "os": "linux",
+        "target": "regular-file"
+      },
+      {
+        "method": "cryfs",
+        "os": "linux",
+        "target": "regular-file"
+      },
+      {
+        "method": "cryptomator",
+        "os": "linux",
+        "target": "regular-file"
+      },
+      {
+        "method": "pefs",
+        "os": "freebsd",
+        "target": "regular-file"
+      },
+      {
+        "method": "luks2",
+        "os": "linux",
+        "target": "directory"
+      },
+      {
+        "method": "apple",
+        "os": "macos",
+        "target": "block"
+      },
+      {
+        "method": "veracrypt",
+        "os": "macos",
+        "target": "block"
+      }
+    ]
+  },
+  "setup": "Use fresh local variables per row. Resolve semantic method/target names to real exported enum members. No filesystem data, process state or native resources are needed. Rows are independent and may run in any order. Estimated total duration: 30 seconds excluding build preparation.",
+  "prerequisites": [
+    "An importable authorized Rust workspace build with the exported chooser and enum types.",
+    "Resolve the actual VolumeType and SourceKind enum member spellings for the documented semantic input names. The declarations do not include their complete definitions; do not invent enum constructors. No native tools or target OS execution are required for these explicit OS-string calls."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "auto-method",
+      "inputs": {
+        "method": "auto",
+        "os": "linux",
+        "permitted_names": [],
+        "target": "regular-file"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gocryptfs-method",
+      "inputs": {
+        "method": "gocryptfs",
+        "os": "linux",
+        "permitted_names": [],
+        "target": "regular-file"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cryfs-method",
+      "inputs": {
+        "method": "cryfs",
+        "os": "linux",
+        "permitted_names": [],
+        "target": "regular-file"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cryptomator-method",
+      "inputs": {
+        "method": "cryptomator",
+        "os": "linux",
+        "permitted_names": [],
+        "target": "regular-file"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "pefs-method",
+      "inputs": {
+        "method": "pefs",
+        "os": "freebsd",
+        "permitted_names": [],
+        "target": "regular-file"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-target",
+      "inputs": {
+        "method": "luks2",
+        "os": "linux",
+        "permitted_names": [],
+        "target": "directory"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-apple-block",
+      "inputs": {
+        "method": "apple",
+        "os": "macos",
+        "permitted_names": [
+          "apfs"
+        ],
+        "target": "block"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-veracrypt-block",
+      "inputs": {
+        "method": "veracrypt",
+        "os": "macos",
+        "permitted_names": [
+          "exfat"
+        ],
+        "target": "block"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "enumerate",
+      "action": "Call lurker_core::CreateFilesystem::for_vault(os, method, target) once with the real enum inputs. Keep its Vec in memory. Record each returned filesystem using the evidenced CreateFilesystem::as_str interface. At this return checkpoint, form forbidden_choices from every returned name not in the independent permitted_names input. For exclusion rows permitted_names is empty, so any returned choice is forbidden. For macOS block rows this checks only the assigned restriction and does not assert an unshown ordering or full stable list.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "os",
+        "method",
+        "target",
+        "permitted_names"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "vault-filter",
+          "observed": "forbidden_choices",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Record exact semantic inputs, resolved enum members, the full returned name array and forbidden_choices at return. Any offered choice on an excluded row, any non-APFS Apple block choice, or any non-exFAT VeraCrypt block choice fails.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "Pure function: no cleanup is required; drop local vectors before the next independent row."
+}

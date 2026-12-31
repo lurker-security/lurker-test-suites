@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "id": "case-2137d9f7b5dd7e4b",
+  "revision": 1,
+  "title": "Refuse creation without a source",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_c31742445367c28b88771eee82411543"
+  ],
+  "guarantee": "A public create request with no source completes with refusal rather than successful creation and leaves the disposable directory and sentinel unchanged.",
+  "basis": "lurker/crates/lurker-core/src/actions/route.rs:339–342 requires the first source path and otherwise returns Supply a source or choose a file method. actions/catalog.rs:42 requires exactly one create operand. actions/mod.rs:275–278 shows the Invalid arguments for create diagnostic form. cli.rs:67 documents the create method/size/source form; cli/main.rs:12–15 forwards arguments and reports application errors with their exit code. Parser-level rejection is sufficient for this public refusal test; it does not prove that the route branch ran.",
+  "risk": "A missing-source request could be treated as a successful no-op or could use an unintended working-directory target. Nonzero refusal and independent post-command directory/sentinel comparisons expose these outcomes without granting native authority.",
+  "failure_check": "refused-exit",
+  "open_questions": [],
+  "actor": "Vault owner using the CLI without elevated authority",
+  "operation": "Invoke public create with a method and size but no source operand",
+  "boundary": "The built /product/lurker executable, its argument validation and creation routing, with a disposable working directory. No direct call to an internal route branch.",
+  "real_components": [
+    "Built CLI executable",
+    "Real argument validation and routing reached by the invocation",
+    "Disposable local filesystem"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Native successful creation, mounts, devices, authority acquisition and proof of internal branch coverage",
+    "Exact error exit number; the supplied contract establishes refusal, not a particular numeric code"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create a fresh disposable working directory containing sentinel.txt with exact UTF-8 bytes lurker-missing-source-sentinel-v1 followed by LF. Put isolated HOME, runtime and temporary directories under a separately owned sandbox root. Record an independent pre-command recursive manifest of that root, excluding only explicitly owned output-evidence files kept outside it, including names, entry types and regular-file bytes. Keep the sentinel's native identity and bytes in memory. Do not create any potential source operand. No provider or credential is required. Repeat independently on available authorized Linux targets without changing the test contract. Estimated duration: at most 60 seconds per invocation including inspection and cleanup; the watchdog is a harness safeguard, not a product response-time guarantee.",
+  "prerequisites": [
+    "The authorized built executable /product/lurker and process control on a nonprivileged Linux worker.",
+    "Confirm that the documented create options bind as separate --method and --size arguments. The supplied parser registration is partial. Missing-source rejection at the public parser is an expected observation, not an unavailable-prerequisite result.",
+    "Provide isolated HOME, runtime and temporary directories without inherited credentials, helper sockets or elevation access. If this environment cannot be isolated, leave the test unverified rather than requesting authority."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "missing-source",
+      "inputs": {
+        "argv": [
+          "create",
+          "--method",
+          "luks2",
+          "--size",
+          "1GiB"
+        ],
+        "sentinel_name": "sentinel.txt",
+        "sentinel_text": "lurker-missing-source-sentinel-v1\n"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "snapshot-before",
+      "action": "Record the initial recursive sandbox manifest and sentinel bytes/native identity in memory before launching the CLI. Keep evidence outside the manifest scope. Preserve native identities as native objects rather than formatting them as display text.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "before-manifest",
+        "before-sentinel-identity"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-create",
+      "action": "Launch /product/lurker with exactly argv in the disposable working directory and isolated nonprivileged environment; argv contains no SOURCE. Capture stdout and stderr separately and wait for process completion. Do not answer authorization prompts or provide credentials. If the 60000 ms harness watchdog expires, record noncompletion rather than interpreting harness termination as product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused-exit",
+          "observed": "Completed CLI exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Record exact argv, working directory, completion and exit status. Require normal observed completion with a nonzero status; a watchdog kill does not satisfy this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-message",
+          "observed": "Combined captured stdout and stderr",
+          "comparison": "matches",
+          "expected": "(?i)(invalid arguments for create|supply a source or choose a file method)",
+          "evidence": "Preserve stdout and stderr separately as well as the combined diagnostic used for matching. Accept the evidenced argument-validation or required-source refusal; unrelated provider/authority failures do not establish this behavior.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-after",
+      "action": "After the command has completed, freshly read the disposable sandbox manifest and sentinel bytes. Compare the fresh manifest against before-manifest in memory, including names, entry types and bytes, and expose the exact equality Boolean. Compare the sentinel native identity with before-sentinel-identity in memory and its bytes with the independent sentinel_text input; expose their conjunction as a Boolean. These observations precede cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sentinel_name",
+        "sentinel_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "directory-unchanged",
+          "observed": "Fresh manifest equals before-manifest",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record both manifests and any differences; there must be no created vault, staging file, metadata or other changed sandbox entry.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-unchanged",
+          "observed": "Sentinel native identity unchanged and bytes equal sentinel_text",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record exact initial and final sentinel bytes and the native identity comparison Boolean. Neither replacement nor byte modification is permitted.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After preserving observations, stop only any still-owned CLI child. Record any unexpected resource or surviving worker before cleanup; do not conceal it by deleting its state. Remove only the disposable sandbox and external test-evidence files when safe. Do not invoke privileged cleanup or operate on arbitrary devices.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve refusal and fresh state evidence before deleting disposable data. On watchdog or unexpected worker retention, record the condition, stop only owned unprivileged children where safe, and retain the isolated state if release cannot be confirmed."
+}

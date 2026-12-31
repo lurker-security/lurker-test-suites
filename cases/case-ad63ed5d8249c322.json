@@ -1,0 +1,373 @@
+{
+  "schema_version": 1,
+  "id": "case-ad63ed5d8249c322",
+  "revision": 1,
+  "title": "Create file vaults and recover content after normal closure",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_6e6d9111add831942e60e01f570ebb9f"
+  ],
+  "guarantee": "Every confirmed admitted profile in the required route matrix creates the requested usable file vault, retains its required metadata, preserves synthetic content across normal close and independent reopen, and releases its owned resources without changing a sibling sentinel. Refusal is not a passing result for an admitted success profile.",
+  "basis": "Assigned obligation obl_6e6d9111add831942e60e01f570ebb9f requires native file-route coverage. DIRECTIVES/SPECS/ARCHITECTURE.md:214–218 establishes platform and filesystem defaults; DIRECTIVES/SPECS/CATALOGS/VAULTS.md:274–277 distinguishes Apple images and VeraCrypt formats. lurker/crates/lurker-cli/src/cli.rs:67 documents create with a method, size and source; :69–70 documents open and close. lurker/crates/lurker-core/src/actions/catalog.rs:42–46 supplies the action vocabulary. DIRECTIVES/SPECS/CATALOGS/PLATFORMS.md:111–128 establishes publication, ownership and normal close behavior. Exact admitted filesystem/mode rows are not supplied.",
+  "risk": "Creation could report success after initializing the wrong inner filesystem, or close could discard the marker while reporting success. Checking a label or reusing the first mount would miss these mistakes; independent format inspection and a new attachment after completed close expose them.",
+  "failure_check": "marker-preserved",
+  "open_questions": [
+    "Which exact filesystem and privilege-mode rows are admitted for each required file provider? The supplied evidence does not enumerate the full success matrix.",
+    "Which file providers are catalog-admitted on OpenBSD and DragonFly, and what required metadata and native defaults apply to the BSD rows?",
+    "Which installed native tools provide independent format and resource observations for each profile? Their interfaces are not supplied."
+  ],
+  "actor": "Vault owner, with a separate native resource observer",
+  "operation": "Public CLI create, open, normal close and fresh reopen of disposable regular-file vaults",
+  "boundary": "The installed target-native lurker executable and its actual storage adapters, native filesystem drivers, mount inventory and owned worker processes. This is a manual native workflow, not a validator or private-hook test.",
+  "real_components": [
+    "Target-native CLI and core dispatch",
+    "Actual selected encryption/container adapter and inner filesystem",
+    "Native mount, mapping and process inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Physical devices, directory vaults, forced closure, crash recovery, cancellation and cryptographic strength analysis",
+    "Experimental filesystem routes unless separately confirmed admitted within this assignment",
+    "Desktop/helper equivalence; this case uses the CLI boundary"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each bound profile, start in a new owner-controlled disposable directory with no existing vault or owned attachment. Create sibling sentinel.txt containing exactly lurker-create-sentinel-v1 followed by LF. Record its bytes and native file identity. Reserve vault.img as an absent destination and mount as an empty directory. Before creation, record the independently established expected container format, inner filesystem, accepted capacity and required metadata from the confirmed profile, not from product output. Record the exact CLI invocations and native observation commands before starting. Use the runtime vault-owner credential profile. Use 1GiB only where confirmed admitted; otherwise bind a documented accepted disposable capacity. Reset all state between profiles. Allow approximately 15–30 minutes per selected profile; the assignment reserves 21600 seconds for the multi-host matrix, not a product latency limit.",
+  "prerequisites": [
+    "An authorized disposable native environment for each required host/profile, with the matching revision, installed adapters and independently granted authority. Native mounts, elevated actions and unavailable operating systems cannot be exercised in the supplied sandbox.",
+    "Before binding the workflow, obtain the admitted host/method/mode/filesystem matrix. Expand every required route family into its confirmed supported file profiles; do not silently omit a family or treat missing support evidence as a refusal result.",
+    "Confirm exact public mode syntax, credential submission, destination sizing rules, native format-inspection commands and required metadata for each bound profile. The visible create form is lurker create --method METHOD --size SIZE SOURCE, with --filesystem available for admitted explicit choices. Do not invent other switches or credential transport.",
+    "A separate observer must be able to identify the owned attachment, mount, mapping and workers and confirm their release before any cleanup. Public session output alone is insufficient.",
+    "Provide disposable runtime credentials through a non-secret fixture profile named vault-owner; never record credentials in commands, evidence or this case."
+  ],
+  "resources": [
+    "Disposable regular-file destination and empty mountpoint for each independently bound profile",
+    "Sibling sentinel outside the vault",
+    "Independent native resource observer"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "catalog-native-file-routes",
+      "inputs": {
+        "credential_profile": "vault-owner",
+        "marker_name": "lurker-marker.txt",
+        "marker_text": "lurker-file-vault-marker-v1\n0123456789abcdef\n",
+        "mountpoint_name": "mount",
+        "required_profile_families": [
+          {
+            "filesystem_requirement": "Cover the confirmed admitted filesystem rows; omitted Linux filesystem must resolve to btrfs",
+            "hosts": [
+              "archlinux",
+              "debian",
+              "ubuntu",
+              "fedora",
+              "opensuse",
+              "gentoo"
+            ],
+            "methods": [
+              "luks2",
+              "luks1",
+              "veracrypt"
+            ],
+            "modes": "Each confirmed supported file mode"
+          },
+          {
+            "filesystem_requirement": "Omitted filesystem must resolve to apfs; explicit rows require confirmed admission",
+            "hosts": [
+              "macos-arm64"
+            ],
+            "methods": [
+              "apple"
+            ],
+            "modes": "Native login-session file route"
+          },
+          {
+            "filesystem_requirement": "Omitted filesystem must resolve to exfat; explicit rows require confirmed admission",
+            "hosts": [
+              "macos-arm64"
+            ],
+            "methods": [
+              "veracrypt"
+            ],
+            "modes": "Unprivileged file route"
+          },
+          {
+            "filesystem_requirement": "Confirm admitted rows and native defaults before binding",
+            "hosts": [
+              "freebsd"
+            ],
+            "methods": [
+              "geli",
+              "veracrypt"
+            ],
+            "modes": "Each confirmed supported file mode"
+          },
+          {
+            "filesystem_requirement": "Confirm admitted rows and native defaults before binding",
+            "hosts": [
+              "openbsd",
+              "dragonflybsd"
+            ],
+            "methods": "Each catalog-admitted privileged file provider",
+            "modes": "Privileged file route with independently granted authority"
+          }
+        ],
+        "sentinel_name": "sentinel.txt",
+        "sentinel_text": "lurker-create-sentinel-v1\n",
+        "source_name": "vault.img"
+      },
+      "expected": {},
+      "setup": "Execute the complete ordered workflow independently for every concretely bound admitted profile in required_profile_families. Record the bound profile beside every observation. Unresolved profiles remain unverified, not passed or silently removed.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "create",
+      "action": "For the current bound profile, invoke the confirmed public create form with the absent source destination, accepted size, method and selected filesystem/mode where applicable. Supply disposable credentials through the confirmed supported interface. Wait for command completion; record output and exit status separately from later usability observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "source_name",
+        "required_profile_families"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "created",
+          "observed": "Completed creation result",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Record observer, host, bound profile, time, exact non-secret invocation, exit status and output. Pass only if creation completes successfully; refusal, timeout or mere request acceptance does not pass.",
+          "required": true,
+          "manual_by": "Vault owner",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-created",
+      "action": "Independently inspect the published regular-file identity, accepted capacity, container format and actual inner filesystem using the confirmed native observation interface. If inspection requires an attachment, record and normally release that attachment before the next step. Inspect every metadata item required by the bound profile.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-format",
+          "observed": "Published file, capacity, container format and inner filesystem",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Record the predeclared profile and native inspection evidence. Actual format and filesystem must equal the independently specified profile, not merely the CLI selection label; source must be the intended new regular file and capacity must satisfy that profile's documented size semantics.",
+          "required": true,
+          "manual_by": "Native resource observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "metadata",
+          "observed": "Required published recovery or companion metadata",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Compare the published items and required permissions with the independently recorded profile requirements. Where no companion metadata is required, record that established requirement and the inspection; do not infer it from absence.",
+          "required": true,
+          "manual_by": "Native resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "open-write",
+      "action": "Use the public open operation with the created source and empty mountpoint, explicit method where required, and the same credential profile. Wait for successful completed opening and independently confirm the intended mounted filesystem. Create marker_name with exactly marker_text, close its file handle and read it back through the mounted filesystem.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "mountpoint_name",
+        "credential_profile",
+        "marker_name",
+        "marker_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "opened",
+          "observed": "Completed open and native mount identity",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Record completed open output and native source-to-mount identity; the opened vault must be the newly created source.",
+          "required": true,
+          "manual_by": "Vault owner and native resource observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "written",
+          "observed": "Marker bytes read from the first attachment",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker_text"
+          },
+          "evidence": "Record marker path relative to the mount and exact readback bytes after closing its writer.",
+          "required": true,
+          "manual_by": "Vault owner",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-first",
+      "action": "Leave the mounted directory, close all test-owned file handles, and request normal public close of the source or its current mountpoint. Record the completed result, then independently inspect owned mounts, decrypted mappings, backing attachments and workers before any cleanup or reopen.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "closed",
+          "observed": "Completed normal close result",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Record exit status and output at completed close. Accepted work, timeout or a disappearing session row alone is not successful closure.",
+          "required": true,
+          "manual_by": "Vault owner",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "released",
+          "observed": "Owned native resources after first close",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Record before/after native inventories tied to the owned identities. No owned active mount, mapping, backing attachment or lifecycle worker may remain after reported successful close; do not clean these up before recording the observation.",
+          "required": true,
+          "manual_by": "Native resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-reopen",
+      "action": "Start a fresh CLI invocation and attach the published source again through the public open operation using the required published metadata and credential profile. Independently confirm a new attachment of the same source, then read marker_name without rewriting it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "mountpoint_name",
+        "credential_profile",
+        "marker_name",
+        "marker_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reopened",
+          "observed": "Fresh completed open and source identity",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Record the new invocation, completed result and native source identity. It must reopen the published vault independently, not reuse the first attachment or unpublished staging data.",
+          "required": true,
+          "manual_by": "Vault owner and native resource observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "marker-preserved",
+          "observed": "Marker bytes from the fresh attachment",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker_text"
+          },
+          "evidence": "Record exact marker readback from the newly attached vault. Missing, truncated or changed content fails.",
+          "required": true,
+          "manual_by": "Vault owner",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "finish-observations",
+      "action": "Normally close the second attachment and inspect resource release before cleanup. Independently reread the sibling sentinel and compare its identity with the identity recorded at setup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sentinel_name",
+        "sentinel_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sentinel-preserved",
+          "observed": "Sibling sentinel bytes and native identity",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Record setup and final identities and bytes. The final bytes must equal sentinel_text and the final native file identity must equal the setup identity.",
+          "required": true,
+          "manual_by": "Native resource observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "final-release",
+          "observed": "Completed second close and final owned-resource inventory",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Record completed normal-close result and native inventories before cleanup. Successful closure must leave no owned active mounts, mappings, backing attachments or lifecycle workers.",
+          "required": true,
+          "manual_by": "Vault owner and native resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After preserving all release evidence, remove only owned disposable files, metadata and empty directories. On failure, first record retained resources and use the documented normal recovery/close operation for those exact owned identities. Do not force-unmount, terminate unrelated processes or delete files beneath an active attachment; retain the isolated environment for authorized recovery if normal release cannot be confirmed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve native release evidence before cleanup. Normally close only owned attachments and remove disposable data only after release is confirmed. Record recovery completion or retained owned resources. No shared storage or physical device is part of this case."
+}
