@@ -1,0 +1,304 @@
+{
+  "schema_version": 1,
+  "id": "case-96d2c0278e76ca8c",
+  "revision": 1,
+  "title": "Record selected compiler failure and stage timeout",
+  "suite_id": "abi-qualify-23f57be7",
+  "obligation_ids": [
+    "obl_3430b09733098e31ffcb23e9ad273fea"
+  ],
+  "guarantee": "On an eligible native FreeBSD host, a selected compiler that exits unsuccessfully or exceeds the wrapped 90-second stage limit makes the probe fail. A fresh read of probe-result.json reports failed status and finish information, not successful qualification.",
+  "basis": "Current behavior: lurker/native/folder/cryptomator/freebsd/probe.py:21-28 defines --output, --cc and native-user eligibility; lines 42-54 run wrapped stages with timeout=90 and reject nonzero exit; lines 61-69 reach the selected compiler after real pkg-config queries; lines 101-106 record failed status, error, traceback and finished_epoch before re-raising. Timeout occurs before a command row is appended at lines 49-52.",
+  "risk": "The protected-stage exception handler could fail to replace the initial running status with failed, leaving a misleading report despite the process exiting unsuccessfully. Both rows reach the first compiler stage, and report-failed detects this independently of exit status and partial files.",
+  "failure_check": "report-failed",
+  "open_questions": [],
+  "actor": "Qualification operator through an automated process runner on the intended native host",
+  "operation": "Invoke the public native probe with --cc selecting an owned executable that fails or sleeps beyond the stage deadline.",
+  "boundary": "Public probe.py command and its explicit compiler dependency-selection boundary. Keep the probe, generator imports, filesystem, subprocess timeout and pkg-config/FUSE3 metadata real. Replace only the selected compiler executable.",
+  "real_components": [
+    "lurker/native/folder/cryptomator/freebsd/probe.py public argument parser and main",
+    "Real generate.py import and initial include generation",
+    "Native filesystem, pkg-config/FUSE3 metadata and subprocess stage timeout"
+  ],
+  "replacements": [
+    "Only --cc: a fresh owned executable wrapper for each row. It records its PID to an owned file outside the output directory, writes the row marker to stdout, then either exits 23 or replaces itself with /bin/sleep 120. The sleeping wrapper uses exec, not a background child, and creates no descendants."
+  ],
+  "exclusions": [
+    "Successful header or Java FFM qualification",
+    "Mounting, encrypted data, privileged actions and networks",
+    "Whole-command timeout guarantees or cleanup of arbitrary descendant process trees"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "compiler_behavior"
+    ],
+    "rows": [
+      {
+        "compiler_behavior": "exit-23"
+      },
+      {
+        "compiler_behavior": "sleep-120"
+      }
+    ]
+  },
+  "setup": "Independently allocate a fresh owned private fixture root for each row on the native host. Reserve an absolute output child that does not exist. Create the selected executable wrapper and its PID-file destination under the fixture root, outside output. Give the wrapper only the stated behavior and no dependency on compiler arguments. Verify native eligibility, local metadata prerequisites and free space before starting; leave output absent. Do not supply --java-home.",
+  "prerequisites": [
+    "Genuine native FreeBSD amd64, nonzero real UID and matching effective UID. Missing native capacity is unavailable setup, not a probe refusal or failed qualification result.",
+    "Python with the standard-library APIs used by the script; the authorized probe.py, generate.py and abi-probe.c available together in their source layout.",
+    "Real local pkg-config and FUSE3 development metadata must allow all three metadata queries to finish successfully. Do not replace these dependencies in this case.",
+    "At least 2 GiB free on the disposable workvolume at the wrapped stage, with enough additional margin for fixture activity.",
+    "A native process runner capable of tracking its owned child identities and inspecting their release without touching unrelated processes.",
+    "Planning estimate: 120 seconds for both rows after provisioning. The timeout row consumes about 90 seconds in its compiler stage; pkg-config queries are outside that limit and have no supplied total-command deadline."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "compiler-exit",
+      "inputs": {
+        "compiler_behavior": "exit-23",
+        "marker": "lurker-owned-compiler-exit-23",
+        "output_name": "probe-output",
+        "pid_name": "compiler.pid",
+        "wrapper_name": "selected-cc"
+      },
+      "expected": {
+        "command-labels": [
+          "compile-probe"
+        ],
+        "failure-detail": "Native probe stage failed: compile-probe",
+        "failure-kind": "RuntimeError",
+        "recorded-exits": [
+          23
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "compiler-timeout",
+      "inputs": {
+        "compiler_behavior": "sleep-120",
+        "marker": "lurker-owned-compiler-sleep-120",
+        "output_name": "probe-output",
+        "pid_name": "compiler.pid",
+        "wrapper_name": "selected-cc"
+      },
+      "expected": {
+        "command-labels": [],
+        "failure-detail": ", 90)",
+        "failure-kind": "TimeoutExpired",
+        "recorded-exits": []
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Prepare the isolated root, new output path and executable wrapper described in setup using the row inputs. Resolve the source checkout root containing the supplied evidence path. Record the wrapper identity and owned PID-file path for later lifetime observation. Immediately before invocation capture start_epoch using the same host wall clock used by the probe.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "compiler_behavior",
+        "marker",
+        "output_name",
+        "wrapper_name",
+        "pid_name"
+      ],
+      "captures": [
+        "start_epoch"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke",
+      "action": "From the checkout root containing the supplied lurker/ path, invoke: python3 lurker/native/folder/cryptomator/freebsd/probe.py --output <absolute-new-output> --cc <absolute-owned-wrapper>. Substitute the prepared owned paths as separate argv values, not shell interpolation. Capture exit status, stdout and stderr separately and track only owned process identities. Wait for process completion. If prerequisites or an external runner watchdog prevent completion, classify that separately rather than claiming the product's stage timeout passed. Preserve the PID record and compile-probe.log. No successful return from an earlier setup action establishes qualification.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "probe-nonzero",
+          "observed": "probe process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Completed public-command process result",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-success-summary",
+          "observed": "stdout contains a JSON success status passed-native-header-probe or passed-native-header-and-ffm",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Captured stdout kept separate from stderr",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-report",
+      "action": "After the probe exits, independently open and parse output/probe-result.json from disk. Do not use a previously cached report. Inspect status, finished_epoch, error, commands and mount_authorized. Open compile-probe.log separately and inspect the marker. A missing or unreadable report after reaching the selected compiler is a failed check, not a reason to substitute partial artifacts.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "report-failed",
+          "observed": "fresh report.status",
+          "comparison": "eq",
+          "expected": "failed",
+          "evidence": "Freshly opened probe-result.json",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "report-finished",
+          "observed": "fresh report.finished_epoch as a finite numeric value",
+          "comparison": "gt",
+          "expected": {
+            "$output": "prepare.start_epoch"
+          },
+          "evidence": "Report finish timestamp and independently recorded pre-invocation timestamp; no elapsed-time upper bound is inferred",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "failure-kind",
+          "observed": "fresh report.error",
+          "comparison": "contains",
+          "evidence": "Persisted exception representation",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "failure-detail",
+          "observed": "fresh report.error",
+          "comparison": "contains",
+          "evidence": "Nonzero row names compile-probe; timeout row records the 90-second subprocess timeout argument",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "command-labels",
+          "observed": "fresh report.commands projected to label values in order",
+          "comparison": "eq",
+          "evidence": "Persisted command records; the timed-out subprocess has no completed command row",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "recorded-exits",
+          "observed": "fresh report.commands projected to exit values in order",
+          "comparison": "eq",
+          "evidence": "Persisted exit values, independently expected from the selected wrapper behavior",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "compiler-log",
+          "observed": "compile-probe.log text",
+          "comparison": "contains",
+          "expected": {
+            "$input": "marker"
+          },
+          "evidence": "Fresh log read proves the selected wrapper stage was reached",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "mount-not-authorized",
+          "observed": "fresh report.mount_authorized",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Persisted report; this check does not claim complete mount interoperability",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "Before deleting any fixture files or terminating anything during cleanup, inspect the owned wrapper PID and tracked process identity. For the timeout row, verify that the exec-replaced foreground sleep is no longer alive when the probe has exited. For the immediate-exit row, verify that the owned wrapper has exited. Do not count a cleanup kill as evidence of product release, and do not inspect or signal a reused unrelated PID.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "wrapper-released",
+          "observed": "tracked owned compiler process remains alive after probe completion",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Owned PID record, runner lifecycle evidence and post-completion native process observation taken before cleanup",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After preserving process-release evidence, reap owned children. If necessary on failure, terminate only positively identified owned processes, recording that separately from the release check. Remove only this row's owned fixture root, including output and wrapper, on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Observe wrapper release before cleanup could conceal a leak. Then reap or safely stop only owned processes and remove only the allocated temporary root. Reset all state for the next independent row; never reuse output as a resume directory."
+}

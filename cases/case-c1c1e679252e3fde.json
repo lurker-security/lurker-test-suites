@@ -1,0 +1,239 @@
+{
+  "schema_version": 1,
+  "id": "case-c1c1e679252e3fde",
+  "revision": 1,
+  "title": "Admit only a new native probe output directory",
+  "suite_id": "abi-qualify-23f57be7",
+  "obligation_ids": [
+    "obl_0d97d668ad29a95a1bbf566f69dc7a40"
+  ],
+  "guarantee": "The public FreeBSD probe rejects missing --output and existing output directories without changing existing evidence, and resolves an admitted relative output path to an absolute reported location.",
+  "basis": "Current behavior in lurker/native/folder/cryptomator/freebsd/probe.py:21 requires --output; :26-31 checks native eligibility, makes the output absolute and creates it without exist_ok; :98-107 publishes the header-only status and absolute result pathname.",
+  "risk": "Changing output.mkdir to allow an existing directory could resume into previous qualification evidence and overwrite probe-result.json. The existing-output row includes a baseline report as well as a sentinel, so preserving only the sentinel cannot conceal that overwrite.",
+  "failure_check": "existing-evidence-preserved",
+  "open_questions": [],
+  "actor": "Qualification operator through an automated process wrapper",
+  "operation": "Invoke the public probe.py command with missing, existing and new relative output selections.",
+  "boundary": "Real Python argument parsing, filesystem output admission and header-only probe execution on genuine FreeBSD amd64. Use the real script, compiler, native headers and FUSE3 metadata; do not replace platform checks or dependencies.",
+  "real_components": [
+    "Public probe.py and adjacent generation code",
+    "Native FreeBSD filesystem, compiler and FUSE3 development metadata"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No Java option, FFM qualification, mounts, installation or delivered runtime integration.",
+    "No spoofed host, elevated execution or shared output directories."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "output_selection"
+    ],
+    "rows": [
+      {
+        "output_selection": "missing"
+      },
+      {
+        "output_selection": "existing"
+      },
+      {
+        "output_selection": "new-relative"
+      }
+    ]
+  },
+  "setup": "For each variant independently allocate a private disposable absolute working directory owned by the login user. Create existing-output containing sentinel.txt with exact UTF-8 bytes abi-admission-sentinel followed by a newline, and probe-result.json with exact UTF-8 bytes {\"fixture\":\"prior-evidence\"} followed by a newline. Leave new-output absent. Use this directory as the process cwd and an explicit environment selecting the real installed prerequisite tools. Preserve all evidence outside the directories that will be removed. Do not reuse working directories across variants.",
+  "prerequisites": [
+    "Genuine FreeBSD amd64 login user with nonzero matching real/effective UID; this is not runnable on the available Linux sandbox.",
+    "Authorized source checkout containing lurker/native/folder/cryptomator/freebsd/probe.py and its adjacent modules and native sources. Resolve that script to an absolute path designated PROBE before changing working directory.",
+    "Python supporting the script, cc, pkg-config, native FUSE3 development headers and libraries, and sufficient disposable space, including at least 2 GiB free before wrapped stages. Establish these prerequisites separately; their absence is not an output-admission refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "missing-output",
+      "inputs": {
+        "argv": [],
+        "output_selection": "missing"
+      },
+      "expected": {
+        "completion-diagnostic": "--output",
+        "exit-success": false,
+        "new-directory-state": false,
+        "reported-result-path": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "existing-output",
+      "inputs": {
+        "argv": [
+          "--output",
+          "existing-output"
+        ],
+        "output_selection": "existing"
+      },
+      "expected": {
+        "completion-diagnostic": "FileExistsError",
+        "exit-success": false,
+        "new-directory-state": false,
+        "reported-result-path": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "output-admission",
+      "inputs": {
+        "argv": [
+          "--output",
+          "new-output"
+        ],
+        "output_selection": "new-relative"
+      },
+      "expected": {
+        "completion-diagnostic": "passed-native-header-probe",
+        "exit-success": true,
+        "new-directory-state": true,
+        "reported-result-path": {
+          "$output": "prepare.expected_result"
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Before invocation, independently enumerate existing-output recursively and capture its relative entry names, entry types and complete file bytes as existing_snapshot. Capture expected_result as the absolute working-directory pathname joined with new-output/probe-result.json, computed from the wrapper's working directory rather than product output. Confirm new-output is absent and retain the baseline outside the probe output.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "existing_snapshot",
+        "expected_result"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke",
+      "action": "From the disposable working directory invoke python3 \"$PROBE\" followed by the argv input as separate arguments, with no shell interpolation of argv. Wait for process exit and capture exit status, stdout and stderr as process_result. Missing-output and existing-output must complete as refusals; the admitted new path runs the real header-only probe. Do not interpret mere output-directory creation as completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv"
+      ],
+      "captures": [
+        "process_result"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "exit-success",
+          "observed": "Whether the completed process exit status equals zero",
+          "comparison": "eq",
+          "evidence": "Raw exit status and complete stdout/stderr associated with this variant.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "completion-diagnostic",
+          "observed": "Completed process stdout and stderr concatenated for diagnostic inspection",
+          "comparison": "contains",
+          "evidence": "Retained raw stdout/stderr; the refusal token or completed header-only status must be present.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-output",
+      "action": "After process exit, freshly reread existing-output, including sentinel.txt and the baseline report, without using cached file contents. Inspect whether new-output exists as a directory. Parse the final stdout result JSON if one was emitted and observe its result field; use null when no result JSON was emitted. Compare the path string directly with the independently prepared absolute expectation, not merely with filesystem canonicalization of product output.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "existing-evidence-preserved",
+          "observed": "Fresh recursive existing-output entry names, entry types and complete file bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare.existing_snapshot"
+          },
+          "evidence": "Before and after recursive inventories and byte-comparison results, including probe-result.json.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-preserved",
+          "observed": "Fresh UTF-8 contents of existing-output/sentinel.txt",
+          "comparison": "eq",
+          "expected": "abi-admission-sentinel\n",
+          "evidence": "Independent post-exit sentinel read before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "new-directory-state",
+          "observed": "Whether new-output exists as a directory",
+          "comparison": "eq",
+          "evidence": "Post-exit filesystem inspection under the disposable cwd.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "reported-result-path",
+          "observed": "Final stdout JSON result field, or null if no result JSON was emitted",
+          "comparison": "eq",
+          "evidence": "Raw final stdout JSON and independently constructed absolute expected pathname.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-output",
+      "action": "After preserving process evidence and all fresh-read comparisons, stop and reap only any children owned by the wrapper if an interrupted run left them, then remove the variant's private working directory. Apply the same cleanup after success, refusal or failure; never remove the source checkout or shared tool installations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Retain evidence before deleting disposable output. Remove only the per-variant owned working directory and reap owned children on every exit path. No mounts or elevated resources are part of this case."
+}

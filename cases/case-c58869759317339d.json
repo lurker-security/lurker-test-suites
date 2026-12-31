@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "id": "case-c58869759317339d",
+  "revision": 1,
+  "title": "Refuse native qualification on Linux before writing output",
+  "suite_id": "abi-qualify-23f57be7",
+  "obligation_ids": [
+    "obl_da58ae182c92f4f8d326ec3cbc55f974"
+  ],
+  "guarantee": "The public native FreeBSD probe rejects an unprivileged Linux invocation before creating the requested new output directory or changing its disposable parent contents. This is host refusal, not a failed FreeBSD ABI qualification.",
+  "basis": "Current behavior: lurker/native/folder/cryptomator/freebsd/probe.py:21 requires --output; lines 26-28 raise SystemExit with the native FreeBSD amd64 login-user diagnostic before output.absolute() and output.mkdir() at lines 30-31. Supplied assignment requires output absence and an unchanged parent sentinel.",
+  "risk": "The probe could create its output directory or publish an initial report before checking the native host. It might still emit the correct refusal and exit unsuccessfully, but output-absent would expose the unwanted filesystem effect at process completion.",
+  "failure_check": "output-absent",
+  "open_questions": [],
+  "actor": "Qualification operator through an unprivileged Linux process runner",
+  "operation": "Invoke the public native probe with a new disposable output path on an ineligible Linux host.",
+  "boundary": "Real Python command interface and native host check, with separate process streams and independent filesystem observations. No platform spoofing or dependency replacement.",
+  "real_components": [
+    "lurker/native/folder/cryptomator/freebsd/probe.py public parser and native host check",
+    "Native Python platform detection and filesystem"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Native FreeBSD qualification, ABI correctness and FFM memory tests",
+    "Root or mismatched-UID refusal variants",
+    "Identity spoofing, privileged actions, system mounts and networks"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Allocate a fresh owned private temporary parent on the Linux worker. Create only sentinel.txt containing the literal row bytes. Reserve an absolute new output child named by output_name and verify it is absent using a no-follow existence check. Keep all fixtures separate from the source checkout and account state. Leave the host and user identities unchanged.",
+  "prerequisites": [
+    "An authorized unprivileged Linux worker; use the available local and declared Linux distribution workers without inferring FreeBSD support from them.",
+    "Native Python supporting the standard-library APIs used by the script, plus the authorized probe.py and its generate.py import available together in the supplied source layout. Script/import failure is unavailable setup, not evidence of host refusal.",
+    "A writable owned disposable directory. No compiler, FUSE3 installation, native FreeBSD service or privilege is needed for the host-refusal path.",
+    "Estimated whole row duration after provisioning: 10 seconds."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "linux-host-refusal",
+      "inputs": {
+        "output_name": "new-probe-output",
+        "sentinel_name": "sentinel.txt",
+        "sentinel_text": "lurker-host-refusal-sentinel-v1\n"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Prepare the disposable parent and sentinel according to setup. Verify that its only entry is sentinel_name, its bytes equal sentinel_text, and the reserved output child does not exist. Resolve the checkout root containing the authorized script path and verify that the intended Python interpreter can load its local imports without modifying the product source.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "output_name",
+        "sentinel_name",
+        "sentinel_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke",
+      "action": "From the checkout root containing the supplied lurker/ path, invoke: python3 lurker/native/folder/cryptomator/freebsd/probe.py --output <absolute-new-output>. Pass the prepared absolute path as a single argv value. Do not supply --cc or --java-home, spoof platform information, change UID or acquire privileges. Wait for process completion and retain exit status, stdout and stderr separately.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "host-exit",
+          "observed": "probe exit status",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Completed Python command result",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "host-diagnostic",
+          "observed": "probe stderr",
+          "comparison": "contains",
+          "expected": "This probe requires a genuine native FreeBSD amd64 login user",
+          "evidence": "Separate stderr capture distinguishes the intended native-host refusal from import or argument failures",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "host-stdout",
+          "observed": "probe stdout",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Separate stdout capture; no qualification summary is published",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-parent",
+      "action": "After process completion, independently inspect the requested output path with symlink_metadata/lstat semantics, reread the sentinel bytes, and enumerate the disposable parent. Do this before any cleanup. Do not treat a directory containing a failed report as equivalent to refusal before output creation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sentinel_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "output-absent",
+          "observed": "requested output path has any filesystem entry, including a dangling symlink",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Independent no-follow existence observation after the public command exits",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-unchanged",
+          "observed": "sentinel.txt bytes decoded as the fixture ASCII text",
+          "comparison": "eq",
+          "expected": {
+            "$input": "sentinel_text"
+          },
+          "evidence": "Fresh sentinel read after refusal",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "parent-unchanged",
+          "observed": "sorted disposable parent entry names",
+          "comparison": "eq",
+          "expected": [
+            "sentinel.txt"
+          ],
+          "evidence": "Fresh parent enumeration detects unexpected sibling artifacts as well as output creation",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After retaining the refusal and filesystem evidence, reap the owned process and remove only the allocated disposable parent and its contents, including any unexpected product-created output under that parent. Perform this on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Retain process output and post-refusal filesystem evidence before deleting the owned fixture parent. Stop only an owned process if an external runner interruption requires it. No shared state or system directory is changed."
+}
