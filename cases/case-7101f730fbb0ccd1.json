@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "id": "case-7101f730fbb0ccd1",
+  "revision": 1,
+  "title": "Clear device choices after unsuccessful enumeration",
+  "suite_id": "device-choice-1b01d8a6",
+  "obligation_ids": [
+    "obl_920c10500f02f0eed0ec2c3ce7caec23"
+  ],
+  "guarantee": "After a fresh enumeration returns no devices or encounters a Linux command or decoding failure, the actual desktop picker contains no selectable device entries, including entries from its preceding successful enumeration.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/src/devices.rs:1-6 describes the read-only DevicePicker consumer and empty-on-error behavior; list_block_devices() -> Vec<BlockDevice> is declared at :43. Supplied operation Q2 identifies empty inventory, missing command, nonzero exit and malformed Linux JSON. choices.rs:29-41 exposes Target with a Device alternative. The actual picker binding is not supplied.",
+  "risk": "The desktop retains its previous successful device model when enumeration returns an empty vector, leaving a stale target selectable.",
+  "failure_check": "empty-picker",
+  "open_questions": [],
+  "actor": "Desktop user with an assigned manual observer",
+  "operation": "Refresh device choices through the real desktop Device picker",
+  "boundary": "Real lurker-desktop enumeration consumer and rendered dropdown, with only the inventory dependency controlled in an isolated Linux desktop.",
+  "real_components": [
+    "lurker-desktop Target/Device UI, enumeration invocation, result consumption and selectable dropdown"
+  ],
+  "replacements": [
+    "Only the isolated lsblk dependency: supply synthetic successful, empty, failing or malformed responses. Do not replace the enumeration implementation or picker model."
+  ],
+  "exclusions": [
+    "No storage action, device opening, authorization decision or device modification.",
+    "These command-failure rows exercise the Linux adapter; missing lsblk and malformed lsblk JSON do not apply to native macOS/BSD enumeration."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "enumeration_result"
+    ],
+    "rows": [
+      {
+        "enumeration_result": "empty inventory"
+      },
+      {
+        "enumeration_result": "missing lsblk"
+      },
+      {
+        "enumeration_result": "nonzero lsblk exit"
+      },
+      {
+        "enumeration_result": "malformed Linux JSON"
+      }
+    ]
+  },
+  "setup": "Budget approximately 600 seconds for four rows once the missing desktop and dependency-control capabilities exist. Each variant starts in a new disposable desktop session. Configure the initial dependency response for the evidenced invocation lsblk -J -o PATH,LABEL,MODEL,SIZE,FSTYPE,TRAN,TYPE as exit 0 with {\"blockdevices\":[{\"path\":\"/dev/lurker-airstrike-seed0\",\"label\":\"AirStrike seed\",\"model\":\"Synthetic\",\"size\":\"16M\",\"fstype\":null,\"tran\":\"usb\",\"type\":\"disk\"}]}. This path is display-only synthetic data and must not be opened. Keep all application state disposable.",
+  "prerequisites": [
+    "A disposable native Linux graphical environment and assigned observer; the sandbox has no graphical display. Repeat on the six declared Linux distributions where the same desktop route is available.",
+    "Locate and confirm the real DevicePicker binding and its supported refresh or reopening action. A screen declaration or direct call to list_block_devices is not a public desktop interface.",
+    "Confirm how the actual lsblk lookup can be controlled without altering shared tools. Supply an isolated process environment capable of changing dependency results between two enumerations in the same desktop session; do not assume a PATH override is honored.",
+    "The isolated inventory dependency must return only synthetic paths and must never pass through to real device inventory. If this cannot be arranged at actual lookup, the variant remains unavailable rather than passed."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty-inventory",
+      "inputs": {
+        "command_available": true,
+        "enumeration_result": "empty inventory",
+        "replacement_exit": 0,
+        "replacement_stdout": "{\"blockdevices\":[]}"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "missing-command",
+      "inputs": {
+        "command_available": false,
+        "enumeration_result": "missing lsblk",
+        "replacement_exit": null,
+        "replacement_stdout": ""
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "failed-command",
+      "inputs": {
+        "command_available": true,
+        "enumeration_result": "nonzero lsblk exit",
+        "replacement_exit": 1,
+        "replacement_stdout": "{\"blockdevices\":[{\"path\":\"/dev/lurker-airstrike-error0\",\"type\":\"disk\"}]}"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "malformed-json",
+      "inputs": {
+        "command_available": true,
+        "enumeration_result": "malformed Linux JSON",
+        "replacement_exit": 0,
+        "replacement_stdout": "{not-json"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "seed",
+      "action": "Open the real Target control, select Device, and trigger the confirmed enumeration action with the initial successful dependency response. Wait for that enumeration to finish; inspect the entire dropdown without submitting any storage action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "seed-visible",
+          "observed": "Complete selectable device-path list after the seed enumeration",
+          "comparison": "eq",
+          "expected": [
+            "/dev/lurker-airstrike-seed0"
+          ],
+          "evidence": "Observer records case revision, variant, host, time and a full dropdown image showing the synthetic entry.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "refresh",
+      "action": "Change only the isolated enumeration dependency to this variant's result. Invoke the same real desktop refresh or picker-reopening action without restarting the application or otherwise clearing its prior model. Wait for the new dependency attempt and UI update to complete. If completion cannot be established, leave the checks unverified rather than interpreting delay as an empty result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "enumeration_result",
+        "replacement_stdout",
+        "replacement_exit",
+        "command_available"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "empty-picker",
+          "observed": "Complete selectable device-path list after the new enumeration completes",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Observer records the dependency attempt and result plus the complete updated dropdown, including all scrollable entries.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "stale-unselectable",
+          "observed": "Whether the previously displayed synthetic device can still be selected from the refreshed picker",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Observer records reopening and inspecting the dropdown after completion; do not submit the selected target to a storage action.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Close the owned desktop normally, restore the isolated dependency configuration, and remove only this variant's disposable state. Record cleanup completion even when a check fails.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "After each independent variant, close the owned desktop and remove its isolated dependency and application state. Never operate on the displayed synthetic device path or alter host devices."
+}

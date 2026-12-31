@@ -1,0 +1,316 @@
+{
+  "schema_version": 1,
+  "id": "case-a7f62b2757d1d9ea",
+  "revision": 1,
+  "title": "Choose the exact device shown by the desktop picker",
+  "suite_id": "device-choice-1b01d8a6",
+  "obligation_ids": [
+    "obl_1876d648a367ea21241919da37396003",
+    "obl_7b3430a68fe77ade613137caf8763e2f"
+  ],
+  "guarantee": "The real picker presents the host adapter's eligible paths and metadata, sorts native paths lexically, and retains the exact selected path without substituting a parent or another entry.",
+  "basis": "lurker/crates/lurker-desktop/src/devices.rs:43–93 exposes pub fn list_block_devices() -> Vec<BlockDevice>; :47–75 defines native name predicates and sorting; :78–93 defines Linux lsblk input; :96–145 defines recursive leaf eligibility and metadata. choices.rs:29–41 exposes Target with Device and Vault File alternatives; :305–328 binds choice changes. main.rs:428–446 routes browsing a device field to invoke_devices(). The final picker population/selection binding is not included.",
+  "risk": "A row displays a leaf's label but selection writes its parent path or a neighboring entry into Target. The preselection list can look correct, so the immediate postselection path comparison is decisive.",
+  "failure_check": "retained-path",
+  "open_questions": [],
+  "actor": "Assigned desktop observer on each supported host",
+  "operation": "In an idle storage form with Target, choose Device, open its browse control, inspect the device list and select one eligible entry. Do not submit a storage operation.",
+  "boundary": "Real desktop DevicePicker, production host enumeration adapter and visible Target field, compared with independent read-only native inventory. No storage action, helper dispatch or device modification.",
+  "real_components": [
+    "Native lurker-desktop from the assigned revision",
+    "DevicePicker and Target Device alternative",
+    "Production lsblk enumeration on Linux or /dev name enumeration on native hosts"
+  ],
+  "replacements": [
+    "None at the picker or enumeration boundary. Use only an isolated host's authorized read-only inventory."
+  ],
+  "exclusions": [
+    "Do not submit Create, Open, Close or another storage operation; enumeration is not modification permission.",
+    "Empty/failed enumeration is outside these assigned populated-inventory obligations.",
+    "No private function harness, mocked lsblk, altered /dev, arbitrary device access or privileged sandbox automation."
+  ],
+  "method": "reference",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "fields": [
+      "path",
+      "label",
+      "sub",
+      "kind",
+      "selected_path"
+    ],
+    "normalization": "none",
+    "reference": "Independent read-only native inventory transformed by the explicit host rules in this case",
+    "tolerance": "exact"
+  },
+  "setup": "Each variant starts independently in a fresh idle desktop form exposing Target; discard any prior target draft. Record observer, host, build, display backend, time and authorized inventory scope. Choose Device without submitting. Prepare an independent reference immediately before opening the picker. For Linux, retain read-only lsblk -J -o PATH,LABEL,MODEL,SIZE,FSTYPE,TRAN,TYPE output and independently walk roots and children in order: include nodes with absent or empty children, type neither rom nor loop, and a present path. Include eligible descendants even when their parent is excluded. Label is LABEL when present, else MODEL when present, else (unlabeled); empty strings remain empty. Sub joins nonempty uppercase TRAN, SIZE and FSTYPE with ' · ', using unallocated only when FSTYPE is absent. Kind is map for type crypt or /dev/mapper/ path, else usb for USB transport, else ssd for NVME transport or type part, else disk. For native hosts independently list /dev entry names; apply the variant prefixes, require the suffix to begin with an ASCII digit and contain only ASCII alphanumeric characters, form /dev/name paths and sort lexically. Do not add a block-type or whole-disk-only filter: this adapter enumerates matching names. Native label and sub are empty and kind is device. Store the reference as manual evidence, not an automated capture. Choose a qualifying leaf on Linux whose parent has a different path; on native hosts choose an entry distinguishable from an adjacent sorted path. Record the intended selection before clicking.",
+  "prerequisites": [
+    "An authorized isolated native desktop and assigned human observer for each variant; native displays and inventory access are unavailable in the sandbox.",
+    "Resolve the actual DevicePicker population and selection binding and visible browse affordance before binding the test. main.rs confirms the Device browse route, but the supplied fragment does not include the final picker callback. Do not substitute a direct function call or invented UI control.",
+    "Use a stable authorized inventory with at least two distinguishable eligible entries. Linux additionally needs a parent with an eligible leaf and observable ROM/loop exclusions; provision these only through the host owner's established isolated setup, never arbitrary devices.",
+    "Provide an independent read-only inventory observer and access to all picker rows, including scrolling. Freeze hotplug and storage changes during comparison.",
+    "Confirm how the UI renders BlockDevice label, sub and kind so blank native metadata or icons can be interpreted without inventing required visual wording."
+  ],
+  "resources": [
+    "Six x86-64 Linux desktop variants and Apple-silicon macOS plus four x86-64 BSD desktop variants. Estimated 2100 seconds across prepared hosts: 600 Linux and 1500 native, excluding host provisioning."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "linux-arch",
+      "inputs": {
+        "adapter": "linux-lsblk",
+        "host": "Arch Linux x86-64",
+        "prefixes": [],
+        "reference_rule": "Exact eligible Linux leaf path list in recursive inventory order; omit parent containers, rom and loop entries; apply Linux metadata rules in setup."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-debian",
+      "inputs": {
+        "adapter": "linux-lsblk",
+        "host": "Debian x86-64",
+        "prefixes": [],
+        "reference_rule": "Exact eligible Linux leaf path list in recursive inventory order; omit parent containers, rom and loop entries; apply Linux metadata rules in setup."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-ubuntu",
+      "inputs": {
+        "adapter": "linux-lsblk",
+        "host": "Ubuntu x86-64",
+        "prefixes": [],
+        "reference_rule": "Exact eligible Linux leaf path list in recursive inventory order; omit parent containers, rom and loop entries; apply Linux metadata rules in setup."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-fedora",
+      "inputs": {
+        "adapter": "linux-lsblk",
+        "host": "Fedora x86-64",
+        "prefixes": [],
+        "reference_rule": "Exact eligible Linux leaf path list in recursive inventory order; omit parent containers, rom and loop entries; apply Linux metadata rules in setup."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-opensuse",
+      "inputs": {
+        "adapter": "linux-lsblk",
+        "host": "openSUSE Leap x86-64",
+        "prefixes": [],
+        "reference_rule": "Exact eligible Linux leaf path list in recursive inventory order; omit parent containers, rom and loop entries; apply Linux metadata rules in setup."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-gentoo",
+      "inputs": {
+        "adapter": "linux-lsblk",
+        "host": "Gentoo x86-64",
+        "prefixes": [],
+        "reference_rule": "Exact eligible Linux leaf path list in recursive inventory order; omit parent containers, rom and loop entries; apply Linux metadata rules in setup."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-macos",
+      "inputs": {
+        "adapter": "native-dev-names",
+        "host": "Apple-silicon macOS",
+        "prefixes": [
+          "disk"
+        ],
+        "reference_rule": "Exact lexically sorted /dev paths matching the supplied prefixes and ASCII suffix predicate in setup; blank label/sub and device kind."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-freebsd",
+      "inputs": {
+        "adapter": "native-dev-names",
+        "host": "FreeBSD x86-64",
+        "prefixes": [
+          "ada",
+          "da",
+          "nvd",
+          "nda",
+          "vtbd",
+          "mmcsd"
+        ],
+        "reference_rule": "Exact lexically sorted /dev paths matching the supplied prefixes and ASCII suffix predicate in setup; blank label/sub and device kind."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-openbsd",
+      "inputs": {
+        "adapter": "native-dev-names",
+        "host": "OpenBSD x86-64",
+        "prefixes": [
+          "sd",
+          "wd"
+        ],
+        "reference_rule": "Exact lexically sorted /dev paths matching the supplied prefixes and ASCII suffix predicate in setup; blank label/sub and device kind."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-netbsd",
+      "inputs": {
+        "adapter": "native-dev-names",
+        "host": "NetBSD x86-64",
+        "prefixes": [
+          "dk",
+          "sd",
+          "wd",
+          "ld"
+        ],
+        "reference_rule": "Exact lexically sorted /dev paths matching the supplied prefixes and ASCII suffix predicate in setup; blank label/sub and device kind."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-dragonfly",
+      "inputs": {
+        "adapter": "native-dev-names",
+        "host": "DragonFly BSD x86-64",
+        "prefixes": [
+          "da",
+          "serno",
+          "nvme",
+          "vbd"
+        ],
+        "reference_rule": "Exact lexically sorted /dev paths matching the supplied prefixes and ASCII suffix predicate in setup; blank label/sub and device kind."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-reference",
+      "action": "Confirm host and adapter, independently enumerate the authorized inventory and produce the reference using setup and prefixes. Record the intended selected path and, on Linux, its different parent path. If the required topology or picker binding is missing, leave the variant unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "adapter",
+        "prefixes",
+        "reference_rule"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "open-picker",
+      "action": "In the Target field choose Device, then activate its browse affordance to open the actual DevicePicker. Wait for inventory presentation to complete. Record all displayed rows and their order before selecting anything; ensure the independent inventory remained stable.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "reference_rule"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "picker-reference",
+          "observed": "Complete picker path membership and row order",
+          "comparison": "judgment",
+          "expected": {
+            "$input": "reference_rule"
+          },
+          "evidence": "Timestamped independent raw inventory and derived path list, plus screenshots or a complete transcription of picker paths and order. Include excluded Linux parent/rom/loop evidence where applicable.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "picker-metadata",
+          "observed": "Picker row labels, secondary metadata and kind representation",
+          "comparison": "judgment",
+          "expected": "For every row, displayed product-provided metadata corresponds to the setup reference for that exact path. Linux label/sub/kind follow the stated transformation; native label/sub are empty and kind is device. Judge icons through the confirmed UI mapping, not guessed wording.",
+          "evidence": "Independent per-path metadata reference, complete picker row evidence and confirmed UI field/icon mapping.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "select-entry",
+      "action": "Select the intended entry recorded before clicking. Immediately inspect the Target form path once selection is applied, before navigation, refresh or any storage submission. Record the selected row path and resulting form path together.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retained-path",
+          "observed": "Target form path immediately after selecting the device entry",
+          "comparison": "judgment",
+          "expected": "The form path equals the exact selected row path recorded before clicking. On Linux it must remain the selected leaf path and must not equal its different parent path; on native hosts it must not become a neighboring sorted entry.",
+          "evidence": "Pre-click intended path and selected-row evidence plus immediate postselection Target field screenshot or transcription.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "discard-selection",
+      "action": "Cancel or dismiss the picker if still open, discard/reset the target draft and close the idle form without submitting any storage action. Record cleanup completion. Leave all inventory devices untouched.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure dismiss the picker and discard the form draft without submission. No device or pool cleanup is authorized; this task only reads inventory and selects a path."
+}
