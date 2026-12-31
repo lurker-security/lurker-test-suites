@@ -1,0 +1,228 @@
+{
+  "schema_version": 1,
+  "id": "case-171beada28461224",
+  "revision": 1,
+  "title": "Show key headings from keys and slots presence",
+  "suite_id": "session-details-7ce9a7bd",
+  "obligation_ids": [
+    "obl_760ff8943832cb548a11874d8d5c64d3"
+  ],
+  "guarantee": "No key-section heading appears when both inputs are empty. Keys alone show KEYS. Any supplied slots show KEY SLOTS, including when keys are also present. Corresponding synthetic action labels and slot facts match the supplied inputs.",
+  "basis": "Current behavior: session-details.slint:52 and :54 take entry and slots separately. Lines 110-111 show the divider and heading when entry.keys.length > 0 || slots.length > 0, with heading KEY SLOTS when slots are present and KEYS otherwise. Lines 112-115 render entry.keys as Actions and slots as Fact label/value pairs.",
+  "risk": "A heading condition tests only entry.keys and hides a slots-only section, or chooses KEYS whenever keys exist and mislabels the both-present section. A prior populated rendering makes stale headings and content observable after an empty update.",
+  "failure_check": "key-heading",
+  "open_questions": [
+    "Which native desktop targets officially support the application? This affects environment coverage, not the supplied-input presence table."
+  ],
+  "actor": "Authorized native desktop observer",
+  "operation": "Inspect the key section of real SessionDetails after controlled input delivery; never activate key actions.",
+  "boundary": "Real SessionDetails presence conditions, Actions labels and Fact rendering, reached through the actual desktop details route. Backend key management is excluded.",
+  "real_components": [
+    "SessionDetails",
+    "Small heading text",
+    "Actions and Fact rendering",
+    "Native renderer and scrolling"
+  ],
+  "replacements": [
+    "Only synthetic key-action strings and slot facts replace user data; presence conditions and rendering remain real."
+  ],
+  "exclusions": [
+    "Key action invocation, key storage, backend results, selection switching and scroll-reset behavior are not tested.",
+    "Synthetic action labels are inert presentation inputs, not claims about available product key operations."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "keys_present",
+      "slots_present"
+    ],
+    "rows": [
+      {
+        "keys_present": false,
+        "slots_present": false
+      },
+      {
+        "keys_present": true,
+        "slots_present": false
+      },
+      {
+        "keys_present": false,
+        "slots_present": true
+      },
+      {
+        "keys_present": true,
+        "slots_present": true
+      }
+    ]
+  },
+  "setup": "Use a disposable isolated desktop profile and the confirmed details route. Supply one SessionRow: live:false, kind:vault-file, mounted:false, suspended:false, state:Synthetic state, method:Synthetic method, source:/disposable/lurker/key-heading.vault, point:empty string, actions:[], metadata:[], observations:[{label:Identity,value:KEY-HEADING-ENTRY}]. Supply separate metadata:[] and status:empty string. Source is only an inert display string. Before each variant prime the same entry with keys:[Old key action] and slots:[{label:Old slot,value:OLD-SLOT}]. Use a comfortably readable width and height; scroll through the full details view when checking absence. Reset independently before every variant. Intended complete family time is about 240 seconds after prerequisite provisioning.",
+  "prerequisites": [
+    "Authorized observer and native graphical desktop; the supplied sandbox lacks a native display.",
+    "Missing capability: a supported public details route and controlled delivery of SessionRow.keys and separate SessionDetails.slots, including empty lists and synthetic values. The Slint input interface is known, but the application's delivery facility is not supplied. Resolve that binding before execution without inventing a private hook.",
+    "Confirm the desktop artifact/windowing support for the intended host."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "neither-present",
+      "inputs": {
+        "keys": [],
+        "keys_present": false,
+        "slots": [],
+        "slots_present": false
+      },
+      "expected": {
+        "key-content": true,
+        "key-heading": null,
+        "slot-content": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "keys-only",
+      "inputs": {
+        "keys": [
+          "Synthetic key action A"
+        ],
+        "keys_present": true,
+        "slots": [],
+        "slots_present": false
+      },
+      "expected": {
+        "key-content": true,
+        "key-heading": "KEYS",
+        "slot-content": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slots-only",
+      "inputs": {
+        "keys": [],
+        "keys_present": false,
+        "slots": [
+          {
+            "label": "Synthetic slot A",
+            "value": "SLOT-A"
+          }
+        ],
+        "slots_present": true
+      },
+      "expected": {
+        "key-content": true,
+        "key-heading": "KEY SLOTS",
+        "slot-content": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "both-present",
+      "inputs": {
+        "keys": [
+          "Synthetic key action A"
+        ],
+        "keys_present": true,
+        "slots": [
+          {
+            "label": "Synthetic slot A",
+            "value": "SLOT-A"
+          }
+        ],
+        "slots_present": true
+      },
+      "expected": {
+        "key-content": true,
+        "key-heading": "KEY SLOTS",
+        "slot-content": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prime-populated-section",
+      "action": "Reset the disposable details view and deliver the setup row with Old key action and Old slot. Wait for rendering, scroll to the key section and record KEY SLOTS, the old key action label and OLD-SLOT. If this baseline cannot be displayed, leave the variant unverified rather than treating target absence as success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "supply-presence-row",
+      "action": "Replace entry.keys with keys and the separate slots input with slots while retaining the same entry identity and unrelated inputs. The presence flags document the table row, not additional product properties. After both deliveries render, inspect the full key-section area, scrolling as necessary. Do not activate any action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "keys",
+        "slots",
+        "keys_present",
+        "slots_present"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "key-heading",
+          "observed": "Key-section heading text; record null when absent throughout the details content",
+          "comparison": "eq",
+          "evidence": "Observer identity, time, supplied key/slot arrays and screenshots covering the section or its absence after rendering. Distinguish this heading from the always-present METADATA heading.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "key-content",
+          "observed": "Visible key-action labels in the key section",
+          "comparison": "judgment",
+          "evidence": "Screenshot and supplied keys array. Rule: labels must exactly match the supplied array, or be absent for an empty array; Old key action must no longer appear. No action activation is required.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "slot-content",
+          "observed": "Visible slot label/value facts in the key section",
+          "comparison": "judgment",
+          "evidence": "Screenshot and supplied slots array. Rule: displayed slot facts must exactly match Synthetic slot A / SLOT-A when supplied and be absent when empty; Old slot / OLD-SLOT must no longer appear.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-owned-view",
+      "action": "Save the rendered target evidence, close only the owned details view using Close session details, and close the disposable application instance. Do not invoke key or session operations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, retain evidence before resetting the input data or closing the view. Restore changed window settings and discard only the disposable profile and synthetic display data. There are no real keys, devices or mounts to release."
+}

@@ -1,0 +1,240 @@
+{
+  "schema_version": 1,
+  "id": "case-4ad724dc0692aec0",
+  "revision": 1,
+  "title": "Bind details only to an in-range selection",
+  "suite_id": "session-details-7ce9a7bd",
+  "obligation_ids": [
+    "obl_9b58d63750dab359c55a47a7b3abc02d"
+  ],
+  "guarantee": "For two rows, selections 0 and 1 show the selected row and the separately supplied metadata, slots and status. Selections -1 and 2, and selection 0 with no rows, show no selected-row details.",
+  "basis": "Current source behavior: sessions.slint:249-260 declares rows, selected, metadata, slots and status and guards inspection with selected >= 0 && selected < rows.length; :277-279 instantiates SessionDetails with rows[selected] and the supplied detail inputs. The visible row entry point is the Session details control at :156-158, forwarded through activate(int, string) at :239 and :275.",
+  "risk": "An implementation checks only selected >= 0 or retains the previous details component when selection becomes invalid. Priming a visible row before each target selection makes retained or substituted details observable.",
+  "failure_check": "details-visible",
+  "open_questions": [
+    "Which catalog platforms and native windowing environments officially support the desktop artifact? This determines the platform coverage, not the index expectations."
+  ],
+  "actor": "Authorized native desktop observer",
+  "operation": "Inspect selection validity and selected-row detail binding through SessionPage and the real desktop details renderer.",
+  "boundary": "Real SessionPage inspection guard and SessionDetails rendering. No substitute renderer or private callback observation. This is a conditional manual UI test, not a claim that arbitrary indices are publicly selectable today.",
+  "real_components": [
+    "SessionPage",
+    "SessionDetails",
+    "Native Slint renderer and scrolling"
+  ],
+  "replacements": [
+    "Only synthetic row and detail data replace user data; selection guarding and rendering remain real."
+  ],
+  "exclusions": [
+    "Metadata fetching, delayed-result ownership, backend actions, pane-width transitions and dismissal forwarding are outside this assignment."
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 1,
+    "unit": "selected row index; upper bound for a two-row model, with lower bound zero"
+  },
+  "setup": "Use an isolated disposable desktop profile with no devices, mounts, credentials or network operations. Define row A as {live:false,kind:vault-file,mounted:false,suspended:false,state:Unused-A,method:Synthetic-A,source:/disposable/lurker/A.vault,point:/disposable/lurker/A-point,actions:[],metadata:[],keys:[],observations:[{label:Identity,value:ROW-A}]}. Define row B identically except kind:directory, state:Unused-B, method:Synthetic-B, paths ending B.directory and B-point, and observation ROW-B. These paths are inert display strings. Define detail bundle A as metadata [{label:Marker,value:META-A}], slots [{label:Slot marker,value:SLOT-A}], status STATUS-A; bundle B uses META-B, SLOT-B and STATUS-B. Keep the page sufficiently wide to inspect the list and details without changing layout during a variant. Reset to these two rows before every variant. Intended total observation time: about 480 seconds, excluding provisioning unavailable capabilities.",
+  "prerequisites": [
+    "Native graphical desktop and authorized observer; the supplied sandbox has no native display.",
+    "Missing capability: supported controlled delivery of SessionPage.rows, selected, metadata, slots and status, including invalid indices and an empty model. The interface is confirmed, but no application facility for these deliveries is supplied. Resolve the actual binding route before execution; do not invent a private hook or use callbacks alone as proof of public rendering.",
+    "Confirm the desktop artifact and windowing environment for each intended platform before assigning native observations."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "below-zero",
+      "inputs": {
+        "baseline": "B",
+        "bundle": "A",
+        "row_count": 2,
+        "selected": -1
+      },
+      "expected": {
+        "details-visible": false,
+        "metadata-binding": true,
+        "row-binding": true,
+        "slots-binding": true,
+        "status-binding": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "first-valid",
+      "inputs": {
+        "baseline": "B",
+        "bundle": "A",
+        "row_count": 2,
+        "selected": 0
+      },
+      "expected": {
+        "details-visible": true,
+        "metadata-binding": true,
+        "row-binding": true,
+        "slots-binding": true,
+        "status-binding": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "last-valid",
+      "inputs": {
+        "baseline": "A",
+        "bundle": "B",
+        "row_count": 2,
+        "selected": 1
+      },
+      "expected": {
+        "details-visible": true,
+        "metadata-binding": true,
+        "row-binding": true,
+        "slots-binding": true,
+        "status-binding": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "at-row-count",
+      "inputs": {
+        "baseline": "B",
+        "bundle": "A",
+        "row_count": 2,
+        "selected": 2
+      },
+      "expected": {
+        "details-visible": false,
+        "metadata-binding": true,
+        "row-binding": true,
+        "slots-binding": true,
+        "status-binding": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-model",
+      "inputs": {
+        "baseline": "B",
+        "bundle": "A",
+        "row_count": 0,
+        "selected": 0
+      },
+      "expected": {
+        "details-visible": false,
+        "metadata-binding": true,
+        "row-binding": true,
+        "slots-binding": true,
+        "status-binding": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prime-details",
+      "action": "Reset the two-row model. Through the confirmed delivery route select the baseline row and supply its matching detail bundle. Wait for visible rendering and record its source, identity observation, metadata, slot and status before proceeding. If the baseline cannot be displayed, mark the variant unverified rather than interpreting absent target details as a pass.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "baseline"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "supply-selection",
+      "action": "Keep rows A and B in order for row_count 2, or replace them with an empty model for row_count 0. Supply selected and the named detail bundle. Observe only after these deliveries render together. Record the resulting page, including the location where details previously appeared.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected",
+        "row_count",
+        "bundle"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "details-visible",
+          "observed": "Presence of the selected-row Session details panel",
+          "comparison": "eq",
+          "evidence": "Observer identity, time, supplied index/model size, and before/after screenshots following completed input rendering.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "row-binding",
+          "observed": "Visible source, kind and Identity observation in selected-row details",
+          "comparison": "judgment",
+          "evidence": "Target screenshot and literal supplied row record. Rule: valid index 0 must show A's source, VAULT FILE / DRAFT and ROW-A; valid index 1 must show B's source, DIRECTORY / DRAFT and ROW-B. For an invalid index or empty model, no selected-row facts may remain visible.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "metadata-binding",
+          "observed": "Metadata Marker in selected-row details",
+          "comparison": "judgment",
+          "evidence": "Target screenshot and supplied bundle. Rule: a valid selection shows exactly the supplied bundle's META-A or META-B marker, not the primed marker; an invalid selection shows no selected-row metadata.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "slots-binding",
+          "observed": "Slot marker in selected-row details",
+          "comparison": "judgment",
+          "evidence": "Target screenshot and supplied bundle. Rule: a valid selection shows exactly the supplied bundle's SLOT-A or SLOT-B marker; an invalid selection shows no selected-row slot facts.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "status-binding",
+          "observed": "Status text in selected-row details",
+          "comparison": "judgment",
+          "evidence": "Target screenshot and supplied bundle. Rule: a valid selection shows exactly STATUS-A or STATUS-B from the supplied bundle; an invalid selection shows neither selected-row status.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-owned-view",
+      "action": "After saving target evidence, close the owned details view with Close session details if present, then close only the disposable application instance. If normal dismissal is unavailable, record that and close the owned window without taking session actions.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve screenshots before resetting inputs or closing the window. Restore any changed display settings and discard only the disposable profile and synthetic display data. No storage cleanup or session-close operation is required."
+}

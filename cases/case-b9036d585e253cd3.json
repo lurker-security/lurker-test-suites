@@ -1,0 +1,456 @@
+{
+  "schema_version": 1,
+  "id": "case-b9036d585e253cd3",
+  "revision": 1,
+  "title": "Information label branches across the action-grid threshold",
+  "suite_id": "session-details-7ce9a7bd",
+  "obligation_ids": [
+    "obl_d3d495a5aa05c0e291eee3bf6df2606a"
+  ],
+  "guarantee": "An Information metadata action displays Information for drafts and live Apple Encryption nondevices, and Refresh for other live entries. Its visual and accessibility labels agree, and the action remains visible, enabled and keyboard-focusable immediately below, at and above the grid threshold.",
+  "basis": "Current behavior: session-details.slint:40 uses four columns at Actions.width >= 520px * Style.z, otherwise two; :46 aliases Information to Refresh when refresh is true; :95-96 sets refresh to entry.live && (entry.method != Apple Encryption || entry.kind == device). controls.slint:76 binds Press.accessible-label to its label. No application refresh-completion contract is supplied.",
+  "risk": "A simplified live-only alias ignores the Apple Encryption nondevice exception, producing Refresh for live Apple files and directories. A separate layout mistake could clip or remove focus access at the 520*z transition.",
+  "failure_check": "below-label",
+  "open_questions": [
+    "Which native desktop targets and public zoom settings are supported? This determines the environment coverage; it does not change the label rule."
+  ],
+  "actor": "Authorized native desktop observer",
+  "operation": "Open details for controlled synthetic entries and inspect the Information action through the actual desktop renderer and native accessibility interface.",
+  "boundary": "SessionDetails metadata Actions and Press presentation/focus at the actual Actions available width, not outer window width. No action dispatch or backend result is asserted.",
+  "real_components": [
+    "SessionDetails",
+    "Actions and Press",
+    "Native renderer, focus handling and accessibility interface"
+  ],
+  "replacements": [
+    "Synthetic input records replace session data only; rendering, label binding and focus handling remain real."
+  ],
+  "exclusions": [
+    "No metadata activation, dispatch identity, refreshed content, persistence, latency or backend operation is tested.",
+    "Synthetic Other is only a string used to exercise the not-equal-to-Apple-Encryption UI branch, not a claimed supported encryption method."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "live",
+      "method",
+      "kind"
+    ],
+    "rows": [
+      {
+        "kind": "device",
+        "live": false,
+        "method": "Synthetic Other"
+      },
+      {
+        "kind": "vault-file",
+        "live": false,
+        "method": "Synthetic Other"
+      },
+      {
+        "kind": "device",
+        "live": false,
+        "method": "Apple Encryption"
+      },
+      {
+        "kind": "vault-file",
+        "live": false,
+        "method": "Apple Encryption"
+      },
+      {
+        "kind": "device",
+        "live": true,
+        "method": "Synthetic Other"
+      },
+      {
+        "kind": "vault-file",
+        "live": true,
+        "method": "Synthetic Other"
+      },
+      {
+        "kind": "device",
+        "live": true,
+        "method": "Apple Encryption"
+      },
+      {
+        "kind": "vault-file",
+        "live": true,
+        "method": "Apple Encryption"
+      },
+      {
+        "kind": "directory",
+        "live": true,
+        "method": "Apple Encryption"
+      }
+    ]
+  },
+  "setup": "Use an isolated disposable profile without devices, mounts, credentials or network operations. Through the confirmed route open details using a SessionRow with mounted:false, suspended:false, state:Synthetic state, source:/disposable/lurker/label-entry, point:/disposable/lurker/label-point, actions:[], metadata:[Information], keys:[], observations:[{label:Identity,value:LABEL-ENTRY}]. Override live, method and kind with each variant's inputs. Supply separate metadata:[], slots:[] and status:empty string. Reset between variants and record the actual zoom in each evidence sheet; use that same zoom throughout its width sequence. Estimate about 1800 seconds for the complete labeling family after prerequisite provisioning.",
+  "prerequisites": [
+    "Native desktop, authorized observer and native accessibility inspection capability; none is available in the supplied sandbox.",
+    "Missing capability: a supported route that supplies a synthetic SessionRow to real SessionDetails with metadata actions [Information], including each specified live/method/kind combination. Confirm actual application bindings before execution. Synthetic live/device entries are display data only and must never target a real device.",
+    "Missing capability: establish the actual zoom and set or measure Actions available width exactly at 519*z, 520*z and 521*z logical pixels through a supported observation route. Outer-window dimensions are not a substitute. No private width probe is established by the evidence.",
+    "Confirm the desktop artifact/windowing support for the intended host. Unavailable input branches or exact width control are unavailable prerequisites, not product refusals."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "draft-other-device",
+      "inputs": {
+        "kind": "device",
+        "live": false,
+        "method": "Synthetic Other"
+      },
+      "expected": {
+        "above-accessible-label": "Information",
+        "above-label": "Information",
+        "above-usable": true,
+        "at-accessible-label": "Information",
+        "at-label": "Information",
+        "at-usable": true,
+        "below-accessible-label": "Information",
+        "below-label": "Information",
+        "below-usable": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "draft-other-file",
+      "inputs": {
+        "kind": "vault-file",
+        "live": false,
+        "method": "Synthetic Other"
+      },
+      "expected": {
+        "above-accessible-label": "Information",
+        "above-label": "Information",
+        "above-usable": true,
+        "at-accessible-label": "Information",
+        "at-label": "Information",
+        "at-usable": true,
+        "below-accessible-label": "Information",
+        "below-label": "Information",
+        "below-usable": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "draft-apple-device",
+      "inputs": {
+        "kind": "device",
+        "live": false,
+        "method": "Apple Encryption"
+      },
+      "expected": {
+        "above-accessible-label": "Information",
+        "above-label": "Information",
+        "above-usable": true,
+        "at-accessible-label": "Information",
+        "at-label": "Information",
+        "at-usable": true,
+        "below-accessible-label": "Information",
+        "below-label": "Information",
+        "below-usable": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "draft-apple-file",
+      "inputs": {
+        "kind": "vault-file",
+        "live": false,
+        "method": "Apple Encryption"
+      },
+      "expected": {
+        "above-accessible-label": "Information",
+        "above-label": "Information",
+        "above-usable": true,
+        "at-accessible-label": "Information",
+        "at-label": "Information",
+        "at-usable": true,
+        "below-accessible-label": "Information",
+        "below-label": "Information",
+        "below-usable": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "live-other-device",
+      "inputs": {
+        "kind": "device",
+        "live": true,
+        "method": "Synthetic Other"
+      },
+      "expected": {
+        "above-accessible-label": "Refresh",
+        "above-label": "Refresh",
+        "above-usable": true,
+        "at-accessible-label": "Refresh",
+        "at-label": "Refresh",
+        "at-usable": true,
+        "below-accessible-label": "Refresh",
+        "below-label": "Refresh",
+        "below-usable": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "live-other-file",
+      "inputs": {
+        "kind": "vault-file",
+        "live": true,
+        "method": "Synthetic Other"
+      },
+      "expected": {
+        "above-accessible-label": "Refresh",
+        "above-label": "Refresh",
+        "above-usable": true,
+        "at-accessible-label": "Refresh",
+        "at-label": "Refresh",
+        "at-usable": true,
+        "below-accessible-label": "Refresh",
+        "below-label": "Refresh",
+        "below-usable": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "live-apple-device",
+      "inputs": {
+        "kind": "device",
+        "live": true,
+        "method": "Apple Encryption"
+      },
+      "expected": {
+        "above-accessible-label": "Refresh",
+        "above-label": "Refresh",
+        "above-usable": true,
+        "at-accessible-label": "Refresh",
+        "at-label": "Refresh",
+        "at-usable": true,
+        "below-accessible-label": "Refresh",
+        "below-label": "Refresh",
+        "below-usable": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "live-apple-file",
+      "inputs": {
+        "kind": "vault-file",
+        "live": true,
+        "method": "Apple Encryption"
+      },
+      "expected": {
+        "above-accessible-label": "Information",
+        "above-label": "Information",
+        "above-usable": true,
+        "at-accessible-label": "Information",
+        "at-label": "Information",
+        "at-usable": true,
+        "below-accessible-label": "Information",
+        "below-label": "Information",
+        "below-usable": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "live-apple-directory",
+      "inputs": {
+        "kind": "directory",
+        "live": true,
+        "method": "Apple Encryption"
+      },
+      "expected": {
+        "above-accessible-label": "Information",
+        "above-label": "Information",
+        "above-usable": true,
+        "at-accessible-label": "Information",
+        "at-label": "Information",
+        "at-usable": true,
+        "below-accessible-label": "Information",
+        "below-label": "Information",
+        "below-usable": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-controlled-entry",
+      "action": "Reset the disposable view, deliver the complete setup row with the variant overrides, and open its details through the confirmed application route. Wait for the entry identity and metadata action to render. Record input values, target host, native backend and zoom.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "live",
+        "method",
+        "kind"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-below",
+      "action": "Set the actual metadata Actions width to 519 times recorded zoom logical pixels. After layout settles, record the displayed caption and native accessible name. Scroll if necessary and navigate focus to the action without activating it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "below-label",
+          "observed": "Displayed Information-action caption at 519*z",
+          "comparison": "eq",
+          "evidence": "Screenshot with entry identity, width/zoom evidence, observer and time.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "below-accessible-label",
+          "observed": "Native accessible name of the Information action at 519*z",
+          "comparison": "eq",
+          "evidence": "Native accessibility observation identifying the same button and its name, observer and time.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "below-usable",
+          "observed": "Action presentation and focus access at 519*z",
+          "comparison": "judgment",
+          "evidence": "Screenshot and focus-navigation record. Rule: the action remains fully visible after ordinary scrolling, enabled, unobscured and reachable by keyboard focus. Do not activate it.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-at",
+      "action": "Without changing the entry or zoom, set actual metadata Actions width to 520 times recorded zoom logical pixels. Wait for layout, then repeat caption, accessible-name and keyboard-focus observations without activation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "at-label",
+          "observed": "Displayed Information-action caption at 520*z",
+          "comparison": "eq",
+          "evidence": "Screenshot with entry identity and exact width/zoom evidence, observer and time.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "at-accessible-label",
+          "observed": "Native accessible name of the Information action at 520*z",
+          "comparison": "eq",
+          "evidence": "Native accessibility observation identifying the button and name at this width.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "at-usable",
+          "observed": "Action presentation and focus access at 520*z",
+          "comparison": "judgment",
+          "evidence": "Screenshot and focus-navigation record. Rule: after ordinary scrolling the button is fully visible, enabled, unobscured and keyboard-focusable; no activation is needed.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-above",
+      "action": "Keep the same entry and zoom. Set actual metadata Actions width to 521 times recorded zoom logical pixels, wait for layout and repeat the observations without activation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "above-label",
+          "observed": "Displayed Information-action caption at 521*z",
+          "comparison": "eq",
+          "evidence": "Screenshot with entry identity and exact width/zoom evidence, observer and time.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "above-accessible-label",
+          "observed": "Native accessible name of the Information action at 521*z",
+          "comparison": "eq",
+          "evidence": "Native accessibility observation identifying the button and name at this width.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "above-usable",
+          "observed": "Action presentation and focus access at 521*z",
+          "comparison": "judgment",
+          "evidence": "Screenshot and focus-navigation record. Rule: after ordinary scrolling the button is fully visible, enabled, unobscured and keyboard-focusable; no activation is needed.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-owned-view",
+      "action": "Save all three width observations before closing the owned details view with Close session details and closing the disposable application instance. Restore changed window and display settings.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve evidence before closing the view, restore changed settings and discard only the disposable profile and synthetic data. Do not invoke session, metadata or key operations."
+}
