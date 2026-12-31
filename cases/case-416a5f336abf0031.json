@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "id": "case-416a5f336abf0031",
+  "revision": 1,
+  "title": "Cancel a waiting VeraCrypt console and observe direct-child release",
+  "suite_id": "change-key-280a6f56",
+  "obligation_ids": [
+    "obl_a1f7cc62242b8c5f5cd6d36eea2184ab"
+  ],
+  "guarantee": "Cancellation at a confirmed pre-change prompt disconnects console replies. The error cleanup hangs up the terminal, kills and waits for the owned direct child; release is checked independently before cleanup. The disposable source's original credential state is checked freshly.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/src/veracrypt.rs:22-25 selects interactive VeraCrypt ChangeKey; :159-162 treats reply-channel disconnection as Interrupted; :179-183 drops the terminal master and calls child.kill()/child.wait() on error. :187-194 establishes the console and reply callback. Assigned cancellation obligation requires an independently identified direct child and fresh credential-state observation. The public cancellation binding is omitted.",
+  "risk": "The UI closes the console on cancellation but leaves its already identified direct child running or unreaped.",
+  "failure_check": "child-reaped",
+  "open_questions": [
+    "Which actual public cancellation control disconnects the shown reply channel for this caller?",
+    "Which actual prompt is demonstrably pre-change in the installed supported VeraCrypt version?",
+    "What public completion indication, if any, distinguishes cancellation acceptance from finished worker cleanup? No product time limit is supplied."
+  ],
+  "actor": "Desktop user and assigned native-process observer",
+  "operation": "Start the actual desktop VeraCrypt Replace Key console, wait at a confirmed pre-change prompt, then invoke its public cancellation action.",
+  "boundary": "Real public console cancellation, reply handling, owned terminal and direct-child lifetime, followed by a fresh public credential check. Observe ownership and release before recovery.",
+  "real_components": [
+    "Actual desktop VeraCrypt console route and cancellation binding",
+    "Actual console worker, its owned terminal and its direct native child",
+    "Public source open/close operations"
+  ],
+  "replacements": [
+    "Disposable file-backed source and runtime synthetic credentials instead of user storage"
+  ],
+  "exclusions": [
+    "No descendant-cleanup guarantee inferred from direct-child cleanup",
+    "No assertion that cancellation rolls back changes committed before cancellation",
+    "No private worker flag, helper-only invocation or injected console program",
+    "No assumption that queued display output after cancellation is a newly accepted reply"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan approximately 900 seconds in the prepared native environment. Use a unique owned temporary directory change-key-cancel-<run> with disposable vault.bin containing marker.txt with exact text 'change-key cancellation marker'. Runtime profile {\"credential_profile\":\"viewer\"} supplies distinct original and proposed replacement configurations. Confirm original fresh access and that the proposed replacement does not open the source, then close and independently verify release. Start native lifecycle observation before invoking Replace Key. Use only this owned source and record process identities without secrets. Establish an observer safety window of 30000 ms after cancellation; this is an observation window, not a product timing promise.",
+  "prerequisites": [
+    "Assigned person with a supported isolated native desktop, actual VeraCrypt route, installed tools and authorization; unavailable in the sandbox.",
+    "Confirm the public caller selects interactive ChangeKey and identify its actual cancellation control. start(window: &MainWindow, args: Vec<String>, secrets: Secrets) is not itself a public entry point.",
+    "The real console must expose a prompt confirmed to precede credential-change commitment. Identify that prompt from the actual native tool behavior before binding this test; do not cancel at an unclassified later prompt.",
+    "Independent native observation must identify the owned direct child by process identity, parentage and start time and distinguish it from the desktop worker. Process-name matching alone is insufficient.",
+    "Missing observation capabilities: correlate cancellation with terminal-master closure/hangup, the direct-child kill/wait cleanup and reaping. No such native lifecycle observer is supplied. Public UI closure or process disappearance alone cannot prove all these internal events.",
+    "Public fresh open/close and independent release observation must distinguish a new credential check from a retained open session."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "cancel-before-change",
+      "inputs": {
+        "observation_window_ms": 30000,
+        "operation_label": "Replace Key",
+        "source_name": "vault.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "start-and-identify",
+      "action": "Choose operation_label for source_name through the confirmed public desktop route. Submit the disposable credential configuration to reach the real console but send no console reply. Independently identify and record the native direct child's identity, parentage, start time and owned terminal. Wait for the confirmed pre-change prompt; if it exits or commits before that checkpoint, do not treat the case as exercised.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "operation_label"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "waiting-before-change",
+          "observed": "Console prompt and independently owned direct child before cancellation",
+          "comparison": "judgment",
+          "expected": "The identified direct child is alive and waiting at a confirmed prompt before credential-change commitment; no explicit console reply has been sent.",
+          "evidence": "Redacted prompt, observer/time, native tool version, parent-child identity and reason this prompt precedes commitment.",
+          "required": true,
+          "manual_by": "Assigned desktop and native-process observers",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cancel-console",
+      "action": "Record the exact child identity and prompt evidence, then invoke the actual public cancellation control once. Observe cancellation acceptance separately from cleanup completion. Check whether the canceled console can still accept a reply using its public control state; do not type a credential or interact with a replacement console.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "cancel-disconnects",
+          "observed": "Canceled console reply capability",
+          "comparison": "judgment",
+          "expected": "The canceled console no longer accepts explicit replies for the recorded operation. UI cancellation acceptance alone does not establish process release.",
+          "evidence": "Cancellation action/time and the canceled console's closed or disabled reply controls; any stronger channel-disconnection claim requires correlated lifecycle evidence.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "Before any cleanup or recovery, inspect the independently recorded terminal and direct-child lifecycle. Observe through finished cleanup if signaled, otherwise for observation_window_ms. Record terminal hangup, kill/wait evidence and the exact child's final state. If the observation window ends without completion, record the observed survivor or unresolved completion; do not invent a product deadline or claim release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "observation_window_ms"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "terminal-hung-up",
+          "observed": "Owned terminal lifecycle after cancellation",
+          "comparison": "judgment",
+          "expected": "The cancellation error path closes the owned terminal master and hangs up that terminal before cleanup is considered complete.",
+          "evidence": "Native lifecycle evidence correlated to the terminal recorded before cancellation. UI closure alone leaves this check unverified.",
+          "required": true,
+          "manual_by": "Assigned native-process observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "child-reaped",
+          "observed": "Recorded direct child's lifecycle at cancellation cleanup completion",
+          "comparison": "judgment",
+          "expected": "The error cleanup attempts to kill and waits for the exact recorded direct child; that child is terminated and reaped, not still running or left as a zombie. Absence of sufficient lifecycle evidence is unverified, not a pass.",
+          "evidence": "Before/after process identity and parentage, kill/wait lifecycle evidence and terminal process state recorded before any recovery. Distinguish natural exit from evidence of the error cleanup calls.",
+          "required": true,
+          "manual_by": "Assigned native-process observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-state-check",
+      "action": "After release has independently been established, freshly open the disposable source with the original configuration and inspect marker.txt. Close and independently release it, then separately attempt access using the proposed replacement configuration. If release cannot be established, stop here and retain the lifecycle result rather than using a surviving session as credential evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "original-state-after-cancel",
+          "observed": "Fresh credential and content behavior following pre-change cancellation",
+          "comparison": "judgment",
+          "expected": "The original configuration freshly opens the same source and marker.txt equals 'change-key cancellation marker'; the proposed replacement configuration is rejected. This expectation applies because cancellation occurred at the evidenced pre-change checkpoint.",
+          "evidence": "Both fresh attempt outcomes, source identity, marker read and independent release observations. Do not record credentials.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover-and-remove",
+      "action": "Preserve all process and credential-state observations before recovery. Close any owned source session. If needed, have the assigned operator recover only positively identified owned resources using supported native operations. Independently confirm release before removing the disposable directory and record cleanup completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On any exit retain the recorded child/terminal evidence before terminating survivors. Never kill by broad process name or affect unrelated sessions. If ownership or release is uncertain, stop and retain the isolated state for the assigned operator. Do not restore the source before its fresh credential-state check, and do not claim descendant cleanup or rollback from the direct-child observation."
+}

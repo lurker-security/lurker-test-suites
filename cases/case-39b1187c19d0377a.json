@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "id": "case-39b1187c19d0377a",
+  "revision": 1,
+  "title": "Refuse missing VeraCrypt key files without changing credentials",
+  "suite_id": "change-key-280a6f56",
+  "obligation_ids": [
+    "obl_963f01daf74a49936bf3036fbc1874c7"
+  ],
+  "guarantee": "The actual desktop VeraCrypt ChangeKey route refuses a supplied missing current or replacement key file before native credential replacement, and the original credential and synthetic content remain usable.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/veracrypt.rs:112-126 validates each supplied key-file/new-key-file before terminal execution. The assigned obligation explicitly includes missing key files. navigation.rs:110-111 supplies Replace Key/Change Key labels; sessions/rows.rs:39,56-60 resolves the offered label. The UI submission caller and credentials::validate implementation are not supplied.",
+  "risk": "The route forwards a nonexistent key-file path to native --change before validating it, potentially initiating replacement despite a later error dialog.",
+  "failure_check": "validation-before-change",
+  "open_questions": [
+    "Which supported host/configuration exposes the public submission binding to the shown validation? The supplied Unix program branch identifies Linux, macOS, FreeBSD and OpenBSD; omitted branches prevent inferring other routes.",
+    "Does the public form permit submitting a missing key-file path, or reject it before reaching this route?"
+  ],
+  "actor": "Desktop user with an assigned native-environment observer",
+  "operation": "Choose Replace Key for the owned VeraCrypt vault and submit current and replacement credential inputs through the desktop.",
+  "boundary": "Real desktop form, its confirmed VeraCrypt submission binding, actual console worker, validation, native adapter and fresh public reopen. Synthetic data replaces user data only.",
+  "real_components": [
+    "lurker-desktop and its actual ChangeKey submission path",
+    "Actual VeraCrypt adapter and public open/close operations"
+  ],
+  "replacements": [
+    "Owned disposable file-backed vault and runtime synthetic credentials instead of user storage"
+  ],
+  "exclusions": [
+    "No devices, shared volumes, real credentials or automated privileged operations",
+    "No invented validation classes, key-file length limits, symlink rules or exact error wording",
+    "Console startup alone is not native replacement execution"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "current_key_file_state",
+      "replacement_key_file_state"
+    ],
+    "rows": [
+      {
+        "current_key_file_state": "missing",
+        "replacement_key_file_state": "valid"
+      },
+      {
+        "current_key_file_state": "valid",
+        "replacement_key_file_state": "missing"
+      }
+    ]
+  },
+  "setup": "Plan approximately 900 seconds for both rows in an already prepared native environment. Use a unique owned temporary directory named change-key-refusal-<run>. For each row independently prepare vault.bin containing marker.txt with exact text 'change-key refusal marker'. Runtime profile {\"credential_profile\":\"viewer\"} supplies the disposable original and proposed replacement credentials. Prepare current.key matching the original credential and a valid synthetic replacement.key. Confirm original access, then close the vault and independently confirm release. Reserve absent-current.key and absent-replacement.key as nonexistent paths and verify their absence immediately before submission. Do not remove the valid current.key to construct the invalid row. Reset by using a newly prepared disposable vault for every row.",
+  "prerequisites": [
+    "Assigned person with an isolated native desktop, authorization and installed supported tools; none is available in the sandbox.",
+    "Confirm the public Replace Key form caller reaches the shown VeraCrypt ChangeKey validation for this configuration. start(window: &MainWindow, args: Vec<String>, secrets: Secrets) and interactive(req: &Request) are implementation evidence, not public invocation instructions.",
+    "The form must allow supplying a nonexistent path. If its chooser prevents this and no public text input exists, record the route as unexercised rather than invoking an internal function.",
+    "An independent native observation capability must correlate this submission with native credential-change process starts through the refusal. This capability is not supplied; absence of a briefly visible window is insufficient.",
+    "Public fresh open/close operations must permit independently checking the original credential without reusing an existing open session."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "missing-current-keyfile",
+      "inputs": {
+        "current_key_file": "absent-current.key",
+        "current_key_file_state": "missing",
+        "replacement_key_file": "replacement.key",
+        "replacement_key_file_state": "valid"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "missing-replacement-keyfile",
+      "inputs": {
+        "current_key_file": "current.key",
+        "current_key_file_state": "valid",
+        "replacement_key_file": "absent-replacement.key",
+        "replacement_key_file_state": "missing"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Record observer, host, adapter, source identity, original credential profile reference and baseline marker access. Close the source through the public interface and independently verify release. Confirm the variant's missing path does not exist; start the independent native execution observation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit-invalid",
+      "action": "Select the owned vault's Replace Key operation. Supply the variant's current and replacement key-file paths relative to the owned temporary directory and the runtime synthetic credential values. Submit once. Observe until the validation refusal is displayed; record the submission and refusal times. Do not answer any replacement prompt.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "current_key_file",
+        "replacement_key_file"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "keyfile-refused",
+          "observed": "Desktop result for the invalid key-file submission",
+          "comparison": "judgment",
+          "expected": "The submission is refused as invalid key-file input, not reported as a completed replacement.",
+          "evidence": "Observer identity, submission time, supplied non-secret path names and refusal display; redact all credential material.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "validation-before-change",
+          "observed": "Native credential-change execution from submission through validation refusal",
+          "comparison": "judgment",
+          "expected": "No native credential-change operation starts before the validation refusal. A desktop console worker may start, but must not launch native --change with the invalid inputs.",
+          "evidence": "Correlated independent native execution evidence covering the entire submission/refusal interval, distinguishing the desktop worker from native VeraCrypt. If unavailable, leave this check unverified.",
+          "required": true,
+          "manual_by": "Assigned native-process observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-original-open",
+      "action": "After refusal, dismiss the result, ensure no earlier open session remains, and freshly open vault.bin through the public interface with the original credential and valid current.key. Read marker.txt before restoring or deleting anything.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "original-still-opens",
+          "observed": "Fresh access using the original credential configuration",
+          "comparison": "judgment",
+          "expected": "The original credential configuration opens this same disposable source successfully; access is not inherited from a previous session.",
+          "evidence": "Source identity, release evidence preceding the new attempt and fresh-open result, without credential values.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "content-preserved",
+          "observed": "Freshly opened marker.txt text",
+          "comparison": "eq",
+          "expected": "change-key refusal marker",
+          "evidence": "Observer's marker read from the freshly opened source, before fixture restoration.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-and-remove",
+      "action": "Close any owned session and independently inspect remaining owned mounts, mappings and workers before removing disposable state. Record any survivor before recovery; release only resources positively identified as belonging to this row, then remove the owned temporary directory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve refusal, credential-access and lifecycle evidence first. Close only the owned source and recover only positively identified owned resources using the supported native procedure. Never restore the source before the original-credential check. If release cannot be established, stop and retain the isolated state for the assigned operator rather than deleting active storage. Record cleanup completion."
+}

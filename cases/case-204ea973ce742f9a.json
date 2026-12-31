@@ -1,0 +1,290 @@
+{
+  "schema_version": 1,
+  "id": "case-204ea973ce742f9a",
+  "revision": 1,
+  "title": "Replace credentials and verify them after closing the source",
+  "suite_id": "change-key-280a6f56",
+  "obligation_ids": [
+    "obl_e5ef22d3399780127a359671033f74a4"
+  ],
+  "guarantee": "Vault Replace Key and directory Change Key select the credential-replacement task. After completed replacement, fresh access rejects the replaced credential configuration and accepts the new one with unchanged synthetic content; an unrelated disposable source remains unchanged.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/src/navigation.rs:107-111 labels ChangeKey as Change Key for directory tab 1 and Replace Key otherwise. sessions/rows.rs:32-60 offers and resolves ChangeKey using platform/method filtering. veracrypt.rs:22-25 identifies the interactive VeraCrypt ChangeKey route; core actions/veracrypt.rs:112-126 handles current/new key files. Assigned obligation requires completed replacement verified through fresh credential use. sessions.rs:207-214 refreshes inventory after successful session dialogs; that refresh is not evidence of persistence.",
+  "risk": "A form opens and reports success without performing credential replacement, so the old credential remains effective and the new credential cannot freshly open the source.",
+  "failure_check": "replacement-effective",
+  "open_questions": [
+    "Which concrete non-VeraCrypt vault and directory methods support ChangeKey on each declared host? The full method/platform matrix is absent.",
+    "Which public caller and completion presentation apply to each selected configuration, including VeraCrypt with current/new key files?"
+  ],
+  "actor": "Desktop user with an assigned native-environment observer",
+  "operation": "Invoke the offered Replace Key or Change Key label, complete credential replacement, close the source and independently reopen it using old and new credential configurations.",
+  "boundary": "Actual public desktop navigation/session menu, credential form, real adapter, completion display, close/release and fresh open. No helper-only or internal-function substitute establishes this workflow.",
+  "real_components": [
+    "Desktop catalog-driven action selection and real submission binding",
+    "Supported native credential adapter and public source open/close operations"
+  ],
+  "replacements": [
+    "Two isolated disposable sources and runtime synthetic credentials instead of user data"
+  ],
+  "exclusions": [
+    "No devices or shared sources",
+    "No assumptions that all catalog hosts support every ChangeKey method",
+    "No automated prompt replies, secret recording or success inferred from console startup",
+    "No restart-persistence requirement beyond fresh close/reopen"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan approximately 1800 seconds for the three rows once native tools and supported routes are identified; repeat configured rows where host adapters differ. Each row starts independently in a unique owned temporary directory change-key-persistence-<run>. Prepare target vault.bin or folder-source according to the row, containing marker.txt with exact text 'change-key persistence marker'. Prepare an unrelated control source of the same supported kind containing control.txt with exact text 'unrelated change-key control'. Runtime profile {\"credential_profile\":\"viewer\"} supplies distinct original, replacement and control credential configurations without storing their secret values in evidence. For the VeraCrypt row prepare matching valid current.key and replacement.key. Establish that the replacement configuration does not already open the target and that the control opens only with its own configuration. Release both sources before starting. Use a single-credential disposable source so retained independent credentials cannot mask replacement. Never reuse a changed source as another row's initial state.",
+  "prerequisites": [
+    "An assigned person with the intended native desktop, installed supported adapters and required authorization; the sandbox lacks this environment.",
+    "Resolve the actual public form and submission caller for each chosen method. Known implementation interfaces include rows::action(row: &SessionRow, live: Option<&ActiveVolume>, item: &str) -> Option<Action> and veracrypt::interactive(req: &Request) -> bool; these are not public automation interfaces.",
+    "Confirm a supported non-VeraCrypt vault ChangeKey route and a supported directory ChangeKey route from the actual catalog before binding those rows. The supplied fragments do not name those methods.",
+    "For the VeraCrypt row, confirm the public caller uses the shown interactive route with current/new key files and identify the existing explicit-reply controls and completion indication. Do not invoke --desktop-veracrypt-console directly.",
+    "Fresh access must be distinguishable from cached credentials or a surviving session, using the product's public controls and independent release observation."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "vault-replace-key",
+      "inputs": {
+        "adapter_configuration": "confirmed supported non-VeraCrypt vault ChangeKey method",
+        "key_file_configuration": "none",
+        "operation_label": "Replace Key",
+        "source_kind": "vault",
+        "source_name": "vault.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-change-key",
+      "inputs": {
+        "adapter_configuration": "confirmed supported directory ChangeKey method",
+        "key_file_configuration": "none",
+        "operation_label": "Change Key",
+        "source_kind": "directory",
+        "source_name": "folder-source"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "veracrypt-keyfiles",
+      "inputs": {
+        "adapter_configuration": "VeraCrypt interactive ChangeKey with a confirmed public caller",
+        "key_file_configuration": "original uses current.key; replacement uses replacement.key",
+        "operation_label": "Replace Key",
+        "source_kind": "vault",
+        "source_name": "vault.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline-open",
+      "action": "Record the resolved host, method and public route for this row. Freshly open the target with the original configuration, inspect marker.txt and record its source identity. Close it and independently verify release. Record the separate baseline checks of the replacement configuration and control source described in setup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "adapter_configuration",
+        "key_file_configuration"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "original-baseline",
+          "observed": "Original credential access and known starting content",
+          "comparison": "judgment",
+          "expected": "The original configuration freshly opens the target and marker.txt equals 'change-key persistence marker'; the replacement configuration did not open it at baseline.",
+          "evidence": "Both baseline attempt outcomes, target identity, marker read and release observation; no secret values.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "select-label",
+      "action": "Using the real public navigation or the owned source's offered session menu, choose operation_label and bind the form to source_name. Record its selected source and offered replacement-credential fields before submission.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "operation_label",
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "label-routed",
+          "observed": "Task and selected source reached by the offered label",
+          "comparison": "judgment",
+          "expected": "The selected label opens credential replacement for the recorded target, not Add Key, Remove Key, another task or the control source. Directory uses Change Key; vault uses Replace Key.",
+          "evidence": "Selected label, target identity and rendered replacement form, with secrets omitted.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "complete-replacement",
+      "action": "Supply the runtime original and replacement configurations and submit once. For the VeraCrypt row supply current.key and replacement.key and answer actual console prompts only through explicit reply controls after inspecting each prompt. Wait for the operation's completion result, recording it separately from request acceptance and console startup. Stop on refusal or an unexpected prompt; do not count startup as completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "key_file_configuration"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "completion-observed",
+          "observed": "Operation completion result",
+          "comparison": "judgment",
+          "expected": "The actual replacement operation reaches a successful completion indication after required explicit interaction, not merely form acceptance or console startup.",
+          "evidence": "Observer and times for submission, any prompt interactions and final completion display. Do not record replies or credential values.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-after-change",
+      "action": "Close the target through the supported public operation. Before any fixture restoration, independently establish release of its owned mount, mapping and relevant workers. Record identities and surviving resources. Do not proceed to a credential test against an already open session.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "fresh-old-attempt",
+      "action": "From the released state, attempt a fresh public open of the same target using only the original configuration. Record the result. If it opens unexpectedly, record failure and close and independently release it before continuing.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "old-credential-refused",
+          "observed": "Fresh old-credential access after completed replacement",
+          "comparison": "judgment",
+          "expected": "The original credential configuration is rejected and does not expose target content.",
+          "evidence": "Target identity, preceding release evidence and the old-credential attempt outcome.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-new-open",
+      "action": "From a released state, freshly open the same target through the public interface using only the replacement configuration. Read marker.txt. Compare the recorded old and new attempt outcomes without reusing retained form values as proof.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "replacement-effective",
+          "observed": "Fresh credential behavior after replacement",
+          "comparison": "judgment",
+          "expected": "The replacement configuration freshly opens the same target, while the separately recorded original-configuration attempt was rejected. Both outcomes must be evidenced.",
+          "evidence": "Both post-change attempt records, source identities and independent release observations between attempts.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "content-intact",
+          "observed": "marker.txt text through the replacement credential",
+          "comparison": "eq",
+          "expected": "change-key persistence marker",
+          "evidence": "Marker read from the freshly opened target, before restoration or cleanup.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-control-open",
+      "action": "Freshly open the unrelated control source using its original control configuration, inspect control.txt and compare its identity with the setup record.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "control-unchanged",
+          "observed": "Unrelated control source after target replacement",
+          "comparison": "judgment",
+          "expected": "The same unrelated control source still opens with its original configuration and control.txt equals 'unrelated change-key control'.",
+          "evidence": "Setup and post-change control identity/access records and the literal marker read.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-and-remove",
+      "action": "Close target and control sessions. Independently inspect owned mounts, mappings and workers before recovery can hide a leak. Record survivors, recover only identified owned resources using supported native operations, and remove the owned directory only after release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run cleanup after success or failure. Preserve credential outcome and resource-lifetime evidence before restoring anything. Never retry replacement to turn an ambiguous result into a pass. If credential state is ambiguous, retain the isolated disposable source until the assigned operator has recorded it and released its resources. Record final cleanup completion."
+}

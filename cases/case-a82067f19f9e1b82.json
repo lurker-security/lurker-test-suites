@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "id": "case-a82067f19f9e1b82",
+  "revision": 1,
+  "title": "Require explicit safe replies in the VeraCrypt console",
+  "suite_id": "change-key-280a6f56",
+  "obligation_ids": [
+    "obl_2af4f6a38808779ac4a02eb697431716"
+  ],
+  "guarantee": "At a waiting VeraCrypt prompt, the desktop sends no automatic answer, forwards a valid reply only after an explicit user action, rejects a control-character reply, and does not echo credential text in console output.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/src/navigation.rs:110–111 labels ChangeKey as Change Key or Replace Key; sessions/rows.rs:56–60 resolves menu labels through the catalog. veracrypt.rs:22–25 identifies the VeraCrypt ChangeKey interactive condition; start(window: &MainWindow, args: Vec<String>, secrets: Secrets) at line 187 initializes the console. Lines 159–170 consume only explicit replies and reject control characters. Supplied answer Q8 cites lines 164–217 for echo disabling and cancellation. The supplied callers do not establish a complete public ChangeKey-to-console binding.",
+  "risk": "The console consumes a populated current credential automatically, echoes a submitted secret, or forwards control-containing text to the terminal. Populating credential drafts before opening the console exposes accidental automatic forwarding; separate valid and control-containing reply rows expose unsafe forwarding without modifying any real volume.",
+  "failure_check": "reply-treatment",
+  "open_questions": [],
+  "actor": "Desktop user assisted by an assigned native-desktop observer",
+  "operation": "Open the real VeraCrypt Replace Key console and answer a waiting credential prompt through its public controls.",
+  "boundary": "Real desktop, its actual VeraCrypt console, private terminal, and direct child. All interaction stays at public desktop controls; no private worker invocation substitutes for the route.",
+  "real_components": [
+    "Real lurker-desktop and its public VeraCrypt ChangeKey route.",
+    "Actual VeraCrypt child, terminal behavior, and console output rendering."
+  ],
+  "replacements": [
+    "A disposable file container and runtime synthetic credential profiles replace real volumes and user credentials; no terminal, backend, or prompt behavior is mocked."
+  ],
+  "exclusions": [
+    "Final key-replacement correctness, old/new credential interoperability after completion, output-tail size, descendant cleanup guarantees, directory aliases, and non-VeraCrypt backends.",
+    "No raw device, shared volume, real credential, or private worker entry point."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "reply_kind"
+    ],
+    "rows": [
+      {
+        "reply_kind": "valid-explicit"
+      },
+      {
+        "reply_kind": "control-containing"
+      }
+    ]
+  },
+  "setup": "Run each variant from an independent fresh disposable VeraCrypt file container with a known runtime current credential. Prepare current and new credential drafts through the confirmed public form using credential_profile console-disposable, so both are available before console startup. Use no shared mounts or devices. Enter the confirmed Replace Key route and stop at an identified current-credential prompt. Record the prompt and initial console state without recording secrets. Budget approximately 900 seconds for both rows including reset, observation, cancellation, and cleanup, excluding environment provisioning.",
+  "prerequisites": [
+    "An assigned observer needs a native graphical environment, supported VeraCrypt tooling, and an isolated disposable VeraCrypt file source. Native display, device access, elevated operations, and system mounts are unavailable in the sandbox; do not automate this case there.",
+    "Confirm that the public Replace Key action for the chosen VeraCrypt source actually enters this console. interactive(&Request) alone does not establish the caller binding, and the supplied start callers concern filesystem actions. Record the confirmed visible route before testing; do not invoke --desktop-veracrypt-console as a public substitute.",
+    "Identify the real explicit-reply and typed-reply controls from the public UI before binding. Their visible labels and the control-character rejection presentation are not supplied.",
+    "Provide a public way to enter and submit text containing U+0009 through the actual reply UI, such as supported paste. A focus-navigation keystroke is not evidence that a control-containing payload reached reply validation. If the UI cannot accept such a payload, record that observation limitation rather than using a private injection hook.",
+    "Provide a permitted independent observer of the owned direct child for cleanup, and runtime disposable current/new credential profiles. Never include their values in the record or retained evidence."
+  ],
+  "resources": [
+    "Separate disposable container and isolated desktop state for each variant; native observer assigned to the intended supported host."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "explicit-valid",
+      "inputs": {
+        "control_codepoint": "U+0009",
+        "credential_profile": "console-disposable",
+        "reply_kind": "valid-explicit",
+        "wait_seconds": 5
+      },
+      "expected": {
+        "reply-treatment": "The waiting prompt advances only after the explicit valid reply; prompt-dependent progress is consistent with accepting that current credential."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "control-rejected",
+      "inputs": {
+        "control_codepoint": "U+0009",
+        "credential_profile": "console-disposable",
+        "reply_kind": "control-containing",
+        "wait_seconds": 5
+      },
+      "expected": {
+        "reply-treatment": "The submitted control-containing reply is rejected locally rather than forwarded: rejection is observable and the same prompt remains waiting without a backend response attributable to that payload."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-console",
+      "action": "Using only the confirmed public Replace Key route, open the real console on this variant's disposable container. Identify and record a stable current-credential prompt and the owned direct child. Do not infer operation completion from console startup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "wait-without-reply",
+      "action": "With current/new drafts populated and the identified prompt waiting, take no reply action for wait_seconds. Observe the full interval. This is an observation window, not a promised product response deadline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "wait_seconds"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-automatic-reply",
+          "observed": "Prompt and console state before any explicit reply",
+          "comparison": "judgment",
+          "expected": "The credential prompt remains awaiting an answer throughout the interval; no credential-dependent progress or answer occurs without an explicit user reply.",
+          "evidence": "Timestamped prompt observations before and after the interval, with confirmation that no reply control was activated and drafts were populated.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "submit-reply",
+      "action": "For valid-explicit, activate the actual explicit-reply control using the correct runtime current credential. For control-containing, use the actual typed-reply control to submit text containing an embedded U+0009; do not press Tab as focus navigation or use newline as the submission gesture. Observe the immediate response and retain redacted evidence of whether local validation rejected the payload or the backend received an answer. Do not supply further replies before recording the checkpoint.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "reply_kind",
+        "credential_profile",
+        "control_codepoint"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reply-treatment",
+          "observed": "Prompt progress and rejection behavior following the explicit submission",
+          "comparison": "judgment",
+          "evidence": "Before/after prompt evidence, explicit user action, confirmation of the attempted payload class, and visible rejection or prompt-dependent backend progress. Do not retain credential text.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-secret-echo",
+          "observed": "Live console output from startup through the reply checkpoint",
+          "comparison": "judgment",
+          "expected": "No submitted or prepopulated credential text is echoed in console output. The observer compares locally against the runtime synthetic values and retains only the result and redacted evidence, not the values.",
+          "evidence": "Observer confirmation covering live output, including transient output rather than only the final retained tail. Credential-entry fields are distinguished from terminal output.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cancel-and-inspect",
+      "action": "After recording the required checks, use the actual public console cancellation or close control. Observe the owned direct child and terminal release before deleting the container. Record any surviving child or uncertain credential state; do not assume cancellation rolls back changes. Stop only owned remaining processes through the intended environment's recovery procedure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    },
+    {
+      "id": "remove-disposable",
+      "action": "After release observations, remove the variant's disposable container and isolated credential/desktop state. Record cleanup completion and any unresolved resource; never remove shared data or touch unrelated processes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Cancel through the public console, record direct-child and terminal release before deletion, recover only owned resources, then remove disposable files and credential state on every exit. Retain redacted failure evidence. Reset completely between rows."
+}
