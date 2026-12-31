@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "id": "case-8e051e797162f2f0",
+  "revision": 1,
+  "title": "Refuse unmanaged FreeBSD Cryptomator mount before credentials",
+  "suite_id": "folder-access-34e69bc2",
+  "obligation_ids": [
+    "obl_599ab276d0252322ab49ec644085420e"
+  ],
+  "guarantee": "On FreeBSD, mount VAULT MOUNTPOINT without --managed-close DIRECTORY exits with refusal before requiring password input and leaves the disposable paths unmodified and unmounted.",
+  "basis": "Current behavior in lurker/native/folder/cryptomator/src/main/java/org/lurker/cryptomator/Main.java:58-76 accepts the three mount operands but rejects missing managed close on FreeBSD. Password reading follows at line 77; mount dispatch follows at lines 83-84. Lines 89-93 print the prerequisite diagnostic and exit 1. Assigned obligation obl_599ab276d0252322ab49ec644085420e requires this pre-password refusal.",
+  "risk": "A refactor moves readPassword() ahead of the FreeBSD managed-close guard. With stdin deliberately open and empty, the request then waits for credentials instead of completing its refusal; checking only a later error after EOF would miss this mistake.",
+  "failure_check": "refusal-before-input",
+  "open_questions": [],
+  "actor": "Folder owner operating as a disposable non-root FreeBSD login user",
+  "operation": "Invoke the packaged Cryptomator backend with mount and two disposable absolute paths, omitting managed close and all optional flags.",
+  "boundary": "Real FreeBSD packaged backend process entering org.lurker.cryptomator.Main.main(String[]); observe process completion, output, disposable filesystem state and native mount inventory. Do not substitute a Linux JVM with a spoofed OS property.",
+  "real_components": [
+    "FreeBSD x86-64 packaged Cryptomator backend from the assigned source revision",
+    "Native FreeBSD JVM and packaged runtime dependencies",
+    "Process stdin/stdout/stderr and real disposable filesystem paths",
+    "Read-only native mount inventory for the exact disposable mountpoint"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Successful mounting, managed-close execution, password validation and persistence are outside this case.",
+    "No elevation, actual mount operation, private test hook, shared vault, real credentials or network access is needed or authorized."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently, create a unique private working root owned by the disposable login user. Under it prepare an initialized synthetic Cryptomator vault named vault, an empty directory named mountpoint, and an adjacent sentinel.txt containing exactly managed-close-sentinel followed by a newline. Use runtime-supplied disposable credentials under profile {\"credential_profile\":\"viewer\"} only for vault preparation; never put credentials in the record, argv, environment or evidence. The mount request receives none. Confirm the mountpoint has no native mount and the package can launch before starting the test. Keep all evidence outside the observed tree. Reset from a new tree for any rerun.",
+  "prerequisites": [
+    "An isolated nonprivileged FreeBSD x86-64 environment is required. The supplied Linux executables cannot establish this FreeBSD behavior; no FreeBSD runner is supplied.",
+    "The exact FreeBSD packaged launcher path and any launch prefix are not supplied. Before binding the test, resolve the genuine packaged invocation entering org.lurker.cryptomator.Main.main(String[]), with backend arguments mount VAULT MOUNTPOINT. Do not use FreeBsdUnmountWorker or invent a top-level lurker command.",
+    "The harness must be able to retain the stdin pipe writer without sending bytes or EOF, drain output concurrently, and observe process exit independently of stdin closure.",
+    "Bind an available read-only native FreeBSD mount inventory that identifies mounts at the exact disposable mountpoint. No private product observation hook is supplied or assumed.",
+    "Provide a launchable package and a disposable initialized Cryptomator vault. Missing runtime dependencies or failure to prepare the vault are unavailable prerequisites, not successful managed-close refusals."
+  ],
+  "resources": [
+    "One unique disposable directory tree and one owned backend process",
+    "Approximately 90 seconds in the prepared intended environment; the 30000 ms completion observation budget is a harness bound, not a documented product deadline."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd-managed-close-required",
+      "inputs": {
+        "mountpoint_name": "mountpoint",
+        "vault_name": "vault"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "snapshot-before",
+      "action": "Resolve vault_name and mountpoint_name beneath the private working root. Record a deterministic JSON snapshot of all entries under vault and mountpoint plus sentinel.txt: relative names, entry types, regular-file bytes encoded as base64, permission bits and modification timestamps. Exclude access times changed by observation. Capture this independently prepared state as before_paths. Record a read-only native inventory confirming no mount at the exact mountpoint; treat an existing mount as a setup failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "vault_name",
+        "mountpoint_name"
+      ],
+      "captures": [
+        "before_paths"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-unmanaged-mount",
+      "action": "Start the resolved genuine packaged backend directly with backend argv [mount, absolute vault path, absolute mountpoint path]. Supply no optional flags, particularly no --managed-close argument. Connect stdin to a pipe whose writer the harness retains open. Send zero bytes and do not close that writer until the completion observation has finished. Drain stdout and stderr concurrently. Observe natural process exit for up to 30000 ms. If it does not exit, record completion failure before any teardown, EOF or termination. Record exit status when available and the output collected by this observation point.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "vault_name",
+        "mountpoint_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refusal-before-input",
+          "observed": "natural process exit observed while stdin writer remained open and zero bytes were supplied",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Process lifecycle record and harness stdin ownership/write record through exit, or the observation-budget expiration with the child still running.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-exit",
+          "observed": "backend exit code, or null if no natural exit was observed",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Native child exit status, distinct from a harness timeout or teardown status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "managed-close-diagnostic",
+          "observed": "collected stderr",
+          "comparison": "contains",
+          "expected": "FreeBSD Cryptomator requires supervised managed close.",
+          "evidence": "Captured backend stderr before teardown.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-mounted-status",
+          "observed": "whether stdout contains a protocol status equal to mounted",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Captured stdout and parsed protocol status records through exit or observation-budget expiration.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-before-cleanup",
+      "action": "Before closing stdin or terminating a child that failed to exit, take a fresh filesystem snapshot using the same representation as before_paths and obtain fresh read-only native mount inventory for the exact mountpoint. Compare only the isolated paths and their bound mount target; do not infer state from the refusal message.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "paths-unchanged",
+          "observed": "fresh disposable-path snapshot",
+          "comparison": "eq",
+          "expected": {
+            "$output": "snapshot-before.before_paths"
+          },
+          "evidence": "Both JSON snapshots, including sentinel bytes and vault/mountpoint contents.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-owned-mount",
+          "observed": "native mount inventory entries at the exact disposable mountpoint",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Fresh read-only native mount inventory captured before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "After preserving all checks and release observations, close the harness-owned stdin writer and reap the child. If it remains running, terminate only the owned process after confirming no live mount is present. Remove the disposable tree only after release is confirmed. If an unexpected mount or uncertain live owner remains, retain the tree and evidence for authorized recovery; do not force-unmount, elevate or delete through a live mount.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always preserve pre-cleanup evidence. Close owned pipes, reap or safely stop the owned child, and delete only the disposable tree after confirming no live mount or owner remains. Retain uncertain state rather than conceal a leak or perform unauthorized recovery."
+}

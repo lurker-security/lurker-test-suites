@@ -1,0 +1,301 @@
+{
+  "schema_version": 1,
+  "id": "case-1b7a1324976a867f",
+  "revision": 1,
+  "title": "Native mount builders reject a second attempt",
+  "suite_id": "folder-access-34e69bc2",
+  "obligation_ids": [
+    "obl_a20a5625f07c022750e189b01d86e7da"
+  ],
+  "guarantee": "Each delivered FreeBSD or DragonFly builder permits only one mount() attempt, including an attempt rejected for forbidden flags. Reuse throws IllegalStateException, publishes no additional mount, and leaves any first live mount under its original ownership.",
+  "basis": "Assigned obligation obl_a20a5625f07c022750e189b01d86e7da and supplied Q2 establish single-attempt builders. FreeBsdFuseMountProvider.java:55,64-75 exposes forFileSystem(Path), setMountpoint(Path), and synchronized mount(); buildStarted is set before flag validation. DragonFlyFuseMountProvider.java:39,49-60 establishes the equivalent behavior. FreeBSD:83-95 and DragonFly:68-80 establish retained builder ownership and normal closure.",
+  "risk": "An implementation marks a builder consumed only after successful publication, or permits reuse after success. Repairing rejected flags and selecting a second valid mountpoint would then permit a second attempt to proceed. Reusing a successful builder could overwrite its ownership fields, publish another mount, or dispose of its first live mount.",
+  "failure_check": "reuse-exception",
+  "open_questions": [],
+  "actor": "Native folder API consumer acting as a disposable login user",
+  "operation": "Call the selected provider's forFileSystem(Path root), configure its returned MountBuilder, call mount(), then reconfigure and call mount() on that exact same builder.",
+  "boundary": "Delivered org.cryptomator.frontend.fuse.mount.FreeBsdFuseMountProvider and DragonFlyFuseMountProvider APIs through their returned MountBuilder; real native FUSE publication, mounted file access, and normal owner closure.",
+  "real_components": [
+    "Selected delivered provider and its inherited MountBuilder implementation",
+    "Native FUSE library, kernel mount interface, and normal mount ownership/closure implementation",
+    "Disposable filesystem root and native mountpoint directories"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No cryptographic analysis or persistence guarantee",
+    "No first-party CLI or desktop integration claim",
+    "No coverage of other flag-validation combinations or builder concurrency",
+    "No privileged operations, native mounts, or installation changes in the supplied sandbox"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant, start a fresh process or isolated native API state with the matching provider and a new private temporary parent owned by the disposable login user. Create a disposable root directory containing sentinel.txt with UTF-8 bytes builder-owner-v1, plus two distinct empty real directories mount-a and mount-b. Neither mountpoint may be a final symlink or initially mounted. Do not use shared directories, existing vaults, credentials, or unrelated mounts. Explicitly obtain the selected provider's default flag string for this login user. Retain all builders and returned mount handles until release is observed. Reset all state between variants; each variant runs alone and in any order.",
+  "prerequisites": [
+    "An independently authorized disposable amd64 FreeBSD or DragonFly login environment with nonprivileged mounting authority and the separately installed trusted native library is required. These capabilities are unavailable in the supplied sandbox; their absence is not a product refusal.",
+    "The delivered provider API and its runtime dependencies must be callable by a native direct-call test. The supplied pom.xml specifies Java release 25. Confirm delivered module accessibility before binding; do not substitute an unpublished private hook.",
+    "Resolve the inherited public MountBuilder flag-setting signature and flag replacement semantics against the delivered API. The excerpts confirm mount(), setMountpoint(Path), forFileSystem(Path), and getDefaultMountFlags(), but omit that setter signature. Both configurations must explicitly contain the provider defaults; the rejected first attempt additionally contains the literal option -oallow_other, and the second configuration must remove it.",
+    "A non-mutating native inventory must expose distinguishable mount identities and mountpoint association for the two disposable mountpoints. Its binding is not supplied. Preserve native identity references in memory where JSON serialization would lose identity.",
+    "Resolve the delivered normal-close interface for the retained builder and returned Mount. The builders implement AutoCloseable; use normal owner closure, not forced unmount. Observe release before deleting any directory.",
+    "The supplied 180-second estimate is a planning allowance, not a product timeout. Native environment provisioning and binding costs are not established."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd-success",
+      "inputs": {
+        "first_extra_flag": null,
+        "first_mode": "success",
+        "platform": "FreeBSD amd64",
+        "provider": "org.cryptomator.frontend.fuse.mount.FreeBsdFuseMountProvider"
+      },
+      "expected": {
+        "first-exception": null,
+        "first-handle": true,
+        "first-mount-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-rejected",
+      "inputs": {
+        "first_extra_flag": "-oallow_other",
+        "first_mode": "forbidden-flag",
+        "platform": "FreeBSD amd64",
+        "provider": "org.cryptomator.frontend.fuse.mount.FreeBsdFuseMountProvider"
+      },
+      "expected": {
+        "first-exception": "java.lang.IllegalArgumentException",
+        "first-handle": false,
+        "first-mount-count": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-success",
+      "inputs": {
+        "first_extra_flag": null,
+        "first_mode": "success",
+        "platform": "DragonFly amd64",
+        "provider": "org.cryptomator.frontend.fuse.mount.DragonFlyFuseMountProvider"
+      },
+      "expected": {
+        "first-exception": null,
+        "first-handle": true,
+        "first-mount-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-rejected",
+      "inputs": {
+        "first_extra_flag": "-oallow_other",
+        "first_mode": "forbidden-flag",
+        "platform": "DragonFly amd64",
+        "provider": "org.cryptomator.frontend.fuse.mount.DragonFlyFuseMountProvider"
+      },
+      "expected": {
+        "first-exception": "java.lang.IllegalArgumentException",
+        "first-handle": false,
+        "first-mount-count": 0
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-builder",
+      "action": "On the matching authorized native host, verify the prerequisites and initially unmounted disposable mountpoints. Instantiate the selected delivered provider and call forFileSystem(root) once. Keep that exact builder in memory as builder. Set mount-a using setMountpoint(Path). Explicitly configure provider default flags, adding first_extra_flag only when non-null. Keep the root and builder alive throughout the workflow. An unavailable API binding or native environment blocks this variant rather than producing an expected rejection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "platform",
+        "provider",
+        "first_mode",
+        "first_extra_flag"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "first-attempt",
+      "action": "Invoke builder.mount() once and wait for its synchronous return or exception. Retain any returned firstMount in memory. Record the exact exception class or null, whether a mount handle was returned, and a fresh native inventory scoped to mount-a and mount-b. Retain the inventory identities as firstInventory. In a success variant, establish that firstMount corresponds to the sole mount at mount-a and read sentinel.txt through mount-a, requiring the literal bytes builder-owner-v1 before proceeding. In a rejected variant, establish that no mount was published. Preserve firstMount and builder; do not close either before reuse.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-exception",
+          "observed": "first mount() exception class, or null on normal return",
+          "comparison": "eq",
+          "evidence": "Direct invocation result or captured exception at completion",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "first-handle",
+          "observed": "first mount() returned a non-null Mount",
+          "comparison": "eq",
+          "evidence": "Direct invocation return retained in memory",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "first-mount-count",
+          "observed": "native mount count across mount-a and mount-b after the first attempt",
+          "comparison": "eq",
+          "evidence": "Fresh scoped native inventory at first-attempt completion",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "prepare-reuse",
+      "action": "On the same builder object, set mount-b using setMountpoint(Path), and explicitly replace the effective flag configuration with only the provider defaults. This repairs the forbidden option in rejected variants and gives reuse a different valid destination in successful variants. Do not create a replacement builder, close the original builder, or unmount firstMount. Confirm the delivered setter binding really removes the first forbidden option before interpreting the rejected-first-attempt variant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "second-attempt",
+      "action": "Invoke mount() on the exact same builder a second time. Wait for its synchronous completion and retain any unexpected returned mount handle for safe cleanup. Record the exception class and whether any handle was returned. A valid implementation refuses at the single-attempt guard before native publication.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reuse-exception",
+          "observed": "second mount() exception class, or null on normal return",
+          "comparison": "eq",
+          "expected": "java.lang.IllegalStateException",
+          "evidence": "Direct second invocation exception at completion",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "reuse-no-handle",
+          "observed": "second mount() returned no Mount handle",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Direct second invocation return/exception outcome",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-ownership",
+      "action": "Before any cleanup, take a fresh native inventory of both mountpoints. Compare the full native mount identity and mountpoint associations against the independently retained firstInventory in memory, observing only the Boolean equality result. In a successful-first-attempt variant, verify that the retained firstMount still corresponds to the original mount at mount-a and freshly read sentinel.txt there, requiring exactly builder-owner-v1. In a rejected-first-attempt variant, verify that both mountpoints remain unmounted and there is no returned mount owner. Observe the applicable ownership rule as a Boolean; do not use mount disappearance as proof of clean closure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mount-identities-preserved",
+          "observed": "fresh mount identities and associations exactly equal firstInventory",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Native identity comparison against the first-attempt reference, with both scoped inventories recorded where representable",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "first-ownership-preserved",
+          "observed": "the applicable original-owner and sentinel-read rule holds",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Success: original handle association, unchanged native identity, and fresh sentinel bytes. Rejection: fresh empty inventories and absence of returned handles",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-resources",
+      "action": "On success or failure, preserve the pre-cleanup evidence, then normally close the retained owner and all unexpectedly returned mount owners using their delivered close interfaces. Retain caller-owned root resources until normal closure completes. Observe release before removing any directory. If closure is uncertain, retain the disposable state and report the unresolved resources; do not force-unmount, retry uncertain disposal, or delete beneath a live mount.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "released-before-removal",
+          "observed": "normal owner closure completed and fresh inventory contains no mounts at either disposable mountpoint before directory removal",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Normal-close outcomes and fresh native inventory captured before removal",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-disposable-state",
+      "action": "Only after release is established, close remaining caller-owned filesystem handles and remove the variant's disposable root, mountpoint directories, and private parent. Never remove unrelated state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Execute release-resources and remove-disposable-state on every exit, including assertion failure. Preserve original ownership and pre-cleanup inventories. Do not remove directories when release remains uncertain; retain and identify only this variant's disposable resources for authorized recovery."
+}

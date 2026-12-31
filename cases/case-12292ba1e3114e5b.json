@@ -1,0 +1,216 @@
+{
+  "schema_version": 1,
+  "id": "case-12292ba1e3114e5b",
+  "revision": 1,
+  "title": "Separate FreeBSD availability from native version readiness",
+  "suite_id": "folder-access-34e69bc2",
+  "obligation_ids": [
+    "obl_b8f4c4c80be12d419b3c3ffd7ee25ed1"
+  ],
+  "guarantee": "With a supported login identity and trusted library path, provider availability can succeed independently of symbol readiness. FreeBsdNative.fuseVersion() must reject either missing required symbol, otherwise return the loaded library's version integer. Neither query publishes a mount.",
+  "basis": "Current behavior: lurker/native/folder/cryptomator/freebsd/FreeBsdFuseMountProvider.java:21-44 checks identity and trusted library paths without validating exports. lurker/native/folder/cryptomator/freebsd/FreeBsdNative.java:26-33 declares public static int fuseVersion(), checks fuse_new_31 and fuse_parse_cmdline through loaderLookup(), then calls fuse_version(). Q10 identifies the missing delivered loading caller. lurker/native/folder/cryptomator/pom.xml:8 selects Java 25.",
+  "risk": "An implementation treats successful isSupported() as sufficient readiness and calls fuse_version() without checking required symbols. Both incomplete fixtures still return 731 from fuse_version(), so that implementation would pass availability but fail the required version-result check.",
+  "failure_check": "version-result",
+  "open_questions": [],
+  "actor": "Folder API consumer using an automated native Java test consumer",
+  "operation": "Query FreeBsdFuseMountProvider.isSupported(), retain its result, then query org.cryptomator.jfuse.freebsd.amd64.FreeBsdNative.fuseVersion().",
+  "boundary": "Real delivered FreeBSD provider and FreeBsdNative API, including the supported native loading path and loader-visible symbols. Only the separately supplied FUSE library is controlled; this case does not mount a filesystem.",
+  "real_components": [
+    "FreeBsdFuseMountProvider.isSupported() and its real identity/path checks",
+    "FreeBsdNative.fuseVersion(), real FFM symbol lookup, and generated fuse_version binding",
+    "Supported delivered native library-loading caller, once identified"
+  ],
+  "replacements": [
+    "A preprovisioned, trusted ABI-compatible synthetic FUSE3 library for each row; all return the independent sentinel 731 from fuse_version(), and each incomplete row omits exactly its named required symbol."
+  ],
+  "exclusions": [
+    "DragonFly readiness, unsupported identities, library path rejection, capabilities and default flags are outside this assignment.",
+    "Version readiness is not evidence of mountability, filesystem I/O, or successful closure.",
+    "No real vaults, credentials, devices, privileged execution, library replacement on an existing installation, or native mounts."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "omitted_symbol"
+    ],
+    "rows": [
+      {
+        "omitted_symbol": null
+      },
+      {
+        "omitted_symbol": "fuse_new_31"
+      },
+      {
+        "omitted_symbol": "fuse_parse_cmdline"
+      }
+    ]
+  },
+  "setup": "Run each row alone in a fresh process and its matching preprovisioned disposable environment. Keep OS, identity, trusted path and fuse_version sentinel identical across rows. Prevent symbol contamination from earlier rows by never reusing the process or native loader state. No vault, mountpoint, user data or credentials are needed. Budget approximately 180 seconds total for the three rows in the intended prepared environment, excluding prerequisite provisioning; this is not a product timeout.",
+  "prerequisites": [
+    "An authorized disposable FreeBSD amd64 environment with Java 25 and the delivered native Java artifacts; the supplied Linux sandbox cannot exercise this native boundary.",
+    "Identify an accessible supported delivered loading caller that loads the selected library into the lookup scope used by FreeBsdNative and its generated fuse_version binding without mounting. Its invocation and accessibility are not supplied. Do not substitute an invented export, private hook, or mount action; the case remains blocked until this capability is established.",
+    "Preprovisioned isolated environments containing the three trusted synthetic library profiles. In each, /usr/local/lib/libfuse3.so.4 is the intended regular library, its ancestry and ownership satisfy the supplied checks, and no competing .3 or preloaded FUSE library can mask missing exports. Test execution must not install libraries or modify host-owned paths.",
+    "ABI-compatible fixture exports verified against the delivered native bindings: fuse_version returns 731; each profile has the required symbols except the explicitly omitted one. Fixture construction details and the generated native declarations are not supplied.",
+    "A non-root login identity with equal real/effective UID and equal real/effective GID.",
+    "A read-only independent native mount observer capable of recording the baseline inventory and any mount publication during the query interval. Its binding is not supplied; a final snapshot alone must not be presented as proof that no transient publication occurred."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd-version",
+      "inputs": {
+        "omitted_symbol": null
+      },
+      "expected": {
+        "version-result": {
+          "kind": "return",
+          "value": 731
+        }
+      },
+      "setup": "Select the complete synthetic library profile, exporting both fuse_new_31 and fuse_parse_cmdline plus fuse_version returning 731.",
+      "required": true
+    },
+    {
+      "id": "missing-fuse-new",
+      "inputs": {
+        "omitted_symbol": "fuse_new_31"
+      },
+      "expected": {
+        "version-result": {
+          "class": "java.lang.UnsatisfiedLinkError",
+          "kind": "throw",
+          "message": "fuse_new_31"
+        }
+      },
+      "setup": "Select the synthetic library profile omitting only fuse_new_31. fuse_parse_cmdline and fuse_version returning 731 remain available.",
+      "required": true
+    },
+    {
+      "id": "missing-parse-cmdline",
+      "inputs": {
+        "omitted_symbol": "fuse_parse_cmdline"
+      },
+      "expected": {
+        "version-result": {
+          "class": "java.lang.UnsatisfiedLinkError",
+          "kind": "throw",
+          "message": "fuse_parse_cmdline"
+        }
+      },
+      "setup": "Select the synthetic library profile omitting only fuse_parse_cmdline. fuse_new_31 and fuse_version returning 731 remain available.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Start the independent read-only mount observer before either product query. Capture the native baseline mount inventory in memory as baselineMounts, and retain evidence of the observer's interval. Confirm the selected preprovisioned profile corresponds to omitted_symbol; do not modify library paths.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "omitted_symbol"
+      ],
+      "captures": [
+        "baselineMounts"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "query-availability",
+      "action": "Through the delivered provider interface, call public boolean FreeBsdFuseMountProvider.isSupported() once and retain its Boolean result separately. Do not interpret it as symbol readiness. Do not call any mount builder.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "availability",
+          "observed": "isSupported return value",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Provider return value with the selected trusted library profile and recorded login identity.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "query-version",
+      "action": "Use the established supported native loading caller to load the selected fixture without mounting, then directly call public static int org.cryptomator.jfuse.freebsd.amd64.FreeBsdNative.fuseVersion(). At completion, normalize a return to {kind: return, value: integer}, or a thrown exception to {kind: throw, class: fully qualified runtime class, message: getMessage()}. Preserve the original exception evidence; do not replace a readiness error with the earlier availability result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "version-result",
+          "observed": "Normalized fuseVersion return or readiness exception",
+          "comparison": "eq",
+          "evidence": "Exact returned integer or exception class and message at the version-query completion, alongside the separately retained availability result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-mounts",
+      "action": "Before process teardown or environment cleanup, finish the independent observation interval and obtain a fresh mount inventory. Compare it in memory with baselineMounts using native mount identity and inventory equality, not display-text equality. Observe a Boolean that is true only if the observer recorded zero new mount publications throughout the interval and the fresh inventory equals baselineMounts. Retain baseline, interval and final evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-new-mount",
+          "observed": "No-publication interval and unchanged-inventory comparison Boolean",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent baseline and final native mount inventories plus the complete mount-publication observation interval spanning availability, loading and version query.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After preserving results and mount evidence, stop the test process and observer and release only test-owned disposable resources. Discard the isolated environment before another row. If an unexpected mount is observed, preserve its identity and report it; do not unmount unrelated resources or perform elevated recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve all query and mount observations before teardown, terminate only the test-owned process and observer, and discard the disposable environment through its existing owner-controlled lifecycle. Never alter an existing installation or reuse a contaminated native loader."
+}
