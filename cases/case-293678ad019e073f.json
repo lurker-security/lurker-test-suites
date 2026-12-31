@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "id": "case-293678ad019e073f",
+  "revision": 1,
+  "title": "Preserve legacy MountCommand compatibility",
+  "suite_id": "open-storage-1796eef5",
+  "obligation_ids": [
+    "obl_60a077d952d6e1e8f337241cfb148cd0"
+  ],
+  "guarantee": "MountCommand deserialization accepts omitted readonly and readonly=false, rejects readonly=true, and defaults omitted open_only to false. Serialization of accepted commands omits readonly.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/api.rs:203–219 supplies the public serde model and open_only default. Assignment obl_60a077d952d6e1e8f337241cfb148cd0 and supplied Q2 evidence at api.rs:205–241 establish legacy readonly acceptance, rejection and serialization omission; the excerpt itself ends before that implementation.",
+  "risk": "A compatibility deserializer accepts readonly=true as an ordinary request. The readonly-true row supplies that value explicitly, so decode-accepted must fail if this wrong implementation is present.",
+  "failure_check": "decode-accepted",
+  "open_questions": [],
+  "actor": "Command consumer using a separately compiled Rust consumer harness",
+  "operation": "Deserialize synthetic JSON into MountCommand and immediately serialize accepted values",
+  "boundary": "Public Rust serde interface of MountCommand; no CLI dispatch, backend calls, source acquisition or mounts.",
+  "real_components": [
+    "Product MountCommand Deserialize and Serialize implementations",
+    "Product VolumeType Serialize implementation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Credential forwarding, privilege resolution, filesystem access, mounting and lifecycle completion are not tested."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "legacy_readonly"
+    ],
+    "rows": [
+      {
+        "legacy_readonly": "omitted"
+      },
+      {
+        "legacy_readonly": false
+      },
+      {
+        "legacy_readonly": true
+      }
+    ]
+  },
+  "setup": "Prepare a fresh in-memory consumer state for each variant. Build a JSON object from base_fields, then insert volume_type using serde_json::to_value(lurker_core::VolumeType::Auto), avoiding assumptions about its wire spelling. Leave open_only, file_identity and privilege_mode absent. Do not include an action discriminator because the direct target is MountCommand, not CommandAction. No paths are opened and no credentials are needed. Planned execution budget is 90 seconds excluding an unavailable consumer-build prerequisite.",
+  "prerequisites": [
+    "A separate consumer harness must be able to link lurker-core from authorized source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165 and access its public MountCommand and VolumeType types. Availability of that consumer build is not established; record an unavailable prerequisite rather than a product refusal if it cannot be built.",
+    "Use serde_json with serde_json::from_value::<lurker_core::MountCommand>(serde_json::Value) and serde_json::to_value(&MountCommand). The crate-root type names are referenced by the supplied macos.rs:3–5 imports; the writer must confirm external export visibility when preparing the consumer build."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "readonly-omitted",
+      "inputs": {
+        "base_fields": {
+          "keyfile": null,
+          "mountpoint": "synthetic-mount",
+          "passphrase": null,
+          "source": "synthetic-vault.img",
+          "tag": null
+        },
+        "legacy_readonly": "omitted"
+      },
+      "expected": {
+        "decode-accepted": true,
+        "resolved-open-only": false,
+        "serialized-readonly-present": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "readonly-false",
+      "inputs": {
+        "base_fields": {
+          "keyfile": null,
+          "mountpoint": "synthetic-mount",
+          "passphrase": null,
+          "source": "synthetic-vault.img",
+          "tag": null
+        },
+        "legacy_readonly": false
+      },
+      "expected": {
+        "decode-accepted": true,
+        "resolved-open-only": false,
+        "serialized-readonly-present": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "readonly-true",
+      "inputs": {
+        "base_fields": {
+          "keyfile": null,
+          "mountpoint": "synthetic-mount",
+          "passphrase": null,
+          "source": "synthetic-vault.img",
+          "tag": null
+        },
+        "legacy_readonly": true
+      },
+      "expected": {
+        "decode-accepted": false,
+        "resolved-open-only": null,
+        "serialized-readonly-present": null
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "decode",
+      "action": "Construct the request as described in setup. If legacy_readonly is the string omitted, do not insert readonly; otherwise insert the supplied boolean. Call serde_json::from_value::<lurker_core::MountCommand>(request). Capture the Result as decoded. A panic or harness failure is not an ordinary deserialization rejection. Retain the exact request and return/error evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "base_fields",
+        "legacy_readonly"
+      ],
+      "captures": [
+        "decoded"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "decode-accepted",
+          "observed": "decoded.is_ok()",
+          "comparison": "eq",
+          "evidence": "Exact synthetic request, normal Result discriminator and deserialization error text for an Err.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-and-serialize",
+      "action": "Inspect decoded from decode. For Ok(command), record command.open_only and immediately call serde_json::to_value(&command); serialization must return an object, whose readonly key presence is recorded. For Err, record null for both observations because there is no accepted command to inspect or serialize. Preserve the emitted object or serialization failure as evidence; never substitute an empty object after serialization failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "resolved-open-only",
+          "observed": "Accepted command.open_only, or null when decoding returned Err",
+          "comparison": "eq",
+          "evidence": "Decoded open_only field for accepted rows; the preceding Err evidence for the rejected row.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "serialized-readonly-present",
+          "observed": "Serialized object contains_key(readonly), or null when decoding returned Err",
+          "comparison": "eq",
+          "evidence": "Complete serialized object and successful serialization Result for accepted rows; evidence that no serialization was attempted for the rejected row.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-state",
+      "action": "Drop the owned decoded Result and JSON buffers before another independent variant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "No filesystem cleanup is required for this pure in-memory serialization test. Release harness-owned values on success or failure; do not invoke a storage operation."
+}
