@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "id": "case-42a28555fc05ae68",
+  "revision": 1,
+  "title": "Omit the open mountpoint only for unlock-only use",
+  "suite_id": "luks-use-640a082f",
+  "obligation_ids": [
+    "obl_0727319d6696544edf14ed5575b77b39"
+  ],
+  "guarantee": "Omitting the mountpoint is an argument error without --no-mount and passes that argument requirement with --no-mount. Passing that requirement is not successful unlocking.",
+  "basis": "Assigned obligation obl_0727319d6696544edf14ed5575b77b39; lurker/crates/lurker-cli/src/cli.rs:69 documents the unlock-only syntax and mount alias; cli.rs:93 identifies LUKS method and mode options.",
+  "risk": "A positional-count check ignores --no-mount and rejects both invocations, preventing unlock-only use. The with-no-mount row exposes this because its only positional argument is the source. Conversely, accepting the same omission without the flag violates the other row.",
+  "failure_check": "mountpoint-contract",
+  "open_questions": [],
+  "actor": "Linux vault owner",
+  "operation": "Invoke the built public open command with a source but no mountpoint.",
+  "boundary": "Real /product/lurker process and its public argument handling. No storage API, helper substitute, device, credential or system mount is used.",
+  "real_components": [
+    "/product/lurker argument parser and public error output"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Unlock success, adapter selection, payload I/O and native mounting",
+    "Separate alias coverage"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "no_mount"
+    ],
+    "rows": [
+      {
+        "no_mount": false
+      },
+      {
+        "no_mount": true
+      }
+    ]
+  },
+  "setup": "For each independent variant create a new owned temporary directory with isolated HOME and XDG data/config/cache directories. In its working directory create source.bin containing exactly ASCII LURKER_ARGUMENT_SENTINEL followed by one LF. It is deliberately not a vault. Close stdin for every product process, disable interactive terminal attachment and retain stdout, stderr and exit status separately. No credentials are supplied. Allocate approximately 15 seconds for the family; impose a 5000 ms completion limit on each tested invocation.",
+  "prerequisites": [
+    "Built /product/lurker from the assigned revision on a supported Linux x86-64 target",
+    "Confirm /product/lurker open --help documents the supplied option spellings and source-only unlock syntax. A contradictory help result is an evidence conflict, not permission to silently change the test."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "without-no-mount",
+      "inputs": {
+        "argv": [
+          "open",
+          "--method",
+          "luks2",
+          "--mode",
+          "unprivileged",
+          "source.bin"
+        ],
+        "no_mount": false,
+        "source": "source.bin"
+      },
+      "expected": {
+        "mountpoint-contract": "argument-error-missing-mountpoint"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "with-no-mount",
+      "inputs": {
+        "argv": [
+          "open",
+          "--method",
+          "luks2",
+          "--mode",
+          "unprivileged",
+          "--no-mount",
+          "source.bin"
+        ],
+        "no_mount": true,
+        "source": "source.bin"
+      },
+      "expected": {
+        "mountpoint-contract": "past-mountpoint-validation"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke",
+      "action": "From the disposable working directory invoke /product/lurker with argv exactly as supplied, closed stdin and the isolated environment. Wait for process completion and retain both output streams and exit status. Classify the mountpoint outcome using the public diagnostic and status: argument-error-missing-mountpoint requires a nonzero argument refusal explicitly identifying the absent mountpoint or required positional path; past-mountpoint-validation requires affirmative public evidence of downstream source, format, credential or backend handling rather than a missing-mountpoint refusal. Absence of a diagnostic alone does not prove parser acceptance. Do not classify timeout, generic unexplained failure or unavailable execution prerequisites as either expected result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv",
+        "no_mount"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mountpoint-contract",
+          "observed": "Completed public invocation's mountpoint-validation classification",
+          "comparison": "eq",
+          "evidence": "Exact argv, exit status, stdout, stderr and the diagnostic passage supporting the classification. Preserve downstream refusal separately from argument refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-source",
+      "action": "After process completion independently open source in the test observer and read its complete bytes, rather than relying on product output.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-preserved",
+          "observed": "Complete source bytes decoded as ASCII",
+          "comparison": "eq",
+          "expected": "LURKER_ARGUMENT_SENTINEL\n",
+          "evidence": "Fresh observer read, byte length and source path after the invocation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "Before deletion record whether the product process and any owned descendants have exited. On timeout retain that evidence, stop only owned children, and mark the behavioral checks unverified rather than treating the timeout as refusal. Remove this variant's temporary directory after release is established.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure retain process results and the fresh source read before removing disposable state. Stop only owned processes; never invoke a system unmount or touch another installation. Reset with a new directory for the next variant."
+}
