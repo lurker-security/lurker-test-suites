@@ -1,0 +1,316 @@
+{
+  "schema_version": 1,
+  "id": "case-3d7805701f321540",
+  "revision": 1,
+  "title": "Export the selected public recipient and consume it independently",
+  "suite_id": "recipient-export-493681c9",
+  "obligation_ids": [
+    "obl_e6f883cbe1eeabf1ecca690db6fbdbf1"
+  ],
+  "guarantee": "An explicit admitted selector exports identity A's usable public material, not identity B or private material, without changing the source credentials.",
+  "basis": "lurker/crates/lurker-core/src/actions/catalog.rs:76-77 declares recipientExport [FPR], method/private-key/certificate/output options and age, gnupg, openssl providers. operations.rs:110-117 validates provider selection and :176-177 delegates export to manage_key. cli.rs:196 and main.rs:12-15 establish the public executable boundary. Assigned obligation requires independent parsing and an encryption/decryption handoff.",
+  "risk": "The export implementation ignores the explicit selector and exports the default identity B, or copies a private-key container instead of deriving public material. An export success message alone would miss either mistake.",
+  "failure_check": "identity-a",
+  "open_questions": [
+    "Which explicit selector and exported public identity type is admitted by each provider? Confirm this from the public interface before binding; omitted-identity selection is deliberately outside this case."
+  ],
+  "actor": "CLI file-encryption user in an isolated nonprivileged account",
+  "operation": "recipientExport followed by independent public-material consumption",
+  "boundary": "Built lurker public CLI with its real selected provider, followed by independent compatible format parsing, encryption and decryption; no direct manage_key invocation.",
+  "real_components": [
+    "Public lurker executable and actual file-crypto provider",
+    "Provider-specific synthetic credential store or key/certificate files",
+    "Independent compatible public-material consumer"
+  ],
+  "replacements": [
+    "Disposable synthetic credentials and plaintext replace user data; no backend or process stub."
+  ],
+  "exclusions": [
+    "Omitted-selector behavior, collisions, overwrite rules and key-generation policy are not tested.",
+    "No cryptographic hardness assessment, key recovery, malformed-key attack or network access.",
+    "Do not infer export permissions or atomic publication guarantees that are absent from the supplied contract."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each provider and host independently, provision two distinct disposable supported synthetic identities A and B, with B also present so ignoring A's selector is observable. Make the explicit A selector unambiguous using that provider's admitted fingerprint, private-key or certificate input. Use owned directories with new absent destinations recipient-public, payload-encrypted and payload-restored. The plaintext is exactly the UTF-8 bytes of Lurker recipient export fixture A\n. No force or overwrite behavior is involved. Use isolated backend stores and a dedicated account where account-home state is involved; changing HOME alone is not proof of isolation. Reset between variants. Repeat this family on all eleven catalog hosts: Arch, Debian, Ubuntu, Fedora, openSUSE Leap, Gentoo, Apple-silicon macOS, FreeBSD, OpenBSD, NetBSD and DragonFly x86-64. Provider outcomes must be recorded separately per host. Budget approximately 3600 seconds for the prepared family; unavailable native hosts remain unverified.",
+  "prerequisites": [
+    "Provider-specific admitted explicit selector, output encoding and public-only artifact layout must be confirmed before binding commands. The catalog supplies option names but the supplied excerpts do not establish complete parser spelling or manage_key semantics.",
+    "Independent compatible consumers that can parse every emitted object, distinguish public from private objects, derive canonical recipient identities, encrypt for the exported identity and decrypt with A. A text-marker search alone is insufficient.",
+    "Synthetic A and B must satisfy the advertised provider's admitted recipient policy, including the age policy for new public-key encryption. Resolve the supported fixture identity type before binding; do not weaken policy to obtain a passing test.",
+    "Real provider availability: embedded age, isolated GnuPG state, and OpenSSL 3+ with matching libcrypto where required. Native binaries and external consumers are not established merely by worker availability.",
+    "Use /product/lurker on available Linux workers. For other catalog hosts, a matching revision native executable and a permitted nonprivileged runner are needed."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "age",
+      "inputs": {
+        "credential_profile": {
+          "credential_profile": "recipient-export-age"
+        },
+        "output_name": "recipient-public",
+        "payload": "Lurker recipient export fixture A\n",
+        "provider": "age",
+        "selector_target": "A"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg",
+      "inputs": {
+        "credential_profile": {
+          "credential_profile": "recipient-export-gnupg"
+        },
+        "output_name": "recipient-public",
+        "payload": "Lurker recipient export fixture A\n",
+        "provider": "gnupg",
+        "selector_target": "A"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openssl",
+      "inputs": {
+        "credential_profile": {
+          "credential_profile": "recipient-export-openssl"
+        },
+        "output_name": "recipient-public",
+        "payload": "Lurker recipient export fixture A\n",
+        "provider": "openssl",
+        "selector_target": "A"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Using independent provider tooling, establish A and B's distinct canonical public identities from their fixture credentials and snapshot source credential bytes or persistent credential objects. Record only non-secret identities and integrity summaries, never key contents. Create the exact payload bytes. Confirm all output destinations are absent and the stores are isolated.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "provider",
+        "credential_profile",
+        "payload"
+      ],
+      "captures": [
+        "identity_a",
+        "identity_b",
+        "credential_snapshot"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "export",
+      "action": "Invoke the built executable's recipientExport action with the selected method, the confirmed admitted explicit selector for A, and the new recipient-public output destination. Bind the catalog's [FPR], private-key or certificate and output fields using confirmed public syntax; do not invent flags. Wait for process exit, then read the output freshly.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "provider",
+        "selector_target",
+        "output_name"
+      ],
+      "captures": [
+        "export_artifact"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "export-completed",
+          "observed": "Export process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Exact non-secret invocation, exit status, relevant stdout/stderr and fresh output-file existence/read result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-export",
+      "action": "Independently parse the export_artifact from export, enumerating every emitted object and deriving its canonical public identity. Compare with the independently recorded baseline identities. Freshly compare source credential objects with credential_snapshot from baseline before any consumer operation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "identity-a",
+          "observed": "Canonical identity of the exported public recipient",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.identity_a"
+          },
+          "evidence": "Independent parser result and pre-export canonical identity A; normalize only provider-defined equivalent representations.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "not-identity-b",
+          "observed": "Canonical identity of the exported public recipient",
+          "comparison": "ne",
+          "expected": {
+            "$output": "baseline.identity_b"
+          },
+          "evidence": "Independent parser result and distinct baseline identity B.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "public-only",
+          "observed": "All emitted objects are public recipient material and none contains private key components or a private credential container",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent format-aware classification of the entire artifact, including trailing or bundled objects; absence of textual private-key markers is not sufficient.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "export-source-unchanged",
+          "observed": "Fresh persistent source credential integrity summary",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.credential_snapshot"
+          },
+          "evidence": "Before/after credential-byte or persistent-object comparison, excluding documented incidental locks and access timestamps rather than excluding credential data.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "consume-export",
+      "action": "Pass only the public export_artifact from export to an independent compatible consumer. Encrypt the exact payload into a new owned ciphertext file without exposing A's private credentials to the encrypting consumer. Wait for completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "provider",
+        "payload"
+      ],
+      "captures": [
+        "consumer_ciphertext"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "consumer-encrypted",
+          "observed": "Independent consumer accepted the exported material and completed encryption",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Consumer identity/version, supplied public artifact, completed exit result and fresh ciphertext existence.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "decrypt-fresh",
+      "action": "In a fresh consumer process, decrypt consumer_ciphertext from consume-export with matching disposable private identity A into a new owned file. Read restored bytes after process completion, independently of success messages.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "provider",
+        "credential_profile",
+        "payload"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "payload-restored",
+          "observed": "Freshly read restored payload decoded as UTF-8 without normalization",
+          "comparison": "eq",
+          "expected": {
+            "$input": "payload"
+          },
+          "evidence": "Decryption completion status and byte-for-byte comparison with the original UTF-8 payload, including its final LF.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "final-source-read",
+      "action": "Freshly reread source credential files or persistent credential objects after the full consumer workflow. Compare with credential_snapshot from baseline before removing any files or stores.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-source-unchanged",
+          "observed": "Final persistent source credential integrity summary",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.credential_snapshot"
+          },
+          "evidence": "Fresh final comparison retaining the pre-export baseline; consumer success cannot replace this observation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-owned",
+      "action": "Record that owned child processes have exited and stores can be released, then remove only the disposable stores, sources and workflow outputs. Perform the same owned-resource cleanup on failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, stop and reap only owned children, preserve non-secret diagnostics and integrity comparisons, and remove only owned disposable files and backend state. Never touch the user's default key store. Do not delete evidence or source state before the final source comparison; on early failure record which checks remain unverified."
+}
