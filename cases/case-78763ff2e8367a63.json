@@ -1,0 +1,387 @@
+{
+  "schema_version": 1,
+  "id": "case-78763ff2e8367a63",
+  "revision": 1,
+  "title": "Bind close control only to a valid private directory",
+  "suite_id": "folder-close-9fd70e28",
+  "obligation_ids": [
+    "obl_7ed1832602686343bf9e1fca06402f04"
+  ],
+  "guarantee": "Bootstrap admits an endpoint only for a valid 64-character hexadecimal credential and an unchanged nonsymlink directory with matching owner, nonnull identity and exactly owner read/write/execute permissions. Refusal preserves fixture files and does not close unattached resources.",
+  "basis": "ManagedClose.java:54-58 defines directory permissions 0700 and socket permissions 0600. :86-116 gives the full open signature, token check, directory identity comparisons, endpoint validation and failure cleanup. :132-137 rejects symlinks, wrong owners, null identities and permission mismatches. The supplied assignment requires short/long/nonhex credentials, symlink, identity, owner and permission rows.",
+  "risk": "Bootstrap follows a symlink, accepts broad permissions, or fails to compare directory identities and binds usable close authority in a substituted location. Each invalid row changes one condition from a valid control.",
+  "failure_check": "endpoint-admission",
+  "open_questions": [],
+  "actor": "Session owner",
+  "operation": "Call ManagedClose.open(Path sessionDirectory, String token64hex, UserPrincipal expectedOwner).",
+  "boundary": "Real ManagedClose.open and public socketPath()/state() observations, using disposable local POSIX directories. Do not replace privateDirectory or reproduce its validation as the product under test.",
+  "real_components": [
+    "ManagedClose.open(Path, String, UserPrincipal)",
+    "ManagedClose.socketPath()",
+    "ManagedClose.state()",
+    "POSIX filesystem attributes and Unix-domain socket binding"
+  ],
+  "replacements": [
+    "Only a safe nonmatching expected UserPrincipal for the wrong-owner row, supplied through the real public argument; no filesystem owner is changed.",
+    "A controlled directory-substitution capability is required for the identity-change row, without replacing product validation."
+  ],
+  "exclusions": [
+    "No actual control credential is stored in this record or evidence.",
+    "No close request framing, peer authentication, mount, privileged action or native provider integration is tested.",
+    "A refused bootstrap may leave a socket inode after binding; inode absence is not required by this case."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "token_form",
+      "directory_form",
+      "owner_matches",
+      "directory_mode"
+    ],
+    "rows": [
+      {
+        "directory_form": "stable",
+        "directory_mode": "0700",
+        "owner_matches": true,
+        "token_form": "hex64"
+      },
+      {
+        "directory_form": "stable",
+        "directory_mode": "0700",
+        "owner_matches": true,
+        "token_form": "hex63"
+      },
+      {
+        "directory_form": "stable",
+        "directory_mode": "0700",
+        "owner_matches": true,
+        "token_form": "hex65"
+      },
+      {
+        "directory_form": "stable",
+        "directory_mode": "0700",
+        "owner_matches": true,
+        "token_form": "nonhex64"
+      },
+      {
+        "directory_form": "symlink",
+        "directory_mode": "0700",
+        "owner_matches": true,
+        "token_form": "hex64"
+      },
+      {
+        "directory_form": "identity-changed",
+        "directory_mode": "0700",
+        "owner_matches": true,
+        "token_form": "hex64"
+      },
+      {
+        "directory_form": "stable",
+        "directory_mode": "0700",
+        "owner_matches": false,
+        "token_form": "hex64"
+      },
+      {
+        "directory_form": "stable",
+        "directory_mode": "0750",
+        "owner_matches": true,
+        "token_form": "hex64"
+      },
+      {
+        "directory_form": "stable",
+        "directory_mode": "0701",
+        "owner_matches": true,
+        "token_form": "hex64"
+      },
+      {
+        "directory_form": "stable",
+        "directory_mode": "0600",
+        "owner_matches": true,
+        "token_form": "hex64"
+      }
+    ]
+  },
+  "setup": "Create a fresh caller-owned 0700 parent for every variant, containing original and replacement disposable directories where needed. Put a regular sentinel named keep.txt containing lurker-bootstrap-sentinel in each directory. Use short paths within Unix socket path limits. Read the caller-owned directory's real UserPrincipal. Generate a fresh 64-character hexadecimal control credential at runtime; derive 63- and 65-character forms or replace one character with G for the nonhex row, without logging their values. For symlink-directory pass a symlink to the owned 0700 target; for identity-mismatch preserve both owned directories and deterministically substitute the second at the supplied observation boundary. Apply the row's mode exactly, independently of umask, and record attributes before invocation. Keep distinct unattached counting AutoCloseable resources at zero; never call setResources in this family. Budget approximately 90 seconds once prerequisites exist.",
+  "prerequisites": [
+    "Java 25 build and a supported POSIX runtime providing nonnull directory file keys, Unix-domain sockets and the required socket options. Supplied Linux binaries alone do not provide a Java invocation interface.",
+    "The full open signature and permission representation are supplied in the numbered excerpt; no signature guess is necessary.",
+    "For wrong-owner, supply a supported UserPrincipal unequal to the directory's actual owner through expectedOwner. A harmless nonmatching principal adapter is sufficient only if it interoperates with the runtime's owner comparison; otherwise a safe supported seam is still required. Do not chown files or access another user's directory.",
+    "A supported synchronization capability to substitute a fixture-owned directory between open's initial attribute read and a later identity comparison is missing. Do not use an unreliable race or a new private hook. This affects only identity-mismatch.",
+    "Observe refused-bootstrap listener termination through a supported runtime observer; a leftover socket inode alone does not mean an admitted endpoint."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "bootstrap",
+      "inputs": {
+        "directory_form": "stable",
+        "directory_mode": "0700",
+        "owner_matches": true,
+        "token_form": "hex64"
+      },
+      "expected": {
+        "bootstrap-result": "returned",
+        "endpoint-admission": true,
+        "initial-state": "STARTING"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "token-63",
+      "inputs": {
+        "directory_form": "stable",
+        "directory_mode": "0700",
+        "owner_matches": true,
+        "token_form": "hex63"
+      },
+      "expected": {
+        "bootstrap-result": "IOException",
+        "endpoint-admission": false,
+        "initial-state": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "token-65",
+      "inputs": {
+        "directory_form": "stable",
+        "directory_mode": "0700",
+        "owner_matches": true,
+        "token_form": "hex65"
+      },
+      "expected": {
+        "bootstrap-result": "IOException",
+        "endpoint-admission": false,
+        "initial-state": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "token-nonhex",
+      "inputs": {
+        "directory_form": "stable",
+        "directory_mode": "0700",
+        "owner_matches": true,
+        "token_form": "nonhex64"
+      },
+      "expected": {
+        "bootstrap-result": "IOException",
+        "endpoint-admission": false,
+        "initial-state": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "symlink-directory",
+      "inputs": {
+        "directory_form": "symlink",
+        "directory_mode": "0700",
+        "owner_matches": true,
+        "token_form": "hex64"
+      },
+      "expected": {
+        "bootstrap-result": "IOException",
+        "endpoint-admission": false,
+        "initial-state": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "identity-mismatch",
+      "inputs": {
+        "directory_form": "identity-changed",
+        "directory_mode": "0700",
+        "owner_matches": true,
+        "token_form": "hex64"
+      },
+      "expected": {
+        "bootstrap-result": "IOException",
+        "endpoint-admission": false,
+        "initial-state": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-owner",
+      "inputs": {
+        "directory_form": "stable",
+        "directory_mode": "0700",
+        "owner_matches": false,
+        "token_form": "hex64"
+      },
+      "expected": {
+        "bootstrap-result": "IOException",
+        "endpoint-admission": false,
+        "initial-state": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "group-readable",
+      "inputs": {
+        "directory_form": "stable",
+        "directory_mode": "0750",
+        "owner_matches": true,
+        "token_form": "hex64"
+      },
+      "expected": {
+        "bootstrap-result": "IOException",
+        "endpoint-admission": false,
+        "initial-state": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "other-searchable",
+      "inputs": {
+        "directory_form": "stable",
+        "directory_mode": "0701",
+        "owner_matches": true,
+        "token_form": "hex64"
+      },
+      "expected": {
+        "bootstrap-result": "IOException",
+        "endpoint-admission": false,
+        "initial-state": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "owner-no-search",
+      "inputs": {
+        "directory_form": "stable",
+        "directory_mode": "0600",
+        "owner_matches": true,
+        "token_form": "hex64"
+      },
+      "expected": {
+        "bootstrap-result": "IOException",
+        "endpoint-admission": false,
+        "initial-state": null
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open",
+      "action": "Using the prepared row, call the exact three-argument ManagedClose.open signature. For identity-mismatch perform only the supported deterministic fixture-directory substitution. Capture a returned handle as endpoint when successful; otherwise record the exception class without including the credential.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "token_form",
+        "directory_form",
+        "owner_matches",
+        "directory_mode"
+      ],
+      "captures": [
+        "endpoint"
+      ],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "bootstrap-result",
+          "observed": "open outcome: returned or exception class",
+          "comparison": "eq",
+          "evidence": "Return or IOException and non-secret causal diagnostic; record whether substitution actually crossed an identity comparison.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "endpoint-admission",
+          "observed": "usable admitted endpoint exists after bootstrap",
+          "comparison": "eq",
+          "evidence": "For success, returned handle plus socketPath attributes showing a caller-owned 0600 Unix socket named control.sock in the original stable directory. For refusal, no returned endpoint and no live bootstrap listener; an inode alone is insufficient.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "initial-state",
+          "observed": "fresh endpoint.state(), or null when no endpoint was returned",
+          "comparison": "eq",
+          "evidence": "State read through the returned handle, with explicit no-handle evidence for refusals.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "preservation",
+      "action": "Before removing any entries or invoking endpoint cleanup, inspect all fixture sentinel files and unattached resource counters. For the 0600 row, restore owner search permission only after the bootstrap outcome is recorded so the fixture can be read; do not retry bootstrap.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "files-preserved",
+          "observed": "all original and replacement keep.txt contents and file identities remain unchanged from setup",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Setup and post-call identities and literal lurker-bootstrap-sentinel contents for every fixture directory, including symlink target and preserved original directory.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unattached-preserved",
+          "observed": "close counts [unattached builder, unattached returnedMount, unattached cryptoFs]",
+          "comparison": "eq",
+          "expected": [
+            0,
+            0,
+            0
+          ],
+          "evidence": "Independent counters inspected before test teardown.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "For a successful bootstrap, close the returned endpoint before attaching resources, as documented by ManagedClose's lifecycle contract, and verify its listener terminates. On refusal verify no bootstrap listener remains. Restore only fixture-owned permissions and names, remove verified fixture-owned socket entries and symlinks without following them, and delete the disposable parent after recording preservation evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run cleanup on all exits. Preserve observations before removing socket inodes. Never unlink a preexisting or unverified socket, access another user's state, or attach resources merely to simplify teardown."
+}

@@ -1,0 +1,377 @@
+{
+  "schema_version": 1,
+  "id": "case-e8179628fbab52fa",
+  "revision": 1,
+  "title": "Keep the first managed-close resource binding immutable",
+  "suite_id": "folder-close-9fd70e28",
+  "obligation_ids": [
+    "obl_4044fe4864da7b4d7ba1b495f221eaff"
+  ],
+  "guarantee": "Null resources are rejected before attachment. The first valid resource pair attaches without closing either object. A later replacement throws IllegalStateException and leaves the original pair bound, regardless of null or explicitly refusing retry policy.",
+  "basis": "lurker/native/folder/cryptomator/src/main/java/org/lurker/cryptomator/ManagedClose.java:86–95 supplies open(Path sessionDirectory, String token64hex, UserPrincipal expectedOwner). Lines 144–159 supply both setResources overloads, require nonnull builderAttempt and cryptoFs, reject replacement before assignment, and normalize null retry policy to false. Thus the supplied numbered excerpt resolves the earlier answer's uncertainty about open and null-resource behavior. Lines 36–44 describe sole builder close authority and retained resources.",
+  "risk": "setResources writes the new builder before checking resourcesAttached, or partially binds a null-resource call. The rejected call may throw as expected while silently replacing or corrupting the original owner. Inspecting object identity immediately after the call, not only its exception, exposes this error.",
+  "failure_check": "binding-after-attempt",
+  "open_questions": [],
+  "actor": "Automated component test writer",
+  "operation": "Call public ManagedClose.open and the public setResources overloads with counting synthetic resources.",
+  "boundary": "Java ManagedClose resource attachment and retained ownership. No native mount, public CLI routing, real CryptoFS or second mount closer is introduced.",
+  "real_components": [
+    "ManagedClose.open(Path, String, UserPrincipal)",
+    "setResources(AutoCloseable, AutoCloseable)",
+    "setResources(AutoCloseable, AutoCloseable, BooleanSupplier)"
+  ],
+  "replacements": [
+    "Distinct counting AutoCloseables named A-builder, A-crypto, B-builder and B-crypto",
+    "Explicit retry BooleanSupplier returning false where selected"
+  ],
+  "exclusions": [
+    "No mounted filesystem or cryptographic computation",
+    "No execution of a close retry or claim about native retry eligibility",
+    "No direct closing of a returned mount as another authority"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "attachment",
+      "retry_policy"
+    ],
+    "rows": [
+      {
+        "attachment": "null-builder",
+        "retry_policy": "null"
+      },
+      {
+        "attachment": "null-builder",
+        "retry_policy": "false"
+      },
+      {
+        "attachment": "null-crypto",
+        "retry_policy": "null"
+      },
+      {
+        "attachment": "null-crypto",
+        "retry_policy": "false"
+      },
+      {
+        "attachment": "first",
+        "retry_policy": "null"
+      },
+      {
+        "attachment": "first",
+        "retry_policy": "false"
+      },
+      {
+        "attachment": "replacement",
+        "retry_policy": "null"
+      },
+      {
+        "attachment": "replacement",
+        "retry_policy": "false"
+      },
+      {
+        "attachment": "first",
+        "retry_policy": "default"
+      }
+    ]
+  },
+  "setup": "Each variant uses its own fresh nonsymlink, caller-owned directory with permissions exactly owner rwx and its actual UserPrincipal. Generate the valid 64-character hexadecimal bootstrap token at runtime without recording it. Call the confirmed open signature. Create four distinct nonthrowing counting AutoCloseables with zero counts and retain their identities independently of product state. For replacement rows first attach A-builder and A-crypto successfully while startup remains incomplete. For other rows start unattached. Estimated execution is approximately 45 seconds total on a prepared component host; the missing observer and safe teardown remain prerequisites.",
+  "prerequisites": [
+    "JDK 25 and the assigned Java component build on a host supporting the real Unix-domain endpoint and owner checks.",
+    "A retained-reference observer capable of identifying builderAttempt, cryptoFs and resourcesAttached atomically after a public call. Such an observer is not supplied; exceptions and public state() alone do not establish immutable binding. No new product export is assumed.",
+    "A resource-safe teardown capability for an endpoint after attachment, including the required acknowledgment path and verified socket cleanup. The supplied excerpt does not provide the complete client exchange or close tail."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "null-builder-null-policy",
+      "inputs": {
+        "attachment": "null-builder",
+        "retry_policy": "null"
+      },
+      "expected": {
+        "attachment-result": "NullPointerException",
+        "binding-after-attempt": {
+          "attached": false,
+          "builder": null,
+          "crypto": null
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "null-builder-false-policy",
+      "inputs": {
+        "attachment": "null-builder",
+        "retry_policy": "false"
+      },
+      "expected": {
+        "attachment-result": "NullPointerException",
+        "binding-after-attempt": {
+          "attached": false,
+          "builder": null,
+          "crypto": null
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "null-crypto-null-policy",
+      "inputs": {
+        "attachment": "null-crypto",
+        "retry_policy": "null"
+      },
+      "expected": {
+        "attachment-result": "NullPointerException",
+        "binding-after-attempt": {
+          "attached": false,
+          "builder": null,
+          "crypto": null
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "null-crypto-false-policy",
+      "inputs": {
+        "attachment": "null-crypto",
+        "retry_policy": "false"
+      },
+      "expected": {
+        "attachment-result": "NullPointerException",
+        "binding-after-attempt": {
+          "attached": false,
+          "builder": null,
+          "crypto": null
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "first-null-policy",
+      "inputs": {
+        "attachment": "first",
+        "retry_policy": "null"
+      },
+      "expected": {
+        "attachment-result": "normal-return",
+        "binding-after-attempt": {
+          "attached": true,
+          "builder": "A-builder",
+          "crypto": "A-crypto"
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "first-false-policy",
+      "inputs": {
+        "attachment": "first",
+        "retry_policy": "false"
+      },
+      "expected": {
+        "attachment-result": "normal-return",
+        "binding-after-attempt": {
+          "attached": true,
+          "builder": "A-builder",
+          "crypto": "A-crypto"
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "replace-null-policy",
+      "inputs": {
+        "attachment": "replacement",
+        "retry_policy": "null"
+      },
+      "expected": {
+        "attachment-result": "IllegalStateException",
+        "binding-after-attempt": {
+          "attached": true,
+          "builder": "A-builder",
+          "crypto": "A-crypto"
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "replace-false-policy",
+      "inputs": {
+        "attachment": "replacement",
+        "retry_policy": "false"
+      },
+      "expected": {
+        "attachment-result": "IllegalStateException",
+        "binding-after-attempt": {
+          "attached": true,
+          "builder": "A-builder",
+          "crypto": "A-crypto"
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "first-default-policy",
+      "inputs": {
+        "attachment": "first",
+        "retry_policy": "default"
+      },
+      "expected": {
+        "attachment-result": "normal-return",
+        "binding-after-attempt": {
+          "attached": true,
+          "builder": "A-builder",
+          "crypto": "A-crypto"
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-binding",
+      "action": "Open the fresh endpoint as described. For replacement only, attach the A pair first using the two-argument setResources overload. Keep startup incomplete and do not issue close requests.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "attachment",
+        "retry_policy"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "attempt-attachment",
+      "action": "Call setResources once for the selected attempt: null-builder supplies null and A-crypto; null-crypto supplies A-builder and null; first supplies the A pair; replacement supplies the distinct B pair. For retry_policy null pass a null third argument; for false pass a BooleanSupplier returning false; for default use the confirmed two-argument overload. Record normal return or the exact exception class. Immediately inspect retained references by identity and all four close counts.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "attachment",
+        "retry_policy"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "attachment-result",
+          "observed": "normalized call outcome: normal-return or exception simple class name",
+          "comparison": "eq",
+          "evidence": "Actual public overload and argument identities, return or caught exception class.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "binding-after-attempt",
+          "observed": "retained binding represented by attached flag and independently assigned object-identity labels",
+          "comparison": "eq",
+          "evidence": "Atomic retained-reference snapshot after the attempt; labels map to the separately retained A/B object instances, not their toString values.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "attempt-close-counts",
+          "observed": "close invocation counts ordered as A-builder, A-crypto, B-builder, B-crypto",
+          "comparison": "eq",
+          "expected": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "evidence": "Counting-resource snapshot immediately after the attempted attachment.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "confirm-original-binding",
+      "action": "For either null-resource row, now attach the valid A pair with the selected null or false policy and require normal return. For first and replacement rows make no further attachment. Inspect the retained binding and close counts again. This confirms null rejection did not consume attachment authority and a rejected replacement did not erase the original binding.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "attachment",
+        "retry_policy"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-binding",
+          "observed": "retained binding after the row's complete sequence",
+          "comparison": "eq",
+          "expected": {
+            "attached": true,
+            "builder": "A-builder",
+            "crypto": "A-crypto"
+          },
+          "evidence": "Public call outcome where a repair attachment was needed and atomic retained-reference snapshot mapped to independently held resource identities.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "final-close-counts",
+          "observed": "close invocation counts ordered as A-builder, A-crypto, B-builder, B-crypto",
+          "comparison": "eq",
+          "expected": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "evidence": "Counter snapshot before any cleanup calls.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose-synthetic-state",
+      "action": "Preserve all binding and count snapshots. Use the resolved safe managed endpoint teardown route, observing listener/thread and descriptor release before verified socket cleanup. Dispose unattached synthetic B objects separately, without treating them as product-owned closers. Remove the disposable directory only after release is established.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply the same cleanup on normal return, assertion failure or exception. Keep product ownership and harness ownership distinct, and do not double-close objects whose teardown ownership has transferred. Do not assume ManagedClose.close() alone releases an attached endpoint. Verify control resources are released before deleting only the owned socket inode and directory; start each variant with new objects and counts."
+}

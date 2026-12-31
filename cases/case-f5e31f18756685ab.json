@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "id": "case-f5e31f18756685ab",
+  "revision": 1,
+  "title": "Distinguish permitted close retry from replay",
+  "suite_id": "folder-close-9fd70e28",
+  "obligation_ids": [
+    "obl_97f3a7377c5ad1729231aec5391017b9"
+  ],
+  "guarantee": "After a retained prior close attempt, default/null policies permit no retry. Only a fresh request may consult an explicit policy. A FreeBSD worker restarts only following a proved terminal-busy outcome.",
+  "basis": "Current behavior: ManagedClose.java:144-157 and :183-191, as described by supplied Q6/Q7 answers and obligation obl_97f3a7377c5ad1729231aec5391017b9; FreeBsdMountLease.java:97-105 and supplied Q6 establish retained resources and terminal-busy restart gating.",
+  "risk": "An implementation treats every fresh request as retry permission, or re-evaluates a replay, starting duplicate teardown while prior native work remains unresolved.",
+  "failure_check": "retry-actions",
+  "open_questions": [
+    "Does the actual provider predicate expose terminal-busy eligibility independently of additional provider state? Confirm that the supplied outcomes fully determine the expected explicit-policy rows before binding them."
+  ],
+  "actor": "Session controller",
+  "operation": "Submit a second managed close request after completion of the first close action",
+  "boundary": "Real ManagedClose endpoint and retry admission, with controlled close resources and provider outcomes; native unmount interoperability is outside this case.",
+  "real_components": [
+    "ManagedClose.open(Path sessionDirectory, String token64hex, UserPrincipal expectedOwner)",
+    "ManagedClose.setResources and markMounted(AutoCloseable returnedMount)",
+    "ManagedClose.state() and real request identity bookkeeping",
+    "FreeBSD retry decision where applicable"
+  ],
+  "replacements": [
+    "Synthetic AutoCloseable resources with call counters and deliberately retained outcomes",
+    "Controlled provider worker outcome; no FUSE mount or native device"
+  ],
+  "exclusions": [
+    "CLI routing, socket authentication research and native release proof",
+    "Requests during STARTING/CLOSING and request-capacity limits"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "policy",
+      "prior_outcome",
+      "candidate_identity"
+    ],
+    "rows": [
+      {
+        "candidate_identity": "fresh",
+        "policy": "default",
+        "prior_outcome": "terminal-busy"
+      },
+      {
+        "candidate_identity": "fresh",
+        "policy": null,
+        "prior_outcome": "terminal-busy"
+      },
+      {
+        "candidate_identity": "fresh",
+        "policy": "explicit-provider",
+        "prior_outcome": "terminal-busy"
+      },
+      {
+        "candidate_identity": "consumed",
+        "policy": "explicit-provider",
+        "prior_outcome": "terminal-busy"
+      },
+      {
+        "candidate_identity": "fresh",
+        "policy": "explicit-provider",
+        "prior_outcome": "unresolved-work"
+      },
+      {
+        "candidate_identity": "consumed",
+        "policy": "explicit-provider",
+        "prior_outcome": "unresolved-work"
+      }
+    ]
+  },
+  "setup": "For each row create a new caller-owned temporary session directory with exactly private permissions. Supply a disposable valid bootstrap token at runtime without recording it. Attach distinct synthetic builder, CryptoFS and mount objects and mark startup mounted. Use two distinct valid request identities, R1 and R2, supplied through the confirmed client grammar. All retry attempts deliberately end retained so resource ownership remains observable. Budget 90 seconds for the component matrix once prerequisites exist; this is not a measured native procedure.",
+  "prerequisites": [
+    "A JVM compatible with the supplied Java 25 build and an importable ManagedClose component are required.",
+    "Resolve the complete explicit-policy setResources overload and actual FreeBSD provider predicate from omitted declarations before binding. The controlled terminal-busy and unresolved-work outcomes must exercise that provider decision, not substitute a permissive test predicate for it.",
+    "The managed client frame grammar and supported request submission interface are missing. requestClose(String) is private and is not a runnable public entry point.",
+    "A supported admission observer is missing: it must expose policy consultations, new close-action starts, worker restarts and retained resource identities, and signal completion of a failed attempt without treating awaitClosed as that signal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default-busy-fresh",
+      "inputs": {
+        "candidate_identity": "fresh",
+        "policy": "default",
+        "prior_outcome": "terminal-busy"
+      },
+      "expected": {
+        "policy-consultations": 0,
+        "retry-actions": 0,
+        "worker-restarts": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "null-busy-fresh",
+      "inputs": {
+        "candidate_identity": "fresh",
+        "policy": null,
+        "prior_outcome": "terminal-busy"
+      },
+      "expected": {
+        "policy-consultations": 0,
+        "retry-actions": 0,
+        "worker-restarts": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "explicit-busy-fresh",
+      "inputs": {
+        "candidate_identity": "fresh",
+        "policy": "explicit-provider",
+        "prior_outcome": "terminal-busy"
+      },
+      "expected": {
+        "policy-consultations": 1,
+        "retry-actions": 1,
+        "worker-restarts": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "explicit-busy-replay",
+      "inputs": {
+        "candidate_identity": "consumed",
+        "policy": "explicit-provider",
+        "prior_outcome": "terminal-busy"
+      },
+      "expected": {
+        "policy-consultations": 0,
+        "retry-actions": 0,
+        "worker-restarts": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "explicit-unresolved-fresh",
+      "inputs": {
+        "candidate_identity": "fresh",
+        "policy": "explicit-provider",
+        "prior_outcome": "unresolved-work"
+      },
+      "expected": {
+        "policy-consultations": 1,
+        "retry-actions": 0,
+        "worker-restarts": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "explicit-unresolved-replay",
+      "inputs": {
+        "candidate_identity": "consumed",
+        "policy": "explicit-provider",
+        "prior_outcome": "unresolved-work"
+      },
+      "expected": {
+        "policy-consultations": 0,
+        "retry-actions": 0,
+        "worker-restarts": 0
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "attach",
+      "action": "Create the endpoint and attach the selected policy and synthetic resources. For default use the evidenced two-argument setResources overload; bind null and explicit policy only after resolving the full overload.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "policy"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "first-close",
+      "action": "Submit R1. Complete its close action with the selected retained outcome. For unresolved-work, terminate the close action while leaving its synthetic worker unresolved. Wait for the supported prior-action-completion signal, then capture consultation/action/restart counters and retained resource identities as baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "prior_outcome"
+      ],
+      "captures": [
+        "baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "candidate",
+      "action": "Submit R2 for fresh, or replay R1 unchanged for consumed. Wait for request processing and any admitted retry action to complete with another retained outcome. Record counter deltas from first-close.baseline and retained identities before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "candidate_identity"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "policy-consultations",
+          "observed": "Explicit retry-policy consultation count since baseline",
+          "comparison": "eq",
+          "evidence": "Admission trace and baseline/final counters",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "retry-actions",
+          "observed": "New close-action start count since baseline",
+          "comparison": "eq",
+          "evidence": "Close-resource invocation trace and baseline/final counters",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "worker-restarts",
+          "observed": "FreeBSD worker restart count since baseline",
+          "comparison": "eq",
+          "evidence": "Provider restart trace with recorded prior worker outcome",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "resources-retained",
+          "observed": "Retained builder, CryptoFS and mount identity tuple",
+          "comparison": "eq",
+          "expected": {
+            "$output": "first-close.baseline"
+          },
+          "evidence": "Compare the resource-identity tuple within the baseline with the final tuple; counters are recorded separately and excluded from this comparison",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After observations, terminate only synthetic workers, release harness-owned resources through their documented lifecycle, close the endpoint and remove its disposable directory. Preserve evidence if release fails.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit collect retained-resource evidence before teardown. Do not use mount disappearance or endpoint cleanup as proof of native release. Reset all counters, resources and request identities between rows."
+}

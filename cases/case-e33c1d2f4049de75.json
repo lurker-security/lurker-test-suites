@@ -1,0 +1,301 @@
+{
+  "schema_version": 1,
+  "id": "case-e33c1d2f4049de75",
+  "revision": 1,
+  "title": "Keep requests consumed across startup and close transitions",
+  "suite_id": "folder-close-9fd70e28",
+  "obligation_ids": [
+    "obl_6c65a7820f6761c61eae848768855e67"
+  ],
+  "guarantee": "Request A admitted during STARTING or another request's CLOSING action remains consumed after that transition and cannot acquire close authority on replay. A distinct eligible request C provides a positive control.",
+  "basis": "Current behavior: lurker/native/folder/cryptomator/src/main/java/org/lurker/cryptomator/ManagedClose.java:144-168 defines attachment and startup; :183-199 remembers request identities before STARTING/CLOSING rejection and forbids replay authority. :33-42 defines fresh explicit retry and nonretryable cases. Assignment obl_6c65a7820f6761c61eae848768855e67 requires both schedules and a positive control. The supplied public lifecycle methods do not expose deterministic admission/action barriers.",
+  "risk": "Requests received during STARTING or CLOSING are not remembered, so replay A after the transition starts teardown. For the CLOSING schedule B must end in a retry-eligible retained failure, not CLOSED: a closed endpoint would mask the duplicate-authority mistake.",
+  "failure_check": "no-authority-on-replay",
+  "open_questions": [],
+  "actor": "Local close clients A, B and C",
+  "operation": "Admit A at a lifecycle barrier, replay it after the barrier, then submit a distinct eligible C.",
+  "boundary": "Real ManagedClose lifecycle and real Unix socket admission. Synthetic counted resources and a synthetic explicit retry predicate control the resource boundary only. No private requestClose invocation or native provider retry claim.",
+  "real_components": [
+    "ManagedClose.open(Path,String,UserPrincipal)",
+    "setResources(AutoCloseable,AutoCloseable,BooleanSupplier)",
+    "markMounted(AutoCloseable)",
+    "state() and socketPath()",
+    "Real request admission, lifecycle worker and acknowledgment-gated completion"
+  ],
+  "replacements": [
+    "Counted AutoCloseable builder, CryptoFS and returned mount",
+    "Synthetic retry predicate returning true only for the completed first builder failure in the closing variant"
+  ],
+  "exclusions": [
+    "Provider-specific proof of terminal EBUSY",
+    "Native mounts, CLI routing and concurrent connection limits",
+    "Other request orders not necessary to these two transition regressions"
+  ],
+  "method": "schedule",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "actors": [
+      "client A",
+      "client B",
+      "client C",
+      "startup and close worker"
+    ],
+    "allowed": "Consumed A never gains authority on replay; only a fresh eligible request may acquire the next close action.",
+    "orders": [
+      "attach resources; A admitted during STARTING; markMounted; replay A; fresh C closes",
+      "markMounted; B starts close and pauses inside builder; A admitted during CLOSING; B fails terminally; replay A; fresh C retries successfully"
+    ],
+    "pause": "Before markMounted for the startup order, or inside B's first builder close before its controlled terminal failure for the closing order"
+  },
+  "setup": "Each variant starts in its own new non-root test JVM with a new caller-owned mode-0700 directory, runtime-only valid bootstrap token, and ManagedClose opened for that owner. Record the socket's no-follow identity. Attach three distinct counted objects. The returned mount must never be a close authority. STARTING variant: both closers always succeed and retry defaults false. CLOSING variant: first builder close signals entry, waits for release and then throws; the second builder close succeeds; CryptoFS always succeeds; explicit retry predicate becomes true only after the first builder failure is terminal. Hold startup simply by withholding markMounted, not by sleeping. Plan approximately 90 seconds total in the intended setup with the missing observers.",
+  "prerequisites": [
+    "Java 25 ManagedClose build with a non-root Unix socket runtime; the supplied Rust binaries alone cannot bind this direct case.",
+    "Complete LFMC1 grammar and request identity/correlation rules are missing. Resolve valid A, B and C identities and real socket exchanges before binding; labels here are not invented wire encodings.",
+    "A deterministic signal that each request has passed real admission and an observer of remembered identities are missing. A received transport byte or arbitrary sleep is not an admission barrier.",
+    "A counted builder can expose a controlled close-entry latch and throw a one-shot exception. A deterministic signal that B's failed action is terminal, plus the omitted retry-policy execution tail, must be available before the closing schedule can be bound.",
+    "Use the real socket for replay and fresh requests. Missing internal observations or barriers do not constitute an available public synchronization interface."
+  ],
+  "resources": [
+    "Fresh isolated JVM, mode-0700 owned temporary session directory and distinct local request identities for each variant"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "starting-replay",
+      "inputs": {
+        "admission_phase": "STARTING",
+        "builder_behavior": "always succeeds",
+        "fresh_label": "C",
+        "other_label": "B",
+        "request_label": "A",
+        "retry_policy": "default false"
+      },
+      "expected": {
+        "fresh-close": [
+          1,
+          1,
+          0
+        ],
+        "no-authority-at-admission": [
+          0,
+          0,
+          0
+        ],
+        "no-authority-on-replay": [
+          0,
+          0,
+          0
+        ],
+        "transition-state": "MOUNTED"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "closing-replay",
+      "inputs": {
+        "admission_phase": "CLOSING",
+        "builder_behavior": "first close blocks then fails; second succeeds",
+        "fresh_label": "C",
+        "other_label": "B",
+        "request_label": "A",
+        "retry_policy": "explicit true only after terminal first builder failure"
+      },
+      "expected": {
+        "fresh-close": [
+          2,
+          1,
+          0
+        ],
+        "no-authority-at-admission": [
+          1,
+          0,
+          0
+        ],
+        "no-authority-on-replay": [
+          1,
+          0,
+          0
+        ],
+        "transition-state": "RETAINED"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Create and attach the independent resources. For STARTING, leave startup unfinished. For CLOSING, call markMounted, submit B through the real socket, and wait until the first builder close is confirmed paused inside its controlled failure. Confirm state CLOSING before proceeding.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "admission_phase",
+        "builder_behavior",
+        "retry_policy",
+        "other_label"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "admit",
+      "action": "Submit A through the real socket while the selected lifecycle barrier is held. Wait for confirmed real admission. Inspect remembered identities, action state and separate resource counters before releasing the barrier.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "admission_phase",
+        "request_label"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "consumed",
+          "observed": "remembered request identities contain A after admission",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Real socket admission signal and inspected remembered identity matching A; use protocol-resolved identity, not merely its fixture label.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-authority-at-admission",
+          "observed": "close invocation counts in builder, CryptoFS, returned-mount order while lifecycle barrier remains held",
+          "comparison": "eq",
+          "evidence": "Active lifecycle barrier, state read and separate resource invocation logs. In CLOSING the one existing builder invocation belongs to B.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "transition",
+      "action": "For STARTING call markMounted with the attached returned mount. For CLOSING release B's builder latch so its first call throws, then wait for B's action to be terminal and retry-eligible. Inspect fresh lifecycle state and record counters before replay.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "admission_phase"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "transition-state",
+          "observed": "state().name() after the selected transition completes",
+          "comparison": "eq",
+          "evidence": "markMounted completion or B terminal-action signal, state() result, and counter record before replay.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "replay",
+      "action": "Replay exactly A's original request identity through the real socket. Wait until admission processing is complete and inspect remembered identities, action quiescence and resource counts. Do not submit C until these observations are recorded.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "request_label"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "replay-consumed",
+          "observed": "remembered identities still contain the originally consumed A",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Original and replay request identity, admission completion and remembered-identity observation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-authority-on-replay",
+          "observed": "close invocation counts in builder, CryptoFS, returned-mount order after resolved replay and before fresh C",
+          "comparison": "eq",
+          "evidence": "Replay admission completion, action-state observation and separate counter logs. Any additional builder call fails this checkpoint even if later closure succeeds.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh",
+      "action": "Submit distinct C through the real socket after the replay checkpoint. Let this eligible action finish, read its complete bound CLOSED reply and observe acknowledgment-gated completion. The closing variant's explicit synthetic policy permits this fresh retry; the starting variant needs no retry. Use a 5000 ms harness guard after releasing all controls.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "fresh_label"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "fresh-close",
+          "observed": "close invocation counts in builder, CryptoFS, returned-mount order after C completes",
+          "comparison": "eq",
+          "evidence": "C identity distinct from A and B, terminal action evidence, complete bound CLOSED reply, completion result and separate invocation logs.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "returned-mount-not-closed",
+          "observed": "returned-mount close invocation count after completed C",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Independent returned-mount counter through the complete sequence; builder remains the sole mount closer.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After successful acknowledgment release control descriptors with ManagedClose.close(). Record listener and action-thread liveness, retained resources and socket identity before external cleanup. Close clients and release all test barriers on every path. If the sequence fails or retains resources, stop only its isolated test JVM after collecting evidence. Unlink only the original verified socket under the unchanged private directory, then remove the owned directory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Variants are independent and may run in either order. Never reuse an endpoint or remembered-request set. Capture pre-cleanup state and counts so external fixture teardown cannot hide duplicate authority or retained resources. Never delete an unverified replacement socket."
+}

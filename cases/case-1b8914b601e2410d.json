@@ -1,0 +1,254 @@
+{
+  "schema_version": 1,
+  "id": "case-1b8914b601e2410d",
+  "revision": 1,
+  "title": "Refuse mismatched or busy DragonFly detach",
+  "suite_id": "folder-close-9fd70e28",
+  "obligation_ids": [
+    "obl_c117eb0fd2704a51f60071d8be0139fc"
+  ],
+  "guarantee": "Identity mismatch or ambiguity returns failure before unmount. An OS-confirmed busy ordinary unmount returns failure without force or lazy fallback; the owned mount and held resources remain present before cleanup.",
+  "basis": "Current behavior in lurker/native/folder/gocryptfs/dragonfly/native.c:224–262: require exactly one FSID/target/fuse/source match, then call unmount(leaf, 0); failure returns 1. Lines 265–287 expose main and the unmount positional interface, requiring equal real/effective UID and root.",
+  "risk": "The adapter ignores one identity field or retries EBUSY with force, removing the owned mount despite returning a refusal. Each row changes only its stated identity condition; the busy row uses a correct unique identity so it reaches the syscall.",
+  "failure_check": "mount-retained",
+  "open_questions": [],
+  "actor": "Separately authorized native DragonFly privileged operator and observing reviewer",
+  "operation": "Invoke the native adapter's unmount operation on exclusively disposable mounts.",
+  "boundary": "Actual DragonFly adapter main, native mount-table matching and flags-zero unmount. Manual observation only; no privileged sandbox execution.",
+  "real_components": [
+    "DragonFly native adapter built from the assigned revision",
+    "Native mount identity, parent descriptor, mount table and ordinary unmount",
+    "Owned disposable mount and holder process"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No real user mounts or data",
+    "No full supervisor retry or release guarantee",
+    "No ancestor-rename race testing",
+    "No fabricated native mount-table result presented as an actual OS observation"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "identity_condition"
+    ],
+    "rows": [
+      {
+        "identity_condition": "wrong-fsid"
+      },
+      {
+        "identity_condition": "wrong-target"
+      },
+      {
+        "identity_condition": "wrong-type"
+      },
+      {
+        "identity_condition": "wrong-source"
+      },
+      {
+        "identity_condition": "nonunique"
+      },
+      {
+        "identity_condition": "busy"
+      }
+    ]
+  },
+  "setup": "Use a fresh isolated disposable parent named lurker-detach-review and a mounted leaf owned for this test only, containing marker.txt with literal content detach-marker. Record the actual FSID in native-size lowercase hex, exact target, filesystem type, source, parent descriptor, holder identity and relevant process identities. Keep an owned marker handle and any required busy holder until after refusal observations. Reset completely between rows. Budget approximately 720 seconds for the six rows on a preprovisioned host; provisioning and unavailable nonunique-fixture time cannot be estimated from the evidence.",
+  "prerequisites": [
+    "A separately authorized isolated DragonFly amd64 native environment with mounting authority, installed writable FUSE dependencies and the adapter executable; unavailable in the supplied sandbox. This plan grants no authority.",
+    "A documented owned-mount provisioning and recovery route, and an operator-controlled way to pass an inherited directory descriptor numbered at least 3 to the adapter. The positional unmount interface itself is confirmed.",
+    "Native observation sufficient to record unmount calls, their flags and errno, and any fallback during the invocation; no supplied observation facility establishes these facts yet.",
+    "For wrong-type, a safely provisioned disposable non-FUSE mounted filesystem whose real FSID, target and source can otherwise be supplied correctly.",
+    "For nonunique, a reproducible native configuration producing more than one exact matching observation. No such fixture is supplied; keep this row unverified if unavailable rather than inventing a snapshot injection interface.",
+    "For busy, an owned holder configuration independently known to make an ordinary native unmount return EBUSY. An open file alone must not be assumed sufficient."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "wrong-fsid",
+      "inputs": {
+        "identity_condition": "wrong-fsid"
+      },
+      "expected": {
+        "normal-attempt": false
+      },
+      "setup": "Use a FUSE mount. Supply a valid-length lowercase hexadecimal FSID differing from the recorded FSID and not identifying any mount in this isolated setup; preserve target and source.",
+      "required": true
+    },
+    {
+      "id": "wrong-target",
+      "inputs": {
+        "identity_condition": "wrong-target"
+      },
+      "expected": {
+        "normal-attempt": false
+      },
+      "setup": "Use a FUSE mount. Preserve FSID and source, but select an empty sibling leaf named unused-target under the held parent. Neither target may be removed.",
+      "required": true
+    },
+    {
+      "id": "wrong-type",
+      "inputs": {
+        "identity_condition": "wrong-type"
+      },
+      "expected": {
+        "normal-attempt": false
+      },
+      "setup": "Use the disposable non-FUSE mount. Supply its correct FSID, target and source, so the required fuse type is the sole mismatch.",
+      "required": true
+    },
+    {
+      "id": "wrong-source",
+      "inputs": {
+        "identity_condition": "wrong-source"
+      },
+      "expected": {
+        "normal-attempt": false
+      },
+      "setup": "Use a FUSE mount. Preserve FSID and target; supply literal source lurker-wrong-source, confirmed different from the recorded source.",
+      "required": true
+    },
+    {
+      "id": "nonunique",
+      "inputs": {
+        "identity_condition": "nonunique"
+      },
+      "expected": {
+        "normal-attempt": false
+      },
+      "setup": "Use the prerequisite configuration with more than one exact FSID/target/fuse/source match. Preserve evidence of the actual matching observations immediately before invocation.",
+      "required": true
+    },
+    {
+      "id": "busy",
+      "inputs": {
+        "identity_condition": "busy"
+      },
+      "expected": {
+        "normal-attempt": true
+      },
+      "setup": "Use a unique, correctly identified FUSE mount and maintain the prerequisite OS-confirmed busy holder throughout invocation and inspection.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Record the mounted identity, marker contents, parent descriptor and owned holder/process state. Confirm the row's sole mismatch, ambiguity, or busy precondition before proceeding.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "identity_condition"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "detach",
+      "action": "As the separately authorized native operator, invoke the adapter executable with positional arguments: unmount HEX PARENTFD LEAF SOURCE. Resolve these values from the recorded identity and the selected row, preserving the inherited parent descriptor. Do not use force, lazy detach or any automatic retry. Record exit status, diagnostics and native call observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "identity_condition"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refusal-result",
+          "observed": "adapter exit status",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Complete invocation, exit status and diagnostic; busy additionally requires observed EBUSY from the normal native unmount.",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "normal-attempt",
+          "observed": "whether unmount was called during this invocation",
+          "comparison": "eq",
+          "evidence": "Native call record covering the complete invocation, including errno and flags where called.",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-fallback",
+          "observed": "whether any force or lazy unmount was attempted",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Native call record; in the busy row the attempted ordinary unmount has flags zero and no subsequent fallback.",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-refusal",
+      "action": "Immediately after refusal, while all holders remain and before any recovery action, independently inspect the actual mount table, target identity, marker through the held resource, and owned processes. Compare with the baseline, not merely command output.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mount-retained",
+          "observed": "owned mount retains its baseline FSID, target, type and source",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Before and after native mount identities; wrong-target also records that the unused sibling remains untouched.",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "resources-retained",
+          "observed": "owned held resource remains usable with marker content detach-marker and no owned holder was terminated by detach",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Before and after marker read and holder/process observations, collected before releasing handles.",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover",
+      "action": "Only after preserving all refusal evidence, release the owned busy holder and marker handle. Use the separately authorized documented normal recovery route with the correct unique identity; never force detach to finish this case. Record actual mount absence and owned process termination before removing disposable directories. If recovery cannot be established, preserve and report the isolated state for its authorized operator.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve refusal evidence first, then release owned holders, recover only the disposable mount through the authorized normal route, verify mount/process release, close the parent descriptor and remove disposable data. Do not hide a leak by deleting paths or touching unrelated mounts."
+}

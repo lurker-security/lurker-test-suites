@@ -1,0 +1,341 @@
+{
+  "schema_version": 1,
+  "id": "case-d2eda3edac246c96",
+  "revision": 1,
+  "title": "Require every native drain proof",
+  "suite_id": "folder-close-9fd70e28",
+  "obligation_ids": [
+    "obl_5911f61ee873a4964238ee6394d1ad00"
+  ],
+  "guarantee": "The attempted lease and callback resources are released only after a correlated owned normal-unmount receipt, original identity absence, natural loop success and terminal worker proof all hold. DESTROY alone cannot authorize disposal.",
+  "basis": "FreeBsdMountLease.java:67-81 records mount attempt and captures identity while the loop is live; :91-108 requires receipt, absence, successful terminal loop and worker termination; :110-116 guards native destruction. FreeBsdDeferredAdapter.java:19-28 records DESTROY without delegate disposal. The assigned obligation requires the actual lease consumer rather than a substitute evaluator.",
+  "risk": "A provider treats DESTROY or identity disappearance as sufficient and disposes native state and adapters despite a missing receipt or unfinished loop. Every negative row retains the other proofs so that omitting one predicate is observable.",
+  "failure_check": "native-disposal",
+  "open_questions": [],
+  "actor": "Session controller",
+  "operation": "Close an attempted, identity-captured FreeBSD lease through its actual provider consumer and inspect the release decision.",
+  "boundary": "Actual FreeBSD Cryptomator lease consumer and its disposal path, with synthetic backend observations. Package-private lease constructors and closeNormally/dispose are evidenced implementation details, not a supplied public test interface.",
+  "real_components": [
+    "FreeBsdMountLease proof consumption through the actual provider close path",
+    "FreeBsdDeferredAdapter callback/disposal behavior",
+    "Actual provider ownership and release decision"
+  ],
+  "replacements": [
+    "A controlled lease backend supplies synthetic snapshots, normal-unmount receipt outcomes, loop outcomes and worker-terminal outcomes; native unmount and native destruction are replaced by recorded effects."
+  ],
+  "exclusions": [
+    "No real mount, FUSE library, privileged service, device or native worker process is exercised.",
+    "This component test does not establish complete FreeBSD mounting interoperability or DragonFly drain semantics."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "receipt",
+      "identity_absent",
+      "loop_outcome",
+      "worker_terminal"
+    ],
+    "rows": [
+      {
+        "identity_absent": true,
+        "loop_outcome": "zero",
+        "receipt": "owned",
+        "worker_terminal": true
+      },
+      {
+        "identity_absent": true,
+        "loop_outcome": "zero",
+        "receipt": "missing",
+        "worker_terminal": true
+      },
+      {
+        "identity_absent": true,
+        "loop_outcome": "zero",
+        "receipt": "mismatched",
+        "worker_terminal": true
+      },
+      {
+        "identity_absent": false,
+        "loop_outcome": "zero",
+        "receipt": "owned",
+        "worker_terminal": true
+      },
+      {
+        "identity_absent": true,
+        "loop_outcome": "pending",
+        "receipt": "owned",
+        "worker_terminal": true
+      },
+      {
+        "identity_absent": true,
+        "loop_outcome": "nonzero",
+        "receipt": "owned",
+        "worker_terminal": true
+      },
+      {
+        "identity_absent": true,
+        "loop_outcome": "exception",
+        "receipt": "owned",
+        "worker_terminal": true
+      },
+      {
+        "identity_absent": true,
+        "loop_outcome": "zero",
+        "receipt": "owned",
+        "worker_terminal": false
+      }
+    ]
+  },
+  "setup": "For each row create a fresh provider/lease owner with synthetic source lurker-drain-source and target lurker-drain-target. Use an empty pre-mount snapshot, then one newly captured owned identity while the loop is held live. All rows begin with attempted mount and the original identity present. Keep separate counters for native destroy and callback delegate close, initially zero, plus a retained-owner observer. Deliver one DESTROY notification before close. During close, normalUnmount returns the row's receipt; subsequent snapshots and loop/worker completion follow that row. Missing means null receipt; mismatched means a receipt not matching the captured identity. For nonzero use loop result 1. For exception use a synthetic IOException-equivalent backend failure supported by the actual interface. Reset all state between rows. Budget approximately 90 seconds for the family once its missing capabilities exist.",
+  "prerequisites": [
+    "A supported provider-consumer entry point that can bind the controlled backend is missing. The source declares Backend.snapshot(), loop(), destroy(), normalUnmount(Entry), requireWorkerTerminal() and retryableBusy(Entry), but this does not establish a public injection interface.",
+    "Supported construction and correlation of synthetic FreeBsdMounts.Entry and FreeBsdUnmount.Receipt values are missing. The writer must preserve real product matching semantics, not recreate the predicate in test code.",
+    "A supported way to establish attempted mount and captured ownership without calling FreeBsdNative.uid() or mounting a filesystem is missing.",
+    "Actual retained-owner and adapter-disposal observers are missing. ManagedClose.state(), a fake boolean evaluator or mount disappearance cannot substitute for them.",
+    "Use a build capable of loading the FreeBSD provider classes with controlled neighbors and no native calls. Sandbox Linux executables alone do not establish that capability."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "all-proofs",
+      "inputs": {
+        "identity_absent": true,
+        "loop_outcome": "zero",
+        "receipt": "owned",
+        "worker_terminal": true
+      },
+      "expected": {
+        "adapter-disposal": 1,
+        "native-disposal": 1,
+        "owner-retention": false,
+        "release-decision": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "receipt-missing",
+      "inputs": {
+        "identity_absent": true,
+        "loop_outcome": "zero",
+        "receipt": "missing",
+        "worker_terminal": true
+      },
+      "expected": {
+        "adapter-disposal": 0,
+        "native-disposal": 0,
+        "owner-retention": true,
+        "release-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "receipt-mismatch",
+      "inputs": {
+        "identity_absent": true,
+        "loop_outcome": "zero",
+        "receipt": "mismatched",
+        "worker_terminal": true
+      },
+      "expected": {
+        "adapter-disposal": 0,
+        "native-disposal": 0,
+        "owner-retention": true,
+        "release-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "identity-present",
+      "inputs": {
+        "identity_absent": false,
+        "loop_outcome": "zero",
+        "receipt": "owned",
+        "worker_terminal": true
+      },
+      "expected": {
+        "adapter-disposal": 0,
+        "native-disposal": 0,
+        "owner-retention": true,
+        "release-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "loop-pending",
+      "inputs": {
+        "identity_absent": true,
+        "loop_outcome": "pending",
+        "receipt": "owned",
+        "worker_terminal": true
+      },
+      "expected": {
+        "adapter-disposal": 0,
+        "native-disposal": 0,
+        "owner-retention": true,
+        "release-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "loop-nonzero",
+      "inputs": {
+        "identity_absent": true,
+        "loop_outcome": "nonzero",
+        "receipt": "owned",
+        "worker_terminal": true
+      },
+      "expected": {
+        "adapter-disposal": 0,
+        "native-disposal": 0,
+        "owner-retention": true,
+        "release-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "loop-threw",
+      "inputs": {
+        "identity_absent": true,
+        "loop_outcome": "exception",
+        "receipt": "owned",
+        "worker_terminal": true
+      },
+      "expected": {
+        "adapter-disposal": 0,
+        "native-disposal": 0,
+        "owner-retention": true,
+        "release-decision": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "worker-nonterminal",
+      "inputs": {
+        "identity_absent": true,
+        "loop_outcome": "zero",
+        "receipt": "owned",
+        "worker_terminal": false
+      },
+      "expected": {
+        "adapter-disposal": 0,
+        "native-disposal": 0,
+        "owner-retention": true,
+        "release-decision": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "notify-destroy",
+      "action": "With the mounted identity captured and loop live, deliver DESTROY through the actual callback path. Inspect the delegate before admitting close.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "destroy-deferred",
+          "observed": "callback delegate disposal count immediately after DESTROY",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Actual callback event and independent delegate counter before close or cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "action": "Invoke the supported actual provider normal-close operation. Supply the selected backend outcomes only after the initial owned identity has been captured. For pending loop leave its completion gate closed until the close attempt reaches its bounded refusal. For worker-nonterminal make requireWorkerTerminal report an unconfirmed worker. Wait for the actual close attempt to finish or refuse, not merely for request admission.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "receipt",
+        "identity_absent",
+        "loop_outcome",
+        "worker_terminal"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 15000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release-decision",
+          "observed": "actual provider close attempt completed with confirmed release",
+          "comparison": "eq",
+          "evidence": "Return or exception from the real consumer and its release-completion signal. Record missing proof diagnostics without requiring unevidenced exact wording.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "native-disposal",
+          "observed": "controlled backend destroy-call count before cleanup",
+          "comparison": "eq",
+          "evidence": "Backend call trace from the actual lease consumer; no test-side direct dispose call.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "adapter-disposal",
+          "observed": "callback delegate disposal count after the close decision and before cleanup",
+          "comparison": "eq",
+          "evidence": "Independent delegate counter at the provider's actual disposal boundary.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "owner-retention",
+          "observed": "actual provider still retains the lease and callback owner references",
+          "comparison": "eq",
+          "evidence": "Supported ownership observer at the completed close decision, not a test-created expected-state flag.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After saving all decision and retention observations, release controlled loop gates and join harness threads. Dispose only synthetic neighbors using fixture teardown that is distinguished from product calls in the trace. Drop retained fixture references and remove the disposable state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always unblock harness threads after the observations. Keep teardown effects out of product disposal counts. No native or external cleanup operation is authorized."
+}

@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "id": "case-27f5b51661a27303",
+  "revision": 1,
+  "title": "Close through the builder alone",
+  "suite_id": "folder-close-9fd70e28",
+  "obligation_ids": [
+    "obl_f1c225f41a2cb47033214735a05e36d7"
+  ],
+  "guarantee": "ManagedClose invokes its bound builder as the sole mount closer, never closes the returned mount independently, and retains callback-dependent resources until the builder has proved drain.",
+  "basis": "ManagedClose.java:33-44 documents sole ownership, resource retention and acknowledgment; :144-168 supplies setResources(AutoCloseable, AutoCloseable) and markMounted(AutoCloseable). FreeBsdDeferredAdapter.java:19-28 defers delegate disposal after DESTROY. Assigned obligation obl_f1c225f41a2cb47033214735a05e36d7 requires observations during admission and completion.",
+  "risk": "An implementation closes both the builder and returned mount, or closes CryptoFS/callback resources while the builder is still waiting for drain. Holding the builder before drain exposes either error before cleanup can hide it.",
+  "failure_check": "sole-owner-complete",
+  "open_questions": [],
+  "actor": "Session controller",
+  "operation": "Admit one managed close request after attaching resources and marking the mount ready.",
+  "boundary": "Real org.lurker.cryptomator.ManagedClose lifecycle and bound close action. Counting AutoCloseable neighbors replace only mount and CryptoFS work. Callback disposal must be observed through the actual bound provider path, not inferred from a synthetic resource counter.",
+  "real_components": [
+    "ManagedClose.open(Path, String, UserPrincipal)",
+    "ManagedClose.setResources(AutoCloseable, AutoCloseable)",
+    "ManagedClose.markMounted(AutoCloseable)",
+    "ManagedClose.state() and awaitClosed(long, TimeUnit)",
+    "Actual bound provider callback-disposal consumer where accessible"
+  ],
+  "replacements": [
+    "Distinct counting builder, returned-mount and CryptoFS neighbors; the builder can pause before its drain completion.",
+    "Synthetic callback delegate with a disposal counter at the actual provider boundary, if supported access is supplied."
+  ],
+  "exclusions": [
+    "No CLI-to-provider routing claim, native unmount, retry, replay, timeout or OS release qualification is made.",
+    "Synthetic resource assertions do not prove native drain; that proof is assigned separately."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh caller-owned 0700 temporary directory, a runtime-generated valid 64-character hexadecimal control credential kept out of evidence, and the caller's UserPrincipal. Open ManagedClose with its confirmed three-argument signature. Prepare three distinct counters, all zero, for builder, returned mount and CryptoFS. Keep a callback delegate and owner-reference observer distinct from these counters. Gate builder completion before drain proof. Each run owns its complete directory and worker lifetime. Budget approximately 60 seconds after prerequisites are supplied; the waits below are harness watchdogs, not product close deadlines.",
+  "prerequisites": [
+    "Java 25 product build and a supported Unix runtime with POSIX attributes and Unix-domain sockets; no native mount is needed for the ManagedClose resource assertions.",
+    "A supported managed request client and its exact request/response grammar, including one fresh request identity and complete bound CLOSED acknowledgment, are missing. Do not invoke private requestClose by reflection or invent LFMC1 frames.",
+    "The omitted performClose tail and a supported completion observer must establish when resource disposal finishes, independently of request acceptance.",
+    "Supported access to the actual bound callback-disposal path and an observer of retained ownership/disposal are missing. A counting AutoCloseable alone cannot establish native callback safety.",
+    "The harness must support a builder-entry signal and a drain gate in the controlled neighbor, without modifying product close ownership."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "sole-closer",
+      "inputs": {
+        "request_count": 1
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "attach",
+      "action": "Call setResources with the counting builder and CryptoFS, then markMounted with the distinct returned-mount neighbor. Read state().",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mounted",
+          "observed": "ManagedClose.state()",
+          "comparison": "eq",
+          "expected": "MOUNTED",
+          "evidence": "Record the lifecycle call order and state returned after markMounted.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "request",
+      "action": "Through the supported client, submit one fresh close request. Wait for the counting builder's entry signal, leaving its drain gate closed. Record acceptance separately from completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "request_count"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sole-owner-pending",
+          "observed": "resource close-entry counts [builder, returnedMount, cryptoFs] while the builder is blocked before drain",
+          "comparison": "eq",
+          "expected": [
+            1,
+            0,
+            0
+          ],
+          "evidence": "Timestamped builder-entry signal, gate state and three independent counters before releasing the gate.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "callback",
+      "action": "Through the supported bound provider path, deliver the DESTROY notification while drain remains unproved. Observe callback ownership and delegate disposal before permitting builder completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "callbacks-retained",
+          "observed": "[callback owner still retained, callback delegate disposal count] before drain proof",
+          "comparison": "eq",
+          "expected": [
+            true,
+            0
+          ],
+          "evidence": "Actual provider callback notification and ownership/disposal observations; do not substitute mount disappearance or a synthetic assertion of native drain.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "complete",
+      "action": "Permit the controlled builder to complete its drain boundary. Wait for the supported action-completion signal, then inspect resource effects before acknowledging or cleaning up the endpoint.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sole-owner-complete",
+          "observed": "resource close-entry counts [builder, returnedMount] after action completion",
+          "comparison": "eq",
+          "expected": [
+            1,
+            0
+          ],
+          "evidence": "Separate counters and completed builder event; a returned-mount close would produce a nonzero second count.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "resources-complete",
+          "observed": "[CryptoFS close count, callback delegate disposal count, disposal preceded by drain proof]",
+          "comparison": "eq",
+          "expected": [
+            1,
+            1,
+            true
+          ],
+          "evidence": "Completed resource-event trace and actual callback disposal observation, recorded before fixture cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "ack",
+      "action": "Complete the supported bound CLOSED response exchange and use awaitClosed(long, TimeUnit) to observe acknowledgment completion. Read state() freshly.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "acknowledged",
+          "observed": "[awaitClosed completion result, fresh ManagedClose.state()] after the bound response is fully written",
+          "comparison": "eq",
+          "expected": [
+            true,
+            "CLOSED"
+          ],
+          "evidence": "Completed response evidence, bounded await result and subsequent state read.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After recording all release observations, release any harness gate on every exit. Complete supported endpoint shutdown where possible, join owned workers, and remove only verified fixture-owned socket entries and directories. If closure remains uncertain, preserve diagnostics and report the retained worker rather than claiming release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run the cleanup step after success or failure. Never independently close the returned mount as cleanup before the sole-closer observations. Do not remove the socket or directory while owned work can still use it."
+}

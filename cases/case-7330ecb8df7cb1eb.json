@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "id": "case-7330ecb8df7cb1eb",
+  "revision": 1,
+  "title": "Bound remembered close identities without granting replay authority",
+  "suite_id": "folder-close-9fd70e28",
+  "obligation_ids": [
+    "obl_0bccadc49141db2224dd110ea788d8e1"
+  ],
+  "guarantee": "The remembered set admits up to 64 distinct identities. A fresh identity when 64 are remembered returns RETAINED without adding an identity or starting close. An identity consumed during STARTING remains non-authoritative after mounting.",
+  "basis": "lurker/native/folder/cryptomator/src/main/java/org/lurker/cryptomator/ManagedClose.java:53 sets MAX_CLOSE_REQUESTS=64; :183–195 checks replay before capacity, adds an admitted identity, and consumes STARTING requests without starting an action. Public open(Path, String, UserPrincipal) is at :86–87, setResources at :144–159 and markMounted(AutoCloseable) at :162–169. Request admission itself is private requestClose(String); no callable admission hook or complete client grammar is supplied.",
+  "risk": "A bounded-history implementation evicts an old consumed identity to admit a 65th identity. Replaying the oldest identity after markMounted then starts a new close, even though it was already consumed. Keeping the oldest identity in the same sequence makes this mistake observable.",
+  "failure_check": "replay-close-counts",
+  "open_questions": [],
+  "actor": "Automated component test writer",
+  "operation": "Exercise ManagedClose request admission at 63, 64 and 65 distinct requests, then replay the oldest consumed request after startup.",
+  "boundary": "ManagedClose admission, remembered identities and use of counting AutoCloseable neighbors. This is a below-client component proposal, not a runnable public CLI or socket exchange.",
+  "real_components": [
+    "ManagedClose open, setResources, markMounted and request admission logic",
+    "Real private disposable session directory and endpoint"
+  ],
+  "replacements": [
+    "Counting AutoCloseable builder, CryptoFS and returned mount; no native mount or cryptographic operation"
+  ],
+  "exclusions": [
+    "No native release claim",
+    "No frame, connection or CLI timeout boundary",
+    "No guessed socket protocol or invented public admission export"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 64,
+    "unit": "distinct remembered close identities"
+  },
+  "setup": "For each variant independently create a fresh nonsymlink caller-owned directory with exactly owner rwx permissions, determine its UserPrincipal and generate a valid 64-character hexadecimal bootstrap token at runtime. Never store the token in the record or diagnostics. Open ManagedClose with the confirmed three-argument signature, attach distinct counting builder and CryptoFS objects, and leave startup incomplete. Number distinct logical identities request-001 onward; these names describe admission identities, not an asserted wire grammar. All resource close counts initially equal zero. Estimated execution is about 45 seconds total once the missing admission/observation capabilities are available; they are prerequisites, not a claimed existing harness.",
+  "prerequisites": [
+    "JDK 25 and an importable build of the assigned Java component on a host supporting its Unix-domain endpoint and owner checks.",
+    "A controlled invocation capability for private State requestClose(String), or a confirmed real client exchange exercising that exact admission path. Neither is supplied; the writer must resolve this before binding. A private hook must not be represented as a runnable public product interface.",
+    "An observer for remembered identity count and completion of each admission, plus a quiescence signal that proves whether a close action was scheduled or ran. No such observer or synchronization capability is supplied.",
+    "A resource-safe endpoint teardown route after resources have been attached, including completion of any required bound acknowledgment and verified socket cleanup; those implementation tails/client details are omitted."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "below-limit",
+      "inputs": {
+        "distinct_attempts": 63
+      },
+      "expected": {
+        "admission-result": "STARTING",
+        "remembered-count": 63,
+        "replay-history-count": 63
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "at-limit",
+      "inputs": {
+        "distinct_attempts": 64
+      },
+      "expected": {
+        "admission-result": "STARTING",
+        "remembered-count": 64,
+        "replay-history-count": 64
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "over-limit",
+      "inputs": {
+        "distinct_attempts": 65
+      },
+      "expected": {
+        "admission-result": "RETAINED",
+        "remembered-count": 64,
+        "replay-history-count": 64
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prefill",
+      "action": "Through the resolved admission capability, sequentially submit distinct identities request-001 through request-(distinct_attempts minus one), completing each admission while startup remains incomplete. For the over-limit variant this creates exactly 64 remembered identities. Do not mark startup complete yet.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "distinct_attempts"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "boundary-admission",
+      "action": "Submit the next fresh identity request-distinct_attempts. After the admission completes, record its returned State, remembered count and resource close counts. Distinguish a returned RETAINED refusal from mutation of the endpoint's own state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "distinct_attempts"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "admission-result",
+          "observed": "State returned by this admission",
+          "comparison": "eq",
+          "evidence": "Admission input identity and returned State.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "remembered-count",
+          "observed": "number of remembered distinct identities after this admission",
+          "comparison": "eq",
+          "evidence": "History observer snapshot taken after admission completion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "admission-close-counts",
+          "observed": "close invocation counts ordered as builder, CryptoFS, returned mount",
+          "comparison": "eq",
+          "expected": [
+            0,
+            0,
+            0
+          ],
+          "evidence": "Counting-neighbor snapshot and action quiescence observation after admission.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "complete-startup",
+      "action": "Call public markMounted(AutoCloseable) with the distinct returned-mount counting object. Wait for that call to return; the previously attached builder remains the sole mount closer.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "replay-oldest",
+      "action": "Replay request-001 through the same admission capability after markMounted returns. Wait for admission completion and the resolved action-quiescence observation before inspecting counts. This identity was consumed during STARTING in every variant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "replay-result",
+          "observed": "State returned by replay",
+          "comparison": "eq",
+          "expected": "MOUNTED",
+          "evidence": "Replay identity, completion and returned State.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "replay-history-count",
+          "observed": "remembered identity count after replay",
+          "comparison": "eq",
+          "evidence": "Post-replay history snapshot.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "replay-close-counts",
+          "observed": "close invocation counts ordered as builder, CryptoFS, returned mount",
+          "comparison": "eq",
+          "expected": [
+            0,
+            0,
+            0
+          ],
+          "evidence": "Post-replay counting-neighbor snapshot and proof no close action remains scheduled or running; a sampling delay alone is insufficient.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-endpoint",
+      "action": "After preserving all admission and replay snapshots, use the resolved resource-safe teardown route for the synthetic endpoint. Observe listener/thread and descriptor release before verified cleanup of the owned socket inode and private directory. Keep cleanup calls separate from the counts asserted above.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "For success or failure, preserve observations before teardown. Release only synthetic resources and this endpoint using the resolved safe close/acknowledgment route; do not assume close() alone stops an attached endpoint. Verify no listener or owned thread remains, then remove only the verified owned socket and disposable directory. Reset all counts and identities between variants."
+}

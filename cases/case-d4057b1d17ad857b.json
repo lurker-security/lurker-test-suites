@@ -1,0 +1,424 @@
+{
+  "schema_version": 1,
+  "id": "case-d4057b1d17ad857b",
+  "revision": 1,
+  "title": "Retain failed managed-close ownership without replay or default retry",
+  "suite_id": "folder-close-9fd70e28",
+  "obligation_ids": [
+    "obl_368e048df7131e498bffaae5c352e43b"
+  ],
+  "guarantee": "An unresolved mount, CryptoFS or listener failure leaves ManagedClose RETAINED with its attached resource references. Replaying a consumed request does not close again; a fresh request under either the default or null retry policy acquires no additional resource close authority.",
+  "basis": "Current behavior: lurker/native/folder/cryptomator/src/main/java/org/lurker/cryptomator/ManagedClose.java:33-44 specifies failed-close retention, fresh-nonce retry policy and nonretryable CryptoFS/listener failures; :144-158 establishes default and null policies as false; :162-168 retains the returned mount without giving it close authority; :183-200 consumes identities and rejects replay/listener/CryptoFS admission. performClose and serve tails are omitted. Assignment obl_368e048df7131e498bffaae5c352e43b supplies the failure-retention boundary.",
+  "risk": "An error path clears the resource fields or closes the returned mount, or a replay/fresh request invokes the builder again despite a refusing retry policy. A one-shot failure that would succeed on a second call exposes this rather than hiding it behind repeated exceptions.",
+  "failure_check": "retained-references",
+  "open_questions": [],
+  "actor": "Local close client",
+  "operation": "Induce one unresolved failure and compare retained ownership and resource close counts after replay and a fresh request.",
+  "boundary": "Real ManagedClose attachment, lifecycle and Unix socket admission with counted synthetic resource failures. Listener fault and reference inspection require capabilities not present in the supplied interface. No native release claim.",
+  "real_components": [
+    "ManagedClose.open(Path,String,UserPrincipal)",
+    "setResources(AutoCloseable,AutoCloseable)",
+    "setResources(AutoCloseable,AutoCloseable,BooleanSupplier)",
+    "markMounted(AutoCloseable)",
+    "state() and listenerFailed()",
+    "Real socket request admission"
+  ],
+  "replacements": [
+    "Distinct counted AutoCloseable builder, CryptoFS and returned-mount objects. The selected resource throws once on its first close and would succeed on an erroneous second call."
+  ],
+  "exclusions": [
+    "Explicit true provider retry policies",
+    "Native mount disappearance, native disposal and CLI exit statuses",
+    "An assertion that the listener remains available after listener failure"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "failure_stage",
+      "retry_policy"
+    ],
+    "rows": [
+      {
+        "failure_stage": "mount",
+        "retry_policy": "default"
+      },
+      {
+        "failure_stage": "mount",
+        "retry_policy": "null"
+      },
+      {
+        "failure_stage": "cryptofs",
+        "retry_policy": "default"
+      },
+      {
+        "failure_stage": "cryptofs",
+        "retry_policy": "null"
+      },
+      {
+        "failure_stage": "listener",
+        "retry_policy": "default"
+      },
+      {
+        "failure_stage": "listener",
+        "retry_policy": "null"
+      }
+    ]
+  },
+  "setup": "For each independent row create a new test-owned mode-0700 directory, privately supply a valid runtime bootstrap token and open ManagedClose as the directory owner. Record the no-follow socket identity for safe cleanup. Attach distinct builder and CryptoFS objects using the two-argument overload for default, or the three-argument overload with null for null. markMounted with a distinct counted returned mount. For mount failure the builder throws on its first close; for CryptoFS failure only CryptoFS throws on its first close; for listener failure both resources would succeed but the listener fails before any close action. Reset all counters and endpoint state between rows. Plan approximately 90 seconds total in an intended setup with the missing controls; no duration here is a product guarantee.",
+  "prerequisites": [
+    "A Java 25 ManagedClose build and isolated non-root Unix socket runtime; this is not a test runnable solely against the supplied Rust executables.",
+    "The complete valid protocol, request-identity encoding and a way to establish that an admitted request's action is terminal are missing. Resolve these before binding replay and fresh requests through the real socket; do not substitute the private requestClose method.",
+    "Counted AutoCloseable neighbors can supply builder and CryptoFS failures. A deterministic way to induce and observe a terminal listener failure after attachment but before any close action is missing.",
+    "An observer of ManagedClose's actual strong builderAttempt, cryptoFs and returnedMount references is missing. External fixture references or garbage-collection timing do not prove internal retention.",
+    "For requests attempted after listener failure, an observer must establish either real admission completion or transport failure, and quiescence before counts are compared. An unavailable listener is an observation, not an authenticated RETAINED reply or an unavailable test prerequisite."
+  ],
+  "resources": [
+    "Fresh isolated JVM and private temporary session directory for each row"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "mount-default",
+      "inputs": {
+        "failure_stage": "mount",
+        "fresh_label": "C",
+        "request_label": "A",
+        "retry_policy": "default"
+      },
+      "expected": {
+        "failure-counts": [
+          1,
+          0,
+          0
+        ],
+        "fresh-counts": [
+          1,
+          0,
+          0
+        ],
+        "listener-status": false,
+        "replay-counts": [
+          1,
+          0,
+          0
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mount-null",
+      "inputs": {
+        "failure_stage": "mount",
+        "fresh_label": "C",
+        "request_label": "A",
+        "retry_policy": "null"
+      },
+      "expected": {
+        "failure-counts": [
+          1,
+          0,
+          0
+        ],
+        "fresh-counts": [
+          1,
+          0,
+          0
+        ],
+        "listener-status": false,
+        "replay-counts": [
+          1,
+          0,
+          0
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cryptofs-default",
+      "inputs": {
+        "failure_stage": "cryptofs",
+        "fresh_label": "C",
+        "request_label": "A",
+        "retry_policy": "default"
+      },
+      "expected": {
+        "failure-counts": [
+          1,
+          1,
+          0
+        ],
+        "fresh-counts": [
+          1,
+          1,
+          0
+        ],
+        "listener-status": false,
+        "replay-counts": [
+          1,
+          1,
+          0
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cryptofs-null",
+      "inputs": {
+        "failure_stage": "cryptofs",
+        "fresh_label": "C",
+        "request_label": "A",
+        "retry_policy": "null"
+      },
+      "expected": {
+        "failure-counts": [
+          1,
+          1,
+          0
+        ],
+        "fresh-counts": [
+          1,
+          1,
+          0
+        ],
+        "listener-status": false,
+        "replay-counts": [
+          1,
+          1,
+          0
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "listener-default",
+      "inputs": {
+        "failure_stage": "listener",
+        "fresh_label": "C",
+        "request_label": "A",
+        "retry_policy": "default"
+      },
+      "expected": {
+        "failure-counts": [
+          0,
+          0,
+          0
+        ],
+        "fresh-counts": [
+          0,
+          0,
+          0
+        ],
+        "listener-status": true,
+        "replay-counts": [
+          0,
+          0,
+          0
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "listener-null",
+      "inputs": {
+        "failure_stage": "listener",
+        "fresh_label": "C",
+        "request_label": "A",
+        "retry_policy": "null"
+      },
+      "expected": {
+        "failure-counts": [
+          0,
+          0,
+          0
+        ],
+        "fresh-counts": [
+          0,
+          0,
+          0
+        ],
+        "listener-status": true,
+        "replay-counts": [
+          0,
+          0,
+          0
+        ]
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Establish the fresh mounted-state endpoint and selected policy as described in setup. Record the original socket identity and the identities of all three resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "failure_stage",
+        "retry_policy"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "fail",
+      "action": "For mount or CryptoFS rows submit A through the real socket and wait for its failed action to become terminal. For listener rows trigger the selected listener fault first, observe terminal failure, then attempt A through the real socket and record admission or transport outcome. At that immediate checkpoint inspect state, actual references, separate close counters and listener availability. Record availability independently from listenerFailed; do not infer it from state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "failure_stage",
+        "request_label"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retained-state",
+          "observed": "state().name() after terminal selected failure",
+          "comparison": "eq",
+          "expected": "RETAINED",
+          "evidence": "Failure checkpoint and state() result before any replay or cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "retained-references",
+          "observed": "ManagedClose still holds the original builderAttempt, cryptoFs and returnedMount identities",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Inspection of all three actual ManagedClose reference fields against the originally attached object identities; external fixture ownership is insufficient.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "failure-counts",
+          "observed": "close invocation counts in builder, CryptoFS, returned-mount order",
+          "comparison": "eq",
+          "evidence": "Separate counted-neighbor invocation logs at the terminal failure checkpoint.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "listener-status",
+          "observed": "listenerFailed()",
+          "comparison": "eq",
+          "evidence": "listenerFailed() result alongside a separate record of listener connection availability and any transport error.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "replay",
+      "action": "Replay exactly A's original protocol identity. For listener-failure rows this may be only a repeated transport attempt; do not claim the first attempt was consumed unless admission was observed. Wait for admission completion or resolved transport failure and quiescence. Inspect state and resource counts, and record that original resource references remain retained.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "request_label"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "replay-state",
+          "observed": "state().name() after replay attempt",
+          "comparison": "eq",
+          "expected": "RETAINED",
+          "evidence": "Replay identity, admission or transport outcome, quiescence signal and fresh state() read.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "replay-counts",
+          "observed": "close invocation counts in builder, CryptoFS, returned-mount order after replay attempt",
+          "comparison": "eq",
+          "evidence": "Counter logs after resolved replay; mount and CryptoFS rows must establish actual replay admission.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh",
+      "action": "Submit fresh identity C through the same endpoint. Resolve admission or transport failure and wait for quiescence. Inspect counts, actual retained references and a fresh state read. The one-shot synthetic failures would permit success if an unauthorized retry occurred.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "fresh_label"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "fresh-state",
+          "observed": "state().name() after fresh request attempt",
+          "comparison": "eq",
+          "expected": "RETAINED",
+          "evidence": "Distinct request identity, admission/transport outcome, fresh state() read and retained-reference observation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "fresh-counts",
+          "observed": "close invocation counts in builder, CryptoFS, returned-mount order after fresh request attempt",
+          "comparison": "eq",
+          "evidence": "Separate final resource invocation logs before any teardown or external disposal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Before cleanup record remaining listener descriptors, control/action threads, retained references and socket identity. Close client handles and release fault controls. Do not repeat product close to manufacture a clean result. Terminate only this disposable JVM if unresolved ownership prevents normal shutdown. Remove the original socket only after verifying its no-follow identity and unchanged private parent, then remove the owned directory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Retained failure is an expected product outcome, not permission to dispose its resources in-process. Preserve all observations before stopping the isolated test JVM. Never unlink a changed or unverified socket, and never treat forced fixture teardown as product release."
+}
