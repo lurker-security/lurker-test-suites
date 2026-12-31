@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "id": "case-2fcdef645a6b7496",
+  "revision": 1,
+  "title": "Identify native DragonFly Cryptomator without opening a vault",
+  "suite_id": "backend-identity-86be3224",
+  "obligation_ids": [
+    "obl_3a24a576ca8f55ef9a52749e336d1f4f"
+  ],
+  "guarantee": "The native DragonFly Cryptomator entry point accepts the single --version argument, prints its exact declared identity and exits successfully without password interaction, mounting or vault/session changes.",
+  "basis": "lurker/native/folder/cryptomator/dragonfly/DragonFlyMain.java:12-16 checks the native JVM OS name and handles --version with the literal lurker-cryptomator DragonFly; cryptofs2.8.0; fuse-nio5.1.0. Password reading follows at line 22 and filesystem/mount operations at lines 28-40. The shared Main.java:44-45 prints a different identity, providing an independently visible distinction between the entry points.",
+  "risk": "Distribution wiring launches shared org.lurker.cryptomator.Main instead of DragonFlyMain. A --version request could then succeed while reporting the wrong backend. The exact identity check rejects that successful-but-wrong result; completion, state and owner checks independently reject accidental lifecycle dispatch.",
+  "failure_check": "backend_identity",
+  "open_questions": [],
+  "actor": "Operator or compatibility-checking program",
+  "operation": "Issue the exact native backend identity request.",
+  "boundary": "Actual native DragonFly JVM distribution and org.lurker.cryptomator.DragonFlyMain.main(String[]) process entry point. Use real distribution classes and dependencies, not a mocked OS property or substitute backend.",
+  "real_components": [
+    "Native DragonFly JVM",
+    "Identified Cryptomator distribution containing org.lurker.cryptomator.DragonFlyMain and its runtime dependencies"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Do not test init, mount, capabilities or the shared backend as additional variants.",
+    "An identity response does not certify FUSE availability, compatibility or readiness."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Start each run from the dedicated account's empty actual home and working directory, with HOME pointing to that actual home. Record their initial empty recursive file inventories, the account's process inventory and the native mount inventory. Keep a distinguishable harness process so its own presence is not mistaken for a product owner. Keep stdin open and empty, and capture stdout/stderr outside the inspected directories. Do not supply a vault or mountpoint argument.",
+  "prerequisites": [
+    "A separately provided disposable DragonFly x86-64 environment with an actual native JVM reporting DragonFlyBSD; do not spoof os.name. This prerequisite is unavailable in the Linux sandbox and is not a product refusal.",
+    "Identify the actual distribution from the assigned source revision and record its native java executable and complete runtime classpath from its build/package metadata. The supplied evidence does not specify an installed launcher path or classpath; these must be supplied with the artifact rather than guessed.",
+    "Use a dedicated disposable unprivileged account with equal real/effective UIDs, an empty actual account home and empty working directory, no credentials and no existing vaults or sessions. Runtime dependencies and evidence must live outside these directories.",
+    "An operator must be able to observe the dedicated account's process tree and mount inventory without elevated product operations. Budget approximately 120 seconds once the native distribution is provisioned."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "dragonfly-cryptomator",
+      "inputs": {
+        "argv": [
+          "--version"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "request",
+      "action": "Using the recorded native java executable and distribution runtime classpath, invoke java -cp <recorded-runtime-classpath> org.lurker.cryptomator.DragonFlyMain --version as separate process arguments. This reaches the visible main(String[]) entry point directly; substitute only the artifact-supplied executable and classpath values. Do not add JVM OS overrides or lifecycle arguments. Wait up to 10000 ms without sending stdin data. The operator retains raw output and completion evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "completed",
+          "observed": "Backend process completed within the deadline without stdin input",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Timestamped process observation and empty stdin transport record.",
+          "required": true,
+          "manual_by": "Native DragonFly test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "exit_status",
+          "observed": "Backend process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Recorded exit status of the actual JVM process.",
+          "required": true,
+          "manual_by": "Native DragonFly test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "backend_identity",
+          "observed": "Complete stdout without trimming",
+          "comparison": "eq",
+          "expected": "lurker-cryptomator DragonFly; cryptofs2.8.0; fuse-nio5.1.0\n",
+          "evidence": "Raw stdout compared against DragonFlyMain.java:15, not against a previous execution or the shared backend's output.",
+          "required": true,
+          "manual_by": "Native DragonFly test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "diagnostics",
+          "observed": "Complete stderr",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Raw stderr, retaining any password prompt, prerequisite failure or lifecycle diagnostic.",
+          "required": true,
+          "manual_by": "Native DragonFly test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "Before closing descriptors, stopping any process or deleting files, inspect the dedicated account home and working directory, process tree and mount inventory again. Compare against the recorded baseline. If the request timed out, make these observations before recovery so cleanup cannot conceal state or retained owners.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "state_unchanged",
+          "observed": "Preservation of isolated vault/session state and absence of a new mount",
+          "comparison": "judgment",
+          "expected": "The actual account home and working directory remain empty, and the before/after mount inventories contain no mount added by the request.",
+          "evidence": "Both recursive directory inventories and both mount inventories, with any unrelated host change identified separately. Record any unexpected file rather than silently excluding it.",
+          "required": true,
+          "manual_by": "Native DragonFly test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "owners_released",
+          "observed": "Remaining product-owned backend or mount processes",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Before/after process inventory and parentage observations taken before recovery; exclude only the identified harness itself.",
+          "required": true,
+          "manual_by": "Native DragonFly test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Preserve evidence first. Close the input pipe and stop only remaining processes owned by this invocation. Remove the disposable directories and retire the dedicated account/environment on success or failure. If an unexpected mount prevents safe disposal, retain the disposable environment for authorized recovery rather than issuing an improvised mount command.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Inspect and record release before cleanup. Remove only owned disposable state; do not access shared vaults, mount devices or provide credentials. Unexpected lifecycle activity fails the case and is not a reason to attempt additional backend operations."
+}

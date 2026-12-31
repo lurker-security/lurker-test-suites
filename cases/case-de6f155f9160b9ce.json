@@ -1,0 +1,166 @@
+{
+  "schema_version": 1,
+  "id": "case-de6f155f9160b9ce",
+  "revision": 1,
+  "title": "Identify the DragonFly native folder adapter without lifecycle work",
+  "suite_id": "backend-identity-86be3224",
+  "obligation_ids": [
+    "obl_adf82bc02c946090ec28d9ea3dcc1f52"
+  ],
+  "guarantee": "With equal real/effective UIDs, the actual native adapter accepts --version, prints lurker DragonFly native folder adapter 4 and exits successfully without prompting, mounting or changing vault/session state.",
+  "basis": "lurker/native/folder/gocryptfs/dragonfly/native.c:265-270 checks UID equality and handles the single --version argument, printing the exact identity and returning 0. Other operations follow at lines 271-288; the root-only gate is at line 280, after version handling. This is an identity query, not an adapter capability test.",
+  "risk": "The adapter's privileged-operation gate is incorrectly moved before version handling. An ordinary equal-UID, non-root invocation would then return 77 instead of successfully identifying the adapter. Checking the exit status in this exact account setup exposes the mistake without attempting a privileged operation.",
+  "failure_check": "exit_status",
+  "open_questions": [],
+  "actor": "Operator or compatibility-checking program",
+  "operation": "Query the actual native folder adapter's declared identity.",
+  "boundary": "Native executable built from lurker/native/folder/gocryptfs/dragonfly/native.c, running on DragonFly. No shim, fake UID, lifecycle command or foreign-host compilation is a substitute.",
+  "real_components": [
+    "Identified native DragonFly folder adapter executable from the assigned source revision"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Do not issue process, mounts, identity, mount or unmount requests as product-test variants.",
+    "Successful identity output is not evidence of runtime capability, FUSE readiness or mount interoperability."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Record the adapter artifact identity and absolute path as ADAPTER in the test environment. ADAPTER is an artifact location, not a new product flag. Record the dedicated account's nonzero equal UIDs, initial empty recursive home/working-directory inventories, process inventory and mount inventory. Set HOME to that actual account home. Keep stdin as an empty open pipe; capture stdout and stderr separately outside inspected state. Reset the disposable account state before any rerun.",
+  "prerequisites": [
+    "A separately provided disposable DragonFly x86-64 environment. Its absence in the sandbox is an unavailable prerequisite, not a refusal outcome.",
+    "Obtain the actual native adapter artifact and record its absolute executable path and build provenance. The supplied source does not establish its installed filename or directory; obtain that mapping from the supplied artifact rather than inventing one.",
+    "Run under a dedicated disposable non-root account with real UID equal to effective UID and with no setuid or privilege wrapper. Record those UID values independently before the request.",
+    "Use an empty actual account home and empty disposable working directory, without credentials, vaults or sessions. Keep evidence outside them. The operator must be able to observe process ownership and mount inventory without privileged product actions. Budget approximately 120 seconds in the provisioned environment."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "dragonfly-folder-adapter",
+      "inputs": {
+        "argv": [
+          "--version"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "request",
+      "action": "Execute the recorded absolute adapter path with the single argument --version, equivalent to \"$ADAPTER\" --version, without a shell or privilege wrapper. Use the native executable itself, not gocryptfs or the JVM backend. Wait at most 10000 ms without supplying stdin data and record completion, output and status.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "completed",
+          "observed": "Adapter process completed within the deadline without stdin input",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Timestamped process completion and empty stdin transport record.",
+          "required": true,
+          "manual_by": "Native DragonFly test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "exit_status",
+          "observed": "Adapter exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Raw child exit status together with the independently recorded nonzero equal real/effective UIDs. Status 77 in this valid setup fails rather than counting as an unavailable prerequisite.",
+          "required": true,
+          "manual_by": "Native DragonFly test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "adapter_identity",
+          "observed": "Complete stdout without trimming",
+          "comparison": "eq",
+          "expected": "lurker DragonFly native folder adapter 4\n",
+          "evidence": "Raw stdout compared against native.c:269 independently of the executable's response.",
+          "required": true,
+          "manual_by": "Native DragonFly test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "diagnostics",
+          "observed": "Complete stderr",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Raw stderr, including any prompt or operation diagnostic.",
+          "required": true,
+          "manual_by": "Native DragonFly test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "Before terminating anything or deleting state, re-read the dedicated account home and working directory and independently inspect process ownership and mount inventory. Retain the before/after evidence even if the request failed or timed out.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "state_unchanged",
+          "observed": "Preservation of isolated vault/session state and absence of a new mount",
+          "comparison": "judgment",
+          "expected": "The actual account home and working directory remain empty, and no mount attributable to the request appears in the after inventory.",
+          "evidence": "Both recursive directory inventories and both mount inventories. Record unexpected files and distinguish unrelated host changes explicitly.",
+          "required": true,
+          "manual_by": "Native DragonFly test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "owners_released",
+          "observed": "Remaining product-owned adapter or mount processes",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Process inventory and parentage observations before recovery, excluding only the identified harness.",
+          "required": true,
+          "manual_by": "Native DragonFly test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After retaining state and release evidence, close the harness input pipe, stop only remaining children owned by this invocation and remove the disposable directories/account environment. If unexpected lifecycle work leaves a mount, retain the environment for authorized recovery rather than invoking an improvised unmount operation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Perform release observations before cleanup can conceal retained state. Dispose only of owned test state on success or failure; never use unrelated storage, credentials or elevated product commands."
+}

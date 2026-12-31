@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "id": "case-2a5771e315d080ff",
+  "revision": 1,
+  "title": "Identify the shared Cryptomator backend without opening storage",
+  "suite_id": "backend-identity-86be3224",
+  "obligation_ids": [
+    "obl_8f701325ba5d2bbc8939a70ad5c6e3d2"
+  ],
+  "guarantee": "The shared backend's exact --version request exits successfully, prints its declared identity, and neither requests a password nor changes isolated vault/session storage or creates a mount.",
+  "basis": "Current behavior: lurker/native/folder/cryptomator/src/main/java/org/lurker/cryptomator/Main.java:42–46 handles a single --version argument and prints the literal identity before the password read at line 77. Catalog README.md:58 and :67 describe platform entries but do not establish the complete shared-distribution admission matrix.",
+  "risk": "The shared executable accidentally dispatches to the DragonFly version implementation. With the exact single argument used here it returns successfully but prints the wrong identity; the identity check detects this independently of process success.",
+  "failure_check": "identity",
+  "open_questions": [
+    "Which exact shipped shared-backend distributions and engine/host combinations are admitted at this revision? This remains a coverage limitation, not a different expected version result."
+  ],
+  "actor": "Operator or compatibility-checking program",
+  "operation": "Request the shared backend's declared version",
+  "boundary": "Real Java process running org.lurker.cryptomator.Main.main(String[]) from the assigned revision, with the distribution's real dependency classpath; no substituted backend or mount implementation.",
+  "real_components": [
+    "Shared org.lurker.cryptomator.Main entry point",
+    "Distribution Java runtime and dependencies",
+    "Local filesystem and native process/mount observations"
+  ],
+  "replacements": [
+    "Only HOME, XDG data/config/cache locations, working directory and temporary storage are redirected to owned disposable directories."
+  ],
+  "exclusions": [
+    "Native DragonFly backend identity",
+    "Capability queries, mounting, credential validity and mount readiness",
+    "Installation and upgrade behavior"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each independent run, allocate a fresh owned temporary root. Create separate home, config, data, cache, work, tmp and evidence directories. Set HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME and TMPDIR to their matching disposable directories. Use an explicit minimal environment retaining only runtime necessities; provide no credentials, JVM option injection variables or ambient product configuration. Put sentinel.txt containing exactly identity-fixture-v1 followed by a newline in work. Store captured output outside the protected home/config/data/cache/work trees. Do not create a vault or mount. Use the supplied runtime and classpath without replacing dependencies. Budget approximately 240 seconds for setup, invocation, observations and cleanup; the process deadline below is a harness bound, not a product performance promise.",
+  "prerequisites": [
+    "Supply a shared-backend distribution built from source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165 and its compatible Java runtime and complete runtime classpath. None of the three listed /product executables is identified as this backend; do not substitute them.",
+    "The writer must obtain the runtime classpath from the actual distribution or build output. A missing distribution or runtime is an unavailable prerequisite, not a product refusal.",
+    "Use an admitted shared-backend host with read-only process and mount inventory available. The Linux catalog entries provide candidate intended hosts; do not infer additional engine/host support from worker availability."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "shared-cryptomator",
+      "inputs": {
+        "arguments": [
+          "--version"
+        ],
+        "main_class": "org.lurker.cryptomator.Main"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Before launching the backend, record a recursive inventory of the protected home/config/data/cache/work trees, including relative paths, entry types, file bytes and symlink targets. Record native mounts whose mountpoint is within the disposable root. Keep these snapshots in the evidence directory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "storage_inventory",
+        "mount_inventory"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "query",
+      "action": "Using the distribution's Java runtime and complete runtime classpath from setup, invoke java -cp <distribution-runtime-classpath> org.lurker.cryptomator.Main --version with work as cwd. Pass exactly the single argument --version. Attach no terminal; keep an empty stdin pipe open without sending bytes until completion, so waiting for a password cannot be satisfied by EOF. Capture stdout, stderr, exit status and the identity of owned descendants. If the deadline expires, record the timeout as a failed completion observation rather than treating termination as a successful query.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "main_class",
+        "arguments"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "identity",
+          "observed": "Completed process stdout decoded as UTF-8, with only the terminal platform line separator removed",
+          "comparison": "eq",
+          "expected": "lurker-cryptomator 1; cryptofs 2.8.0; fuse-nio 5.1.0",
+          "evidence": "Captured stdout and completion record; preserve the raw bytes to expose extra output or prompting.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "exit-status",
+          "observed": "Completed process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Process wait result; a timeout has no successful exit result and fails this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "diagnostics",
+          "observed": "Completed process stderr",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Raw captured stderr. Together with exact stdout, no terminal and completion with stdin still open, this checks the noninteractive informational path.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "Before any cleanup, independently re-read the protected trees and native mounts under the disposable root. Inspect whether any descendant started by this invocation remains alive. Compare snapshots using the same inventory representation as baseline; do not use backend output as the state oracle.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unchanged-storage",
+          "observed": "Fresh protected storage inventory",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.storage_inventory"
+          },
+          "evidence": "Before/after tree inventories and file contents, retained separately from captured process output.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-mounts",
+          "observed": "Fresh native mount inventory under the disposable root",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.mount_inventory"
+          },
+          "evidence": "Native mount observations before invocation and after process completion, before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "released-children",
+          "observed": "Number of living descendants owned by this invocation after process completion",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Tracked process identities and post-completion liveness observations; inspect before stopping any remaining owned process.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After preserving release observations and failure evidence, close stdin and process handles, stop and reap only children owned by this invocation if necessary, then remove the owned disposable root. If an unexpected mount prevents safe removal, preserve evidence and report recovery as incomplete rather than forcing an unmount or touching unrelated storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or timeout, preserve evidence before stopping owned processes or removing disposable files. Never terminate unrelated processes or perform privileged mount operations."
+}
