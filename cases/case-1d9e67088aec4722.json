@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "id": "case-1d9e67088aec4722",
+  "revision": 1,
+  "title": "Cancel desktop Scramble before execution",
+  "suite_id": "scramble-e31205fa",
+  "obligation_ids": [
+    "obl_ee4fcfc818f2067474195471cc71dca1"
+  ],
+  "guarantee": "Cancelling the desktop Scramble confirmation before execution leaves the selected synthetic file unchanged.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:92-104 identifies the Utilities tab, selection-only behavior, the Scramble confirmation dialog, automatic execution after ten seconds, and cancellation by Cancel, Escape or closing the window. FILES.md:106-112 distinguishes overwrite from retained-file verification. lurker/crates/lurker-core/src/actions/catalog.rs:88 identifies Scramble.",
+  "risk": "A desktop handler may interpret dialog dismissal as consent or leave the countdown active after cancellation. Keeping the application open beyond the original countdown and then independently reading the file exposes both immediate and delayed overwrites.",
+  "failure_check": "cancelled-bytes",
+  "open_questions": [],
+  "actor": "Assigned native-desktop observer acting as the file owner",
+  "operation": "Select a disposable file, open Scramble confirmation and cancel without approval",
+  "boundary": "Real native desktop Utilities Scramble control and the resulting real filesystem state. No simulated dialog, private hook or substituted overwrite implementation.",
+  "real_components": [
+    "Native Lurker desktop",
+    "Utilities file selection and Scramble confirmation",
+    "Current-user filesystem"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Real user files, elevation, mounts and devices",
+    "Approval of Scramble or testing erasure of historical copies"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a new private owned directory per variant. Create cancel.bin as a writable single-link regular file containing exactly 4096 bytes of value 90, and unrelated.bin containing exactly 4096 bytes of value 85. Independently record the full path, file identity, type, link count, length and byte comparison before opening Scramble. Keep the initial evidence outside the fixture directory. Start the native desktop as the same nonprivileged user. Run variants independently on each declared supported host with an available native desktop; exercise supported Linux display environments where available. Allow approximately 180 seconds per cancellation control, including setup, observation and cleanup.",
+  "prerequisites": [
+    "An assigned observer with a supported native graphical environment and the desktop executable from this revision. The sandbox has no graphical display; its absence does not count as cancellation or refusal.",
+    "Identify the actual Utilities Scramble control and confirmation window in the native build before starting. Exact widget registration and countdown rendering are not supplied; do not invent a test hook.",
+    "Observer must be able to cancel promptly within the ten-second pre-execution interval and retain timestamped evidence.",
+    "An independent local file inspection tool capable of reading all bytes and recording regular-file identity, length and link count."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "cancel-button",
+      "inputs": {
+        "cancel_control": "Cancel",
+        "initial_byte": 90,
+        "initial_length": 4096,
+        "selected_path": "cancel.bin",
+        "sentinel_byte": 85,
+        "sentinel_length": 4096
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "escape",
+      "inputs": {
+        "cancel_control": "Escape",
+        "initial_byte": 90,
+        "initial_length": 4096,
+        "selected_path": "cancel.bin",
+        "sentinel_byte": 85,
+        "sentinel_length": 4096
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "close-window",
+      "inputs": {
+        "cancel_control": "close confirmation window",
+        "initial_byte": 90,
+        "initial_length": 4096,
+        "selected_path": "cancel.bin",
+        "sentinel_byte": 85,
+        "sentinel_length": 4096
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "select-and-open",
+      "action": "In Utilities choose the owned selected_path. Click Scramble once to open confirmation. Do not click Scramble now. Observe and record the confirmation immediately so cancellation remains within ten seconds.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_path",
+        "initial_length"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "confirmation-target",
+          "observed": "Confirmation identifies the selected disposable path and its byte count, with a warning",
+          "comparison": "judgment",
+          "expected": "The displayed path must identify the selected fixture and the displayed byte count must be 4096; a warning must be present.",
+          "evidence": "Timestamped screenshot or recording of the confirmation plus the independently recorded fixture path and length.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cancel",
+      "action": "Immediately use the variant's cancel_control: click Cancel, press Escape with the confirmation focused, or use the confirmation window's native close control. Do not close the whole application or approve execution. Record the opening and cancellation times. Leave the application open until at least five seconds beyond the original ten-second execution deadline, with a minimum observation interval of 15000 ms from dialog opening.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "cancel_control"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 15000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "cancel-before-start",
+          "observed": "Cancellation action and confirmation dismissal before the ten-second execution deadline, without approval",
+          "comparison": "judgment",
+          "expected": "The specified cancellation control must dismiss confirmation before execution starts, with no click on Scramble now and no later execution observed through at least fifteen seconds after dialog opening.",
+          "evidence": "Timestamped action log or screen recording identifying the control, dialog opening, cancellation and observation interval. If cancellation was too late, record the run as not establishing this guarantee.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "independent-read",
+      "action": "After the observation interval, use an independent local file tool, not the desktop's displayed status, to reopen cancel.bin and unrelated.bin. Inspect every byte, regular-file type, identity, link count and length before closing the application or removing fixtures.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "initial_length",
+        "initial_byte",
+        "sentinel_length",
+        "sentinel_byte"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "cancelled-bytes",
+          "observed": "Every byte freshly read from cancel.bin equals initial_byte",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record the independent full-file comparison against 4096 bytes of value 90, including any read failure.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer using an independent byte comparator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "cancelled-length",
+          "observed": "Freshly read cancel.bin length in bytes",
+          "comparison": "eq",
+          "expected": {
+            "$input": "initial_length"
+          },
+          "evidence": "Fresh independent file-size observation after the countdown deadline.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "cancelled-identity",
+          "observed": "Post-cancellation file identity, type and link count relative to setup evidence",
+          "comparison": "judgment",
+          "expected": "The path must remain a regular file with one hard link and the same filesystem identity recorded at setup.",
+          "evidence": "Retain both the setup and final independent metadata observations; compare the host's filesystem identity fields explicitly.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unrelated-preserved",
+          "observed": "Fresh unrelated.bin read has sentinel_length bytes, all equal to sentinel_byte",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent full read of unrelated.bin compared with 4096 bytes of value 85.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer using an independent byte comparator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "After preserving observations, close any remaining confirmation without approval and exit the owned desktop instance. Record whether it exits and releases the fixture before deleting anything. Remove only the private fixture directory. If cancellation failed, preserve evidence of any damaged synthetic bytes and report the failure; never retry against real data.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "For every exit, retain initial and final evidence, cancel any pending destructive confirmation, close the owned application, record release, then remove only the owned fixture directory. Leave unanswered checks unverified when native access or timely cancellation is unavailable."
+}

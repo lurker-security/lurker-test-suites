@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "id": "case-9c7f419214d06595",
+  "revision": 1,
+  "title": "Replace the desktop Scramble target preview",
+  "suite_id": "scramble-e31205fa",
+  "obligation_ids": [
+    "obl_6f2399ceb4e374dbe1a200fd701217e4"
+  ],
+  "guarantee": "Starting replacement clears the previous selection; successful selection displays the new target's escaped path and independently known byte count.",
+  "basis": "lurker/crates/lurker-desktop/src/shredder.rs:19–35 clears selection before asynchronous Target::open and binds its result; :39–42 formats the held target path with Rust Debug escaping followed by its byte count. FILES.md:99 establishes that choosing or dropping only selects a file.",
+  "risk": "Replacement retains A's presentation or combines B's path with A's size. Differently named files of four and nine bytes make either stale presentation visible after B completes.",
+  "failure_check": "preview-b",
+  "open_questions": [],
+  "actor": "Native desktop user and observer",
+  "operation": "Select A, then replace it with B through the public Utilities Scramble file-selection interface",
+  "boundary": "Real native desktop, file picker or supported single-file drop, asynchronous target opening and rendered preview. No private Slint callback or test-only entry point is used.",
+  "real_components": [
+    "Utilities Scramble controls, native file selection, Target::open and rendered selected-file preview"
+  ],
+  "replacements": [
+    "Only user data is replaced by synthetic files."
+  ],
+  "exclusions": [
+    "Confirmed destruction, private field inspection, forced worker ordering and stale navigation callbacks"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Exclusively create /tmp/lurker-preview-9c7f; if it already exists, do not reuse or remove it and report the setup unavailable. Create the A and B paths specified in inputs as ordinary files with exactly one hard link, containing ASCII AAAA and BBBBBBBBB respectively, without trailing newlines. The B basename contains a literal quotation mark and a literal LF before .txt. Create neighboring sentinel.txt containing ASCII PREVIEW-SENTINEL. Independently record all paths, bytes, lengths and identities. Open lurker-desktop, enter Utilities and select the Scramble action with no existing selected file or dialog. Begin a screen recording. Recreate disposable state for each execution.",
+  "prerequisites": [
+    "A revision-matching lurker-desktop installation, working native graphical display and an observer able to select files through the public interface are required.",
+    "A screen recording capable of observing the actual pending replacement interval is needed for replacement-cleared. No public mechanism guarantees that interval is long enough to observe. If it cannot be resolved, leave that check unverified and retain the independently checkable final preview results.",
+    "Use an intended supported native host. Display/backend readiness is a prerequisite, not evidence of product refusal. Allow approximately 300 seconds after desktop startup."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {
+        "path_a": "/tmp/lurker-preview-9c7f/A\".txt",
+        "path_b": "/tmp/lurker-preview-9c7f/B\"\n.txt",
+        "preview_a": "\"/tmp/lurker-preview-9c7f/A\\\".txt\"\n4 bytes",
+        "preview_b": "\"/tmp/lurker-preview-9c7f/B\\\"\\n.txt\"\n9 bytes"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "select-a",
+      "action": "Through the Utilities Scramble file chooser, choose path_a alone; alternatively use the supported single-file drop onto that action. Wait until the visible busy state ends and the selected-file preview appears. Record the actual route used. Do not click Scramble.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "path_a",
+        "preview_a"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "preview-a",
+          "observed": "Rendered selected-file preview after A opens",
+          "comparison": "eq",
+          "expected": {
+            "$input": "preview_a"
+          },
+          "evidence": "Timestamped screenshot showing the entire selected-file preview and the independent setup path/length record. Compare logical text, allowing layout wrapping but not changed characters.",
+          "required": true,
+          "manual_by": "Native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "replace-with-b",
+      "action": "Using the same public selection route, submit path_b alone as the replacement. In the recording inspect the interval after the new file is submitted and before its open completes, not merely the time while a chooser is open. Then wait for busy to end and the replacement preview to appear. Do not invoke Scramble.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "path_b",
+        "preview_b"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "replacement-cleared",
+          "observed": "Selected-file preview during B's pending open",
+          "comparison": "judgment",
+          "expected": "After replacement starts and before B completes, the old selected-file text is empty; A is not retained as the active preview.",
+          "evidence": "Recording frames locating replacement submission, a genuinely pending open interval and completion. If no pending interval can be resolved, record unverified rather than inferring a pass from B's final preview.",
+          "required": true,
+          "manual_by": "Native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "preview-b",
+          "observed": "Rendered selected-file preview after B opens",
+          "comparison": "eq",
+          "expected": {
+            "$input": "preview_b"
+          },
+          "evidence": "Timestamped full-preview screenshot and independent setup path/length record. The quotation mark and LF in the filename must appear escaped within the quoted path, followed by the separate 9 bytes line; A's four-byte count must not survive.",
+          "required": true,
+          "manual_by": "Native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Without submitting destruction, record the final preview and independently inspect A, B and the sentinel before deleting anything. Leave the Utilities tab to release the selected target; record any surviving fixture handles using the native process/file observer before closing the application. Close only this test-owned desktop instance. Remove only the three synthetic files and exclusively owned directory, including the filename containing LF. Preserve screenshots, recording and any unexpected changes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, do not accept a destructive dialog. Preserve file and release observations before closing the test-owned desktop and removing only its disposable files. Record completion and any unavailable observations."
+}

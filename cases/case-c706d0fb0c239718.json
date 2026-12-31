@@ -1,0 +1,213 @@
+{
+  "schema_version": 1,
+  "id": "case-c706d0fb0c239718",
+  "revision": 1,
+  "title": "Admit only a single regular Scramble drop",
+  "suite_id": "scramble-e31205fa",
+  "obligation_ids": [
+    "obl_4fe16affcc25e3e2b9684900c0625925"
+  ],
+  "guarantee": "The public Scramble drop surface admits exactly one displayable regular file as a target. Multiple files, a directory and a symbolic link do not become valid targets; selection and refusal do not alter owned files.",
+  "basis": "Assigned obligation obl_4fe16affcc25e3e2b9684900c0625925 applies the supplied lurker/crates/lurker-desktop/src/logic.rs:755 admission rule to Scramble. lurker/crates/lurker-desktop/src/shredder.rs:19-35 clears selection, requires one path and asynchronously opens the target; :39-41 displays the held path and size. DIRECTIVES/SPECS/CATALOGS/FILES.md:94-99 rejects symbolic links and directories and states selection alone is not execution.",
+  "risk": "Scramble binds the first member of a multiple-file drop, or follows a symbolic link, instead of refusing the input class. A fresh empty selection before each row prevents an earlier valid selection from masking this error.",
+  "failure_check": "drop-admission",
+  "open_questions": [],
+  "actor": "Assigned native desktop observer",
+  "operation": "Drop synthetic filesystem entries onto the Utilities Scramble selection surface",
+  "boundary": "Real native file-manager drop through the public Scramble UI, including product selection validation and held-target opening. No direct calls to select or Target::open replace this boundary.",
+  "real_components": [
+    "Native drag-and-drop delivery",
+    "Desktop Scramble admission and selection rendering",
+    "Local filesystem target opening"
+  ],
+  "replacements": [
+    "User files are replaced only by owned synthetic entries."
+  ],
+  "exclusions": [
+    "Do not execute Scramble or test countdown behavior in this admission case.",
+    "Devices, hard-link refusal and undisplayable paths are outside these assigned rows."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "drop_class"
+    ],
+    "rows": [
+      {
+        "drop_class": "single-displayable-regular-file"
+      },
+      {
+        "drop_class": "multiple-regular-files"
+      },
+      {
+        "drop_class": "directory"
+      },
+      {
+        "drop_class": "symbolic-link"
+      }
+    ]
+  },
+  "setup": "Reset independently before every row. In a new private directory create alpha.bin containing 64 ASCII A bytes, beta.bin containing 96 ASCII B bytes, sentinel.bin containing 128 ASCII S bytes, folder/child.bin containing 32 ASCII C bytes, and link-alpha pointing to alpha.bin. Regular files have one hard link. Record the full owned tree, entry types, link text, file identities, lengths and complete bytes. Launch an isolated desktop, open Utilities, select Scramble and ensure the selected-target display is empty. Use ordinary displayable ASCII paths. Budget approximately 600 seconds for all four native rows.",
+  "prerequisites": [
+    "Native display, file manager capable of dropping the specified entries, and an assigned observer on the catalog host under qualification.",
+    "Desktop build from the assigned source revision; use /product/lurker-desktop where supplied.",
+    "A local filesystem supporting an owned symbolic link. Ensure the file manager delivers the link entry rather than silently resolving it; otherwise mark that row unavailable."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "single-regular",
+      "inputs": {
+        "drop_class": "single-displayable-regular-file",
+        "drop_entries": [
+          "alpha.bin"
+        ],
+        "expected_size": 64,
+        "expected_target": "alpha.bin"
+      },
+      "expected": {
+        "drop-admission": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "multiple-files",
+      "inputs": {
+        "drop_class": "multiple-regular-files",
+        "drop_entries": [
+          "alpha.bin",
+          "beta.bin"
+        ],
+        "expected_size": null,
+        "expected_target": ""
+      },
+      "expected": {
+        "drop-admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory",
+      "inputs": {
+        "drop_class": "directory",
+        "drop_entries": [
+          "folder"
+        ],
+        "expected_size": null,
+        "expected_target": ""
+      },
+      "expected": {
+        "drop-admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "symbolic-link",
+      "inputs": {
+        "drop_class": "symbolic-link",
+        "drop_entries": [
+          "link-alpha"
+        ],
+        "expected_size": null,
+        "expected_target": ""
+      },
+      "expected": {
+        "drop-admission": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "drop",
+      "action": "Using the native file manager, select exactly drop_entries and drop them as one gesture onto the Scramble file-selection area. Do not click Scramble or any confirmation control. Wait until selection processing finishes or the refusal is displayed. Record actual delivered entries, any error and the resulting selected-target display.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "drop_class",
+        "drop_entries"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-admission",
+      "action": "Inspect whether the dropped input became a valid selected Scramble target. For the regular-file row, the displayed path must identify expected_target in the private directory and the byte count must equal expected_size. For refused rows, the selected-target display must remain empty. Record the rendered Scramble/confirmation-control availability separately without opening a destructive confirmation; do not infer backend execution from button styling.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "expected_target",
+        "expected_size"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "drop-admission",
+          "observed": "Whether the dropped input became a valid selected target",
+          "comparison": "judgment",
+          "evidence": "Before/after screenshots, delivered drop entries and selection/refusal result. Report true only when the dropped input is admitted as the selected target. For the accepted row additionally require the exact owned alpha.bin path and 64-byte count. Report false for a refusal only when no target remains selected.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-owned-tree",
+      "action": "Independently reread all owned regular files, including the link referent, directory child and sentinel. Inspect the directory entries and link text without following the link for its entry-type observation. Compare against this row's initial manifest before closing the desktop.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "drop-preserves-files",
+          "observed": "Owned tree entries, identities, lengths and complete file bytes",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Initial and post-drop manifests and complete byte observations. Every owned file, directory entry and symbolic-link entry must remain unchanged; acceptance is selection only, and refusal must not modify any file.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-row",
+      "action": "Record any observable desktop-owned selected-target handle before clearing selection. Leave the Utilities action or close the owned desktop to release the selection; record completion before removing only this row's private directory. Preserve evidence and any unavailable observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "For every row and every exit, do not confirm destruction. Preserve observations, close the owned desktop, then remove only that row's disposable tree. Recreate the entire state for the next row; rows may run alone and in any order."
+}

@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "id": "case-c38eaa417e29da35",
+  "revision": 1,
+  "title": "Confirm Scramble and reopen the retained file",
+  "suite_id": "scramble-e31205fa",
+  "obligation_ids": [
+    "obl_f64859275fc1c9e8a3284b41b23a2e5b"
+  ],
+  "guarantee": "After confirmed Scramble completes, the selected path retains its regular-file identity and original length; nonempty fixture contents are overwritten and unrelated files remain unchanged.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:92-104 specifies lurker scramble FILE, a single-link regular file, current-user execution and typing the action name at a terminal without a timeout. FILES.md:106-112 specifies one overwrite, retained length, synchronization and verification of the current file only. lurker/crates/lurker-core/src/actions/catalog.rs:88 registers the exact command and operand.",
+  "risk": "An implementation may report success after writing only a prefix of the selected file. The nonempty fixture contains identical known bytes across multiple filesystem blocks; the content-rule check requires every original byte to be replaced, while independent length, identity and sentinel checks expose deletion, replacement and wrong-target writes.",
+  "failure_check": "content-rule",
+  "open_questions": [],
+  "actor": "File owner using terminal confirmation",
+  "operation": "Confirm Scramble on an owned single-link regular file and reopen it independently",
+  "boundary": "Real public CLI, real terminal confirmation and real local files. The test observes functional overwrite results, not cryptographic strength or internal digest implementation.",
+  "real_components": [
+    "Public scramble command",
+    "Terminal confirmation",
+    "Product overwrite and retained-file handling",
+    "Real disposable filesystem"
+  ],
+  "replacements": [
+    "An owned pseudo-terminal supplies the typed user action name."
+  ],
+  "exclusions": [
+    "Historical-copy erasure, randomness quality, hash hardness and cryptanalysis",
+    "Fault injection into private internals, devices, privilege and mounts"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Allocate a fresh private directory for each variant with isolated HOME/XDG directories and an explicit minimal runtime environment. Create selected.bin as a writable regular file with one hard link. Nonempty contains 16384 bytes of value 65; empty has length zero. Create unrelated.bin with 4096 bytes of value 85 and another.bin with 4096 bytes of value 86. Record the initial directory names and file identities. No credentials or external cryptographic tools are required. Budget approximately 60 seconds for both rows per host.",
+  "prerequisites": [
+    "Native executable from the assigned revision; use /product/lurker on supplied Linux workers.",
+    "A harness providing a controlling pseudo-terminal and an owned writable filesystem with observable regular-file identity and hard-link count.",
+    "Repeat on all declared supported hosts with native executables. A missing native environment is an unavailable prerequisite, not a refusal result."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "terminal-nonempty",
+      "inputs": {
+        "confirmation": "scramble\n",
+        "initial_byte": 65,
+        "initial_length": 16384,
+        "is_empty": false,
+        "selected_path": "selected.bin"
+      },
+      "expected": {
+        "content-rule": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "terminal-empty",
+      "inputs": {
+        "confirmation": "scramble\n",
+        "initial_byte": 65,
+        "initial_length": 0,
+        "is_empty": true,
+        "selected_path": "selected.bin"
+      },
+      "expected": {
+        "content-rule": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Independently validate the selected file's known bytes, size and link count. Capture selected_identity as its device/inode identity, and unrelated_before as a normalized manifest of unrelated.bin and another.bin containing full bytes, identity, type, size and link count. Retain the initial directory listing. Exclude access times.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "initial_length",
+        "initial_byte"
+      ],
+      "captures": [
+        "selected_identity",
+        "unrelated_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "confirm",
+      "action": "Invoke the executable directly as lurker scramble selected.bin from the private directory, substituting selected_path as the sole operand. On supplied Linux workers use /product/lurker scramble selected.bin. Provide a controlling pseudo-terminal. Wait for the action-name confirmation and type confirmation once. Do not introduce any product timeout or test-only flag. Wait for actual process completion, retain the terminal transcript and exit status, and release owned terminal descriptors. Use a 20-second harness watchdog only to bound a stalled test; a watchdog termination is not completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_path",
+        "confirmation"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 20000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "completed",
+          "observed": "Exit status after terminal confirmation and actual process completion",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Terminal transcript showing the confirmation interaction and process wait result; exclude timeout and forced-termination outcomes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen",
+      "action": "After process completion independently lstat selected_path, reopen it read-only and read the entire file. Compare its device/inode identity with selected_identity. Freshly read both unrelated files and reconstruct unrelated_after. Retain the directory listing and byte-level comparison results before any cleanup. For the nonempty row assess whether every initial byte was replaced, without making a randomness-quality claim; for the empty row require an empty readable file.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_path",
+        "initial_length",
+        "initial_byte",
+        "is_empty"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retained-regular",
+          "observed": "Selected path exists as a regular file with exactly one hard link",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh lstat and successful independent open/read after completion; missing paths and symlinks fail.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "retained-length",
+          "observed": "Length of independently reopened selected file in bytes",
+          "comparison": "eq",
+          "expected": {
+            "$input": "initial_length"
+          },
+          "evidence": "Fresh descriptor metadata and full read length.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "retained-identity",
+          "observed": "Fresh selected file device/inode identity",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.selected_identity"
+          },
+          "evidence": "Both initial and final identity observations, guarding against delete-and-recreate behavior.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "content-rule",
+          "observed": "For is_empty=true, the complete read is empty; otherwise the complete read differs from the initial known bytes and has no unchanged contiguous run of 64 or more initial-byte values",
+          "comparison": "eq",
+          "evidence": "Retain full output bytes and the independent comparison summary, including offsets and lengths of unchanged runs. A 64-byte unchanged run is evidence of incomplete overwrite, not a cryptographic-strength measurement.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unrelated-preserved",
+          "observed": "unrelated_after normalized manifest",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.unrelated_before"
+          },
+          "evidence": "Fresh full reads and identity observations for unrelated.bin and another.bin, compared with the captured initial manifest.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "Record whether the owned command and terminal resources have been released before intervention. On failure retain all observations, then stop and reap only an owned remaining child and close owned descriptors. Remove only the private fixture directory after fresh-read evidence has been collected.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit preserve transcript and initial/final observations before cleanup. Record release before stopping leftovers, reap owned children, close terminal descriptors and remove only disposable owned data."
+}

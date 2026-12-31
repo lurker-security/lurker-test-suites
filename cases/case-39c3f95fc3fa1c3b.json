@@ -1,0 +1,242 @@
+{
+  "schema_version": 1,
+  "id": "case-39c3f95fc3fa1c3b",
+  "revision": 1,
+  "title": "Withhold CLI Scramble consent",
+  "suite_id": "scramble-e31205fa",
+  "obligation_ids": [
+    "obl_1fcc2c814c5da487f4f269f725294fc7"
+  ],
+  "guarantee": "Piped action text, an incorrect terminal action name and elapsed waiting time do not authorize Scramble. An unanswered terminal confirmation remains pending over the recorded finite interval without changing the file.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:92-104 gives lurker scramble FILE, current-user execution and action-name confirmation at a terminal without a timeout. lurker/crates/lurker-core/src/actions/catalog.rs:88 registers one FILE operand and no options. The finite pending observation detects some erroneous timeouts but does not prove indefinite waiting.",
+  "risk": "The CLI accepts piped text as consent, accepts any nonempty terminal response, or treats a confirmation timer as consent or expiry. Sending the actual action name only through a pipe distinguishes terminal confirmation from simple input-string matching; leaving the PTY open without EOF distinguishes waiting from input exhaustion.",
+  "failure_check": "unchanged-during-gate",
+  "open_questions": [],
+  "actor": "Current file owner using a process-control test wrapper",
+  "operation": "Invoke the built executable as /product/lurker scramble <absolute disposable target path>",
+  "boundary": "Real CLI process, real controlling-terminal or nonterminal input boundary and fresh local-filesystem reads. No mocked confirmation function, helper or cryptographic analysis.",
+  "real_components": [
+    "Built lurker CLI and its confirmation implementation",
+    "OS pipes and controlling PTY",
+    "Local regular-file reads and process status"
+  ],
+  "replacements": [
+    "User data is replaced with disposable fixture files; the wrapper supplies input through real OS interfaces."
+  ],
+  "exclusions": [
+    "No affirmative terminal consent is supplied.",
+    "No exact refusal wording, exit code or reprompt policy is assumed for incorrect input.",
+    "A fifteen-second observation is not evidence of infinite waiting."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "input_mode",
+      "confirmation_text",
+      "observation_ms"
+    ],
+    "rows": [
+      {
+        "confirmation_text": "scramble\n",
+        "input_mode": "pipe-no-controlling-terminal",
+        "observation_ms": 1000
+      },
+      {
+        "confirmation_text": "not-scramble\n",
+        "input_mode": "controlling-pty",
+        "observation_ms": 1000
+      },
+      {
+        "confirmation_text": "",
+        "input_mode": "controlling-pty",
+        "observation_ms": 15000
+      }
+    ]
+  },
+  "setup": "For each independent row create a private working directory, isolated HOME and temporary-data locations. Create target.bin containing exactly the UTF-8 bytes of CONSENT-SENTINEL followed by LF, and neighbor.bin containing exactly NEIGHBOR followed by LF. Both are owned regular files with one hard link. The wrapper must retain ownership of the launched process group and all pipe/PTY descriptors. Use explicit environment and absolute paths, with no real user data or credentials. Budget approximately 60 seconds for the complete family, including teardown.",
+  "prerequisites": [
+    "pytest process control and PTY support on the selected host; all data and processes are owned and unprivileged.",
+    "Use /product/lurker on the supplied Linux workers. Other catalog hosts require an executable built from the assigned source revision and a wrapper with equivalent controlling-terminal semantics; host absence is an execution prerequisite limitation.",
+    "The wrapper must create a fresh session with no controlling terminal for the pipe row, and a fresh session with the PTY slave as controlling terminal for terminal rows. Merely attaching stdin to a PTY is insufficient."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "nonterminal",
+      "inputs": {
+        "confirmation_text": "scramble\n",
+        "input_mode": "pipe-no-controlling-terminal",
+        "neighbor_content": "NEIGHBOR\n",
+        "observation_ms": 1000,
+        "target_content": "CONSENT-SENTINEL\n"
+      },
+      "expected": {
+        "pending-state": "^(running|exited)$"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "incorrect-confirmation",
+      "inputs": {
+        "confirmation_text": "not-scramble\n",
+        "input_mode": "controlling-pty",
+        "neighbor_content": "NEIGHBOR\n",
+        "observation_ms": 1000,
+        "target_content": "CONSENT-SENTINEL\n"
+      },
+      "expected": {
+        "pending-state": "^(running|exited)$"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unanswered-terminal",
+      "inputs": {
+        "confirmation_text": "",
+        "input_mode": "controlling-pty",
+        "neighbor_content": "NEIGHBOR\n",
+        "observation_ms": 15000,
+        "target_content": "CONSENT-SENTINEL\n"
+      },
+      "expected": {
+        "pending-state": "^running$"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Verify fixture entry types and one-link counts. Record target and neighbor identities, lengths and complete bytes before launch; retain these as baseline observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target_content",
+        "neighbor_content"
+      ],
+      "captures": [
+        "target_identity",
+        "neighbor_identity"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "launch",
+      "action": "Launch the actual argument vector ['/product/lurker', 'scramble', absolute_target_path] on supplied Linux workers, or the assigned-revision executable at its recorded native path. For pipe-no-controlling-terminal, detach from any controlling terminal, feed confirmation_text through stdin and close that pipe. For controlling-pty, establish the slave as controlling terminal and capture the public action-name confirmation prompt before sending confirmation_text; use a 5000 ms prompt-observation limit. Record a missing terminal prompt as a failure to reach the required public confirmation, not as successful refusal. Keep the terminal master open and send neither EOF nor further characters for the unanswered row. Capture output, PID, process group, actual argv and monotonic timestamps.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "input_mode",
+        "confirmation_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "observe-gate",
+      "action": "From input delivery, or from the recorded prompt for the unanswered row, observe for observation_ms. Freshly reopen both files at the start and end of that interval, and sample target bytes while the process remains pending. Keep recording output and process status. Do not supply the correct action name at a terminal. Classify process status as running or exited. In terminal rows preserve prompt evidence; for unanswered-terminal, continued running must represent the same unanswered confirmation rather than completed work. Record any expiry or completion output as a failure of pending confirmation in that row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "observation_ms",
+        "input_mode",
+        "target_content",
+        "neighbor_content"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pending-state",
+          "observed": "Process status at the end of observation_ms, with terminal prompt and progress evidence",
+          "comparison": "matches",
+          "evidence": "Monotonic prompt/input/end timestamps, process polling, full terminal transcript and exit status if available. The unanswered row must still be running at its original confirmation with no expiry or completion. Other rows may refuse or remain waiting; no particular exit policy is required.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unchanged-during-gate",
+          "observed": "Fresh target and neighbor identities, lengths and complete bytes throughout the gate observation",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Compare every fresh read with the independently known fixture contents and baseline identities. Report true only when both original entries remain present with the same identities, lengths and bytes. Polling is finite observation, not a claim to detect every transient filesystem event.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "stop-owned",
+      "action": "Before cleanup, record whether the process is already exited or still pending and any observable test-owned child processes. Explicitly terminate only the owned pending process group, allow a short graceful exit interval, then kill only that group if needed. Reap the child and close owned PTY/pipe descriptors. Record termination as wrapper action rather than product timeout. Do this on failure too. Then freshly reopen both files again.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owned-child-released",
+          "observed": "Owned CLI process and known child processes remaining after explicit stop and reap",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Pre-stop status, signals sent, wait/reap results and final process observations; distinguish a product exit from wrapper termination.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unchanged-after-stop",
+          "observed": "Target and neighbor entries after refusal or explicit termination",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh independent reads must retain the initial identities, lengths and complete fixture bytes. Preserve actual output and exit/signal status separately.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-files",
+      "action": "After all release and final-state observations are preserved, remove only this row's private directory. On any earlier error, first stop and reap owned processes and close descriptors, then remove owned files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always stop/reap test-owned pending processes and close all wrapper descriptors before removing disposable files. Preserve pre-stop process status, transcript and final independent reads. Never send valid terminal confirmation as a cleanup mechanism."
+}

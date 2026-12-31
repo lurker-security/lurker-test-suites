@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "id": "case-93bb6ce24483a182",
+  "revision": 1,
+  "title": "Cancel desktop Scramble without modifying files",
+  "suite_id": "scramble-e31205fa",
+  "obligation_ids": [
+    "obl_e2123c3384b607f0fd369c5b1726f762"
+  ],
+  "guarantee": "Opening the Scramble confirmation and cancelling it without acceptance does not execute destruction or change the selected file or neighboring sentinel.",
+  "basis": "lurker/crates/lurker-desktop/src/shredder.rs:44–60 opens confirmation without execution and gates confirmed execution; :67–75 consumes the held target only on execution. DIRECTIVES/SPECS/CATALOGS/FILES.md:99–104 distinguishes selection, confirmation and cancellation. The written catalog describes automatic execution after ten seconds, while the supplied Rust fragment lacks the timer binding; this test cancels promptly and does not assert timer behavior.",
+  "risk": "Opening the dialog or its Cancel action incorrectly dispatches confirmed execution. A fresh byte read while confirmation is open and another after cancellation expose premature execution even if the UI reports cancellation.",
+  "failure_check": "cancel-preserves-target",
+  "open_questions": [],
+  "actor": "Native desktop user, with an independent file observer",
+  "operation": "Select a disposable file, open Scramble confirmation, then activate Cancel without accepting",
+  "boundary": "Real Utilities Scramble controls, confirmation dialog, native file handling and independent fresh reads of synthetic files. No helper-only substitute or private callback is used.",
+  "real_components": [
+    "Desktop selection and confirmation controls, real held target and file operations"
+  ],
+  "replacements": [
+    "Only user files are replaced by synthetic disposable data."
+  ],
+  "exclusions": [
+    "Countdown expiry semantics, confirmed overwrite, destruction reuse and cryptographic verification"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Exclusively create /tmp/lurker-cancel-93bb; do not reuse or remove a pre-existing directory. Create target.txt with ASCII CANCEL-TARGET-0123456789 followed by LF and sentinel.txt with ASCII CANCEL-SENTINEL followed by LF. Both must be regular files with one hard link. Independently record exact bytes, length, identity, link count and modification timestamp before selection. Do not require access-time equality because the observations themselves read the files. Start a fresh test-owned desktop instance, enter Utilities Scramble, select target.txt alone, and wait for its correct path and size preview. Record the selected-file preview and baseline file evidence. Each execution starts from freshly created state.",
+  "prerequisites": [
+    "A revision-matching desktop installation and native graphical display with the public Utilities Scramble selection and Cancel controls are required.",
+    "Use a second observer or a prearranged independent file-reading view so the open-dialog read and cancellation can be completed promptly before the displayed countdown ends. Never wait for expiry and never activate Scramble now.",
+    "If an open-dialog observation cannot safely be completed before cancellation, cancel immediately and leave opening-preserves unverified; still perform the independent post-cancellation checks.",
+    "Allow approximately 300 seconds including evidence collection. No elevated access, devices, mounts or user files are involved."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {
+        "sentinel_bytes": "CANCEL-SENTINEL\n",
+        "sentinel_path": "/tmp/lurker-cancel-93bb/sentinel.txt",
+        "target_bytes": "CANCEL-TARGET-0123456789\n",
+        "target_path": "/tmp/lurker-cancel-93bb/target.txt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-confirmation",
+      "action": "With target_path already selected, click the public Scramble control once to open its warning/confirmation dialog. Do not activate Scramble now or any acceptance control. While the dialog is open, the independent observer promptly reopens target_path and sentinel_path as bytes and obtains metadata. The desktop observer remains ready to cancel immediately. Record whether the read occurred before Cancel.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target_path",
+        "sentinel_path",
+        "target_bytes",
+        "sentinel_bytes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "opening-preserves",
+          "observed": "Fresh selected-file and sentinel readings while confirmation is open",
+          "comparison": "judgment",
+          "expected": "Both files still exist with exactly their respective target_bytes and sentinel_bytes inputs, original lengths, identities, link counts and modification timestamps; the warning dialog is awaiting confirmation.",
+          "evidence": "Timestamped dialog image and independent byte/metadata readings, compared with the setup records. Evidence must establish that the reads preceded cancellation. Access times are excluded.",
+          "required": true,
+          "manual_by": "Desktop observer and independent file observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cancel-dialog",
+      "action": "Promptly activate the dialog's public Cancel control without accepting. Record the action and wait for the dialog to disappear and the desktop to be idle. If destruction begins or a result dialog appears instead, preserve that evidence as a failure; do not dismiss it before recording it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "cancel-dismissed",
+          "observed": "Dialog and operation state after Cancel",
+          "comparison": "judgment",
+          "expected": "The confirmation closes through cancellation, and no Scramble work or successful destruction result is reported.",
+          "evidence": "Recording showing Cancel activation, dismissal and the resulting idle interface; identify observer, host and time.",
+          "required": true,
+          "manual_by": "Native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-after-cancel",
+      "action": "After cancellation has completed and before navigation, application closure or cleanup, independently reopen target_path and sentinel_path as bytes and inspect their metadata. Use fresh reads, not the desktop preview or earlier open buffers.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target_path",
+        "sentinel_path",
+        "target_bytes",
+        "sentinel_bytes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "cancel-preserves-target",
+          "observed": "Fresh selected-file bytes and metadata after cancellation",
+          "comparison": "judgment",
+          "expected": "The selected file exists with exact target_bytes, and its length, identity, link count and modification timestamp equal the independently recorded setup values. Access time is not compared.",
+          "evidence": "Baseline and post-cancellation byte readings and metadata reports, timestamped after dialog dismissal and before cleanup.",
+          "required": true,
+          "manual_by": "Independent native file observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "cancel-preserves-sentinel",
+          "observed": "Fresh sentinel bytes and metadata after cancellation",
+          "comparison": "judgment",
+          "expected": "The sentinel exists with exact sentinel_bytes, and its length, identity, link count and modification timestamp equal the independently recorded setup values. Access time is not compared.",
+          "evidence": "Baseline and fresh post-cancellation byte readings and metadata reports with observer and timestamps.",
+          "required": true,
+          "manual_by": "Independent native file observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Preserve dialog, byte and metadata evidence before any cleanup. Record whether work or test-owned fixture handles remain using the native process/file observer. Leave Utilities to release the selection, then close only the test-owned desktop instance and record release observations. If a confirmation remains open on an early exit, cancel it without acceptance. Remove only the two synthetic files and exclusively owned directory after these observations; record any cleanup failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, cancel any still-open warning without acceptance, retain independent file observations before cleanup can conceal changes, record surviving work or handles, close the test-owned desktop and remove only disposable state. Record recovery completion."
+}

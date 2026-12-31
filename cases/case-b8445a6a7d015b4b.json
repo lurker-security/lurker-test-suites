@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "id": "case-b8445a6a7d015b4b",
+  "revision": 1,
+  "title": "Refuse a non-storage device as a Scramble target",
+  "suite_id": "scramble-e31205fa",
+  "obligation_ids": [
+    "obl_5f910dd089f9f0c325f4a0a54a542137"
+  ],
+  "guarantee": "The public Scramble command refuses the approved non-storage device and leaves an unrelated synthetic sentinel unchanged.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:92–96 documents lurker scramble FILE, current-user execution, and mandatory device refusal. lurker/crates/lurker-core/src/actions/catalog.rs:88 registers the one-file command.",
+  "risk": "A target validator checks writability but not regular-file type, allowing the null character device to reach destructive execution. Completing any requested terminal confirmation distinguishes a real target refusal from merely awaiting consent.",
+  "failure_check": "device-refused",
+  "open_questions": [],
+  "actor": "Authorized native file-owner observer",
+  "operation": "Invoke lurker scramble FILE in a terminal",
+  "boundary": "Real installed CLI and target validation on an independently identified harmless null device. This is manual qualification, never a sandbox device test.",
+  "real_components": [
+    "Public CLI parser, terminal confirmation, core target validator and real native file-type reporting"
+  ],
+  "replacements": [
+    "Only user data is replaced by a disposable regular-file sentinel."
+  ],
+  "exclusions": [
+    "Storage devices, arbitrary device probing, overwrite correctness and cryptographic assessment"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create an exclusively owned temporary directory using the native temporary-directory facility. In it create sentinel.txt containing the exact ASCII bytes SENTINEL-device-refusal followed by LF. Record its absolute path, bytes, length and file identity. Independently document the approved null-device type and identity. Do not open any storage device. Start with no Scramble process running and retain terminal output and exit status. Each execution uses a new disposable directory.",
+  "prerequisites": [
+    "An authorized native observer must independently establish that /dev/null is the platform's harmless non-storage null character device, not a regular file, symlink or storage device. If that cannot be established, leave the variant unverified; do not substitute another device.",
+    "The revision-matching public lurker executable and a terminal must be available. Use /product/lurker on an intended Linux setup where that supplied executable is installed; otherwise use the installed lurker from this revision.",
+    "Allow approximately 120 seconds after fixture preparation. No elevated operation, device creation or device reconfiguration is permitted."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "device-refusal",
+      "inputs": {
+        "device_path": "/dev/null",
+        "sentinel_bytes": "SENTINEL-device-refusal\n"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "request-device",
+      "action": "In the terminal invoke /product/lurker scramble /dev/null on the supplied Linux installation, or lurker scramble /dev/null using the revision-matching installed executable on another intended native host. The FILE operand is device_path. Record the executable identity, command, complete output and terminal exit status. If the command requests its documented terminal confirmation, enter the action name scramble only after reconfirming that the operand is the approved harmless null sink. Observe through command completion; a pending prompt or cancellation is not device refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "device_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "device-refused",
+          "observed": "Completed command output and exit status",
+          "comparison": "judgment",
+          "expected": "The command terminates unsuccessfully with output identifying the device/non-regular target as refused; it does not report an accepted or successful Scramble.",
+          "evidence": "Observer identity, host, time, verified device classification, full terminal transcript and final exit status. No exact error wording or numeric failure code is prescribed by the supplied contract.",
+          "required": true,
+          "manual_by": "Authorized native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-sentinel",
+      "action": "After command completion and before cleanup, independently reopen the sentinel as bytes and inspect its length and identity. Compare against the setup record; do not use CLI output as the preservation oracle.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sentinel_bytes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sentinel-preserved",
+          "observed": "Fresh sentinel bytes, length and identity",
+          "comparison": "judgment",
+          "expected": "The sentinel exists with the exact sentinel_bytes input, its recorded length and its original file identity.",
+          "evidence": "Setup and post-command byte readings and native file identity/length reports, with observer and timestamps.",
+          "required": true,
+          "manual_by": "Authorized native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Before removing the sentinel, record whether the invoked process has exited and whether it retains any fixture handles, using the native process/file observer. If it is still running, record the incomplete outcome and stop only that test-owned process. Remove only the owned sentinel and temporary directory; never remove, modify or repair /dev/null.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve transcript and sentinel observations before cleanup. Stop only a surviving test-owned invocation and remove only the disposable directory. Record cleanup completion; do not alter any device."
+}

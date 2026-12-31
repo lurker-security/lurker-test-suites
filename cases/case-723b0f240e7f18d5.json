@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "id": "case-723b0f240e7f18d5",
+  "revision": 1,
+  "title": "Consume a desktop Scramble selection once",
+  "suite_id": "scramble-e31205fa",
+  "obligation_ids": [
+    "obl_8420ed625239460466956b22bf4badcc"
+  ],
+  "guarantee": "A valid confirmed desktop Scramble consumes its held target once. Activation without another selection cannot reuse it, and neighboring sentinels remain unchanged.",
+  "basis": "Assigned obligation obl_8420ed625239460466956b22bf4badcc; lurker/crates/lurker-desktop/src/shredder.rs:39-78 displays the held target, requires confirmation, takes the target once, clears selection and dispatches execution. DIRECTIVES/SPECS/CATALOGS/FILES.md:92-104 identifies the public Utilities controls.",
+  "risk": "The submit handler retains the target after successful execution. A second activation overwrites the same file again even though the user has not selected another file. Comparing only with the original contents would conceal this second overwrite; compare against the post-first-execution snapshot instead.",
+  "failure_check": "one-shot",
+  "open_questions": [
+    "The supplied desktop fragment does not establish a handle-release deadline or a complete externally visible resource inventory. Record available release observations without asserting an invented deadline."
+  ],
+  "actor": "Assigned desktop observer acting as the current file owner",
+  "operation": "Utilities tab: select a disposable file, choose Scramble, confirm with Scramble now, then attempt activation without reselection",
+  "boundary": "Real native desktop selection, confirmation handler and real core execution against owned synthetic files. No helper-only or private callback invocation substitutes for the public controls.",
+  "real_components": [
+    "Native desktop Utilities tab and Scramble confirmation",
+    "Held Target and core Scramble execution",
+    "Local filesystem"
+  ],
+  "replacements": [
+    "Only user data is replaced with disposable synthetic files."
+  ],
+  "exclusions": [
+    "No Shred execution, physical erasure claim, historical-copy erasure claim or imposed handle-release deadline.",
+    "No stale-selection race, path substitution or other unrelated workflow is added."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For this variant alone, create a private disposable directory containing target.bin with 4096 ASCII A bytes, sentinel-left.bin with 257 ASCII L bytes and sentinel-right.bin with 513 ASCII R bytes. Each is an owned regular file with exactly one hard link. Record paths, identities, lengths and complete byte snapshots in the evidence manifest. Start an isolated desktop instance, open Utilities and choose Scramble with no prior selection. Budget approximately 420 seconds in the intended native setup.",
+  "prerequisites": [
+    "Native desktop/display and an observer on the catalog host being qualified; sandbox display absence is an unavailable prerequisite, not a product refusal.",
+    "Desktop built from source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165; use /product/lurker-desktop on supplied Linux installations.",
+    "Observer can independently read and inspect owned files and use permitted per-user process/file-handle observations. Do not elevate to obtain observations."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {
+        "sentinel_names": [
+          "sentinel-left.bin",
+          "sentinel-right.bin"
+        ],
+        "target_name": "target.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "select",
+      "action": "Drop only target.bin onto the public Scramble file-selection area. Wait for selection work to finish. Independently record the selected path and displayed size; verify manually that they identify the owned 4096-byte target before proceeding. Do not proceed with a mismatched selection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "execute",
+      "action": "Click Scramble. Verify the confirmation identifies the selected target, then immediately use Scramble now while valid confirmation is available. Wait for the actual worker completion/result rather than treating dialog dismissal as completion. Record the result and final selection display.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "completed",
+          "observed": "Completion result displayed after the first Scramble worker finishes",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Observer, timestamp, selected-target evidence, confirmation evidence and final result screenshot; the result must report successful completion, not merely accepted submission.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "selection-cleared",
+          "observed": "Selected target after confirmed submission and completion",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Screenshot of the cleared selection after the successful operation.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "snapshot-first",
+      "action": "Independently reopen target.bin read-only after completion and record its complete bytes, length and identity as the post-first-execution snapshot. Close the inspection handle. Also reread both sentinels. Record target ownership and any observable desktop-owned target handles or operation workers at this checkpoint; mark inaccessible observations unverified rather than assuming release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "retry",
+      "action": "Without dropping, choosing or otherwise reselecting any file, attempt the public Scramble activation once more. If the control is disabled, record that. If it is actionable, record the response; it must not make the consumed target executable again. If an unexpected confirmation appears, record it and whether it represents the old target, then cancel promptly. Independently reopen target.bin after the UI has settled and compare it against the post-first-execution snapshot, not the original A bytes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "one-shot",
+          "observed": "Second activation eligibility and retained target state",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Before/after screenshots and complete post-first-execution and post-retry file observations. Pass only if no valid executable confirmation for the consumed target is restored and the target identity, length and bytes equal the post-first-execution snapshot.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-isolation",
+      "action": "Freshly read both sentinel files and compare their identities, lengths and complete bytes with the initial manifest. Before any shutdown or removal, record target ownership and observable remaining target handles and operation workers, distinguishing known desktop infrastructure from an operation worker. Record observation limitations explicitly.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sentinel_names"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sentinels-unchanged",
+          "observed": "Both sentinel identities, lengths and complete bytes",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Initial manifest and fresh independent reads of both sentinels. Each must equal its own initial identity, length and byte snapshot.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After preserving all pre-cleanup observations, dismiss dialogs, close the owned desktop instance and verify its exit. Stop only any remaining test-owned operation child if necessary, recording that recovery separately. Remove only the disposable directory and its evidence-independent data copies.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, first preserve file and resource observations. Cancel any open confirmation before its countdown can execute unexpectedly; close the owned desktop and then remove only owned disposable files. Never use cleanup success as evidence that execution released resources."
+}

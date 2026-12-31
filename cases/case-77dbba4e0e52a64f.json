@@ -1,0 +1,191 @@
+{
+  "schema_version": 1,
+  "id": "case-77dbba4e0e52a64f",
+  "revision": 1,
+  "title": "Refuse unsafe Scramble target classes",
+  "suite_id": "scramble-e31205fa",
+  "obligation_ids": [
+    "obl_b98e5dcbc0697d450f52d49712b6fe8a"
+  ],
+  "guarantee": "Scramble refuses a symbolic link, a directory and a regular file with two hard links without changing any fixture contents or identities.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:92-104 specifies lurker scramble FILE, current-user execution, one regular file with one hard link, rejection of symbolic links and directories, and terminal confirmation. lurker/crates/lurker-core/src/actions/catalog.rs:88 registers scramble with exactly one FILE operand.",
+  "risk": "An implementation may follow the selected symlink, overwrite its target, and only then report refusal. The symlink variant uses a nonempty independently named target; the fresh protected-state comparison therefore fails even if refusal output and exit status appear correct. The same comparison exposes writes through either hard-link name and modifications inside the selected directory.",
+  "failure_check": "protected-state",
+  "open_questions": [],
+  "actor": "File owner using the public CLI",
+  "operation": "Request Scramble on an unsupported target class",
+  "boundary": "Real lurker executable, terminal confirmation and real disposable filesystem objects; no replacement of product validation or file operations.",
+  "real_components": [
+    "Public scramble command",
+    "Filesystem identity and link-count handling",
+    "Terminal confirmation"
+  ],
+  "replacements": [
+    "A controlled pseudo-terminal supplies user confirmation if requested; it does not replace file validation."
+  ],
+  "exclusions": [
+    "Devices, privilege, mounts, shared files and real user data",
+    "Concurrent identity substitution and cryptographic-strength assessment"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "target_kind"
+    ],
+    "rows": [
+      {
+        "target_kind": "symlink"
+      },
+      {
+        "target_kind": "directory"
+      },
+      {
+        "target_kind": "multiple-links"
+      }
+    ]
+  },
+  "setup": "For every variant allocate a fresh private temporary directory and isolated HOME/XDG directories. Use an explicit environment containing only required runtime variables and a fixed locale. Create all objects as the invoking user. In every row create unrelated.bin containing 4096 bytes of value 85. For symlink create target.bin containing 4096 bytes of value 65 and selected as a relative symlink to target.bin. For directory create selected/ with sentinel.bin containing 4096 bytes of value 66. For multiple-links create selected containing 4096 bytes of value 67 and alias.bin as its second hard link; verify link count two. No fixtures are shared between rows. Budget approximately 75 seconds for all three rows per host.",
+  "prerequisites": [
+    "Built executable for the intended supported host; use /product/lurker on supplied Linux workers.",
+    "A nonprivileged filesystem supporting symbolic links and hard links, and a harness able to provide a controlling pseudo-terminal.",
+    "Repeat on each declared supported host with a native executable; unavailable host capability is an unmet prerequisite, not a product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "symlink",
+      "inputs": {
+        "confirmation": "scramble\n",
+        "selected_path": "selected",
+        "target_kind": "symlink"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory",
+      "inputs": {
+        "confirmation": "scramble\n",
+        "selected_path": "selected",
+        "target_kind": "directory"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "multiple-links",
+      "inputs": {
+        "confirmation": "scramble\n",
+        "selected_path": "selected",
+        "target_kind": "multiple-links"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Validate the row's initial filesystem shape. Capture protected_before as a normalized manifest of every fixture-relative name: lstat type, device, inode, mode, size and link count; symlink text without following it; directory entry names; and full bytes read separately from every regular-file name, including both hard-link names. Exclude access times from comparison. This capture precedes the product invocation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "protected_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request",
+      "action": "From the disposable directory invoke the native executable as lurker scramble selected, substituting selected_path as the single operand without a shell. On supplied Linux workers invoke /product/lurker scramble selected. Provide a controlling pseudo-terminal for stdin/stdout/stderr. If the action-name confirmation is requested, send confirmation once. Do not interpret a harness deadline as a product refusal: the CLI confirmation itself has no timeout. Wait for process exit, retain exit status and terminal transcript, and release the owned terminal after collecting evidence. A 20-second harness watchdog bounds a stalled run.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_path",
+        "confirmation"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 20000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refusal-status",
+          "observed": "Completed command exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Exit status obtained by waiting for the actual process; timeout or forced termination cannot satisfy this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "target-refused",
+          "observed": "Transcript explicitly reports rejection of the selected unsupported target class rather than a parser, missing-terminal or harness error",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Retain the complete terminal transcript and identify the refusal diagnostic. No exact diagnostic wording is assumed by the supplied contract.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After command completion, independently reopen the fixture directory and every regular-file name, using lstat for links. Rebuild the same normalized manifest as protected_after. Check all names, including the symlink's independently named target, both hard-link names, directory sentinel and unrelated sentinel. Do this even when refusal checks fail, before cleanup can hide a write.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "protected-state",
+          "observed": "protected_after normalized filesystem manifest",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.protected_before"
+          },
+          "evidence": "Retain both manifests and full byte comparisons, including device/inode identity and symlink text. Exclude only access times.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "In a finally path record whether the owned process remains alive before intervening. Stop and reap only an owned leftover child and close owned terminal descriptors. Remove only the private fixture directory, unlinking symlinks without traversing them. Preserve the transcript and manifests outside that directory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure inspect protected state and process release before deleting fixtures. Reap owned children, close terminal descriptors and remove only disposable owned paths; never follow fixture symlinks during removal."
+}
