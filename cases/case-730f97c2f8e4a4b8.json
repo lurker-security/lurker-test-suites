@@ -1,0 +1,236 @@
+{
+  "schema_version": 1,
+  "id": "case-730f97c2f8e4a4b8",
+  "revision": 1,
+  "title": "Close supervised storage and reopen saved content",
+  "suite_id": "session-close-3be10a67",
+  "obligation_ids": [
+    "obl_19fe86f00a44dd4169db2b5716b8c781"
+  ],
+  "guarantee": "The real consumer acknowledges clean close only after the required drain, owned-worker completion, custody validation and release, persistence and repeated native absence; a fresh public reopen preserves accepted synthetic content.",
+  "basis": "Assigned obligation obl_19fe86f00a44dd4169db2b5716b8c781. guardian-runtime.h:244–258 gates release on owned zero-exit reaping and all worker checks; :285–309 makes persistence and repeated absence prerequisites for live clean authority. guardian-protocol.h:2–6 requires authenticated live-peer, fresh-nonce and exact-binding verification; :33–53 defines all flags=127 and all checks=1023. openbsd-shutdown.h:28–45 orders halt and release barriers. openbsd-disk.h:39–58 validates and flushes the held source. The supplied Q5 answer requires independent reopen/read rather than reliance on saved status bytes.",
+  "risk": "The consumer treats provisional RELEASED_CLEAN bytes or mere request acceptance as completion and detaches storage while native resources or writes remain outstanding. Evidence must precede cleanup, and an independent reopen must read a write accepted immediately before close.",
+  "failure_check": "live_completion",
+  "open_questions": [
+    "Which native bindings ship, and which supported OS/adapter/filesystem combinations provide this end-to-end operation?",
+    "What supported consumer interface exposes the close and reopen operations and the required completion evidence?"
+  ],
+  "actor": "Assigned session-owning native-host observer",
+  "operation": "Write disposable content, close through the real consumer, verify release, and reopen through the public product interface.",
+  "boundary": "Real consumer, confirmed shipping native binding, native resource lifecycle and public reopen/read on a separately authorized disposable host.",
+  "real_components": [
+    "Consumer completion verification and authenticated guardian connection",
+    "Native filesystem, owned worker, backing custody and persistence",
+    "Public reopen/read path"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No authorization to use a native host, privilege, mounts or devices is granted by this plan",
+    "No execution in the supplied sandbox",
+    "No raw devices, user data, unrelated sessions, forced detach, RETIRE or migration testing",
+    "Disabled OpenBSD XFS/APFS readers are not test configurations"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "On the separately authorized host, prepare one isolated session over synthetic regular-file storage supported by the confirmed binding. Do not use real devices. If using the OpenBSD diagnostic transport, use an owned private single-link writable regular file on ffs with positive size divisible by 512 and the required held descriptor flags; this does not establish writable OpenBSD LKL shipping support. Record source identity, mount global identity, owned worker identity, held custody and exact session binding. Create baseline.txt containing baseline-before-close\n. Keep a separate observer copy of expected file bytes. No other task may mutate or close this session. Each run starts from a newly created source.",
+  "prerequisites": [
+    "A separately authorized disposable native host and assigned observer; the supplied sandbox lacks native mounts and privilege.",
+    "Confirm shipping binding, supported filesystem/source/access combination, actual consumer close invocation and public reopen/read invocation. The supplied CLI declarations do not establish these connections.",
+    "The intended setup must expose measured drain results, kernel halt when applicable, owned waitpid completion, held-descriptor validation, persistence completion and both native-absence observations through supported diagnostics or independently obtainable native evidence. No private probe or invented hook is established. Checks without that evidence remain unverified even if reopening succeeds.",
+    "Provide independent native mount, worker-ownership and backing-custody observations, including release observations before cleanup. The exact observers are not supplied.",
+    "The consumer or supported diagnostics must expose the sent nonce, exact binding, verified peer and live completion reply sufficiently to distinguish it from a persisted status file."
+  ],
+  "resources": [
+    "One isolated test-owned source and mount; runtime disposable credentials only if the confirmed adapter requires them",
+    "Estimate 600 seconds for the workflow in the prepared intended native setup, excluding host provisioning"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "native-end-to-end",
+      "inputs": {
+        "baseline_content": "baseline-before-close\n",
+        "baseline_name": "baseline.txt",
+        "write_content": "lurker-disposable-close-marker-730f97c2\n",
+        "write_name": "accepted-before-close.txt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "write",
+      "action": "Through the mounted test session, write write_content to write_name and close the writing handle. Record the completed write result and read the file back before requesting close. Keep baseline_name unchanged.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "write_name",
+        "write_content",
+        "baseline_name",
+        "baseline_content"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "accepted_write",
+          "observed": "Completed write and pre-close readback",
+          "comparison": "judgment",
+          "expected": "The write completes successfully and readback of accepted-before-close.txt is exactly lurker-disposable-close-marker-730f97c2 followed by one newline; baseline.txt remains baseline-before-close followed by one newline.",
+          "evidence": "Write completion result and literal pre-close bytes for both files",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "action": "Invoke the real consumer's supported close operation for the recorded session. Record request acceptance separately from completed close. Follow completion until an authoritative live response or an explicit failure is reported; a status-file read or disappearing pathname does not complete this step. Use a 600000 ms observation budget, not a product latency guarantee; expiry leaves completion unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 600000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release_gates",
+          "observed": "Measured release prerequisites",
+          "comparison": "judgment",
+          "expected": "Evidence for this exact session shows READY, all ten required drain checks completed (mask 1023), owned-worker zero-exit reaping, and held-descriptor validation before custody release; no earlier recorded I/O/native failure is cleared.",
+          "evidence": "Session-correlated measured stage results, owned wait result and descriptor-validation evidence; missing internal evidence is marked unverified",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "release_order",
+          "observed": "Native and guardian release ordering",
+          "comparison": "judgment",
+          "expected": "The recorded native identity is absent before release and required kernel halt precedes release; barrier precedes channel close, source close and cleanup where those stages apply. Custody validation and flush precede custody close, status persistence completes, and a repeated global native-absence observation follows persistence before live clean completion is authorized.",
+          "evidence": "Ordered, session-correlated native and guardian observations including both absence checkpoints and completed persistence",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "live_completion",
+          "observed": "Consumer's authoritative completed-close result",
+          "comparison": "judgment",
+          "expected": "The consumer reports completed clean close only from a live authenticated peer reply with the fresh sent request nonce and exact recorded binding/native identity. The reply is RELEASED_CLEAN (6), has all required flags (127), completed checks (1023), and no error. Neither request acceptance nor provisional status-file bytes authorizes completion or outer-storage detach.",
+          "evidence": "Sent request, nonce/binding comparison, peer-verification evidence, live reply and consumer completion event, correlated with the preceding gate observations",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-release",
+      "action": "Before cleanup, outer-storage detach or reopening, independently inspect the global native mount identity, owned worker and backing custody. Record both initial and final observations. Do not substitute absence of a mount pathname or a process-name search for identity/ownership evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "native_absence",
+          "observed": "Independent global native mount inventory",
+          "comparison": "judgment",
+          "expected": "The mount identity recorded at setup is absent globally, not merely absent at its original pathname; unknown or inconsistent identity is not absence.",
+          "evidence": "Initial captured mount identity and independent final global inventory",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "worker_completion",
+          "observed": "Owned-worker completion",
+          "comparison": "judgment",
+          "expected": "The exact owned worker recorded at setup has been reaped with normal exit status zero; disappearance alone is insufficient.",
+          "evidence": "Initial worker identity and ownership plus recorded owned wait result",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "custody_released",
+          "observed": "Independent backing-custody release",
+          "comparison": "judgment",
+          "expected": "The session's previously held backing custody has been released after the required barriers, without affecting unrelated resources.",
+          "evidence": "Initial and final custody observations obtained before cleanup can conceal a leak",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen",
+      "action": "Only after authoritative completion and independent release observations, reopen the same test-owned source through the supported public product interface as a fresh reader. Read baseline_name and write_name; do not read a cached old mount or the observer's expected-data copy.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "baseline_name",
+        "baseline_content",
+        "write_name",
+        "write_content"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reopened_content",
+          "observed": "Bytes returned by the fresh public reopen/read",
+          "comparison": "judgment",
+          "expected": "baseline.txt is exactly baseline-before-close followed by one newline, and accepted-before-close.txt is exactly lurker-disposable-close-marker-730f97c2 followed by one newline. Both reads come from the freshly reopened source.",
+          "evidence": "Fresh reopen result, source identity and literal bytes of both files compared with the independent expected-data copy",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Close the reopened test session through the supported lifecycle and independently confirm its release. Remove only test-owned synthetic files and directories. If any close is uncertain or fails, record retained resources and use the separately authorized host recovery procedure rather than forced detach or cleanup of unrelated storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, preserve the original close/release evidence before recovery. The assigned observer records which test-owned resources were released or retained. Remove the source only after all test-owned mounts, workers and custody are independently released; never use provisional status bytes as cleanup authority."
+}

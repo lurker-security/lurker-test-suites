@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "id": "case-d8aedd2227bc739e",
+  "revision": 1,
+  "title": "CLOSE reports status without releasing custody",
+  "suite_id": "session-close-3be10a67",
+  "obligation_ids": [
+    "obl_9e9c14014322acbf341c18152f6ce992"
+  ],
+  "guarantee": "An authenticated, exactly bound protocol-v2 CLOSE reports the current state and echoes its nonce without initiating release.",
+  "basis": "Assigned obligation obl_9e9c14014322acbf341c18152f6ce992; guardian-protocol.h:14–27 defines version 2, CLOSE=17, REPLY=32 and RUNNING=2. guardian-runtime.h:311–326 requires an authenticated peer and exact binding/native identity. The supplied operation answer establishes that lfgr_reply reports state rather than invoking lfgr_release at guardian-runtime.h:248.",
+  "risk": "A transport wrapper interprets CLOSE as a shutdown command, releases custody, and returns a plausible status reply. Checking the reply alone would miss this; custody, mount identity and worker ownership must be inspected immediately after the reply, before any separate shutdown.",
+  "failure_check": "custody_held",
+  "open_questions": [
+    "Which shipping OS, adapter and transport expose handler-only CLOSE, and does frontend orchestration permit this checkpoint independently of shutdown?"
+  ],
+  "actor": "Authenticated session consumer",
+  "operation": "Send one bound guardian protocol-v2 CLOSE through the actual native request transport.",
+  "boundary": "Shipping authenticated guardian transport and its runtime request handler; not a direct lfgr_reply call or synthetic codec round trip.",
+  "real_components": [
+    "Actual native peer authentication, transport, request handler and session custody",
+    "Independent native mount, worker and held-custody observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Orchestrated shutdown and eventual release",
+    "RETIRE, retries, malformed frames and adapter admission",
+    "No privileged or native-mount execution in the supplied sandbox"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "service",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh isolated session in stable RUNNING state with no release or shutdown scheduled. Use a private synthetic regular-file source supported by the confirmed binding. For the OpenBSD diagnostic transport, admission additionally requires an owned writable private single-link regular file on ffs, positive size divisible by 512 and the required held-file flags; raw devices and disabled XFS/APFS readers are excluded. Establish the exact session binding and native identity through the confirmed native interface. Reset the service and session independently for another run.",
+  "prerequisites": [
+    "Confirm a shipping native binding, supported adapter and actual authenticated transport endpoint/invocation. None is established by the supplied executable declarations; do not invent a command, socket path or native export.",
+    "An authorized isolated service environment must provide a disposable running session and permit a handler-only CLOSE without automatically initiating a separate shutdown.",
+    "An independent observer must expose held custody, captured native mount identity and owned-worker identity before and immediately after the request. No such observer is established in the supplied material.",
+    "The service client must expose the live reply fields and allow a chosen nonzero request nonce. Synthetic frames alone cannot satisfy authentication or custody checks."
+  ],
+  "resources": [
+    "One disposable synthetic regular-file session; no real user storage",
+    "Planning estimate: 120 seconds after prerequisites and initial session setup are available"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "close-is-status",
+      "inputs": {
+        "kind": 17,
+        "request_nonce_hex": "0102030405060708090a0b0c0d0e0f10",
+        "version": 2
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Before sending CLOSE, record the stable current RUNNING state and exact established binding/native identity. Independently record held custody, captured global mount identity and owned-worker identity. Capture binding, native_identity and worker_identity for later comparisons. Do not initiate shutdown.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "binding",
+        "native_identity",
+        "worker_identity"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline_running",
+          "observed": "Established current session state",
+          "comparison": "eq",
+          "expected": 2,
+          "evidence": "Timestamped baseline state and independent ownership observations",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "request",
+      "action": "Using the actual authenticated transport, send one valid CLOSE with version, kind and request_nonce_hex. Populate its binding and native identity from the established baseline, not from an untrusted status file. Capture the live reply; receipt establishes only a status response, not completed shutdown.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "version",
+        "kind",
+        "request_nonce_hex"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reply_kind",
+          "observed": "Live reply kind",
+          "comparison": "eq",
+          "expected": 32,
+          "evidence": "Decoded live response and request/response transport correlation",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "reply_nonce",
+          "observed": "Live reply request_nonce encoded as lowercase hexadecimal",
+          "comparison": "eq",
+          "expected": {
+            "$input": "request_nonce_hex"
+          },
+          "evidence": "Sent request nonce and live response nonce",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "reply_binding",
+          "observed": "Live reply exact binding, including native identity",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.binding"
+          },
+          "evidence": "Established binding and full live reply binding; capture binding includes native identity",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "reply_state",
+          "observed": "Live reply state",
+          "comparison": "eq",
+          "expected": 2,
+          "evidence": "Live RUNNING status reply before any separately initiated shutdown",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-retention",
+      "action": "Immediately after receiving the reply and before any separate shutdown, independently inspect custody, the captured global mount identity and the owned worker. A clean-looking status file is not evidence of release or retention.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "custody_held",
+          "observed": "Independent observation that the session still holds backing custody",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Timestamped custody observation after the CLOSE reply and before shutdown",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "native_unchanged",
+          "observed": "Current captured native mount identity",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.native_identity"
+          },
+          "evidence": "Independent global mount inventory before and after CLOSE",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "worker_unchanged",
+          "observed": "Current owned-worker identity",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.worker_identity"
+          },
+          "evidence": "Independent worker identity and ownership observations before and after CLOSE",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After all retention evidence is recorded, use the separately authorized normal shutdown path for only this test session. Remove owned synthetic files only after safe release is independently confirmed; retain and report uncertain resources rather than forcing detach.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve the post-request evidence before any cleanup. Stop only the test-owned session through its confirmed lifecycle; never detach backing storage based merely on this status reply."
+}

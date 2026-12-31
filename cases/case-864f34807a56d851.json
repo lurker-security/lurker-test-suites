@@ -1,0 +1,325 @@
+{
+  "schema_version": 1,
+  "id": "case-864f34807a56d851",
+  "revision": 1,
+  "title": "Derive safe selected-session close arguments",
+  "suite_id": "session-close-3be10a67",
+  "obligation_ids": [
+    "obl_9fb0bfe1563e3350af4a27f00fed2ea6"
+  ],
+  "guarantee": "A fresh valid selected row produces an Unmount command with the backend-derived target and method, unchanged owner mode and force false.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/session.rs:39–40 selects source_path or mapper_path; :51–70 derives the target and method; :129–139 validates, checks fresh membership and dispatches Unmount. Assigned obligation obl_9fb0bfe1563e3350af4a27f00fed2ea6 also specifies preserved owner mode and force false. The assignment requires immediate internal argument inspection, not native teardown.",
+  "risk": "Using source_path instead of mapper_path for a tagged Linux cryptsetup row can close a different mapping. The cryptsetup variants deliberately keep source, mapper path and mapper name distinct.",
+  "failure_check": "close-target",
+  "open_questions": [
+    "Does VolumeType::parse admit gocryptfs as the directory-method row assumes? Its implementation is not supplied."
+  ],
+  "actor": "Session consumer using lurker_core",
+  "operation": "SessionCommand { session: row, operation: SessionOperation::Close }.run(output); run(&self, output: Output) -> AppResult<()>",
+  "boundary": "Exported SessionCommand::run through private conversion to the run_storage dispatch boundary, without native backend execution.",
+  "real_components": [
+    "SessionCommand validation and fresh-membership gate",
+    "ActiveVolume source selection and private close conversion"
+  ],
+  "replacements": [
+    "Planned exact-row inventory replacement; supported capability unavailable.",
+    "Planned pre-dispatch storage observer that prevents native execution; supported capability unavailable."
+  ],
+  "exclusions": [
+    "Native backend admission, authorization and teardown",
+    "The nonlinux-source synthetic row does not assert FreeBSD support for a cryptsetup adapter.",
+    "No devices, mounts or credentials are used."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "host",
+      "backend",
+      "source_path",
+      "privilege_mode"
+    ],
+    "rows": [
+      {
+        "backend": "cryptsetup",
+        "host": "linux",
+        "privilege_mode": "Privileged",
+        "source_path": "/tmp/lurker-session-review/source-a.img"
+      },
+      {
+        "backend": "cryptsetup-tagged",
+        "host": "linux",
+        "privilege_mode": "Unprivileged",
+        "source_path": "/tmp/lurker-session-review/source-a.img"
+      },
+      {
+        "backend": null,
+        "host": "linux",
+        "privilege_mode": "Unprivileged",
+        "source_path": null
+      },
+      {
+        "backend": "diskutil",
+        "host": "macos",
+        "privilege_mode": "Privileged",
+        "source_path": "/tmp/lurker-session-review/source-a.img"
+      },
+      {
+        "backend": "hdiutil",
+        "host": "macos",
+        "privilege_mode": "Privileged",
+        "source_path": "/tmp/lurker-session-review/source-a.img"
+      },
+      {
+        "backend": "veracrypt-macfuse",
+        "host": "macos",
+        "privilege_mode": "Unprivileged",
+        "source_path": "/tmp/lurker-session-review/source-a.img"
+      },
+      {
+        "backend": "gocryptfs",
+        "host": "linux",
+        "privilege_mode": "Unprivileged",
+        "source_path": "/tmp/lurker-session-review/source-a.dir"
+      },
+      {
+        "backend": "cryptsetup",
+        "host": "freebsd",
+        "privilege_mode": "Privileged",
+        "source_path": "/tmp/lurker-session-review/source-a.img"
+      }
+    ]
+  },
+  "setup": "Independently construct each synthetic ActiveVolume with the variant backend, source_path and privilege_mode. Set method=synthetic-method, suspended=false, readonly=false, mapper_name=review-tagged-a, mapper_path=/tmp/lurker-session-review/tagged-map-a, mountpoint=null and filesystem_type=null. These are inert path strings, not files or devices to operate on. The planned controlled collector must return exactly this row. Use the Output and OutputBuffer pair from Output::buffered(), output.rs:100–109. Reset all controlled state between variants. Estimated execution after prerequisites: 240 seconds.",
+  "prerequisites": [
+    "No supported pre-dispatch command observer or public conversion interface is supplied. run returns unit on success and close_command is private. A supported capability to inspect the derived UnmountCommand before storage execution is required; buffered Output is not that capability.",
+    "A supported capability to supply the exact controlled list_active_volumes result is required to pass the fresh-membership gate without native sessions. None is supplied.",
+    "Storage dispatch must be intercepted without reaching native backends. No supported interception capability is established. Do not fabricate a hook or execute the synthetic targets.",
+    "Matching Linux, macOS and FreeBSD builds are needed for the compile-time host branch. host is a test selection value, not a product runtime argument.",
+    "The VolumeType parser definition is missing. Confirm that gocryptfs is admitted and yields Gocryptfs before binding directory-method; do not infer parser admission from its name."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "linux-tagged-privileged",
+      "inputs": {
+        "backend": "cryptsetup",
+        "host": "linux",
+        "privilege_mode": "Privileged",
+        "source_path": "/tmp/lurker-session-review/source-a.img"
+      },
+      "expected": {
+        "close-method": "Auto",
+        "close-owner": "Privileged",
+        "close-target": "/tmp/lurker-session-review/tagged-map-a"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-tagged-unprivileged",
+      "inputs": {
+        "backend": "cryptsetup-tagged",
+        "host": "linux",
+        "privilege_mode": "Unprivileged",
+        "source_path": "/tmp/lurker-session-review/source-a.img"
+      },
+      "expected": {
+        "close-method": "Auto",
+        "close-owner": "Unprivileged",
+        "close-target": "/tmp/lurker-session-review/tagged-map-a"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "source-fallback",
+      "inputs": {
+        "backend": null,
+        "host": "linux",
+        "privilege_mode": "Unprivileged",
+        "source_path": null
+      },
+      "expected": {
+        "close-method": "Auto",
+        "close-owner": "Unprivileged",
+        "close-target": "/tmp/lurker-session-review/tagged-map-a"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "apple-diskutil",
+      "inputs": {
+        "backend": "diskutil",
+        "host": "macos",
+        "privilege_mode": "Privileged",
+        "source_path": "/tmp/lurker-session-review/source-a.img"
+      },
+      "expected": {
+        "close-method": "Apple",
+        "close-owner": "Privileged",
+        "close-target": "/tmp/lurker-session-review/source-a.img"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "apple-hdiutil",
+      "inputs": {
+        "backend": "hdiutil",
+        "host": "macos",
+        "privilege_mode": "Privileged",
+        "source_path": "/tmp/lurker-session-review/source-a.img"
+      },
+      "expected": {
+        "close-method": "Apple",
+        "close-owner": "Privileged",
+        "close-target": "/tmp/lurker-session-review/source-a.img"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macfuse-veracrypt",
+      "inputs": {
+        "backend": "veracrypt-macfuse",
+        "host": "macos",
+        "privilege_mode": "Unprivileged",
+        "source_path": "/tmp/lurker-session-review/source-a.img"
+      },
+      "expected": {
+        "close-method": "Veracrypt",
+        "close-owner": "Unprivileged",
+        "close-target": "/tmp/lurker-session-review/source-a.img"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-method",
+      "inputs": {
+        "backend": "gocryptfs",
+        "host": "linux",
+        "privilege_mode": "Unprivileged",
+        "source_path": "/tmp/lurker-session-review/source-a.dir"
+      },
+      "expected": {
+        "close-method": "Gocryptfs",
+        "close-owner": "Unprivileged",
+        "close-target": "/tmp/lurker-session-review/source-a.dir"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonlinux-source",
+      "inputs": {
+        "backend": "cryptsetup",
+        "host": "freebsd",
+        "privilege_mode": "Privileged",
+        "source_path": "/tmp/lurker-session-review/source-a.img"
+      },
+      "expected": {
+        "close-method": "Auto",
+        "close-owner": "Privileged",
+        "close-target": "/tmp/lurker-session-review/source-a.img"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-row",
+      "action": "On the matching build construct the synthetic row, arrange the exact fresh inventory member and reset the dispatch observation. If the supported inventory or interception capability is unavailable, leave the variant blocked; do not invoke a native backend.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "backend",
+        "source_path",
+        "privilege_mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "derive-close",
+      "action": "Invoke exported SessionCommand::run with Close and the buffered Output. At the first storage dispatch inspect the derived UnmountCommand before backend execution. Do not call private close_command or treat run as returning the command.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "close-target",
+          "observed": "Pre-dispatch UnmountCommand.target path string",
+          "comparison": "eq",
+          "evidence": "Synthetic selected row and pre-dispatch command observation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "close-method",
+          "observed": "Pre-dispatch UnmountCommand.volume_type enum name",
+          "comparison": "eq",
+          "evidence": "Backend input and pre-dispatch command observation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "close-owner",
+          "observed": "Pre-dispatch UnmountCommand.privilege_mode enum name",
+          "comparison": "eq",
+          "evidence": "Original row owner mode and pre-dispatch command observation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "close-force",
+          "observed": "Pre-dispatch UnmountCommand.force",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Command observation before any native execution.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reset",
+      "action": "Release buffered output and controlled state on every exit and restore process-level replacements before another variant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release in-process state and restore controlled dependencies on success or failure. No native resources or files should have been created; synthetic paths must never be acted on."
+}

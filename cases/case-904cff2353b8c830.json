@@ -1,0 +1,234 @@
+{
+  "schema_version": 1,
+  "id": "case-904cff2353b8c830",
+  "revision": 1,
+  "title": "Reject stale session snapshots before close dispatch",
+  "suite_id": "session-close-3be10a67",
+  "obligation_ids": [
+    "obl_97504d895fab8c89e34cb55b4a68992d"
+  ],
+  "guarantee": "A selected row absent from the next fresh inventory, including one replaced by a row differing in suspended state, is refused before close dispatch. An exact member reaches the close control path. Replacement state remains unchanged.",
+  "basis": "lurker/crates/lurker-core/src/session.rs:129–139 validates and uses list_active_volumes()?.contains(row) before deriving and dispatching close. ActiveVolume derives PartialEq and Eq at api.rs:303 and includes suspended at :308. This covers mutation before comparison, not a race after comparison.",
+  "risk": "Comparing only source or mapper identity rather than complete row equality would accept replacement B whose suspended flag changed and dispatch a stale close against it.",
+  "failure_check": "close-dispatch-count",
+  "open_questions": [],
+  "actor": "Session consumer using lurker_core",
+  "operation": "SessionCommand { session: selected_row, operation: SessionOperation::Close }.run(output), returning AppResult<()>",
+  "boundary": "Exported run through fresh inventory membership and the storage dispatch boundary; native storage work excluded.",
+  "real_components": [
+    "SessionCommand::validate and run",
+    "ActiveVolume equality used by fresh membership comparison"
+  ],
+  "replacements": [
+    "Planned controlled inventory containing no A, B, or exact A according to the variant; unavailable in supplied interface.",
+    "Planned counted storage dispatch returning Ok(()) without native effects; unavailable in supplied interface."
+  ],
+  "exclusions": [
+    "No claim of atomicity after the membership comparison.",
+    "No claims about native close failure retention or retry behavior.",
+    "A missing prerequisite is not a product refusal."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "fresh_membership"
+    ],
+    "rows": [
+      {
+        "fresh_membership": "missing"
+      },
+      {
+        "fresh_membership": "changed-suspended"
+      },
+      {
+        "fresh_membership": "exact"
+      }
+    ]
+  },
+  "setup": "Create synthetic row A with method=synthetic-method, suspended=false, backend=null, privilege_mode=Unprivileged, source_path=/tmp/lurker-stale-review/source-a.img, readonly=false, mapper_name=review-map-a, mapper_path=/tmp/lurker-stale-review/map-a, mountpoint=null and filesystem_type=null. Preserve A as the selected snapshot. Define B as A with only suspended=true. The variant determines the inventory after capture and before the first collection performed by run. The intended controlled storage dispatch records calls and returns Ok(()) without effects. Use Output::buffered(). Reset between variants. Estimated execution budget after prerequisites: 300 seconds.",
+  "prerequisites": [
+    "No supported control for list_active_volumes is supplied. A supported way to arrange the next fresh collection and independently inspect its backing state is required.",
+    "No supported storage-dispatch counter or replacement is supplied. Zero-dispatch and exact-member control observations remain blocked until a supported interception capability exists.",
+    "Do not run the exact-member synthetic row against native storage. All automated work must remain isolated and nonprivileged; synthetic paths are not native targets.",
+    "Use a Linux build for this isolated control test; actual native stale-snapshot effects are separately described in the manual case."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "missing-row",
+      "inputs": {
+        "fresh_membership": "missing",
+        "fresh_suspended": null
+      },
+      "expected": {
+        "close-dispatch-count": 0,
+        "fresh-state-unchanged": [],
+        "membership-result": "The session changed. Refresh the list and try again."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "changed-row",
+      "inputs": {
+        "fresh_membership": "changed-suspended",
+        "fresh_suspended": true
+      },
+      "expected": {
+        "close-dispatch-count": 0,
+        "fresh-state-unchanged": [
+          {
+            "backend": null,
+            "filesystem_type": null,
+            "mapper_name": "review-map-a",
+            "mapper_path": "/tmp/lurker-stale-review/map-a",
+            "method": "synthetic-method",
+            "mountpoint": null,
+            "privilege_mode": "Unprivileged",
+            "readonly": false,
+            "source_path": "/tmp/lurker-stale-review/source-a.img",
+            "suspended": true
+          }
+        ],
+        "membership-result": "The session changed. Refresh the list and try again."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "exact-member",
+      "inputs": {
+        "fresh_membership": "exact",
+        "fresh_suspended": false
+      },
+      "expected": {
+        "close-dispatch-count": 1,
+        "fresh-state-unchanged": [
+          {
+            "backend": null,
+            "filesystem_type": null,
+            "mapper_name": "review-map-a",
+            "mapper_path": "/tmp/lurker-stale-review/map-a",
+            "method": "synthetic-method",
+            "mountpoint": null,
+            "privilege_mode": "Unprivileged",
+            "readonly": false,
+            "source_path": "/tmp/lurker-stale-review/source-a.img",
+            "suspended": false
+          }
+        ],
+        "membership-result": null
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "capture-selection",
+      "action": "Construct and retain row A from setup as the selected snapshot. Reset all intended collector state and dispatch counts.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "change-inventory",
+      "action": "Before run performs its fresh collection, make inventory empty for missing, contain B with the supplied suspended value for changed-suspended, or contain exact A for exact. Preserve a complete pre-request record of the resulting inventory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "fresh_membership",
+        "fresh_suspended"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-close",
+      "action": "Invoke SessionCommand::run on retained A with SessionOperation::Close and buffered Output. At synchronous return inspect the AppResult and dispatch count. Normalize an Ok result to null and an Err to its message text; logs alone do not establish acceptance or completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "membership-result",
+          "observed": "Returned AppResult normalized to error message or null",
+          "comparison": "eq",
+          "evidence": "Returned result and selected row plus fresh inventory supplied to the gate.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "close-dispatch-count",
+          "observed": "Number of storage-close dispatches before run returned",
+          "comparison": "eq",
+          "evidence": "Independent supported dispatch count for this invocation; unavailable until the prerequisite is met.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-fresh-state",
+      "action": "After return independently reread the controlled inventory backing state, rather than reusing the earlier collection return. Compare every ActiveVolume field with the independently specified expected row list.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "fresh-state-unchanged",
+          "observed": "Fresh inventory as normalized ActiveVolume field objects",
+          "comparison": "eq",
+          "evidence": "Before-request inventory record and independent post-return state read, especially B.suspended=true.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reset",
+      "action": "Release in-process objects and buffered output; restore every controlled dependency on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Reset all controlled inventory, counters and replacements on every exit. No native resources or files should have been created."
+}

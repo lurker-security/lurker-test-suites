@@ -1,0 +1,304 @@
+{
+  "schema_version": 1,
+  "id": "case-f7fd154d883f1586",
+  "revision": 1,
+  "title": "Derive close authorization without dispatch",
+  "suite_id": "session-close-3be10a67",
+  "obligation_ids": [
+    "obl_d1277300c5f6acee1d5ba2ddff40f6fe"
+  ],
+  "guarantee": "Before dispatch, a close SessionCommand requires authorization exactly for privileged sessions on non-macOS builds; unprivileged sessions and macOS controls return false.",
+  "basis": "Supplied Session actions Q4 answer identifies the current rule at lurker/crates/lurker-core/src/session.rs:107–108. declarations.related confirms pub fn SessionCommand::requires_authorization(&self) -> bool at line 107. session.rs:17–19 exposes session and operation fields; lib.rs:35,47,55 exports the construction types. This is metadata behavior, not caller enforcement.",
+  "risk": "A close command reports false for a privileged non-macOS snapshot, omitting the authorization request. The privileged rows call the real metadata method before any execution and expect true, so the decisive check detects that omission.",
+  "failure_check": "authorization-required",
+  "open_questions": [],
+  "actor": "Session consumer using the exported Rust API",
+  "operation": "Construct SessionCommand with SessionOperation::Close and call requires_authorization(&self).",
+  "boundary": "Real lurker-core command construction and authorization predicate; stop before SessionCommand::run, inventory access, storage dispatch or OS authorization.",
+  "real_components": [
+    "SessionCommand",
+    "SessionOperation::Close",
+    "ActiveVolume",
+    "SessionCommand::requires_authorization"
+  ],
+  "replacements": [
+    "Only the session snapshot is synthetic. Native execution is excluded by never invoking run; no replacement authorization implementation is used."
+  ],
+  "exclusions": [
+    "Caller authorization enforcement, authorization denial, unknown ownership validation, fresh-inventory comparison and close effects are outside this assignment.",
+    "This does not establish backend validity of the synthetic mapping or prove OS authorization occurs."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "host_os",
+      "privilege_mode"
+    ],
+    "rows": [
+      {
+        "host_os": "linux",
+        "privilege_mode": "privileged"
+      },
+      {
+        "host_os": "linux",
+        "privilege_mode": "unprivileged"
+      },
+      {
+        "host_os": "freebsd",
+        "privilege_mode": "privileged"
+      },
+      {
+        "host_os": "freebsd",
+        "privilege_mode": "unprivileged"
+      },
+      {
+        "host_os": "openbsd",
+        "privilege_mode": "privileged"
+      },
+      {
+        "host_os": "openbsd",
+        "privilege_mode": "unprivileged"
+      },
+      {
+        "host_os": "netbsd",
+        "privilege_mode": "privileged"
+      },
+      {
+        "host_os": "netbsd",
+        "privilege_mode": "unprivileged"
+      },
+      {
+        "host_os": "dragonfly",
+        "privilege_mode": "privileged"
+      },
+      {
+        "host_os": "dragonfly",
+        "privilege_mode": "unprivileged"
+      },
+      {
+        "host_os": "macos",
+        "privilege_mode": "privileged"
+      },
+      {
+        "host_os": "macos",
+        "privilege_mode": "unprivileged"
+      }
+    ]
+  },
+  "setup": "For each row create fresh in-process state on the indicated target build. Construct an ActiveVolume with method empty string, suspended false, backend null, the row's known privilege mode, source_path an absolute synthetic source path under an owned temporary root, readonly false, mapper_name airstrike-close, mapper_path an absolute synthetic mapping path under that root, mountpoint null and filesystem_type null. These are metadata-only paths, never devices or active mounts. Use SessionOperation::Close. Do not register or open a real session. All fields other than privilege mode remain identical within each platform pair.",
+  "prerequisites": [
+    "An importable lurker-core build and native test runner are needed for each target OS. Linux binaries alone do not supply direct Rust calls or non-Linux build behavior.",
+    "Use builds from source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165. A confirmed callable authorization predicate is supplied by declarations.related; no private metadata hook is needed.",
+    "Run Linux rows on the declared Linux x86_64 environments when corresponding importable builds are available; run BSD rows on their respective x86_64 builds and macOS rows on the Apple-silicon build. Missing native runners/builds block those rows, not their expectations."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "linux-privileged",
+      "inputs": {
+        "host_os": "linux",
+        "privilege_mode": "privileged"
+      },
+      "expected": {
+        "authorization-required": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-unprivileged",
+      "inputs": {
+        "host_os": "linux",
+        "privilege_mode": "unprivileged"
+      },
+      "expected": {
+        "authorization-required": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-privileged",
+      "inputs": {
+        "host_os": "freebsd",
+        "privilege_mode": "privileged"
+      },
+      "expected": {
+        "authorization-required": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-unprivileged",
+      "inputs": {
+        "host_os": "freebsd",
+        "privilege_mode": "unprivileged"
+      },
+      "expected": {
+        "authorization-required": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-privileged",
+      "inputs": {
+        "host_os": "openbsd",
+        "privilege_mode": "privileged"
+      },
+      "expected": {
+        "authorization-required": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-unprivileged",
+      "inputs": {
+        "host_os": "openbsd",
+        "privilege_mode": "unprivileged"
+      },
+      "expected": {
+        "authorization-required": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd-privileged",
+      "inputs": {
+        "host_os": "netbsd",
+        "privilege_mode": "privileged"
+      },
+      "expected": {
+        "authorization-required": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd-unprivileged",
+      "inputs": {
+        "host_os": "netbsd",
+        "privilege_mode": "unprivileged"
+      },
+      "expected": {
+        "authorization-required": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-privileged",
+      "inputs": {
+        "host_os": "dragonfly",
+        "privilege_mode": "privileged"
+      },
+      "expected": {
+        "authorization-required": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-unprivileged",
+      "inputs": {
+        "host_os": "dragonfly",
+        "privilege_mode": "unprivileged"
+      },
+      "expected": {
+        "authorization-required": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-privileged",
+      "inputs": {
+        "host_os": "macos",
+        "privilege_mode": "privileged"
+      },
+      "expected": {
+        "authorization-required": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-unprivileged",
+      "inputs": {
+        "host_os": "macos",
+        "privilege_mode": "unprivileged"
+      },
+      "expected": {
+        "authorization-required": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "construct-close",
+      "action": "On the build identified by host_os, construct the fresh snapshot described in setup with privilege_mode and wrap it in SessionCommand using SessionOperation::Close. Capture the command as close_command. Do not call run or access real inventory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host_os",
+        "privilege_mode"
+      ],
+      "captures": [
+        "close_command"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-authorization",
+      "action": "Call requires_authorization(&self) on close_command, before dispatch, and record its Boolean return with the build identity and input privilege mode.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "authorization-required",
+          "observed": "SessionCommand::requires_authorization return value",
+          "comparison": "eq",
+          "evidence": "Native runner assertion containing the Boolean return, target OS/build and snapshot privilege mode.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-state",
+      "action": "Drop close_command and its synthetic snapshot; remove any owned temporary root if one was allocated.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Drop all in-process objects after success or failure. No native resources are opened and no product action needs undoing. Remove only an owned temporary root if allocated. Estimated metadata-test budget: 300 seconds across available builds, excluding provisioning missing hosts."
+}

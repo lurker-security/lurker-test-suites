@@ -1,0 +1,234 @@
+{
+  "schema_version": 1,
+  "id": "case-5ce00db5afd9b685",
+  "revision": 1,
+  "title": "Refuse independently invalid close snapshots",
+  "suite_id": "session-close-3be10a67",
+  "obligation_ids": [
+    "obl_350b21e76ea3e2f3a5f0001a2df194bf"
+  ],
+  "guarantee": "SessionCommand::run refuses unknown ownership and relative effective sources independently before backend mutation. A current valid control reaches the safe counted adapter.",
+  "basis": "Assigned obligation obl_350b21e76ea3e2f3a5f0001a2df194bf and supplied Session actions Q2 answer cite session.rs:114–124 for independent ownership/source gates. session.rs:129–139 shows public run(&self, output: Output) -> AppResult<()> validates before collecting current volumes and dispatching Unmount. session.rs:39–40 defines source_path fallback to mapper_path. lib.rs:35,47,51,56,58 exports SessionCommand, SessionOperation, ActiveVolume, result/model types and Output. api.rs:303–322 supplies ActiveVolume fields; output.rs:100–109 supplies Output::buffered().",
+  "risk": "Validation checks only ownership, allowing a known-owner relative source to reach dispatch, or checks only source absoluteness and permits unknown ownership. A both-invalid row would mask either omission, so each invalid row has exactly one invalid field and receives an independent result, dispatch-count and protected-state check.",
+  "failure_check": "validation_result",
+  "open_questions": [],
+  "actor": "Programmatic session consumer",
+  "operation": "Construct SessionCommand with SessionOperation::Close and call validate(), then run(Output) on the same snapshot.",
+  "boundary": "Exported SessionCommand::run and its real validation, source selection and dispatch logic, with isolated synthetic inventory and a controlled non-mutating storage adapter.",
+  "real_components": [
+    "SessionCommand::validate and SessionCommand::run",
+    "ActiveVolume::source and close-command derivation",
+    "Real dispatch and bookkeeping up to the controlled storage boundary"
+  ],
+  "replacements": [
+    "A controlled active-volume collector backed by fresh synthetic state, if an actual supported test seam can be established",
+    "A counted safe storage adapter returning success without invoking host storage tools, if an actual test seam can be established"
+  ],
+  "exclusions": [
+    "No real mounts, device mappings, privileged helpers or external storage tools",
+    "No claim about stale-row races, authorization enforcement, adapter-specific close targets or native release",
+    "Controlled call counts establish product use of the adapter, not external delivery"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "ownership",
+      "source_form"
+    ],
+    "rows": [
+      {
+        "ownership": "Unknown",
+        "source_form": "absolute"
+      },
+      {
+        "ownership": "Unprivileged",
+        "source_form": "relative"
+      },
+      {
+        "ownership": "Unprivileged",
+        "source_form": "absolute"
+      }
+    ]
+  },
+  "setup": "Use the following complete protected current ActiveVolume in an isolated synthetic collector: method=Auto, suspended=false, backend=null, privilege_mode=Unprivileged, source_path=/lurker-test-owned/session/source.img, readonly=false, mapper_name=lurker-test-owned, mapper_path=/lurker-test-owned/session/mapping, mountpoint=null, filesystem_type=null. These are inert synthetic path values, never host device authorities; do not create or access those absolute paths. Build each selected snapshot by changing only privilege_mode and source_path as specified by the variant; keep all other fields identical. For the current-list response used inside run, return exactly that variant's selected snapshot, even for invalid snapshots, so fresh-list inequality cannot hide a missing validation gate. Separately retain the protected known-owner absolute-source row above in the same controlled state store for the fresh protected-state comparison. Deduplicate the valid control, whose selected row equals the protected row. Reset collector contents, output buffer and adapter counter before every variant. The controlled adapter must return success without mutating the protected synthetic row or invoking native tools. Preserve real product bookkeeping and report any resulting protected-row mutation.",
+  "prerequisites": [
+    "The public Rust entry points are known; an importable build for direct calls is required.",
+    "A synthetic live-collector replacement seam is not established by the supplied source. It must allow the exact selected row to be returned during run and permit a fresh protected-state read afterwards.",
+    "A counted adapter seam and safe successful valid-control backend are not established. Do not invent an export, environment switch or private hook, and do not bind the valid control to real storage.",
+    "Without these seams, validate() refusal checks can be implemented independently, but run, adapter-count and protected-state claims remain blocked; refusal alone must not be reported as proof of zero dispatch."
+  ],
+  "resources": [
+    "Fresh in-process synthetic state per variant; no actual files are needed for these path-validation rows",
+    "Planning estimate: 240 seconds for the family after controlled-boundary prerequisites are available"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "unknown-owner",
+      "inputs": {
+        "ownership": "Unknown",
+        "source_form": "absolute",
+        "source_path": "/lurker-test-owned/session/source.img"
+      },
+      "expected": {
+        "adapter_calls": 0,
+        "run_result": true,
+        "validation_result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "relative-source",
+      "inputs": {
+        "ownership": "Unprivileged",
+        "source_form": "relative",
+        "source_path": "relative-source.img"
+      },
+      "expected": {
+        "adapter_calls": 0,
+        "run_result": true,
+        "validation_result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "valid-control",
+      "inputs": {
+        "ownership": "Unprivileged",
+        "source_form": "absolute",
+        "source_path": "/lurker-test-owned/session/source.img"
+      },
+      "expected": {
+        "adapter_calls": 1,
+        "run_result": false,
+        "validation_result": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Construct the complete selected ActiveVolume from setup with ownership and source_path, and construct SessionCommand { session: selected_row, operation: SessionOperation::Close }. Install fresh controlled inventory as described in setup. Record the protected row through the collector and capture protected_before. Create Output::buffered() and reset the counted safe adapter. Verify no route to real host storage is enabled.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "ownership",
+        "source_form",
+        "source_path"
+      ],
+      "captures": [
+        "protected_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "validate",
+      "action": "Call the exported command's validate() without changing the row. Record the AppResult and its error text if any; do not invent exact error strings absent from the supplied validation excerpt.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "validation_result",
+          "observed": "validate() returned Err",
+          "comparison": "eq",
+          "evidence": "Actual validate AppResult for the independently invalid field or valid control",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "run",
+      "action": "Call the same command's public run(output: Output) -> AppResult<()> using the buffered output. Record its result and output entries. The collector's current-list response contains the exact selected snapshot, preventing stale-row refusal from substituting for validation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "run_result",
+          "observed": "run() returned Err",
+          "comparison": "eq",
+          "evidence": "Actual run AppResult and buffered output, distinguished from setup or prerequisite failure",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "adapter_calls",
+          "observed": "Number of storage-adapter dispatches made by run",
+          "comparison": "eq",
+          "evidence": "Independent controlled-adapter counter and call trace; no count is inferred from the return value",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After run returns, perform a fresh collector read of the protected known-owner absolute-source row. Record the entire fresh row and compare it with protected_before for each invalid snapshot. For the valid control, record fresh state without imposing a retention contract on a successful close.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "invalid_state_guard",
+          "observed": "For Unknown ownership or relative source, the fresh protected row equals protected_before in every field; for the valid control this guard is true without asserting retention",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Earlier protected_before capture and full fresh collector result; valid-control observation is recorded but is not evidence of refusal or retention",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Release in-process handles, remove controlled collector/adapter replacements, clear synthetic inventory and output state, and restore process state before another variant. No native storage cleanup should be necessary.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure restore controlled dependencies, counters and process state. These rows require no filesystem cleanup because all paths are inert synthetic data. Any unexpectedly enabled native dispatch is a harness failure, not permission to operate on storage."
+}
