@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "id": "case-fcd72909fcc55e05",
+  "revision": 1,
+  "title": "Reject invalid identity descriptor text",
+  "suite_id": "folder-identity-df441bd9",
+  "obligation_ids": [
+    "obl_affe34ff1086ff8cb27130b9d0c866dc"
+  ],
+  "guarantee": "Identity rejects descriptor text 2, -1 and nonnumeric text at argument parsing, without issuing an identity receipt or changing synthetic target files.",
+  "basis": "lurker/native/folder/gocryptfs/dragonfly/native.c:30-36 requires a complete numeric value between the supplied minimum and INT_MAX. Lines 276-278 parse identity's descriptor with minimum 3 and return 64 on rejection, before calling held_identity. Line 267 requires equal real/effective UIDs; identity precedes the root gate at line 280.",
+  "risk": "A relaxed parser could admit descriptor 2, a negative number or nonnumeric text to held_identity. Against an ordinary synthetic directory this could still fail later, misleading a test that checks only nonzero status. Requiring parser status 64, rather than the later observation failure status 1, distinguishes the behavior.",
+  "failure_check": "descriptor-refused",
+  "open_questions": [],
+  "actor": "Authorized DragonFly observer",
+  "operation": "Invoke the native identity command with invalid descriptor argument text.",
+  "boundary": "Real DragonFly adapter main argument parser and its observable process result, with an ordinary private synthetic target directory. No mount or privilege elevation is needed for these rejection rows.",
+  "real_components": [
+    "DragonFly adapter executable and argument parser",
+    "Private ordinary target directory",
+    "Native process exit and filesystem observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Valid descriptor inheritance",
+    "Mount identity acceptance",
+    "Broker authorization",
+    "Privileged mount operations",
+    "Other descriptor boundary values outside this assignment"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant create a fresh private temporary directory owned by the observer. Assign its absolute path to TARGET. Create only marker.txt containing exactly descriptor-guard\n. Record the file bytes, directory listing, owner, mode and object identities. Keep the baseline file-content evidence outside TARGET. Use no mount, shared data, credentials or arbitrary device. Keep the normal stderr descriptor; do not redirect descriptor 2 into a device or product resource.",
+  "prerequisites": [
+    "A native DragonFly x86-64 environment and the actual executable built from supplied native.c. Identify and record its absolute path as ADAPTER; the installed name and build invocation are not supplied.",
+    "Run with equal real/effective UIDs, not a setuid invocation. No root or mounted fixture is required.",
+    "Observer can read the private fixture's files, listings and metadata and preserve a command transcript."
+  ],
+  "resources": [
+    "One private disposable directory reset per variant",
+    "Estimated intended execution including cleanup: 120 seconds after native executable is available"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "descriptor-two",
+      "inputs": {
+        "descriptor_text": "2",
+        "marker_name": "marker.txt",
+        "marker_text": "descriptor-guard\n"
+      },
+      "expected": {},
+      "setup": "Fresh ordinary directory; descriptor 2 remains the observer's normal stderr.",
+      "required": true
+    },
+    {
+      "id": "descriptor-negative",
+      "inputs": {
+        "descriptor_text": "-1",
+        "marker_name": "marker.txt",
+        "marker_text": "descriptor-guard\n"
+      },
+      "expected": {},
+      "setup": "Fresh ordinary directory independent of all other variants.",
+      "required": true
+    },
+    {
+      "id": "descriptor-nonnumeric",
+      "inputs": {
+        "descriptor_text": "not-a-descriptor",
+        "marker_name": "marker.txt",
+        "marker_text": "descriptor-guard\n"
+      },
+      "expected": {},
+      "setup": "Fresh ordinary directory independent of all other variants.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Record the known marker contents, directory listing and metadata before invoking the adapter. Verify equal real/effective UIDs. A missing native executable or UID mismatch is an unavailable prerequisite, not a successful rejection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "marker_name",
+        "marker_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit-invalid-descriptor",
+      "action": "Set DESCRIPTOR_TEXT to the variant's exact string. Invoke \"$ADAPTER\" identity \"$TARGET\" \"$DESCRIPTOR_TEXT\" and record stdout, stderr and exit status at command termination. Do not rely on shell option parsing to reject -1; it is the third adapter argument. Observe completion within 10000 ms.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "descriptor_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "descriptor-refused",
+          "observed": "Completed adapter exit status",
+          "comparison": "eq",
+          "expected": 64,
+          "evidence": "Exact argument transcript and process termination status",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-identity-receipt",
+          "observed": "Adapter stdout",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Complete stdout and stderr transcript",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-target",
+      "action": "After command completion and before deletion, freshly read marker.txt and inspect the target listing, ownership, modes and object identities. Do not reuse a cached setup read.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "marker_name",
+        "marker_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "target-content",
+          "observed": "Fresh marker.txt text",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker_text"
+          },
+          "evidence": "Fresh file read after the adapter terminated",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "target-state",
+          "observed": "Target directory and file listing, ownership, modes and object identities",
+          "comparison": "judgment",
+          "expected": "The fresh observation equals the recorded baseline for listing, ownership, modes and object identities, with no added, removed or replaced fixture objects. Access-time changes caused by the observer's own reads are not a failure.",
+          "evidence": "Before and after listings and metadata, recorded before cleanup",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-fixture",
+      "action": "After saving the result and fresh-read evidence, remove only this variant's private marker, directory and observer-owned temporary transcript files that are no longer needed. Record completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "fixture-removed",
+          "observed": "Private target existence after cleanup",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Observer's final filesystem inspection",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "On success or failure, retain diagnostic and fresh-read evidence before removing the private synthetic directory. No mount or session was created, so no mount release is required. Do not change global descriptor configuration or remove anything outside the recorded private fixture."
+}

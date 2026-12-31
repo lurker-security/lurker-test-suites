@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "id": "case-99c149b1175014ad",
+  "revision": 1,
+  "title": "Reject inconsistent or nonunique folder identity",
+  "suite_id": "folder-identity-df441bd9",
+  "obligation_ids": [
+    "obl_76de6272872f32cab69177a584b0ecd3"
+  ],
+  "guarantee": "Identity refuses a held descriptor/path mismatch and refuses a cached mount match count other than one, without changing either owned mount or its contents.",
+  "basis": "lurker/native/folder/gocryptfs/dragonfly/native.c:183-190 rejects held/path device, inode, fuse, path, source or writable-state inconsistencies. Lines 194-214 count matching cached rows and reject found != 1 or held-device disagreement. Lines 276-278 expose identity PATH FD; fail at lines 18-21 returns 1.",
+  "risk": "A path-only implementation could confirm mount B when given the held descriptor for mount A; an implementation selecting the first cached row could also confirm a nonunique observation. The mismatch row invokes identity with descriptor A and pathname B, so a path-only success fails the refusal check immediately.",
+  "failure_check": "identity-refused",
+  "open_questions": [
+    "Can a supported public native setup produce zero or multiple matching cached rows while the earlier held/path checks pass? Supply a reproducible arrangement and independent preflight observation; otherwise record these final-count outcomes as inaccessible at the real boundary."
+  ],
+  "actor": "Authorized DragonFly observer acting for the folder supervisor",
+  "operation": "Request native identity with inconsistent held/path inputs or a verified nonunique native cached observation.",
+  "boundary": "Actual native adapter command and real DragonFly metadata/table observations. No mocked syscall or private test hook substitutes for the native boundary.",
+  "real_components": [
+    "DragonFly native adapter",
+    "Disposable owned writable FUSE mounts",
+    "Inherited descriptor",
+    "Native held/path metadata and cached mount table"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Broker ownership authorization",
+    "Synthetic syscall injection",
+    "Race-based claims without an observed triggering state",
+    "Unrelated mounts and data"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "held_path_consistent",
+      "matching_cached_rows"
+    ],
+    "rows": [
+      {
+        "held_path_consistent": false,
+        "matching_cached_rows": 1
+      },
+      {
+        "held_path_consistent": true,
+        "matching_cached_rows": 0
+      },
+      {
+        "held_path_consistent": true,
+        "matching_cached_rows": 2
+      }
+    ]
+  },
+  "setup": "Reset to fresh disposable mounts for every row; never carry a held descriptor or state between variants. Record owner, session identity, source, target, FSID and cleanup authority for every involved mount. Use marker.txt containing identity-A\n in mount A and identity-B\n in mount B when B is present. Record directory listings and contents before invocation. Assign FD_TARGET to A and REQUEST_TARGET according to the row. Hold A in the observer shell with exec 3<\"$FD_TARGET\" and retain descriptor 3 through the fresh state observations.",
+  "prerequisites": [
+    "Authorized DragonFly x86-64 host, writable FUSE, disposable owned mounts and equal real/effective UIDs. These are unavailable in the sandbox.",
+    "Resolve ADAPTER to the actual executable built from native.c at the authorized revision; no installed filename or build command is supplied.",
+    "Obtain documented fixture provisioning and owner-verified session closure interfaces before running mount variants.",
+    "The zero- and multiple-match rows require a reproducible real native fixture that passes native.c:183-190 but exposes respectively zero or two matching getfsstat rows at native.c:205-209. No supported arrangement is supplied. Keep those rows blocked and unverified until such a fixture is documented; do not substitute a mock, assume that two different mounts are duplicate rows, or claim that an early held/path refusal tests the final count gate.",
+    "Independent native metadata observation must expose held/path metadata, matching cached rows and raw FSIDs. No runnable observer invocation is supplied."
+  ],
+  "resources": [
+    "Two private owned sessions for the mismatch row",
+    "Verified native count fixtures for the remaining rows",
+    "Estimated intended execution including release: 480 seconds after prerequisites are available"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "inconsistent-held-path",
+      "inputs": {
+        "held_path_consistent": false,
+        "held_target_role": "A",
+        "matching_cached_rows": 1,
+        "request_target_role": "B"
+      },
+      "expected": {},
+      "setup": "Provision separate writable fuse mounts A and B with distinct observed device/inode identities and unique native rows. Set FD_TARGET to A and REQUEST_TARGET to B. Preflight must establish that descriptor 3 identifies A while the requested pathname identifies B. No live pathname replacement or forced detach is needed.",
+      "required": true
+    },
+    {
+      "id": "zero-matching-rows",
+      "inputs": {
+        "held_path_consistent": true,
+        "held_target_role": "A",
+        "matching_cached_rows": 0,
+        "request_target_role": "A"
+      },
+      "expected": {},
+      "setup": "Blocked until a real reproducible fixture is supplied. Set both paths to A only after independent observation establishes all earlier checks pass, zero matching cached rows, and no table-observation error. Record the arrangement and evidence; otherwise leave the row unverified.",
+      "required": true
+    },
+    {
+      "id": "multiple-matching-rows",
+      "inputs": {
+        "held_path_consistent": true,
+        "held_target_role": "A",
+        "matching_cached_rows": 2,
+        "request_target_role": "A"
+      },
+      "expected": {},
+      "setup": "Blocked until a real reproducible fixture is supplied. Set both paths to A only after independent observation establishes all earlier checks pass and exactly two cached rows match the target, held source, fuse type and writable state. Record both rows; otherwise leave the row unverified.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-row",
+      "action": "Record the independent native evidence establishing this variant's conditions and baseline ownership/content. Do not invoke or score a blocked row. For the nonunique rows, evidence must establish that the earlier held/path checks pass; an ordinary mismatched mount is not a substitute.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "held_path_consistent",
+        "matching_cached_rows",
+        "request_target_role",
+        "held_target_role"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-identity",
+      "action": "With descriptor 3 inherited, invoke \"$ADAPTER\" identity \"$REQUEST_TARGET\" 3. Preserve stdout, stderr, termination time and exit status. Observe completion within 10000 ms; timeout is not a demonstrated refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "identity-refused",
+          "observed": "Adapter exit status on completed identity request",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Command transcript and termination status, together with independently established row conditions",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-confirmation",
+          "observed": "Adapter stdout",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Complete stdout and stderr; no successful identity receipt may be emitted",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-affected-state",
+      "action": "Before closing descriptors or sessions, obtain fresh independent native observations and reread every involved mount's marker and directory listing. Compare against that variant's baseline, including both A and B for the mismatch row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "state-preserved",
+          "observed": "Fresh identities, ownership, mounted state and synthetic contents of all involved mounts",
+          "comparison": "judgment",
+          "expected": "Every involved owned mount retains its baseline identity, source, target, ownership and writable state; A's marker remains identity-A\n and B's marker, when present, remains identity-B\n; listings and other fixture contents remain unchanged.",
+          "evidence": "Baseline and post-request native metadata/table observations, ownership records, listings and file reads",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-owned-sessions",
+      "action": "After preserving state observations, close descriptor 3 with exec 3<&-. Have each recorded owner close only its disposable session through the documented lifecycle interface. Inspect native mount absence and owner resource release before removing files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "release-observed",
+          "observed": "Release of all and only this variant's owned sessions",
+          "comparison": "judgment",
+          "expected": "Fresh native observations show the recorded fixture mounts released, their owners confirm session resources released, and unrelated mounts remain unchanged.",
+          "evidence": "Owner closure records and fresh native table before deletion",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-fixtures",
+      "action": "Remove only the released variant's synthetic backing data and private directories; record completion. Restore a fresh starting state before another variant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "For success or failure, preserve all refusal and affected-state evidence before closure. Close held descriptors, obtain owner-verified normal closure, and observe release before deleting data. If ownership or release is uncertain, leave the private fixture for its authorized owner and record incomplete cleanup. Never force-unmount or change an unrelated mount."
+}

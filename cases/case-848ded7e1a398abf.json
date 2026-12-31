@@ -1,0 +1,234 @@
+{
+  "schema_version": 1,
+  "id": "case-848ded7e1a398abf",
+  "revision": 1,
+  "title": "Confirm an owned DragonFly folder mount",
+  "suite_id": "folder-identity-df441bd9",
+  "obligation_ids": [
+    "obl_86bbe121ededcdd6a5d2342c2a717894"
+  ],
+  "guarantee": "A successful identity request reports the unique mount bound to both the inherited descriptor and pathname, without changing that mount.",
+  "basis": "Current behavior in lurker/native/folder/gocryptfs/dragonfly/native.c:179-221 checks held/path metadata and exactly one cached native mount row, then prints mount_id, source, fstype, held_and_path_identity_equal and readonly. Lines 265-278 expose the identity PATH FD command before the root gate, with equal real/effective UIDs required.",
+  "risk": "An implementation could print a plausible mount ID from another cached row while retaining the correct source and success status. Comparing the receipt with independently recorded native FSID bytes detects this even when the other fields look correct.",
+  "failure_check": "receipt-mount-id",
+  "open_questions": [],
+  "actor": "Authorized DragonFly observer acting for the folder supervisor",
+  "operation": "Invoke the native adapter identity PATH FD interface with a held directory descriptor.",
+  "boundary": "Real DragonFly adapter executable, inherited descriptor, filesystem metadata and native mount table. The native entry point is main in lurker/native/folder/gocryptfs/dragonfly/native.c; no replacement of its system calls is proposed.",
+  "real_components": [
+    "Native DragonFly adapter",
+    "Owned writable FUSE mount",
+    "Inherited directory descriptor",
+    "DragonFly native mount and metadata observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Broker authorization policy",
+    "Mount creation correctness",
+    "Cryptographic behavior",
+    "Unrelated mounts and user data"
+  ],
+  "method": "reference",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "fields": [
+      "mount_id",
+      "source",
+      "fstype",
+      "held_and_path_identity_equal",
+      "readonly"
+    ],
+    "normalization": "none",
+    "reference": "Independent DragonFly native metadata observation using fstatfs/fstat on the held descriptor, statfs/lstat on the target, and getfsstat for the matching cached mount row",
+    "tolerance": "exact"
+  },
+  "setup": "On the authorized native host, provision a private disposable session at an absolute target path assigned to TARGET. Record its owner, source, session identity and cleanup authority. Place marker.txt containing exactly identity-success\n in it. Keep other mounts untouched. In the observer's shell with equal real/effective UIDs, hold the target using exec 3<\"$TARGET\". Descriptor 3 must remain open and be inherited by the adapter. Independently record fstat/fstatfs for descriptor 3, lstat/statfs for TARGET and getfsstat rows. Establish equal device and inode, writable fuse metadata, equal source and target paths, exactly one matching cached row and st_dev equal to that row's first FSID word converted as in native.c:213. Record the raw FSID bytes in native memory order as lowercase hexadecimal, two digits per byte. Treat any failed setup condition as an unavailable prerequisite, not a product refusal.",
+  "prerequisites": [
+    "Authorized DragonFly x86-64 manual environment with writable FUSE and a disposable owned folder session; unavailable in the Linux sandbox.",
+    "Identify the actual executable built from the supplied native.c revision and record its absolute path as ADAPTER. Its installed filename and build invocation are not supplied; do not assume /product/lurker-helper is this adapter.",
+    "An authorized fixture provider must supply and later close the disposable owned session through its documented interface. Those session provisioning and closure invocations are not supplied.",
+    "An independent native metadata observer must report the held descriptor metadata and raw native FSID bytes without using the receipt under test. Its executable or documented invocation is not supplied. Do not introduce a private product hook."
+  ],
+  "resources": [
+    "One disposable owned DragonFly folder session",
+    "Estimated intended execution including release observation: 360 seconds, after prerequisites are available"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "consistent-unique",
+      "inputs": {
+        "marker_name": "marker.txt",
+        "marker_text": "identity-success\n"
+      },
+      "expected": {},
+      "setup": "Use a fresh private session and freshly recorded reference observations. This variant runs independently.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-reference",
+      "action": "The native observer records the time, owner, TARGET, held descriptor metadata, matching cached row, expected hexadecimal FSID and source. Preserve this independent evidence before invoking the adapter. No automated capture or product receipt is used as a reference.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-identity",
+      "action": "With descriptor 3 still inherited, invoke \"$ADAPTER\" identity \"$TARGET\" 3. Record the complete stdout, stderr and exit status. Observe command termination within 10000 ms; a timeout is not successful identity confirmation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "exit-success",
+          "observed": "Adapter exit status at command termination",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Observer command transcript with completion and status",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "receipt-mount-id",
+          "observed": "JSON receipt mount_id versus independent native FSID reference",
+          "comparison": "judgment",
+          "expected": "The mount_id must exactly equal the lowercase two-hex-digit-per-byte encoding of the independently recorded unique cached row's raw native FSID, without byte reordering or normalization.",
+          "evidence": "Full receipt and pre-request native row including raw FSID bytes",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "receipt-source",
+          "observed": "JSON receipt source versus held metadata and unique cached row",
+          "comparison": "judgment",
+          "expected": "The source string must exactly equal the independently recorded held f_mntfromname and unique matching cached row's f_mntfromname.",
+          "evidence": "Receipt plus held metadata and cached row recorded before invocation",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "receipt-type",
+          "observed": "JSON receipt fstype",
+          "comparison": "eq",
+          "expected": "fuse",
+          "evidence": "Complete parsed JSON receipt",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "receipt-equality",
+          "observed": "JSON receipt held_and_path_identity_equal",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Complete parsed JSON receipt and independently established setup equality",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "receipt-readonly",
+          "observed": "JSON receipt readonly",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Complete parsed JSON receipt",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-preservation",
+      "action": "Before closing any descriptor or session, take fresh independent mount and held/path observations and reread marker.txt. Compare them with the recorded setup evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "marker_name",
+        "marker_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mount-unchanged",
+          "observed": "Fresh mount identity, ownership, held/path metadata and marker contents",
+          "comparison": "judgment",
+          "expected": "The owned mount remains present with the same FSID, source, target, owner, writable state and held/path identity as at setup; marker.txt still contains exactly identity-success\n.",
+          "evidence": "Before and after native observations, ownership record and marker reads",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-owned-session",
+      "action": "After preserving all observations, close descriptor 3 with exec 3<&-. Have the authorized owner close only this disposable session through the documented lifecycle interface. Independently inspect release before deleting any synthetic files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "release-observed",
+          "observed": "Owned session mount and resource release before file removal",
+          "comparison": "judgment",
+          "expected": "The recorded owned mount is absent from a fresh native table and the fixture owner confirms its session resources are released; unrelated mounts remain untouched.",
+          "evidence": "Closure transcript, fresh native table and owner release record",
+          "required": true,
+          "manual_by": "Authorized DragonFly observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-fixture",
+      "action": "Only after release is verified, remove this fixture's synthetic backing data and private directory; record cleanup completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve the receipt, reference and fresh-read evidence first. Close the inherited descriptor and request owner-verified normal session closure. Verify release before deleting fixture files. If ownership or release cannot be established, retain the isolated fixture for its authorized owner, record incomplete cleanup, and do not force-unmount or touch another session."
+}
