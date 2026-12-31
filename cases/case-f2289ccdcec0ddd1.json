@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "id": "case-f2289ccdcec0ddd1",
+  "revision": 1,
+  "title": "Keep two session edits isolated and cumulative",
+  "suite_id": "edit-session-596476bd",
+  "obligation_ids": [
+    "obl_9aae6ab4d6385152f8d24d832715840e"
+  ],
+  "guarantee": "In the displayed session model, two accepted edits to different fields of different rows change only their intended values; the second update preserves the first accepted edit.",
+  "basis": "Assigned obligation obl_9aae6ab4d6385152f8d24d832715840e supplies the visible integration guarantee. lurker/crates/lurker-desktop/ui/app-window.slint:69,263-271 exposes SessionPage and forwards session-edit(index,key,value). lurker/crates/lurker-desktop/ui/sessions.slint:132-146 identifies the Source and Mount Point controls and their source/point keys; :233-239 forwards row indices. These fragments do not establish durable saving.",
+  "risk": "A controller could apply a field update to the wrong index, or replace the model using a stale snapshot. Editing row A's Source first and then row B's Mount Point exposes either mistake: the final display must retain A's new Source while changing only B's Mount Point.",
+  "failure_check": "final-visible-state",
+  "open_questions": [
+    "The supplied evidence does not identify the public navigation route, controller-backed draft provisioning behavior or accepted field validation rules; these must be confirmed for preparation.",
+    "Desktop-specific supported host builds are not established by the general product catalog. This case makes no claim that every catalog host supports the desktop."
+  ],
+  "actor": "Assigned native desktop observer",
+  "operation": "Edit Source in the first disposable draft, then Mount Point in the second disposable draft.",
+  "boundary": "The real Lurker desktop SessionPage, its public text inputs, callback forwarding and controller-updated visible rows. Observe application-visible values rather than a callback recorder.",
+  "real_components": [
+    "Native desktop window and SessionPage",
+    "Source and Mount Point text inputs",
+    "Actual session-edit consumer and visible session model"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Durability, restart behavior, fresh backend reads and failed-edit semantics",
+    "Busy-state serialization and live-session editing",
+    "Callback payload recording through private hooks",
+    "Privileged operations, mounting, network access and cryptographic operations"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Using the native file manager, exclusively create /tmp/lurker-edit-review-7c31; if it already exists, stop preparation without modifying it. Create empty child directories a-source-old, a-source-new, a-point, b-source, b-point-old and b-point-new. Reach the real session workspace through its confirmed public navigation. Use public Add Row controls if needed to obtain exactly two disposable Directory drafts. Through Source and Mount Point text inputs, prepare row A with a-source-old and a-point, and row B with b-source and b-point-old, using full paths beneath the exclusive root. Keep both rows non-live, unmounted and unsuspended; leave details closed and the application idle. Wait until displayed values settle. Record all displayed fields, row order, kinds and selection in a baseline worksheet and screenshots. Preparation is unavailable if the public controller does not retain these values. Reset this complete starting state before any repeat; do not reuse a partially edited state.",
+  "prerequisites": [
+    "An authorized native desktop observer and a desktop build from the assigned source revision; the sandbox has no native graphical display.",
+    "The desktop owner must identify the supported public route to the session workspace before execution; its navigation control is not supplied. Do not invent a navigation label, exported function or test flag.",
+    "Two disposable, non-live, unmounted, unsuspended Directory draft rows must be obtainable through public desktop actions. Add Row is visible at sessions.slint:210-212, but controller insertion behavior is not supplied. If public preparation cannot produce these rows, record an unavailable prerequisite, not a product refusal or passing test.",
+    "The public controller must accept the supplied synthetic directory paths as draft field values. No invalid-input or rejection contract is inferred.",
+    "Use an isolated disposable application profile with no real sessions or credentials. Do not start mounts, helpers requiring privilege, or storage actions."
+  ],
+  "resources": [
+    "Native graphical host authorized for the desktop build; desktop-specific platform support remains to be confirmed.",
+    "Exclusive disposable directory /tmp/lurker-edit-review-7c31 and its synthetic child directories; never reuse a pre-existing directory.",
+    "Approximately 360 seconds for the workflow after native environment and public row-provisioning prerequisites are ready."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "two-distinct-accepted-edits",
+      "inputs": {
+        "first_source": "/tmp/lurker-edit-review-7c31/a-source-new",
+        "second_point": "/tmp/lurker-edit-review-7c31/b-point-new"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "The observer records the two rows and every existing displayed value in a baseline worksheet, identifying A by its a-source-old/a-point pair and B by its b-source/b-point-old pair. Confirm both path inputs are publicly editable. This is a prerequisite checkpoint, not evidence of edit correctness.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "edit-first-row",
+      "action": "In row A, focus the Source text input, replace its entire value with first_source, and move focus outside the field to finish editing. After the displayed row settles, inspect the exact Source text by focusing it without typing, then leave focus again. Compare both rows with the baseline worksheet. Record observer, time, action, exact text and screenshots of both rows.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "first_source"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-edit",
+          "observed": "Row A Source text after editing and leaving focus",
+          "comparison": "eq",
+          "expected": {
+            "$input": "first_source"
+          },
+          "evidence": "Observer worksheet with exact input text and post-edit screenshots; complete when the displayed row has settled after focus leaves the field, within 10000 ms.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "first-unrelated",
+          "observed": "All displayed values and row identities other than row A Source",
+          "comparison": "judgment",
+          "expected": "Row A Mount Point, row B Source, row B Mount Point, both kinds, row order and all other pre-existing displayed values equal their baseline observations; no row is added or removed.",
+          "evidence": "Baseline and post-first-edit worksheets and screenshots showing both rows. Compare actual values, not merely similar path previews.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "edit-second-row",
+      "action": "Without resetting or refreshing the model, focus row B's Mount Point text input and replace its entire value with second_point. Do not include row A's Source in this update and do not edit row A again. Move focus outside the field. After the displayed rows settle, inspect exact path text in both rows without typing and compare the complete final display with the baseline plus the two intended substitutions. Record observer, time, action, exact values and screenshots.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "first_source",
+        "second_point"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-visible-state",
+          "observed": "Complete displayed state of both rows after the second edit",
+          "comparison": "judgment",
+          "expected": "Row A Source equals first_source and row B Mount Point equals second_point. Every other pre-existing displayed value equals its baseline value, including row A Mount Point and row B Source. Both row identities, kinds, order and row count remain unchanged. Both intended edits must be present simultaneously.",
+          "evidence": "Baseline, first-edit and final worksheets and screenshots, including exact path texts. The observer compares against the variant's supplied path literals and baseline values. Complete when the display settles after focus leaves the second edited field, within 10000 ms; a failure to settle leaves the check unverified.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-observation",
+      "action": "Before clearing drafts or deleting fixtures, record the visible session count and states and compare them with the initial draft-only state. If a public resource inventory is available, record it too. Do not infer absence of backend resources solely from the screen. Unexpected live activity requires stopping cleanup and notifying the desktop owner; do not attempt privileged recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cleanup-disposable-state",
+      "action": "On success or failure, preserve the evidence first. If ownership remains confirmed and no unexpected active resource is reported, close the isolated desktop and discard only its disposable application profile and the exclusively created fixture directory. Use the native file manager; never delete a pre-existing path or shared application data. Record cleanup completion or the specific recovery handoff.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve baseline and both edit observations before cleanup. Confirm disposable ownership and record release observations before discarding state. Close the isolated application and remove only its exclusively owned profile and synthetic directory tree. If unexpected live resources prevent safe cleanup, stop and hand recovery to the authorized desktop owner without claiming release."
+}
