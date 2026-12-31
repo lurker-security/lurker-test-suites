@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "id": "case-e9ac0a17343ae4a5",
+  "revision": 1,
+  "title": "Refuse unprivileged administrator reentry",
+  "suite_id": "helper-run-0c40d190",
+  "obligation_ids": [
+    "obl_32fb83105c1de4f2a293050600384ead"
+  ],
+  "guarantee": "A nonroot helper receiving an explicitly unprivileged CommandAction with --as-root returns the authority refusal without executing or forwarding the request; disposable operands remain unchanged.",
+  "basis": "lurker/crates/lurker-helper/src/main.rs:104-106 handles run; :234-277 decodes request families and rejects explicitly unprivileged CommandAction reentry before validate_request at :300 or execution/rerouting at :310-319. The assigned operation contract establishes a newline-terminated OperationResponse and zero run status even for an error envelope. api.rs:8-13 identifies CommandAction variants; model.rs:24-28 establishes unprivileged spelling.",
+  "risk": "The helper treats --as-root as permission to reroute an explicitly unprivileged request. An operation-specific failure could leave files unchanged, so unchanged files alone would miss this mistake; the exact authority refusal is decisive.",
+  "failure_check": "refusal-envelope",
+  "open_questions": [],
+  "actor": "Nonroot helper client",
+  "operation": "Submit a confirmed unprivileged CommandAction to the public helper run interface with --as-root.",
+  "boundary": "Built helper process, stdin request decoding and reentry validation, stdout response, and fresh reads of disposable operands.",
+  "real_components": [
+    "/product/lurker-helper on available Linux x86_64 workers",
+    "CommandAction decoding and authority validation",
+    "Local filesystem operands"
+  ],
+  "replacements": [
+    "Synthetic files and an owned workspace replace user data."
+  ],
+  "exclusions": [
+    "Elevated execution, native mounts and authorization broker access",
+    "Private handler invocation as a substitute for the executable",
+    "Backend success or general authorization-policy testing"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reset independently. Record the target's bytes, filesystem identity, size, permissions and ownership, the destination listing, and the workspace entry list. Prepare the confirmed Create request targeting reentry-target.img, explicitly unprivileged, with all operands confined to this workspace. Keep backend and broker access unavailable; do not launch a privileged service to support the test.",
+  "prerequisites": [
+    "Confirm accepted placement of --as-root with the public run command; the supplied fragments establish both selectors but not their argument ordering.",
+    "Provide a complete schema-valid Create CommandAction using explicitly unprivileged authority and only owned file operands. The Create declaration is partial: confirm remaining required fields, SourceKind serialization and defaults before binding. A decoding error cannot substitute for this authority refusal.",
+    "If credentials are necessary to construct that request, use the disposable runtime profile {\"credential_profile\":\"viewer\"}. Keep credential values and literal credential fields out of this record and redact request evidence.",
+    "Use a nonroot isolated process environment with no accessible authorization broker, privileged service, network or native device. Establish nonroot identity before invocation; --as-root must not change it.",
+    "Provide isolated writable product-state directories and an independent way to inspect owned child-process release. No private product probe is assumed."
+  ],
+  "resources": [
+    "Owned workspace with reentry-target.img containing the literal marker reentry-baseline-v1 and an empty destination directory",
+    "Approximately 60 seconds after prerequisites are available"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "unprivileged-reentry",
+      "inputs": {
+        "authority": "unprivileged",
+        "credential_profile": "viewer",
+        "target": "reentry-target.img"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Verify nonroot identity and isolation. Freshly read all named operands and owned product-state directories; capture the complete comparison snapshot as baseline. Construct the confirmed schema-valid request from the runtime fixture without retaining credential values in evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "authority",
+        "target"
+      ],
+      "captures": [
+        "baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke",
+      "action": "Invoke the built helper's public run operation with --as-root in its confirmed accepted position, supply the prepared CommandAction on stdin, close stdin and wait for process completion. Capture stdout, stderr and exit status as command. Do not retry or permit broker/backend access.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "command"
+      ],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "exit-status",
+          "observed": "command exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Executable, redacted invocation, exit status and stderr",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-envelope",
+          "observed": "parsed OperationResponse projected to ok and error",
+          "comparison": "eq",
+          "expected": {
+            "error": "Cannot forward an unprivileged request for administrator execution.",
+            "ok": false
+          },
+          "evidence": "Complete response envelope; distinguish this exact authority error from decoding, missing-tool or backend errors",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "response-line",
+          "observed": "stdout consists of exactly one JSON response followed by a newline",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Raw stdout bytes and independent JSON parsing",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After helper completion and before cleanup, freshly read all named operands and owned product-state directories using the same snapshot definition as baseline. Independently record whether any owned child survives; preserve that observation before stopping anything.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unchanged-operands",
+          "observed": "fresh complete operand and owned-state snapshot",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.baseline"
+          },
+          "evidence": "Both snapshots, including file contents and destination/workspace listings; helper diagnostics are not evidence of unchanged state",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Preserve refusal, state and child-release evidence. Stop only surviving owned unprivileged children if necessary, then remove the owned workspace and isolated product-state directories. Never start or contact a privileged service during recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure record surviving owned children and fresh operand state before cleanup can conceal effects. Stop only owned unprivileged processes and remove only disposable data. Preserve diagnostics with runtime credential values excluded."
+}

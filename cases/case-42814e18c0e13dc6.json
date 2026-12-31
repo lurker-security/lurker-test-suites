@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "id": "case-42814e18c0e13dc6",
+  "revision": 1,
+  "title": "Enforce the optional keyslot integer representation",
+  "suite_id": "helper-run-0c40d190",
+  "obligation_ids": [
+    "obl_2ab997d48d5b5d97c2d86cbca1a4f005"
+  ],
+  "guarantee": "Keyslots deserialization accepts omission and integer slot values from 0 through 255, and rejects -1 and 256 without wrapping. Acceptance here means reaching the independently known pre-native authority refusal, not that a native slot is usable.",
+  "basis": "Supplied Q2 and Q3 cite api.rs:265-279 for KeyslotsCommand's optional u8 slot and list/add/remove operations. helper/src/main.rs:272-280 decodes CommandAction, rejects invalid representations with a fixed decode error, and rejects --as-root execution by a non-root process before storage validation or execution. helper/src/main.rs:22-23 confirms --as-root precedes the action.",
+  "risk": "A slot field is widened or coerced modulo 256, allowing -1 or 256 to decode. Those rows would then reach the administrator-authorization refusal instead of the required decode error; comparing the exact error distinguishes the mistake without touching native storage.",
+  "failure_check": "slot-stage",
+  "open_questions": [],
+  "actor": "Helper client running as an ordinary user",
+  "operation": "Submit Keyslots JSON to /product/lurker-helper --as-root run with explicit privilege_mode=privileged and independently varied optional slot.",
+  "boundary": "Public helper process and CommandAction deserialization, followed only by its non-root --as-root authority guard. No backend slot access or authorization broker is needed.",
+  "real_components": [
+    "Built lurker-helper",
+    "Real serde CommandAction and Keyslots decoding",
+    "Real non-root authority guard"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Native keyslot capacity, validity or usability",
+    "Cryptographic operations and key material",
+    "Root execution and native backend access"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 255,
+    "unit": "slot integer value"
+  },
+  "setup": "Create a fresh private temporary directory with target.bin containing SYNTHETIC-NOT-A-VAULT and keep.txt containing KEEP-A. Use the absolute target.bin path wherever the confirmed Keyslots schema requires a target. Keep every field except optional slot identical across variants. Never provide real keys or credentials. Each variant starts with independent files and may run alone. Budget approximately 75 seconds for the family after schema confirmation.",
+  "prerequisites": [
+    "Confirm the remaining KeyslotsCommand fields and operation encoding from the omitted api.rs:265-279 declaration before binding the JSON. Use action=keyslots, explicit privilege_mode=privileged, a list operation, and the optional slot member; do not invent the missing target or operation field syntax.",
+    "The confirmed fixture must deserialize as Keyslots when slot is omitted or a valid u8, with no unrelated missing or unknown fields. Establish this from the declaration, not by accepting the tested error as proof of fixture validity.",
+    "Require an isolated process with effective UID nonzero and no privileged services. The real --as-root guard must remain in place; the flag does not grant root identity."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "slot-omitted",
+      "inputs": {
+        "slot_present": false,
+        "slot_value": null
+      },
+      "expected": {
+        "slot-stage": "Administrator authorization is required."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slot-negative",
+      "inputs": {
+        "slot_present": true,
+        "slot_value": -1
+      },
+      "expected": {
+        "slot-stage": "Failed to decode helper request: invalid or unsupported fields."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slot-zero",
+      "inputs": {
+        "slot_present": true,
+        "slot_value": 0
+      },
+      "expected": {
+        "slot-stage": "Administrator authorization is required."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slot-one",
+      "inputs": {
+        "slot_present": true,
+        "slot_value": 1
+      },
+      "expected": {
+        "slot-stage": "Administrator authorization is required."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slot-254",
+      "inputs": {
+        "slot_present": true,
+        "slot_value": 254
+      },
+      "expected": {
+        "slot-stage": "Administrator authorization is required."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slot-255",
+      "inputs": {
+        "slot_present": true,
+        "slot_value": 255
+      },
+      "expected": {
+        "slot-stage": "Administrator authorization is required."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slot-256",
+      "inputs": {
+        "slot_present": true,
+        "slot_value": 256
+      },
+      "expected": {
+        "slot-stage": "Failed to decode helper request: invalid or unsupported fields."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Record the disposable directory manifest with relative entry names, entry types, file bytes and permission modes. Prepare the confirmed Keyslots list message: omit slot entirely when slot_present is false; otherwise encode slot_value as a JSON integer, not a string or null.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "slot_present",
+        "slot_value"
+      ],
+      "captures": [
+        "manifest"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit",
+      "action": "Invoke /product/lurker-helper --as-root run with effective UID nonzero. Send the prepared JSON through private stdin, close stdin and wait for process completion. Record stdout, stderr and status, and parse the OperationResponse. Do not retry through elevation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "slot_present",
+        "slot_value"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "slot-stage",
+          "observed": "Completed OperationResponse.error",
+          "comparison": "eq",
+          "evidence": "Exact response error distinguishes failed deserialization from the known post-decode non-root authority guard. Retain the non-secret input JSON to show integer representation and omission.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "error-envelope",
+          "observed": "Completed OperationResponse.ok",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Parsed completed response independently of process status; every row deliberately ends in refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-state",
+      "action": "Before cleanup, independently reread the disposable directory using the baseline manifest definition.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "state-unchanged",
+          "observed": "Fresh disposable-directory manifest",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.manifest"
+          },
+          "evidence": "Independent before/after entry and byte comparison confirms that the synthetic target and sibling were not modified.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Retain response and state evidence, stop only owned surviving processes if any, and remove the private directory on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Remove only owned disposable state after recording fresh-state evidence. No native resources should have been acquired."
+}

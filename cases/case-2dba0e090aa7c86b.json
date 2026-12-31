@@ -1,0 +1,210 @@
+{
+  "schema_version": 1,
+  "id": "case-2dba0e090aa7c86b",
+  "revision": 1,
+  "title": "Preserve Create cipher selection through the legacy alias",
+  "suite_id": "helper-run-0c40d190",
+  "obligation_ids": [
+    "obl_35f718896a7bb20744a6a5a324c570a2"
+  ],
+  "guarantee": "Replacing only cipher with luks_cipher preserves the cipher-sensitive public validation outcome for each of two distinguishable supported cipher controls, without native execution.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/api.rs:55–56 declares #[serde(default, alias = \"luks_cipher\")] pub cipher: CreateCipher. api.rs:7–9 establishes action-tagged snake_case Create decoding. lurker/crates/lurker-helper/src/main.rs:234 and 274–301 place decoding before request validation. Assignment obl_35f718896a7bb20744a6a5a324c570a2 requires two distinguishable controls so generic refusal or default substitution cannot satisfy alias equivalence.",
+  "risk": "The legacy field is ignored and the default cipher is substituted. Both alias requests could receive a generic refusal; comparison against two distinct canonical cipher outcomes must expose that mistake.",
+  "failure_check": "alias-two-equivalent",
+  "open_questions": [
+    "Which public pre-backend validation checkpoint distinguishes two supported CreateCipher controls, and what are its independently established outcome signatures? This determines whether public observation can detect default substitution."
+  ],
+  "actor": "Helper client",
+  "operation": "Submit canonical and legacy-field Create JSON requests on stdin to the public lurker-helper run subcommand.",
+  "boundary": "Built helper process, JSON decoding and a public cipher-sensitive validation checkpoint before native or broker access. No direct decoder hook or native execution may stand in for this public checkpoint.",
+  "real_components": [
+    "Built lurker-helper run interface",
+    "Create CommandAction decoding and public request validation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No cipher algorithm, cryptographic strength, native creation, elevation, compatibility-version policy or storage execution is assessed.",
+    "No private observation hook is proposed for the public-interface requirement."
+  ],
+  "method": "metamorphic",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "condition": "Two otherwise-valid Create controls differ only in their supported cipher values and yield distinguishable outcomes at a confirmed public validation checkpoint before backend access.",
+    "relation": "Each alias request has the same checkpoint outcome as its canonical control, while the two canonical outcomes remain distinguishable.",
+    "transformation": "For each control, replace the single cipher field name with luks_cipher, retaining the exact value and all other request fields."
+  },
+  "setup": "Prepare one confirmed Create fixture template naming only disposable local paths. Define two supported cipher controls through the prerequisite binding, without changing any other field. For each of the four invocations independently restore identical file contents, path-existence states, environment and ordinary-user identity. Record a literal baseline manifest of the disposable operands. Never reuse effects from an earlier invocation. The control labels in variant inputs describe fixture requirements, not serialized cipher enum values.",
+  "prerequisites": [
+    "Supply complete otherwise-valid Create request fixtures, including the required fields omitted from the source excerpts and two distinct supported serialized CreateCipher values. At least the second control must be non-default. Do not invent enum values or submit the fixture specifications below as request JSON.",
+    "Establish a public helper validation checkpoint before backend or broker access whose documented observable outcomes distinguish those two cipher values. The supplied evidence does not identify such a checkpoint or its signatures. Generic authority, decode or destination refusals do not qualify.",
+    "Bind the exact checkpoint outcome projection before collection: retain cipher-sensitive response fields and messages; exclude only documented incidental variation. Confirm that each request stops at that checkpoint without native execution.",
+    "Use the supplied built helper at /product/lurker-helper as an ordinary user in an isolated local environment. If the checkpoint cannot be established, leave this test blocked rather than invoking privileged services."
+  ],
+  "resources": [
+    "Four independent disposable request environments",
+    "Estimated execution after fixture and checkpoint binding: 90 seconds"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "legacy-cipher-alias",
+      "inputs": {
+        "canonical_field": "cipher",
+        "control_one": {
+          "binding_status": "requires confirmed serialized value",
+          "fixture_role": "first supported cipher control"
+        },
+        "control_two": {
+          "binding_status": "requires confirmed serialized value",
+          "fixture_role": "second supported non-default cipher control"
+        },
+        "legacy_field": "luks_cipher"
+      },
+      "expected": {},
+      "setup": "Run the full four-request sequence within this variant. All required control values and checkpoint signatures must be bound before collection.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "canonical-one",
+      "action": "Restore the disposable baseline. Using the confirmed complete fixture and control_one, invoke /product/lurker-helper run with exactly one canonical_field cipher selector on stdin. Wait for process completion and capture the predeclared public checkpoint outcome as canonical_one. Retain raw stdout, stderr, status and the fresh operand manifest as evidence. Reject setup or generic-refusal outcomes as blocked, not equivalent controls.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "control_one",
+        "canonical_field"
+      ],
+      "captures": [
+        "canonical_one"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "canonical-two",
+      "action": "Restore an independent identical baseline. Invoke the same public interface with control_two and canonical_field, changing only the selected cipher value. At process completion capture the same outcome projection as canonical_two and retain raw evidence. Confirm both controls reached the established safe checkpoint before comparing them.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "control_two",
+        "canonical_field"
+      ],
+      "captures": [
+        "canonical_two"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "controls-distinct",
+          "observed": "canonical_two public checkpoint outcome",
+          "comparison": "ne",
+          "expected": {
+            "$output": "canonical-one.canonical_one"
+          },
+          "evidence": "Raw responses and independently bound checkpoint signatures for both canonical controls; a generic constant refusal invalidates this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "alias-one",
+      "action": "Restore another independent identical baseline. Recreate the first canonical request and replace only canonical_field with legacy_field, preserving its exact value and excluding the canonical field entirely. Invoke the helper once. At process completion compare the same public checkpoint outcome with canonical_one; retain raw process and fresh-state evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "control_one",
+        "canonical_field",
+        "legacy_field"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "alias-one-equivalent",
+          "observed": "First alias request public checkpoint outcome",
+          "comparison": "eq",
+          "expected": {
+            "$output": "canonical-one.canonical_one"
+          },
+          "evidence": "Canonical and transformed request JSON plus both raw responses and the predeclared outcome projection.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "alias-two",
+      "action": "Restore another independent identical baseline. Apply the identical field-name-only transformation to the second canonical request and invoke the helper once. At process completion compare its checkpoint outcome with canonical_two. Freshly inspect operands for this invocation and review the manifests retained immediately after each earlier invocation, before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "control_two",
+        "canonical_field",
+        "legacy_field"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "alias-two-equivalent",
+          "observed": "Second alias request public checkpoint outcome",
+          "comparison": "eq",
+          "expected": {
+            "$output": "canonical-two.canonical_two"
+          },
+          "evidence": "Second canonical and transformed JSON and both raw responses. This non-default control must not collapse to the first control's result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "alias-state",
+          "observed": "Whether all four fresh operand manifests equal their respective literal setup baselines",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Before and immediately-after manifests for each isolated invocation, including file bytes and path existence. Inspect before removing disposable data.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-alias",
+      "action": "After collecting completion and fresh-state evidence, release owned process handles and remove all four disposable environments on success or failure. Do not retry uncertain requests.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Remove only owned disposable state after recording all four post-invocation manifests. Stop any owned helper that fails to complete; treat incomplete execution as failure or blocked execution, never as an equivalent validation result."
+}

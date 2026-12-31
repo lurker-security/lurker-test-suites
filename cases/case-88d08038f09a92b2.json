@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "id": "case-88d08038f09a92b2",
+  "revision": 1,
+  "title": "Keep macOS VeraCrypt file requests in the login-user context",
+  "suite_id": "helper-run-0c40d190",
+  "obligation_ids": [
+    "obl_dbb39618434d0201d4fc63f8bae0c072"
+  ],
+  "guarantee": "On actual macOS, a VeraCrypt file request with omitted privilege_mode is routed for login-user execution; the same request with explicit privileged mode is refused before resource changes.",
+  "basis": "lurker/crates/lurker-helper/src/main.rs:282-298 identifies VeraCrypt Create requests with source_kind=file, distinguishes omitted intent using Intent, converts omitted mode to Unprivileged and returns the explicit-mode error. Lines 308-316 route macOS requests locally. api.rs:45-62 provides the CreateCommand fields. Supplied Q9 requires actual macOS execution-identity observation.",
+  "risk": "Deserialization defaults are treated as explicit privilege intent, or the omitted-mode command retains administrator authority. A successful-looking result alone would not expose execution under the wrong identity, so the omitted row requires an independent identity observation.",
+  "failure_check": "authority-result",
+  "open_questions": [],
+  "actor": "Assigned macOS interoperability observer",
+  "operation": "Submit independent VeraCrypt CreateCommand requests through the public macOS lurker-helper run interface, varying only omission versus explicit privileged mode.",
+  "boundary": "Actual Apple-silicon macOS helper, supported VeraCrypt adapter and login-user context. Identity evidence concerns the product's adapter execution, not merely the shell that submits the request.",
+  "real_components": [
+    "macOS lurker-helper built from the assigned revision",
+    "Supported installed VeraCrypt adapter",
+    "Disposable file-container target"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Linux emulation as evidence of macOS routing",
+    "Real devices, existing vaults and unrelated user files",
+    "General administrator policy or arbitrary backend subprocess authority"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "mode"
+    ],
+    "rows": [
+      {
+        "mode": "omitted"
+      },
+      {
+        "mode": "privileged"
+      }
+    ]
+  },
+  "setup": "Observer records name, host/build, time and the disposable login user's UID. Create a private empty target directory and choose vault-test.vc within it; record its initial listing and the target's absence. Use a non-secret credential profile {credential_profile:viewer} to supply disposable credentials only at runtime. Use a confirmed supported size, held identical across rows. Run each row from an independently reset target directory and ordinary login-user session, with no --as-root flag. Estimate approximately 300 seconds for both rows in the prepared intended environment, excluding dependency installation.",
+  "prerequisites": [
+    "An assigned observer with an authorized disposable Apple-silicon macOS environment and the supported VeraCrypt dependencies; these are unavailable in the sandbox.",
+    "Confirm a supported VeraCrypt file-creation request and its disposable runtime credential delivery before binding. The evidenced CreateCommand shape is action=create, target=<absolute disposable file>, size_gb=<confirmed supported size string>, force=false, source_kind=file, volume_type=veracrypt, cipher=aes, filesystem omitted, passphrase supplied at runtime and keyfile=null. Confirm an appropriate size and native completion behavior rather than assuming one from the representation type.",
+    "Provide an independent supported host observation of the actual helper-to-adapter execution identity, including UID and association with this target. No public identity probe is supplied. Do not replace the backend or invent a private hook; if identity cannot be observed, leave authority-result unverified for the omitted row.",
+    "Confirm the native release observations and cleanup instructions for the chosen file-creation operation. No shared mounts or real credentials may be used."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "omitted-mode",
+      "inputs": {
+        "mode": "omitted"
+      },
+      "expected": {
+        "authority-result": "Adapter execution uses the recorded login-user UID, not administrator execution by the helper.",
+        "resource-result": "Record a fresh target-directory observation and any native resource state; assess it against the completed operation result, without treating routing alone as proof of durable creation.",
+        "response-result": "A completed OperationResponse is returned and is not the explicit-privileged-mode refusal."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "explicit-privileged",
+      "inputs": {
+        "mode": "privileged"
+      },
+      "expected": {
+        "authority-result": "The helper refuses before adapter execution; no adapter execution attributable to this request is observed.",
+        "resource-result": "The fresh directory listing equals the initial listing, vault-test.vc remains absent and no native resource was created for the request.",
+        "response-result": "OperationResponse has ok=false and error exactly macOS runs VeraCrypt file vaults as the login user."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-start",
+      "action": "Record the login-user UID, empty directory listing and absent target with timestamps. Prepare the confirmed file-creation JSON, omitting privilege_mode entirely for omitted-mode or setting privilege_mode to privileged for explicit-privileged. Do not put credentials in retained evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit",
+      "action": "Submit the prepared message on private stdin to the installed macOS lurker-helper run, close stdin and wait for its OperationResponse and process completion. During this request collect the independent adapter identity or no-execution evidence associated with the target.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "authority-result",
+          "observed": "Actual adapter execution identity or pre-execution refusal",
+          "comparison": "judgment",
+          "evidence": "Timestamped submitting-user UID, complete request identity, independently observed adapter UID and process association; for explicit refusal, include the complete refusal response and observation covering the request through completion.",
+          "required": true,
+          "manual_by": "Assigned macOS interoperability observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "response-result",
+          "observed": "Completed helper OperationResponse",
+          "comparison": "judgment",
+          "evidence": "Retain redacted stdout JSON, stderr, status and completion time. Apply the variant's literal response rule; exit status alone is insufficient.",
+          "required": true,
+          "manual_by": "Assigned macOS interoperability observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-resource",
+      "action": "Before cleanup, freshly inspect the target directory and the selected operation's native resource state. Retain both initial and final observations. For omitted mode, distinguish an operation error from routing success; do not infer durable creation from identity evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "resource-result",
+          "observed": "Fresh disposable file and native resource state relative to the recorded initial state",
+          "comparison": "judgment",
+          "evidence": "Before/after directory evidence and independent native resource observations, associated with the response and target.",
+          "required": true,
+          "manual_by": "Assigned macOS interoperability observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Record any remaining owned adapter or native resource before recovery. Follow the confirmed native release procedure for this disposable target only, verify release, then remove the private directory. Record cleanup completion even after refusal or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release only resources associated with this disposable target using confirmed native instructions, verify release before deleting files, and retain redacted evidence. Unanswered checks remain unverified."
+}

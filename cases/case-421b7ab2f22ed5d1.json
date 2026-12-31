@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "id": "case-421b7ab2f22ed5d1",
+  "revision": 1,
+  "title": "Reject unknown helper request fields",
+  "suite_id": "helper-run-0c40d190",
+  "obligation_ids": [
+    "obl_5dc07be87a898892470fc891b225c737"
+  ],
+  "guarantee": "An otherwise schema-valid Create, Keyslots or Maintenance request containing one unknown field at its deny-unknown-fields level receives a decode refusal without changing disposable operands.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/api.rs:7-12,46-62 establishes the tagged Create request and its strict fields; supplied Q2 identifies strict Keyslots fields at api.rs:265-279. actions/mod.rs:112-118 makes Maintenance strict at its top level. helper/src/main.rs:234-274 establishes ordered decoding and the final decode-error text; supplied operation evidence at main.rs:104-110 establishes an error envelope with process status zero.",
+  "risk": "A decoder silently ignores the added field and routes the otherwise-valid request. The test must identify the schema refusal itself: unchanged files alone would not expose execution of a read-only Keyslots request.",
+  "failure_check": "schema-refusal",
+  "open_questions": [],
+  "actor": "Helper client",
+  "operation": "Invoke /product/lurker-helper run with the mutated JSON request on private stdin and EOF.",
+  "boundary": "Real helper executable, stdin decoder and OperationResponse serialization. No successful request is submitted and no native backend or authorization integration is exercised.",
+  "real_components": [
+    "Built lurker-helper",
+    "Request deserialization and run response serialization",
+    "Disposable local filesystem"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Backend execution and native authorization",
+    "Unknown fields at schema levels not established as strict",
+    "Acceptance testing by submitting an unmutated operational request"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "request_family"
+    ],
+    "rows": [
+      {
+        "request_family": "Create"
+      },
+      {
+        "request_family": "Keyslots"
+      },
+      {
+        "request_family": "Maintenance"
+      }
+    ]
+  },
+  "setup": "For each variant independently, allocate a private temporary directory and isolated HOME/runtime environment. Create operand.bin containing exactly 'airstrike operand v1\\n' and sentinel.txt containing exactly 'airstrike sentinel v1\\n'. Use their resolved absolute paths for every applicable request operand and optional file path. Construct the confirmed baseline request entirely in memory, using a runtime disposable credential profile if its schema requires credentials; never put credentials in the record or diagnostics. Add exactly one member named airstrike_unknown_field with Boolean value true at the specified strict object level, without deleting or altering another member. Do not submit the baseline. Allow approximately 120 seconds for all three rows with prepared baseline definitions.",
+  "prerequisites": [
+    "Obtain complete request declarations and confirm one otherwise schema-valid baseline for each family without executing it. KeyslotsCommand, Secrets, SessionCommand and the complete maintenance request contract are not supplied. Confirm each mutated payload cannot be accepted by an earlier alternative decoder.",
+    "For Create, confirm SourceKind serialization and every required field. For Keyslots, confirm the enclosing command shape and strict-field level. For Maintenance, confirm a native-authorized argument vector and complete Secrets serialization using only disposable absolute paths.",
+    "Provide nonprivileged process isolation with no accessible native storage, credentials, broker authority, services or network. Only the unknown-field mutants may be submitted.",
+    "Linux binaries and pytest are supplied. Repetition on macOS and the four supported BSDs requires matching native builds and a nonprivileged process runner; those are not supplied."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "create-unknown",
+      "inputs": {
+        "operand_content": "airstrike operand v1\n",
+        "operand_name": "operand.bin",
+        "request_family": "Create",
+        "sentinel_content": "airstrike sentinel v1\n",
+        "sentinel_name": "sentinel.txt",
+        "strict_level": "CreateCommand object",
+        "unknown_field": "airstrike_unknown_field",
+        "unknown_value": true
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "keyslots-unknown",
+      "inputs": {
+        "operand_content": "airstrike operand v1\n",
+        "operand_name": "operand.bin",
+        "request_family": "Keyslots",
+        "sentinel_content": "airstrike sentinel v1\n",
+        "sentinel_name": "sentinel.txt",
+        "strict_level": "KeyslotsCommand object",
+        "unknown_field": "airstrike_unknown_field",
+        "unknown_value": true
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "maintenance-unknown",
+      "inputs": {
+        "operand_content": "airstrike operand v1\n",
+        "operand_name": "operand.bin",
+        "request_family": "Maintenance",
+        "sentinel_content": "airstrike sentinel v1\n",
+        "sentinel_name": "sentinel.txt",
+        "strict_level": "Maintenance top-level object",
+        "unknown_field": "airstrike_unknown_field",
+        "unknown_value": true
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Prepare the independent disposable directory and the confirmed baseline for request_family. Insert unknown_field with unknown_value at strict_level. Before invocation, capture a sorted recursive manifest of directory entries, entry types and complete regular-file bytes, excluding access times. Store the payload only in private process memory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "request_family",
+        "unknown_field",
+        "unknown_value",
+        "strict_level",
+        "operand_name",
+        "operand_content",
+        "sentinel_name",
+        "sentinel_content"
+      ],
+      "captures": [
+        "baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit",
+      "action": "Start the real helper as /product/lurker-helper run with the prepared mutant on stdin, close stdin, and collect stdout, stderr and status until process completion. Never retry with the unknown member removed. Parse stdout as exactly one OperationResponse followed by a newline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "schema-refusal",
+          "observed": "Parsed response {ok,error}",
+          "comparison": "eq",
+          "expected": {
+            "error": "Failed to decode helper request: invalid or unsupported fields.",
+            "ok": false
+          },
+          "evidence": "Raw stdout and parsed envelope; a validation, authority or backend error does not satisfy this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "run-status",
+          "observed": "Process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Collected process status, independent of the response ok field.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "response-newline",
+          "observed": "stdout ends in newline after its sole JSON response",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Raw stdout bytes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After helper completion, use a fresh reader to enumerate and read the private directory with the same manifest definition as prepare.baseline. Record surviving owned child processes before cleanup; do not treat cleanup as evidence of release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "operands-unchanged",
+          "observed": "Fresh recursive manifest of disposable entries and file bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare.baseline"
+          },
+          "evidence": "Before and fresh-after manifests, including operand.bin and sentinel.txt.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After evidence collection, stop any owned surviving children and remove only this variant's temporary directory and isolated environment.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, refusal, timeout or failure, preserve output and fresh state evidence first, then stop owned processes and remove only the disposable directory. Never launch a native request to validate the baseline."
+}

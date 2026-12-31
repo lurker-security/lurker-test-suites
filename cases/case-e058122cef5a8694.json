@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "id": "case-e058122cef5a8694",
+  "revision": 1,
+  "title": "Refuse maintenance outside the native absolute-path contract",
+  "suite_id": "helper-run-0c40d190",
+  "obligation_ids": [
+    "obl_92f9a420d775f542a80ed88d9a22d463"
+  ],
+  "guarantee": "A syntactically valid maintenance message is refused unless its parsed request has a native route, requires native authorization, has absolute operands, and has absolute paths for every supplied key-file, new-key-file, input, output and backup option. Refused requests leave the disposable files and output directories unchanged.",
+  "basis": "lurker/crates/lurker-core/src/actions/mod.rs:112-142 defines Maintenance, reparsing and the conjunction of restrictions, including the literal validation error. Supplied Q4 establishes these restrictions at the helper boundary; helper/src/main.rs:104-109 emits the OperationResponse. The maintenance dispatch excerpt is partial.",
+  "risk": "A validator checks operands but forgets one option path, so a relative output or backup is interpreted under the helper working directory. Independently violating each condition and requiring the maintenance-validation error exposes the omission even if later authorization or backend access would also fail.",
+  "failure_check": "maintenance-refused",
+  "open_questions": [],
+  "actor": "Helper client",
+  "operation": "Submit a Maintenance JSON message on stdin to /product/lurker-helper run, close stdin, and inspect its completed response and disposable state.",
+  "boundary": "Real helper executable, JSON decoding, maintenance argument reparsing and validation. No native maintenance operation, authorization grant or real storage is permitted.",
+  "real_components": [
+    "Built lurker-helper from the assigned revision",
+    "Maintenance deserialization and Request parsing/validation",
+    "Disposable local filesystem"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Native authorization policy and backend success",
+    "Valid maintenance execution",
+    "Mounts, devices, shared data and privileged services"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "violation"
+    ],
+    "rows": [
+      {
+        "violation": "non-native-route"
+      },
+      {
+        "violation": "no-native-authorization"
+      },
+      {
+        "violation": "relative-operand"
+      },
+      {
+        "violation": "relative-key-file"
+      },
+      {
+        "violation": "relative-new-key-file"
+      },
+      {
+        "violation": "relative-input"
+      },
+      {
+        "violation": "relative-output"
+      },
+      {
+        "violation": "relative-backup"
+      }
+    ]
+  },
+  "setup": "For each variant independently create a private temporary root containing cwd, operands and outputs directories. Put operand.txt containing OPERAND-A, key.txt containing KEY-A, new-key.txt containing NEW-KEY-A, input.txt containing INPUT-A, and backup.txt containing BACKUP-A in both cwd and operands, with distinguishable suffixes in the cwd copies. Put keep.txt containing KEEP-A in outputs and keep proposed output files absent. Resolve absolute paths under this root. Use matching relative basenames under cwd only for the selected violating member. All other supplied paths are absolute. Keep optional path options absent unless required by that row or its confirmed action. Supply only synthetic runtime credentials if the confirmed schema requires them. Reset the entire root between variants. Budget approximately 150 seconds for the complete family after fixture confirmation.",
+  "prerequisites": [
+    "Confirm the missing maintenance dispatch portion and Secrets serialization before binding messages. Use the evidenced top-level maintenance argument vector and secrets object; do not guess secret field names.",
+    "Supply independently confirmed parser-valid argument vectors for each row. For path rows, confirm a native administrator maintenance action that accepts that particular option; different actions may be necessary. For the non-native and unauthorized rows, confirm that parsing and route selection succeed and that the named condition alone fails.",
+    "Confirm through the supplied product contract that these public helper submissions reach Maintenance::validate before any authority rejection. An earlier unrelated refusal does not satisfy this case.",
+    "Provide an isolated ordinary-user process environment with no access to privileged services or real devices. Invalid messages must not be made valid merely to establish a control result. If route/authorization fixtures cannot be confirmed without native access, leave those rows unverified."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "non-native-route",
+      "inputs": {
+        "violation": "non-native-route"
+      },
+      "expected": {},
+      "setup": "Use a confirmed parseable non-native request in the maintenance vector; all supplied paths remain absolute. This row tests route refusal, not another path defect.",
+      "required": true
+    },
+    {
+      "id": "no-native-authorization",
+      "inputs": {
+        "violation": "no-native-authorization"
+      },
+      "expected": {},
+      "setup": "Use a confirmed native request whose native_authorization result is false, with absolute operands and option paths.",
+      "required": true
+    },
+    {
+      "id": "relative-operand",
+      "inputs": {
+        "violation": "relative-operand"
+      },
+      "expected": {},
+      "setup": "Use a confirmed native administrator request; replace exactly one operand with operand.txt relative to cwd.",
+      "required": true
+    },
+    {
+      "id": "relative-key-file",
+      "inputs": {
+        "violation": "relative-key-file"
+      },
+      "expected": {},
+      "setup": "Use a confirmed native administrator request accepting key-file; supply key.txt as that option and absolute operands and other supplied paths.",
+      "required": true
+    },
+    {
+      "id": "relative-new-key-file",
+      "inputs": {
+        "violation": "relative-new-key-file"
+      },
+      "expected": {},
+      "setup": "Use a confirmed native administrator request accepting new-key-file; supply new-key.txt as that option and absolute operands and other supplied paths.",
+      "required": true
+    },
+    {
+      "id": "relative-input",
+      "inputs": {
+        "violation": "relative-input"
+      },
+      "expected": {},
+      "setup": "Use a confirmed native administrator request accepting input; supply input.txt as that option and absolute operands and other supplied paths.",
+      "required": true
+    },
+    {
+      "id": "relative-output",
+      "inputs": {
+        "violation": "relative-output"
+      },
+      "expected": {},
+      "setup": "Use a confirmed native administrator request accepting output; supply proposed-output.txt as that option and absolute operands and other supplied paths.",
+      "required": true
+    },
+    {
+      "id": "relative-backup",
+      "inputs": {
+        "violation": "relative-backup"
+      },
+      "expected": {},
+      "setup": "Use a confirmed native administrator request accepting backup; supply backup.txt as that option and absolute operands and other supplied paths.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Record an independent recursive manifest of the disposable root, including relative entry names, entry types, file bytes and permission modes. Build the row's confirmed maintenance message without submitting a valid native control request.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "violation"
+      ],
+      "captures": [
+        "manifest"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit",
+      "action": "Invoke /product/lurker-helper run as the ordinary user with cwd set to the disposable cwd directory. Write exactly the row's JSON message to private stdin, close stdin, wait for completion and parse the returned OperationResponse. Retain stdout, stderr and status; a zero status alone is not a refusal oracle.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "violation"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "maintenance-refused",
+          "observed": "Completed response.error",
+          "comparison": "eq",
+          "expected": "Only native administrator operations with absolute paths are accepted.",
+          "evidence": "Complete response JSON and submitted non-secret argument vector identify the selected violation and distinguish validation refusal from decoding, authorization or backend errors.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "error-envelope",
+          "observed": "Completed response.ok",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Parsed completed OperationResponse, independently of process status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-state",
+      "action": "After helper completion and before cleanup, independently reread the disposable root using the same manifest definition, including the cwd lookalikes and absent output names.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "state-unchanged",
+          "observed": "Fresh disposable-root manifest",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.manifest"
+          },
+          "evidence": "Before and after manifests with file bytes and output-directory listings; inspect before deletion can conceal a write.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After preserving evidence, stop only owned surviving processes if any and remove the private temporary root on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve response and before/after state evidence before stopping owned processes or deleting disposable data. Never alter a shared resource."
+}
