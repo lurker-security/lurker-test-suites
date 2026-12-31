@@ -1,0 +1,145 @@
+{
+  "schema_version": 1,
+  "id": "case-8663e767f505b0c4",
+  "revision": 1,
+  "title": "Forward both recipients to addition exactly once",
+  "suite_id": "recipient-change-5c3c6cff",
+  "obligation_ids": [
+    "obl_574f2494fcb709a012b0d78e97666505"
+  ],
+  "guarantee": "An admitted recipient-add request delegates once to addition, preserving both requested recipient values in order.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/file_crypto/operations.rs:110 confirms pub fn run_file(&self, backend: FileBackend, secrets: &Secrets) -> AppResult<String>; lines 133–136 require recipients and return add_recipients(self) when add is present. actions/catalog.rs:78–79 declares recipientSet INPUT OUTPUT; cli.rs:74 restricts add to public-key-only GnuPG messages. Assignment obl_574f2494fcb709a012b0d78e97666505 requires the focused counted delegation observation.",
+  "risk": "Addition dispatch forwards only the first recipient. A request containing two distinct recipients would then yield an incomplete recipient list at the addition boundary despite selecting the correct route.",
+  "failure_check": "add-recipients",
+  "open_questions": [],
+  "actor": "Core caller",
+  "operation": "Invoke Request::run_file with FileBackend::GnuPg and an admitted recipientSet request carrying add and two recipient values.",
+  "boundary": "Real Request::run_file dispatch through its addition dependency boundary; replace only downstream addition work with an externally supported counted observer. Replacement and file conversion routes must remain distinguishable. Public ciphertext outcomes cannot establish this internal call count.",
+  "real_components": [
+    "Request validation and Request::run_file addition dispatch"
+  ],
+  "replacements": [
+    "Only the downstream addition implementation, conditional on an existing supported counted dependency interface; it returns a controlled completion without file or cryptographic work."
+  ],
+  "exclusions": [
+    "Recipient acceptance policy, ciphertext usability, cryptographic strength and replacement behavior are not tested.",
+    "This plan is blocked until external accessibility and the supported counted dependency interface are established."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each run create a fresh temporary directory with disposable input and output names. Construct an admitted recipientSet request with method gnupg, add enabled and recipients in the specified order. Use default Secrets with no supplied credentials and no interactive prompting if that configuration is confirmed admitted. Initialize the supported observer with an empty trace. Resolve admission before invoking dispatch; admission failure is an unavailable prerequisite, not a passing refusal test.",
+  "prerequisites": [
+    "Confirm that Request::run_file is callable from the separate test repository. Its method is public, but operations is declared pub(crate), and external accessibility is not established by the excerpts.",
+    "Supply an externally supported dependency hook that records route, invocation count and the recipient values received by addition without executing GnuPG, replacement, encryption or decryption. No such hook is established; do not invent one, patch production code or substitute public decryption for the counted observation.",
+    "Confirm the supported Request construction/parsing interface and an admitted GnuPG public-key-only add configuration carrying the exact two synthetic fingerprint values. Bind any required disposable message fixture without contacting a keyserver."
+  ],
+  "resources": [
+    "Fresh in-process request state and an owned temporary directory",
+    "Estimated execution after prerequisites: 60 seconds"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "add-delegation",
+      "inputs": {
+        "action": "recipientSet",
+        "add": true,
+        "backend": "gnupg",
+        "recipients": [
+          "1111111111111111111111111111111111111111",
+          "2222222222222222222222222222222222222222"
+        ]
+      },
+      "expected": {},
+      "setup": "Use fresh request and observer state; fingerprints are synthetic non-secret values, not identities to resolve externally.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-add",
+      "action": "Using the confirmed supported construction interface, prepare the request from action, backend, add and recipients, with disposable INPUT and OUTPUT paths. Install the supported counted addition dependency and verify its trace starts empty. Do not invoke an external backend.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "action",
+        "backend",
+        "add",
+        "recipients"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "dispatch-add",
+      "action": "Call Request::run_file(FileBackend::GnuPg, &Secrets) once on the prepared request. On return, inspect the supported dependency trace. Record evidence of all observed downstream routes, the number of addition invocations and the full recipient list received by that invocation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "add-route",
+          "observed": "Downstream operation selected by run_file",
+          "comparison": "eq",
+          "expected": "addition",
+          "evidence": "Supported dependency trace identifying the addition boundary and any other route entered.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "add-count",
+          "observed": "Number of addition dependency invocations during the single run_file call",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Complete counted trace covering invocation through return.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "add-recipients",
+          "observed": "Ordered recipient values received by the addition dependency",
+          "comparison": "eq",
+          "expected": {
+            "$input": "recipients"
+          },
+          "evidence": "Full recipient argument list from the supported trace, not the original request inspected before dispatch.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-add",
+      "action": "Release the observer and all owned handles, restore any process-local dependency selection, and remove the temporary directory on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always release observer state and handles and restore process-local configuration before another run. Remove only owned disposable files. No native backend, elevation or external delivery is part of this test."
+}
