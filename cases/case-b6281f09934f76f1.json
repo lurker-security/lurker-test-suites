@@ -1,0 +1,277 @@
+{
+  "schema_version": 1,
+  "id": "case-b6281f09934f76f1",
+  "revision": 1,
+  "title": "Create private preference storage and locate it afresh",
+  "suite_id": "preferences-51042df0",
+  "obligation_ids": [
+    "obl_176661f5ff44b36c5837baae00a4cbe1"
+  ],
+  "guarantee": "With an acceptable supplied absolute home, create=true creates missing preference directories and returns the checked .config/lurker path. The leaf is an actual directory owned by the effective user with permission bits exactly 0700; a fresh create=false call returns the same path without changing the tree.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/paths.rs:53-58 exposes preferences_directory(home: &Path, create: bool) -> io::Result<PathBuf>; lines 40-48 check and canonicalize parents; lines 9-27 require the final directory to have effective-user ownership and exact mode 0700. Existing acceptable .config directories need not have mode 0700. Assigned creation obligation and supplied answers Q2, Q4 and Q5 define this scope.",
+  "risk": "An implementation could create the leaf with a default 0755 mode and return its path without enforcing privacy. Both creation rows would then return the expected path, but leaf-mode would fail immediately after creation, before a later lookup could hide the faulty creation result.",
+  "failure_check": "leaf-mode",
+  "open_questions": [],
+  "actor": "Preference consumer through an automated native Rust test caller",
+  "operation": "Call the supplied-home preference-directory API to create storage, then call it again for a read-only lookup.",
+  "boundary": "Direct call to the real preferences_directory function in the lurker-core paths module, using real disposable Unix filesystem state; not a CLI, desktop save action or backend runtime API.",
+  "real_components": [
+    "lurker-core paths::preferences_directory(home: &std::path::Path, create: bool) -> std::io::Result<std::path::PathBuf>",
+    "Native filesystem directory creation, canonicalization and metadata"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Preference-content serialization, saving and loading",
+    "Account-home lookup, session tracking and runtime directories",
+    "Refusal cases outside this assigned creation obligation"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each row independently, allocate a fresh owned temporary root through the runner, canonicalize it, and create a real child home with mode 0700. Use that canonical absolute home, never the account home or a subprocess HOME override. Save the caller's umask and temporarily use 0022, restoring it on every exit; serialize this process-state change. Establish .config according to the row and leave lurker absent. No credentials or shared directories are involved.",
+  "prerequisites": [
+    "A native build exposing the supplied public paths module and preferences_directory function to an external Rust test caller. Confirm module visibility/import wiring; do not substitute a private hook or invent a CLI command.",
+    "An unprivileged effective user on a declared supported Unix host, with permission to create an owned disposable directory. Exercise the same rows on the declared Linux distributions, Apple-silicon macOS and the declared BSD hosts when native builds are available.",
+    "The runner can inspect symlink metadata, permission bits, UID and directory entries. Estimated combined execution budget: 45 seconds once the native caller is available."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "create-missing-config",
+      "inputs": {
+        "config_initial": "absent",
+        "config_initial_mode": null,
+        "home_name": "home"
+      },
+      "expected": {
+        "config-mode": 448
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "create-missing-leaf",
+      "inputs": {
+        "config_initial": "directory",
+        "config_initial_mode": 493,
+        "home_name": "home"
+      },
+      "expected": {
+        "config-mode": 493
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Allocate and prepare the isolated tree as specified in setup. For config_initial=directory, create .config and explicitly set config_initial_mode; otherwise verify .config is absent. Verify that home and any existing .config are actual owned directories with the requested modes and that lurker is absent. Capture effective_uid from the process and expected_path as the independently constructed canonical home joined with .config/lurker. These are fixture facts, not values returned by the API.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "home_name",
+        "config_initial",
+        "config_initial_mode"
+      ],
+      "captures": [
+        "effective_uid",
+        "expected_path"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "create",
+      "action": "Call the real preferences_directory function with the prepared home as &Path and create=true. Record the Result and returned PathBuf, then inspect the expected path and .config independently using symlink_metadata. Mask permission modes with 07777. Record the leaf's entries and capture created_tree, a sorted snapshot of names, types, permission bits and ownership under the supplied home, excluding access timestamps.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "created_tree"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "create-ok",
+          "observed": "creation Result is Ok",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Native caller Result record",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "created-path",
+          "observed": "creation returned PathBuf",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare.expected_path"
+          },
+          "evidence": "Returned path and independently constructed fixture path",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "config-directory",
+          "observed": "symlink_metadata(home/.config).is_dir()",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "No-follow metadata; a symlink must not count as a directory",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "config-owner",
+          "observed": "home/.config metadata UID",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare.effective_uid"
+          },
+          "evidence": "No-follow directory metadata and fixture effective UID",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "config-mode",
+          "observed": "home/.config metadata mode masked with 07777",
+          "comparison": "eq",
+          "evidence": "No-follow directory metadata; the pre-existing 0755 parent must remain acceptable and unchanged",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "leaf-directory",
+          "observed": "symlink_metadata(expected_path).is_dir()",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "No-follow leaf metadata",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "leaf-owner",
+          "observed": "expected_path metadata UID",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare.effective_uid"
+          },
+          "evidence": "No-follow leaf metadata and fixture effective UID",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "leaf-mode",
+          "observed": "expected_path metadata mode masked with 07777",
+          "comparison": "eq",
+          "expected": 448,
+          "evidence": "Actual leaf permission bits immediately after creation",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "leaf-empty",
+          "observed": "sorted leaf directory entry names",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Independent directory enumeration; directory creation is not preference-content saving",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "lookup",
+      "action": "Make a new call to preferences_directory with the same prepared home and create=false, without reusing the earlier Result. Record its Result and path. Independently resnapshot the supplied home with the same fields used for created_tree.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "lookup-ok",
+          "observed": "fresh lookup Result is Ok",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Separate native function invocation and Result",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "lookup-path",
+          "observed": "fresh lookup returned PathBuf",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare.expected_path"
+          },
+          "evidence": "Freshly returned path compared with the independently constructed fixture path",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "lookup-unchanged",
+          "observed": "tree snapshot after fresh lookup",
+          "comparison": "eq",
+          "expected": {
+            "$output": "create.created_tree"
+          },
+          "evidence": "Both sorted filesystem snapshots with names, types, permission bits and ownership",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After retaining all filesystem evidence, release caller-owned handles, restore the original umask and remove only the allocated fixture root. Perform this on success or failure before another row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, release handles, restore process state and remove only this row's owned temporary root. Keep post-call metadata and snapshots before deletion. Reset completely between variants; no product preference contents are created."
+}

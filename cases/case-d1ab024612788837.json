@@ -1,0 +1,413 @@
+{
+  "schema_version": 1,
+  "id": "case-d1ab024612788837",
+  "revision": 1,
+  "title": "Refuse unacceptable owned preference paths",
+  "suite_id": "preferences-51042df0",
+  "obligation_ids": [
+    "obl_0fe2bb271ba0efaee8a77f2affd2b183"
+  ],
+  "guarantee": "For both create=false and create=true, valid owned controls succeed and each specified invalid path is refused without changing existing fixture objects or following a substituted symlink.",
+  "basis": "Current behavior in lurker/crates/lurker-core/src/paths.rs:9-12 requires an absolute, actual, effective-user-owned leaf with permission bits exactly 0700. Lines 40-48 require actual owned absolute parent directories without group/world write. Lines 53-58 apply these checks through preferences_directory(home: &Path, create: bool). Lines 15-36 do not repair existing objects. Assignment obl_0fe2bb271ba0efaee8a77f2affd2b183 requires the owned refusal table in both modes.",
+  "risk": "An implementation checks only that a leaf is a directory, ignoring its mode. The leaf-0710 and leaf-0701 rows would then return success instead of refusal at lookup-accepted, before any later call could obscure that result.",
+  "failure_check": "lookup-accepted",
+  "open_questions": [],
+  "actor": "Preference API consumer through a native Rust test caller",
+  "operation": "Call preferences_directory with a supplied synthetic home and each create mode.",
+  "boundary": "Real public supplied-home API in lurker-core paths.rs:53, real filesystem metadata and directory operations; no desktop, backend account-home resolution or runtime state.",
+  "real_components": [
+    "preferences_directory and its real filesystem helpers",
+    "Disposable owned Unix files, directories and symlinks"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Foreign-owner fixtures and privileged metadata changes",
+    "Preference-content save/load behavior",
+    "Rollback of directories created before a later failure; these rows start with all ordinary directory components already present",
+    "CLI and desktop presentation"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "scenario"
+    ],
+    "rows": [
+      {
+        "scenario": "private-control"
+      },
+      {
+        "scenario": "home-0755"
+      },
+      {
+        "scenario": "config-0755"
+      },
+      {
+        "scenario": "relative-home"
+      },
+      {
+        "scenario": "home-file"
+      },
+      {
+        "scenario": "home-symlink"
+      },
+      {
+        "scenario": "home-0775"
+      },
+      {
+        "scenario": "home-0777"
+      },
+      {
+        "scenario": "config-file"
+      },
+      {
+        "scenario": "config-symlink"
+      },
+      {
+        "scenario": "config-0775"
+      },
+      {
+        "scenario": "config-0777"
+      },
+      {
+        "scenario": "leaf-file"
+      },
+      {
+        "scenario": "leaf-symlink"
+      },
+      {
+        "scenario": "leaf-0600"
+      },
+      {
+        "scenario": "leaf-0710"
+      },
+      {
+        "scenario": "leaf-0701"
+      }
+    ]
+  },
+  "setup": "For each variant independently, create an absolute disposable root and a real home/.config/lurker tree, all owned by the effective user. Set all three directory permission masks to 0700 explicitly after creation, independent of umask. Put literal UTF-8 bytes 'preference-sentinel-v1' in lurker/sentinel and 'root-sentinel-v1' in a root-level sentinel. The baseline home argument is the absolute real home path. Apply exactly the scenario mutation before recording the baseline. home-0755 and config-0755 change only the named directory mode. relative-home supplies Path::new(\"home\") from the root working directory, retaining the otherwise valid absolute tree. For a file scenario, replace only the named component and its descendants with a regular file containing 'component-sentinel-v1'; retain the other applicable ancestors. For a symlink scenario, move the named component's complete valid subtree to a unique target inside the same disposable root, replace the component with a symlink to that target, and retain the target's sentinels. All symlink targets must be otherwise acceptable so following the link would expose incorrect acceptance. Writable-parent and leaf-mode scenarios change only the named mode. Do not make any runtime or tracking API calls. All scenario names fully specify these mutations.",
+  "prerequisites": [
+    "An importable native lurker-core build exposing the public paths::preferences_directory function from the supplied revision. The native Rust caller must resolve that module through the build's actual public export; no private hook or invented CLI flag is permitted.",
+    "Unprivileged Unix account and a disposable filesystem supporting Unix modes and symlinks. Use each declared supported host with a native build when available; unavailable host capacity is not a product refusal.",
+    "Execute each variant in its own caller process with its working directory set to that variant's disposable root; do not change a shared runner's working directory."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "private-control",
+      "inputs": {
+        "scenario": "private-control"
+      },
+      "expected": {
+        "create-accepted": true,
+        "lookup-accepted": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "home-0755",
+      "inputs": {
+        "scenario": "home-0755"
+      },
+      "expected": {
+        "create-accepted": true,
+        "lookup-accepted": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "config-0755",
+      "inputs": {
+        "scenario": "config-0755"
+      },
+      "expected": {
+        "create-accepted": true,
+        "lookup-accepted": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "relative-home",
+      "inputs": {
+        "scenario": "relative-home"
+      },
+      "expected": {
+        "create-accepted": false,
+        "lookup-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "home-file",
+      "inputs": {
+        "scenario": "home-file"
+      },
+      "expected": {
+        "create-accepted": false,
+        "lookup-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "home-symlink",
+      "inputs": {
+        "scenario": "home-symlink"
+      },
+      "expected": {
+        "create-accepted": false,
+        "lookup-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "home-0775",
+      "inputs": {
+        "scenario": "home-0775"
+      },
+      "expected": {
+        "create-accepted": false,
+        "lookup-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "home-0777",
+      "inputs": {
+        "scenario": "home-0777"
+      },
+      "expected": {
+        "create-accepted": false,
+        "lookup-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "config-file",
+      "inputs": {
+        "scenario": "config-file"
+      },
+      "expected": {
+        "create-accepted": false,
+        "lookup-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "config-symlink",
+      "inputs": {
+        "scenario": "config-symlink"
+      },
+      "expected": {
+        "create-accepted": false,
+        "lookup-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "config-0775",
+      "inputs": {
+        "scenario": "config-0775"
+      },
+      "expected": {
+        "create-accepted": false,
+        "lookup-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "config-0777",
+      "inputs": {
+        "scenario": "config-0777"
+      },
+      "expected": {
+        "create-accepted": false,
+        "lookup-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "leaf-file",
+      "inputs": {
+        "scenario": "leaf-file"
+      },
+      "expected": {
+        "create-accepted": false,
+        "lookup-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "leaf-symlink",
+      "inputs": {
+        "scenario": "leaf-symlink"
+      },
+      "expected": {
+        "create-accepted": false,
+        "lookup-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "leaf-0600",
+      "inputs": {
+        "scenario": "leaf-0600"
+      },
+      "expected": {
+        "create-accepted": false,
+        "lookup-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "leaf-0710",
+      "inputs": {
+        "scenario": "leaf-0710"
+      },
+      "expected": {
+        "create-accepted": false,
+        "lookup-accepted": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "leaf-0701",
+      "inputs": {
+        "scenario": "leaf-0701"
+      },
+      "expected": {
+        "create-accepted": false,
+        "lookup-accepted": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Prepare the selected scenario, verify the specified fixture types, ownership and modes, and capture snapshot. Enumerate the entire disposable root without following symlinks. Snapshot sorted relative names, object types, inode identity, permission bits, uid/gid, regular-file bytes and symlink text, including the separate symlink-target trees. Exclude access timestamps, which inspection itself can change. A setup mismatch is an unavailable fixture, not a product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "scenario"
+      ],
+      "captures": [
+        "snapshot"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "lookup",
+      "action": "Call the public paths::preferences_directory(home: &std::path::Path, false) using the prepared home argument. Record the full Result and independently re-enumerate the fixture immediately on return, including symlink targets. For accepted controls also record the returned path as evidence; the expected successful location is the prepared canonical home/.config/lurker.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "lookup-accepted",
+          "observed": "Result::is_ok()",
+          "comparison": "eq",
+          "evidence": "Native call arguments and complete Result, with the scenario's independently prepared path types and modes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "lookup-preserved",
+          "observed": "Fresh complete fixture snapshot after create=false",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.snapshot"
+          },
+          "evidence": "Before/after no-follow manifests, metadata, symlink text and sentinel bytes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "create",
+      "action": "Without resetting the already existing fixture, call the same public function with the prepared home argument and true. Record the full Result and immediately re-enumerate the fixture, including symlink targets, before any cleanup or mode restoration.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "create-accepted",
+          "observed": "Result::is_ok()",
+          "comparison": "eq",
+          "evidence": "Native call arguments and complete Result; lookup evidence remains available independently.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "create-preserved",
+          "observed": "Fresh complete fixture snapshot after create=true",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.snapshot"
+          },
+          "evidence": "Baseline and post-call no-follow manifests, metadata, symlink text and sentinel bytes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "After preserving all observations, remove only this variant's disposable root and its owned targets using no-follow traversal. Restore restrictive directory modes where necessary before removal. Perform the same cleanup on failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Finally remove only the variant-owned root, without traversing symlinks. Retain pre-cleanup evidence on success and failure. Each next variant starts with a fresh root; no shared account state is touched."
+}

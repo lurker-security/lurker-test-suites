@@ -1,0 +1,132 @@
+{
+  "schema_version": 1,
+  "id": "case-9c78587593f7d332",
+  "revision": 1,
+  "title": "Read missing preferences without creating directories",
+  "suite_id": "preferences-51042df0",
+  "obligation_ids": [
+    "obl_b8fd9b16e5e7e1a173a4e7e7db4c6b17"
+  ],
+  "guarantee": "A create=false lookup leaves the entire fixture unchanged when .config is missing or when only lurker is missing.",
+  "basis": "lurker/crates/lurker-core/src/paths.rs:51-58 documents that reading never creates the parent and skips parent creation for create=false. Lines 30-36 return NotFound for an absent leaf; lines 40-44 propagate the filesystem NotFound for an absent .config parent. Assignment obl_b8fd9b16e5e7e1a173a4e7e7db4c6b17 requires independent before/after tree inspection.",
+  "risk": "An implementation unconditionally creates .config or the lurker leaf before reporting a missing preference location. The independent post-call tree comparison detects this even if the returned error still looks correct.",
+  "failure_check": "missing-tree-preserved",
+  "open_questions": [],
+  "actor": "Preference consumer through a native Rust test caller",
+  "operation": "Call preferences_directory on an isolated supplied home with create=false.",
+  "boundary": "Real public supplied-home preference-directory API and disposable filesystem state; no desktop or backend account-home resolution.",
+  "real_components": [
+    "paths::preferences_directory and real filesystem metadata operations",
+    "Disposable owned home with a precisely absent preference component"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "create=true creation workflow",
+    "Preference serializers and desktop handling of the returned error",
+    "Tracking and runtime storage"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant separately create a fresh absolute disposable root and a real owned home with explicit mode 0700. Put a home-level sentinel containing literal UTF-8 bytes 'read-only-home-v1'. For config-absent, leave home/.config absent. For leaf-absent, create a real owned home/.config with explicit mode 0755 and a .config-level sentinel containing 'read-only-config-v1', but leave home/.config/lurker absent. Do not call creation APIs as part of the observation sequence and do not rely on HOME environment changes for isolation.",
+  "prerequisites": [
+    "Importable native lurker-core build exposing the actual public paths::preferences_directory function at the supplied revision. Use its real public export, not an invented command or private hook.",
+    "Unprivileged Unix filesystem supporting mode and ownership inspection; native builds are needed for repetitions on other declared supported hosts."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "config-absent",
+      "inputs": {
+        "missing_component": ".config"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "leaf-absent",
+      "inputs": {
+        "missing_component": ".config/lurker"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Prepare the selected missing-component fixture and verify the designated component is absent. Capture snapshot by no-follow traversal of the entire disposable root: sorted relative names, object types, inode identities, permission bits, uid/gid, regular-file bytes and symlink text if any. Include regular-file mtime but exclude access timestamps. Fixture preparation failure is not a product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "missing_component"
+      ],
+      "captures": [
+        "snapshot"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "lookup-missing",
+      "action": "Call public paths::preferences_directory(home: &std::path::Path, false). Record the full Result. Immediately after return, inspect the complete disposable tree with no creation, repair or cleanup in between.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "missing-result",
+          "observed": "Returned io::Error kind; an Ok result is recorded as nonmatching",
+          "comparison": "eq",
+          "expected": "NotFound",
+          "evidence": "Full native Result for the prepared missing-parent or missing-leaf fixture. This asserts current Rust error-kind behavior, not desktop presentation or error text.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "missing-tree-preserved",
+          "observed": "Fresh complete fixture snapshot after lookup",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.snapshot"
+          },
+          "evidence": "Before/after no-follow manifests, ownership, modes and sentinel bytes; manifests explicitly show .config absent or .config/lurker absent as applicable.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "Only after retaining the post-lookup tree evidence, remove the variant-owned disposable root without following symlinks. Use the same cleanup on failure, including removal of any unexpected directories created inside that root.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Remove only the disposable fixture after the absence and preservation observations. Start each variant from a fresh independent root."
+}

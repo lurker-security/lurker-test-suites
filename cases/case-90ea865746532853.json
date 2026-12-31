@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "id": "case-90ea865746532853",
+  "revision": 1,
+  "title": "Locate existing private preference storage",
+  "suite_id": "preferences-51042df0",
+  "obligation_ids": [
+    "obl_b6f12569cce9ed99893f92b181601aae"
+  ],
+  "guarantee": "Both lookup modes return the same existing canonical .config/lurker path, accepting a mode-0755 .config parent and leaving existing storage unchanged.",
+  "basis": "lurker/crates/lurker-core/src/paths.rs:40-48 allows owned parents without group/world write rather than requiring mode 0700. Lines 9-12 require exact mode 0700 on the leaf. Lines 30-36 and 53-58 implement preferences_directory(home: &Path, create: bool). Assignment obl_b6f12569cce9ed99893f92b181601aae requires existing-storage lookup and preservation in both modes.",
+  "risk": "An implementation incorrectly applies the leaf's exact-0700 rule to .config, rejecting the valid mode-0755 parent at the first lookup.",
+  "failure_check": "existing-lookup-result",
+  "open_questions": [],
+  "actor": "Preference consumer through a native Rust test caller",
+  "operation": "Locate existing preference storage first without creation and then with creation enabled.",
+  "boundary": "Real public supplied-home preference-directory API, with real owned Unix filesystem state; no content serializer or desktop caller.",
+  "real_components": [
+    "paths::preferences_directory and its real filesystem helpers",
+    "Disposable owned preference directory and sentinel"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Preference-content persistence beyond preservation of existing bytes",
+    "Backend tracking/runtime paths and account-home selection",
+    "Desktop display and CLI behavior"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create a fresh absolute disposable root with a real home at mode 0700, real home/.config at mode 0755, and real home/.config/lurker at mode 0700. Explicitly set modes after creation. Every object is owned by the effective user. Create lurker/sentinel containing exactly the UTF-8 bytes 'existing-preferences-v1'. Determine the expected path by canonicalizing the prepared home and appending .config/lurker before calling the product. Do not rely on HOME or invoke backend state APIs. Use a fresh root for this variant on every run.",
+  "prerequisites": [
+    "Importable native lurker-core build exposing the actual public paths::preferences_directory function at the supplied revision; resolve its public module export in the caller rather than adding a private hook.",
+    "Unprivileged Unix filesystem with working mode and ownership inspection; repeat on declared supported hosts with native build capacity when available."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "existing-private",
+      "inputs": {},
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Verify fixture ownership, real-directory types and the stated modes. Capture expected_path from the prepared canonical home plus .config/lurker. Capture snapshot of the entire disposable tree: sorted relative names, types, inode identities, permission bits, uid/gid and regular-file bytes. Also include regular-file mtime; exclude access timestamps. Fail fixture preparation separately from product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "expected_path",
+        "snapshot"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "lookup-existing",
+      "action": "Call public paths::preferences_directory(home: &std::path::Path, false). On return, record the full Result and freshly inspect the complete fixture before the next call.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "existing-lookup-result",
+          "observed": "Successful Result path, with an error recorded as a nonmatching result",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.expected_path"
+          },
+          "evidence": "Full Result and independently prepared expected canonical path.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "existing-lookup-preserved",
+          "observed": "Fresh fixture snapshot after create=false",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.snapshot"
+          },
+          "evidence": "Before/after tree, metadata and exact sentinel bytes, including parent mode 0755 and leaf mode 0700.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "create-existing",
+      "action": "Call the same public function on the same prepared home with true. Immediately record the full Result and freshly inspect the fixture before cleanup. This is a second fresh lookup of already existing storage, not a preference-content save.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "existing-create-result",
+          "observed": "Successful Result path, with an error recorded as a nonmatching result",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.expected_path"
+          },
+          "evidence": "Full second Result and the same independent expected path used for the first call.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "existing-create-preserved",
+          "observed": "Fresh fixture snapshot after create=true",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.snapshot"
+          },
+          "evidence": "Baseline and post-second-call tree, metadata and exact sentinel bytes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "After retaining both calls' filesystem observations, remove only the disposable root without following symlinks. Apply the same cleanup on failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Remove only fixture-owned objects after recording preservation evidence; no global environment or account-home state is changed."
+}
