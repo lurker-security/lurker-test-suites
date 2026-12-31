@@ -1,0 +1,294 @@
+{
+  "schema_version": 1,
+  "id": "case-1175c80e2699e43e",
+  "revision": 1,
+  "title": "Report synthetic LUKS layouts without changing source bytes",
+  "suite_id": "keyslot-inspection-9f70f209",
+  "obligation_ids": [
+    "obl_39c0be9226552e8cd41e200ba91ae445",
+    "obl_ddcd22484b85e3e70c2f43314a134676"
+  ],
+  "guarantee": "The confirmed Linux public keyslot-list action reports LUKS version and exact active slot identities, labels unbound slots, reports none for an empty layout, and leaves every source byte unchanged.",
+  "basis": "Current behavior: CommandAction::Keyslots and KeyslotOperation::List are declared at lurker/crates/lurker-core/src/api.rs:12,265-277. linux_workflow.rs:35-40 delegates to keyslots::run. keyslots.rs:111-122 invokes real cryptsetup inspection; :191-209 renders LUKS version, active identities, unbound labels and none. Supplied assignments require independent full-source preservation checks. CLI main.rs:12-15 invokes cli::run and reports errors; cli.rs:207-209 exposes public help, but the action registration and keyslot command syntax are absent.",
+  "risk": "The inspector reports slot positions rather than actual IDs or treats every LUKS2 slot as bound. Sparse layouts and the unbound slot expose that error. Independently, an otherwise accurate list could rewrite metadata; comparing all bytes after process exit detects this even when every report check passes.",
+  "failure_check": "source-unchanged",
+  "open_questions": [],
+  "actor": "Volume operator using an isolated unprivileged CLI process",
+  "operation": "Request KeyslotOperation::List for a synthetic regular-file source through the confirmed public lurker CLI action.",
+  "boundary": "Built lurker executable through its public parser, Linux storage dispatch and real cryptsetup, with independent fixture-layout and full-byte observations.",
+  "real_components": [
+    "/product/lurker on supplied Linux builds",
+    "Public CLI parsing and keyslot-list routing",
+    "Linux keyslot workflow",
+    "Real cryptsetup inspection"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No block devices, elevated services, mounts, real credentials or shared vaults.",
+    "No Add/Remove product behavior, credential recovery or cryptanalysis.",
+    "No inference of BSD or macOS successful keyslot support.",
+    "No supported cryptsetup-version range is inferred from the available binary."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Prepare independent 64 MiB synthetic regular-file containers, one per variant, with layouts specified below. Use only disposable runtime credentials supplied by {\"credential_profile\":\"viewer\"}; never record their values. Empty layouts are disposable inspection artifacts and need not retain unlock access. Independently validate layout metadata during preparation, then stop all preparation processes. Keep the source writable so a mistaken write is not concealed by file permissions. Reserve approximately 240 seconds for listing and comparisons of all four prepared layouts; fixture preparation is additional and tool-dependent. Repeat on Arch Linux, Debian, Ubuntu, Fedora, openSUSE and Gentoo x86-64 where prerequisites are available. Reset files and product state for every variant, including retries.",
+  "prerequisites": [
+    "Confirm the public CLI registration that routes List to CommandAction::Keyslots, including source operand and any required authority options. The writer may use lurker help and the registered action's help; no guessed action name or flag is authorized.",
+    "Real trusted cryptsetup on each intended Linux target, with an unprivileged regular-file inspection route accepted by product policy. If admission requires privilege, do not elevate or replace cryptsetup; record the missing prerequisite.",
+    "A confirmed independent fixture-preparation route for synthetic LUKS1/LUKS2 files, including valid empty layouts and a LUKS2 layout with bound and unbound slots. Preparation must complete before the before-snapshot and must not use product listing as its oracle.",
+    "An isolated process environment and product data directories, a fresh private writable directory, and no concurrent writers or background services touching these files."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "luks1-populated",
+      "inputs": {
+        "credential_profile": "viewer",
+        "slot_layout": [
+          {
+            "bound": true,
+            "id": 0
+          },
+          {
+            "bound": true,
+            "id": 3
+          },
+          {
+            "bound": true,
+            "id": 7
+          }
+        ],
+        "source_name": "luks1-populated.img",
+        "version": 1
+      },
+      "expected": {
+        "report-format": "^LUKS1 active keyslots: [0-9]+(?:, [0-9]+)*$",
+        "report-layout": {
+          "empty_marker": false,
+          "slots": [
+            {
+              "bound": true,
+              "id": 0
+            },
+            {
+              "bound": true,
+              "id": 3
+            },
+            {
+              "bound": true,
+              "id": 7
+            }
+          ],
+          "version": 1
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks2-mixed",
+      "inputs": {
+        "credential_profile": "viewer",
+        "slot_layout": [
+          {
+            "bound": true,
+            "id": 1
+          },
+          {
+            "bound": false,
+            "id": 6
+          },
+          {
+            "bound": true,
+            "id": 17
+          }
+        ],
+        "source_name": "luks2-mixed.img",
+        "version": 2
+      },
+      "expected": {
+        "report-format": "^LUKS2 active keyslots: [0-9]+(?: \\(unbound\\))?(?:, [0-9]+(?: \\(unbound\\))?)*$",
+        "report-layout": {
+          "empty_marker": false,
+          "slots": [
+            {
+              "bound": true,
+              "id": 1
+            },
+            {
+              "bound": false,
+              "id": 6
+            },
+            {
+              "bound": true,
+              "id": 17
+            }
+          ],
+          "version": 2
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks1-empty",
+      "inputs": {
+        "credential_profile": "viewer",
+        "slot_layout": [],
+        "source_name": "luks1-empty.img",
+        "version": 1
+      },
+      "expected": {
+        "report-format": "^LUKS1 active keyslots: none$",
+        "report-layout": {
+          "empty_marker": true,
+          "slots": [],
+          "version": 1
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks2-empty",
+      "inputs": {
+        "credential_profile": "viewer",
+        "slot_layout": [],
+        "source_name": "luks2-empty.img",
+        "version": 2
+      },
+      "expected": {
+        "report-format": "^LUKS2 active keyslots: none$",
+        "report-layout": {
+          "empty_marker": true,
+          "slots": [],
+          "version": 2
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "snapshot",
+      "action": "Independently validate the prepared source against version and slot_layout. Once all preparation writers have exited, read and retain its complete byte sequence and length as source_bytes, then close the reader. Retain the independent preparation manifest and metadata evidence. A fixture mismatch prevents invocation and is not a detected product failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "version",
+        "slot_layout",
+        "credential_profile"
+      ],
+      "captures": [
+        "source_bytes"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "list",
+      "action": "Invoke /product/lurker once using the confirmed public keyslot-list syntax and the private source path. Select List, with no mutation selector, no slot selector and no new credential fields. Supply only credentials or authority inputs required by the confirmed listing interface, from the runtime profile. Capture exit status, stdout and stderr. Completion is process exit; stop the owned process group if the 60000 ms harness limit expires, without treating termination as successful listing.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "credential_profile"
+      ],
+      "captures": [
+        "exit_status",
+        "stdout",
+        "stderr"
+      ],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "list-completed",
+          "observed": "Listing process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Exact argument structure with no secrets, exit status and both output streams. Missing registration, admission or tooling is a prerequisite failure, not a passing refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "report-layout",
+          "observed": "Parsed public active-keyslot report as version, slots sorted numerically with each rendered bound label preserved, and empty_marker",
+          "comparison": "eq",
+          "evidence": "Retain the raw report and parsed values. Require exactly one active-keyslot report. Preserve duplicate IDs as duplicate entries so normalization cannot conceal them. Expected identities and binding state come from the variant's independently prepared layout, not a second product listing.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "report-format",
+          "observed": "Active-keyslot report line, after removal of terminal color escapes only",
+          "comparison": "matches",
+          "evidence": "Retain the original output and the extracted line. Match the supplied version/none rendering; report-layout independently checks every identity and unbound label without imposing an unevidenced slot order.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "compare-source",
+      "action": "After the listing process has exited, reopen the source with an independent reader and compare every byte and the length with snapshot.source_bytes. Perform this comparison even when listing or report assertions fail; keep the source and evidence until the comparison is recorded.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Complete post-list source byte sequence, including length",
+          "comparison": "eq",
+          "expected": {
+            "$output": "snapshot.source_bytes"
+          },
+          "evidence": "Independent before/after readers and a complete byte-for-byte comparison result, retaining size and any first differing offset. Do not use modification time or header-only comparison as a substitute.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Record that the owned listing process has exited and close all independent snapshot readers before removing this variant's directory. On timeout or failure stop and reap only owned processes, retain the byte comparison where obtainable, then remove the disposable files and isolated product state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, collect source-preservation evidence before deletion. Stop/reap owned children, release readers and delete only this variant's private files and product state. Regenerate the source before another variant or retry."
+}

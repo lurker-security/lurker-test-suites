@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "id": "case-606b97eec4cf48ae",
+  "revision": 1,
+  "title": "Refuse keyslot listing on macOS without changing the source",
+  "suite_id": "keyslot-inspection-9f70f209",
+  "obligation_ids": [
+    "obl_923014630683ad045baf2d978f4b69a1"
+  ],
+  "guarantee": "The public macOS keyslot-list action refuses keyslot management and leaves the supplied disposable source unchanged.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/api.rs:12,265-277 defines Keyslots/List. macos.rs:568-583 explicitly returns AppError with message 'LUKS keyslot management requires Linux.' for CommandAction::Keyslots. Public CLI main.rs:12-15 reports errors and exits with the error code. Public keyslot registration and exact CLI syntax are not supplied.",
+  "risk": "The macOS route incorrectly permits keyslot management or reaches a storage implementation before refusing, potentially modifying a source despite an unsupported-platform response.",
+  "failure_check": "macos-refusal",
+  "open_questions": [],
+  "actor": "Assigned macOS reviewer acting as a volume operator",
+  "operation": "Request List through the confirmed public keyslot-list action on actual Apple-silicon macOS.",
+  "boundary": "Actual macOS product build and public command dispatch, with human-recorded terminal results and independent source comparisons.",
+  "real_components": [
+    "Actual macOS lurker build from the assigned source revision",
+    "Public keyslot-list route",
+    "macOS storage dispatch"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "A Linux build or simulated OS cannot demonstrate this refusal.",
+    "No elevation, devices, mounts, real credentials or existing user vaults.",
+    "No claim about successful keyslot inspection on other non-Linux hosts."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Estimate 180 seconds in the intended macOS setup after build and fixture preparation. In a private temporary directory place one independently prepared 64 MiB synthetic LUKS2 file named macos-list-refusal.img. Use only disposable runtime credentials from {\"credential_profile\":\"viewer\"} if the confirmed interface requires them. Keep the file writable, close preparation writers and ensure no concurrent writer. Record the observer, target, build, time and complete source baseline before invocation. Do not reuse a source from another variant or case.",
+  "prerequisites": [
+    "An assigned observer with an actual Apple-silicon macOS target and product build from the authorized revision; unavailable in the sandbox.",
+    "Confirm the public invocation and that it reaches CommandAction::Keyslots with operation List. A parser error, missing action, missing tool or unrelated validation refusal is not evidence of the macOS backend refusal.",
+    "A disposable synthetic regular-file LUKS source prepared independently and a means for the observer to retain a full-byte baseline and compare a fresh read without storing credentials in the record."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {
+        "credential_profile": "viewer",
+        "operation": "List",
+        "source_name": "macos-list-refusal.img"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "The assigned observer independently reads the entire prepared source, retains a baseline copy and length outside the product's state, and closes the reader. Record source path, build and observation time. Do not put credential values in the evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-list",
+      "action": "Using the confirmed public syntax, request List for this source with no mutation or slot selector. Wait for command completion, recording exact non-secret arguments, exit status, stdout and stderr. Do not grant elevation or retry with another backend to bypass the refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "credential_profile",
+        "operation"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "macos-refusal",
+          "observed": "Completed public action refuses macOS keyslot management",
+          "comparison": "judgment",
+          "expected": "The action completes unsuccessfully, reports 'LUKS keyslot management requires Linux.', and does not present a successful active-keyslot inventory. An unrelated parser, credential or prerequisite error does not satisfy this check.",
+          "evidence": "Observer identity, target/build, action time, terminal transcript and exit status. If completion is not observed, leave the refusal unverified.",
+          "required": true,
+          "manual_by": "Assigned macOS reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "compare-source",
+      "action": "Before removing any data, the observer reopens the source independently and performs a full byte-for-byte comparison with the retained baseline, including length. Perform the comparison even if the refusal check fails.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "macos-source-unchanged",
+          "observed": "Source bytes after the completed request compared with the baseline recorded before it",
+          "comparison": "judgment",
+          "expected": "The entire byte sequence and file length after the request must equal the baseline recorded at setup, with zero differing bytes.",
+          "evidence": "Both baseline and fresh-read observations, comparison result, lengths, observer and time; record differing offsets if any. Modification time or matching listing text is insufficient.",
+          "required": true,
+          "manual_by": "Assigned macOS reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "manual-release",
+      "action": "Record command completion and closure of comparison readers before deleting the source and retained baseline. If the action hangs, stop only the owned process and record recovery; an interrupted request is not a verified completed refusal. Remove only this case's private directory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "The observer records release of the owned command and readers before deleting the disposable source, comparison baseline and private product state on success or failure. Preserve refusal and byte-comparison evidence. Leave unanswered checks unverified."
+}
