@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "id": "case-617a6667b8e7adbb",
+  "revision": 1,
+  "title": "Reach the final selector value across the seven-row boundary",
+  "suite_id": "choose-value-f292e693",
+  "obligation_ids": [
+    "obl_18a9f9262a52961be3a37292b1f86c1c"
+  ],
+  "guarantee": "A real selector uses a viewport of at most seven rows, each 38 × Style.z logical pixels, and its last item remains visible when navigated to and selectable through the real form consumer for lists of six, seven and eight items.",
+  "basis": "lurker/crates/lurker-desktop/ui/controls.slint:209 sets popup height to min(7, root.items.length) * 38px * Style.z + 2px. Lines :138, :146, :178 and :214 identify public choice, activation and keyboard handling; :268 identifies pointer choice. Editor consumer forwarding appears at :322 and :360. Supplied Q3 answer confirms the seven-row scrolling boundary; real desktop clipping and scale behavior require observation.",
+  "risk": "The viewport is capped at seven rows but scrolling or highlight tracking is omitted. Six- and seven-item lists appear correct while the eighth item cannot be reached or selected; last-consumed fails for the eight-item variant.",
+  "failure_check": "last-consumed",
+  "open_questions": [
+    "Which public route exposes lists with six, seven and eight items and an observable consumer?",
+    "Which scale settings are supported, and how is the selected Style.z established independently?"
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Open a publicly exposed selector, measure its popup, navigate to the final item and select it through the real form.",
+  "boundary": "Native popup layout, renderer, scrolling, pointer/keyboard navigation and actual form consumer; not a standalone component harness.",
+  "real_components": [
+    "Real desktop application, popup and renderer",
+    "Real selector navigation and form consumer"
+  ],
+  "replacements": [
+    "Synthetic list data and disposable form state only, if supported by the public route."
+  ],
+  "exclusions": [
+    "No private list setter, callback probe or modified UI is treated as a public product interface.",
+    "No guarantee about screen-edge placement beyond the supplied row-cap and last-item accessibility behavior.",
+    "No invented scale control or assertion of desktop support on an unqualified host."
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 7,
+    "unit": "items visible before scrolling"
+  },
+  "setup": "For each variant and each confirmed supported scale under assessment, start from a fresh disposable form with the first list item selected. Use distinct synthetic original strings as specified, no reason-blocked items and an enabled selector. Record host, renderer, scale, Style.z, logical/device conversion and initial consumer value. Keep the control far enough from screen edges to accommodate seven rows. Repeat the same reset for pointer and keyboard passes. Estimated whole family is 360 seconds for one qualified scale, excluding unavailable prerequisite resolution; additional confirmed scales require separate observations.",
+  "prerequisites": [
+    "Authorized native desktop observer, qualified application artifact and real graphical display; unavailable in the assigned sandbox.",
+    "Confirm a real public selector route accepting or naturally exposing the exact six-, seven- and eight-item lists and a visible downstream consumer. If the product exposes fixed lists, the writer must bind independently known distinct original values with matching counts and update all inputs consistently before implementation; do not add a synthetic component harness.",
+    "Identify supported scale configurations and independently establish Style.z and the logical-to-device pixel conversion for each selected configuration. A screenshot alone does not establish Style.z.",
+    "A geometry observation capability must distinguish the popup's logical outer height from shadow and device-pixel scaling, and distinguish content rows from the 2px total border allowance. No such capability is supplied.",
+    "The public form must permit reset to the first item and consumer inspection without submission. Provide enough window space for the seven-row popup when testing the cap independently of screen-edge clipping."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "six-items",
+      "inputs": {
+        "count": 6,
+        "initial": "item-01",
+        "items": [
+          "item-01",
+          "item-02",
+          "item-03",
+          "item-04",
+          "item-05",
+          "item-06"
+        ],
+        "last": "item-06",
+        "visible_rows": 6
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "seven-items",
+      "inputs": {
+        "count": 7,
+        "initial": "item-01",
+        "items": [
+          "item-01",
+          "item-02",
+          "item-03",
+          "item-04",
+          "item-05",
+          "item-06",
+          "item-07"
+        ],
+        "last": "item-07",
+        "visible_rows": 7
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "eight-items",
+      "inputs": {
+        "count": 8,
+        "initial": "item-01",
+        "items": [
+          "item-01",
+          "item-02",
+          "item-03",
+          "item-04",
+          "item-05",
+          "item-06",
+          "item-07",
+          "item-08"
+        ],
+        "last": "item-08",
+        "visible_rows": 7
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "reset-list",
+      "action": "Establish the variant through the confirmed real public route. Record the complete ordered original item list and the initial downstream value. Confirm enabled state and no blocked item. Perform each modality pass from this reset, not from another variant's end state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "items",
+        "initial",
+        "count"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "measure-popup",
+      "action": "Open the selector with pointer activation in one pass and a normal focused Return key in the other. After layout is rendered, record popup geometry using the independently established scale conversion, excluding its shadow. Record row geometry and whether content requires scrolling.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "visible_rows"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "viewport-geometry",
+          "observed": "Popup logical outer height, row height and scrollable content capacity",
+          "comparison": "judgment",
+          "expected": "Outer height equals visible_rows × 38 × independently established Style.z + 2 logical pixels. Each row is 38 × Style.z logical pixels. Six and seven items fit without content overflow; eight items require scrolling rather than expansion to eight rows.",
+          "evidence": "Annotated geometry measurements, scale/Style.z evidence and screenshots showing border, rows and scrolling behavior. Record measurement uncertainty; do not treat unknown conversion as a pass.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "navigate-last",
+      "action": "In the keyboard pass use ordinary item navigation to reach the first and then the last item without confirming earlier items. At counts seven and eight explicitly record the seventh item; at eight continue to the eighth. In the pointer pass use normal scrolling where necessary to bring the last row into view. Record the last row before selection, including highlight visibility for the keyboard pass.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "last",
+        "count"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "last-visible",
+          "observed": "Visibility and reachability of the final row before confirmation",
+          "comparison": "judgment",
+          "expected": "The row for the input last item can be brought into view by normal pointer scrolling and by keyboard navigation; its selectable area is not clipped beyond access and keyboard highlight is visible when on that row. In the eight-item row the eighth item is reachable after the seventh.",
+          "evidence": "Screenshots or continuous recording of first, seventh where present, and final row; identify the original item string and input modality.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "select-last",
+      "action": "Confirm the final item with the keyboard or click its row in the pointer pass. After the popup closes and the form updates, inspect the actual downstream form summary through its confirmed non-submitting public route.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "last"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "last-consumed",
+          "observed": "Original selected value used by the intended downstream form consumer",
+          "comparison": "eq",
+          "expected": {
+            "$input": "last"
+          },
+          "evidence": "Selection recording and resulting form summary, with the independently known mapping from any display capitalization to the original item string. The initial consumer evidence must show item-01 so an unchanged form cannot pass.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-owned-app",
+      "action": "Dismiss any remaining popup and close the owned application without submitting a storage action. Record closure or surviving owned processes before deleting disposable state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, close the owned application, record any remaining owned process before cleanup could hide it, and remove only its disposable profile and synthetic data. Preserve geometry and consumer evidence; leave unrelated application state untouched."
+}
