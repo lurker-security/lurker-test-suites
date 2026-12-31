@@ -1,0 +1,202 @@
+{
+  "schema_version": 1,
+  "id": "case-44b765204c39cab4",
+  "revision": 1,
+  "title": "Confirm permanent Shred removal through the CLI",
+  "suite_id": "file-destruction-bd4f034b",
+  "obligation_ids": [
+    "obl_408445a454fe5ddcd8307eaf3918779e"
+  ],
+  "guarantee": "After typed Shred confirmation and successful completion, the selected file is absent, no renamed survivor remains in its parent, isolated Trash is unchanged and the neighboring control is preserved.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:92–104 documents lurker shred FILE and terminal confirmation without a countdown; :108–112 requires verified deletion through an adjacent private directory, bypassing Trash, without historical-erasure claims. lurker/crates/lurker-core/src/actions/catalog.rs:89 registers Shred. lurker/crates/lurker-core/src/shredder.rs:108–148 implements private adjacent staging and survivor reporting; :76–78 supplies the completed-deletion message.",
+  "risk": "The public action routes the selected file to Trash and reports disposal. Original-path absence would pass, but comparing the isolated Trash tree with its initial empty baseline exposes that implementation. Parent inspection separately detects a rename-only survivor.",
+  "failure_check": "trash-unchanged",
+  "open_questions": [],
+  "actor": "Nonprivileged CLI user",
+  "operation": "Select the synthetic operand, type shred at the terminal confirmation and inspect completed removal through fresh filesystem observations.",
+  "boundary": "Built CLI through its real terminal confirmation to disposable local filesystem state. No desktop, helper substitution or internal execution hook.",
+  "real_components": [
+    "CLI action dispatch and typed confirmation",
+    "Real overwrite/deletion implementation",
+    "Real owned directory and isolated Trash state"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Desktop confirmation and countdown behavior",
+    "Direct observation of transient private-directory creation, sync calls or verification ordering; source establishes these internals while this case checks public completion and resulting state",
+    "Power-loss durability and removal of earlier copies",
+    "Shared Trash and real user data"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Allocate a private disposable user environment with explicit HOME and XDG data/config/cache directories. Within it create a separate mode-0700 work parent containing only target.bin and sentinel.bin. Target is a mode-0600 single-link regular file containing the literal ASCII bytes synthetic-shred-target followed by LF; sentinel contains keep-neighbor followed by LF. Use isolated user Trash locations and record their empty baseline outside the selected parent. Target and isolated user home must be on the same local filesystem, avoiding shared per-volume Trash. Budget approximately 120 seconds including setup, terminal interaction, observations and cleanup.",
+  "prerequisites": [
+    "Use /product/lurker on supplied Linux workers; other declared hosts require the corresponding revision-built CLI.",
+    "A pseudo-terminal and writable owned parent are required; no elevation is permitted.",
+    "Establish host-specific isolated user Trash locations before execution. On Linux inspect the explicit XDG_DATA_HOME/Trash tree, including files and info. On a native host use its actual user Trash interface only if a disposable user environment prevents access to real user data. An unavailable isolated Trash observer is an unavailable prerequisite, not evidence of bypass.",
+    "Do not run where disposal could use shared or real-user Trash."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "terminal",
+      "inputs": {
+        "sentinel": "sentinel.bin",
+        "sentinel_bytes": "keep-neighbor\n",
+        "target": "target.bin",
+        "target_bytes": "synthetic-shred-target\n"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Create the two files and verify target regularity, one link and read-write access. Capture sentinel_snapshot as an object with relative_name, device, inode, length and full_bytes. Capture trash_snapshot as a sorted recursive inventory of the isolated Trash, recording each relative path, entry type and file bytes; represent an empty tree by an empty list and record root presence separately in evidence. Also retain baseline containing the target name/device/inode/length/full bytes, sentinel_snapshot, sorted parent names and trash_snapshot. Keep all captures outside the selected parent.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target",
+        "sentinel",
+        "target_bytes",
+        "sentinel_bytes"
+      ],
+      "captures": [
+        "baseline",
+        "sentinel_snapshot",
+        "trash_snapshot"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "confirm-shred",
+      "action": "Start /product/lurker shred target.bin in the selected parent with the explicit isolated environment and a pseudo-terminal. Record the prompt and type shred followed by Enter once. Do not send a second confirmation or use an undocumented bypass. Wait for exit, recording all output and status. An accepted confirmation is not completed deletion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "shred-completed",
+          "observed": "CLI exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Completed process status and terminal transcript",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "deletion-message",
+          "observed": "Terminal transcript",
+          "comparison": "contains",
+          "expected": "File overwritten, verified and deleted.",
+          "evidence": "Transcript after process completion",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-removal",
+      "action": "Before any cleanup, freshly lstat the selected path, enumerate the entire owned parent including hidden .lurker- entries, compare the sentinel and inspect isolated Trash using the same inventory representation as trash_snapshot. Record any reported survivor path and inspect it only if it is inside this test's owned tree. Do not interpret original-path absence alone as success. A missing selected parent is not a successful empty inventory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target",
+        "sentinel"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-absent",
+          "observed": "Fresh lstat of target reports ENOENT",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh selected-path lookup after CLI completion",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-staged-survivor",
+          "observed": "Sorted names in the still-existing selected parent including hidden entries",
+          "comparison": "eq",
+          "expected": [
+            "sentinel.bin"
+          ],
+          "evidence": "Complete post-exit parent inventory, including any .lurker- directory or reported owned survivor",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "trash-unchanged",
+          "observed": "Sorted isolated Trash inventory of relative paths, entry types and file bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-baseline.trash_snapshot"
+          },
+          "evidence": "Independent fresh recursive Trash inventory compared with captured trash_snapshot; record root presence as well",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "control-preserved",
+          "observed": "Fresh sentinel object with relative_name, device, inode, length and full_bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-baseline.sentinel_snapshot"
+          },
+          "evidence": "Fresh metadata and complete read compared with captured sentinel_snapshot",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "On every exit retain the transcript, parent inventory and Trash evidence before cleanup. Terminate and reap only an owned remaining child, then remove this test's disposable user environment and any owned survivors without following symlinks. Never follow a diagnostic path outside that environment.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Final cleanup owns the entire disposable user environment, including synthetic Trash. Release and survivor observations precede removal on success, failure or timeout."
+}

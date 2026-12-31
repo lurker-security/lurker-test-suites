@@ -1,0 +1,200 @@
+{
+  "schema_version": 1,
+  "id": "case-1c90d87fc49795c6",
+  "revision": 1,
+  "title": "Shred refuses an inaccessible file without changing it",
+  "suite_id": "file-destruction-bd4f034b",
+  "obligation_ids": [
+    "obl_6dee257d4778e015ae2108ec071c2c9a"
+  ],
+  "guarantee": "When read-write opening is denied, Shred reports refusal rather than disposal and preserves the selected name, identity, contents and neighboring control.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:92–104 establishes lurker shred FILE and terminal confirmation. lurker/crates/lurker-core/src/actions/catalog.rs:89 registers the single operand. lurker/crates/lurker-core/src/shredder.rs:23–38 requires read-write opening before execution; :76–78 supplies the deletion-success message.",
+  "risk": "The public Shred path converts an opening failure into successful disposal. With this read-only target the open must fail, so a zero exit status directly exposes that implementation.",
+  "failure_check": "access-refused",
+  "open_questions": [],
+  "actor": "Nonprivileged file user",
+  "operation": "Invoke /product/lurker shred target.bin from the disposable working directory.",
+  "boundary": "Real CLI process, terminal interaction and local filesystem; no direct core call or helper substitution.",
+  "real_components": [
+    "Built CLI and its action dispatch",
+    "Real file permissions, inode identity and directory entries"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Foreign-owned files, elevation, devices and shared data",
+    "Physical erasure and historical copies",
+    "Desktop behavior and unavailable-host execution"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Allocate a fresh private directory and isolated HOME and XDG data/config/cache directories. Create target.bin containing the literal ASCII bytes read-only-target followed by LF and sentinel.bin containing keep-neighbor followed by LF. Use a writable mode-0700 parent and a single-link owned regular target. Record the target and sentinel before changing target mode to 0400. Budget approximately 60 seconds including setup, observation and cleanup.",
+  "prerequisites": [
+    "Use a genuine nonprivileged effective user without DAC-bypass capabilities; verify a separate O_RDWR open of the mode-0400 target fails with EACCES before invoking the product. If it succeeds, report an unavailable prerequisite, not a product refusal.",
+    "Linux workers use /product/lurker from the assigned revision. Other declared hosts require their corresponding revision-built executable and a nonprivileged local filesystem environment; worker availability does not establish action support.",
+    "Use a pseudo-terminal for the documented confirmation interface. Do not add undocumented flags."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "read-only-file",
+      "inputs": {
+        "sentinel": "sentinel.bin",
+        "sentinel_bytes": "keep-neighbor\n",
+        "target": "target.bin",
+        "target_bytes": "read-only-target\n"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Create the synthetic files as specified. Capture target_snapshot as an object with relative_name, device, inode, length and full_bytes for the target. Capture sentinel_snapshot with the same fields for the sentinel. Capture parent_entries as sorted parent entry names including hidden entries. Also retain baseline containing these three snapshots. Set target mode to 0400 and verify the access-denial prerequisite without changing the target. Keep captures outside the selected parent.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target",
+        "sentinel",
+        "target_bytes",
+        "sentinel_bytes"
+      ],
+      "captures": [
+        "baseline",
+        "target_snapshot",
+        "sentinel_snapshot",
+        "parent_entries"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-shred",
+      "action": "Start /product/lurker shred target.bin with cwd set to the selected parent and the isolated environment. Record terminal output and exit status. If a confirmation prompt is reached, type shred followed by Enter once; do not treat lack of a prompt before opening refusal as failure. Wait for process exit; a timeout is not a refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "access-refused",
+          "observed": "CLI exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Process exit status after completion",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "open-diagnostic",
+          "observed": "Combined terminal diagnostic",
+          "comparison": "contains",
+          "expected": "Open file",
+          "evidence": "Complete terminal transcript; shredder.rs:38 identifies the opening-error context",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-disposal-success",
+          "observed": "Transcript contains File overwritten, verified and deleted.",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Complete terminal transcript",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-refusal",
+      "action": "Before cleanup, inspect the parent including hidden entries and freshly lstat and read target.bin and sentinel.bin. The mode-0400 target remains readable. Build fresh target and sentinel objects using the exact fields of target_snapshot and sentinel_snapshot captured by record-baseline. Compare sorted parent names with parent_entries. Do not substitute path absence or cached handles for a fresh read.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target",
+        "sentinel"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "target-preserved",
+          "observed": "Fresh target object: relative_name, device, inode, length and full_bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-baseline.target_snapshot"
+          },
+          "evidence": "Fresh lstat/read plus captured target_snapshot",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-preserved",
+          "observed": "Fresh sentinel object: relative_name, device, inode, length and full_bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-baseline.sentinel_snapshot"
+          },
+          "evidence": "Fresh lstat/read plus captured sentinel_snapshot",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "parent-preserved",
+          "observed": "Sorted selected-parent entry names including hidden entries",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-baseline.parent_entries"
+          },
+          "evidence": "Directory inventory before permission restoration or removal",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "On every exit, terminate and reap only the owned CLI process if needed. Preserve diagnostic and directory evidence first, restore only owned target permissions if necessary, then remove the disposable tree without following symlinks.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Use finally-style cleanup on success, failure or timeout. Inspect the target, sentinel and parent before cleanup can conceal a rename or survivor. No shared paths or permissions may be changed."
+}

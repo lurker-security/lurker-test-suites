@@ -1,0 +1,200 @@
+{
+  "schema_version": 1,
+  "id": "case-eaf9896f8fdd3be5",
+  "revision": 1,
+  "title": "Refuse unsafe Shred selections without changing files",
+  "suite_id": "file-destruction-bd4f034b",
+  "obligation_ids": [
+    "obl_f058d391d20e3a2754c2aa123506f8cb"
+  ],
+  "guarantee": "The public shred command refuses a symbolic link, a multiply linked regular file and a directory without overwriting, removing or staging the selection or protected material.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:92–95 supplies lurker shred FILE and the selection restrictions; lines 103–104 require terminal confirmation. lurker/crates/lurker-core/src/actions/catalog.rs:89 registers one operand. shredder.rs:23–31 rejects nonregular files and additional links before opening for overwrite; lines 100–148 describe the deletion staging boundary.",
+  "risk": "An opener that follows a symbolic link, ignores the additional-link gate or accepts a directory can modify protected content or remove an unintended name. Each variant submits that actual selection and compares all protected names and bytes after command completion against the independently recorded pre-command inventory.",
+  "failure_check": "protected-state",
+  "open_questions": [
+    "Action-specific availability on non-Linux supported hosts is not established by the supplied evidence; this Linux CLI case does not resolve that platform question."
+  ],
+  "actor": "Current unprivileged file user through a pytest-owned terminal",
+  "operation": "Invoke /product/lurker shred with one disposable refused selection",
+  "boundary": "Real built CLI, terminal interaction, request dispatch and filesystem effects. The harness creates fixtures and observes results; it does not replace filesystem operations or the opener.",
+  "real_components": [
+    "/product/lurker public shred command",
+    "Real local filesystem names, links and regular files"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No devices, shared directories, concurrent replacements, privileged operations or fault injection.",
+    "No inference about physical erasure, snapshots, backups or earlier mapped blocks.",
+    "This case does not establish native desktop behavior."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "selection_kind"
+    ],
+    "rows": [
+      {
+        "selection_kind": "symlink"
+      },
+      {
+        "selection_kind": "hardlink"
+      },
+      {
+        "selection_kind": "directory"
+      }
+    ]
+  },
+  "setup": "Run every variant independently in a newly created private temporary root owned by the test user. Use a restrictive umask. Always create neighbor.bin containing exactly the ASCII bytes KEEP-CONTROL followed by LF. Create only the additional entries specified by the variant. Do not place evidence logs in this root. Retain the absolute root path in harness state, and use it as the command working directory. Reset completely between variants; never reuse a previous selection.",
+  "prerequisites": [
+    "A nonprivileged Linux worker with pytest, a pseudoterminal and /product/lurker built from the authorized revision.",
+    "A disposable local filesystem supporting symbolic links and hard links. An unavailable filesystem feature is a prerequisite failure, not a product refusal."
+  ],
+  "resources": [
+    "Fresh private mode-0700 temporary root for each variant; harness logs reside outside it.",
+    "Estimated total execution budget: 120 seconds for the three rows in an available Linux environment."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "symlink",
+      "inputs": {
+        "selected_name": "selected-link",
+        "selection_kind": "symlink"
+      },
+      "expected": {},
+      "setup": "Create target.bin with exactly the ASCII bytes SYMLINK-TARGET followed by LF. Create selected-link as a relative symbolic link whose link text is target.bin.",
+      "required": true
+    },
+    {
+      "id": "hardlink",
+      "inputs": {
+        "selected_name": "selected-hard",
+        "selection_kind": "hardlink"
+      },
+      "expected": {},
+      "setup": "Create primary.bin with exactly the ASCII bytes HARDLINK-TARGET followed by LF, then create selected-hard as its second hard link. Verify both names have the same device and inode and link count two before invoking the product.",
+      "required": true
+    },
+    {
+      "id": "directory",
+      "inputs": {
+        "selected_name": "selected-dir",
+        "selection_kind": "directory"
+      },
+      "expected": {},
+      "setup": "Create selected-dir containing marker.txt with exactly the ASCII bytes DIRECTORY-MARKER followed by LF.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "snapshot",
+      "action": "Before invoking the product, independently inventory the entire disposable root without following symbolic links. Record every relative name, type, device, inode, link count, regular-file length and complete regular-file bytes; record symbolic-link text separately. Include directory children. Exclude access times and other metadata affected by reading. Capture this inventory as initial_state, and retain evidence of the specified fixture topology.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "initial_state"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit",
+      "action": "Start /product/lurker with argv [shred, selected_name], the disposable root as cwd and a harness-owned controlling pseudoterminal. Record the terminal transcript and exit status. If the action requests terminal confirmation, type shred followed by Enter once. Do not treat launch failure, missing action registration, terminal setup failure or timeout as the required selection refusal. Wait for process exit; on timeout preserve the transcript and terminate only the owned child before inspection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 15000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "Completed CLI process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Process exit status and complete terminal transcript after process termination.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-reason",
+          "observed": "CLI terminal diagnostic text",
+          "comparison": "contains",
+          "expected": "Choose one regular file without symbolic or additional hard links.",
+          "evidence": "Terminal transcript attributing refusal to the selection gate rather than an unavailable prerequisite or cancellation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "After the CLI has exited and before cleanup, make a fresh filesystem inventory using the same fields as snapshot. Read regular-file bytes afresh, inspect symbolic links without following them, and separately enumerate every parent-root entry whose name begins .lurker-. Inspect any survivor path reported by the product only if it is within the owned root; retain its state as evidence rather than deleting it immediately.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "protected-state",
+          "observed": "Fresh complete disposable-root inventory",
+          "comparison": "eq",
+          "expected": {
+            "$output": "snapshot.initial_state"
+          },
+          "evidence": "Before and after inventories, full protected-file bytes, symbolic-link text, identities and link counts. Any missing name, changed bytes, replacement inode or unexpected child fails.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-staging",
+          "observed": "Sorted list of .lurker- prefixed entries in the disposable root",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Fresh parent listing made after process termination and before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "On success or failure, first retain the transcript and pre-cleanup inventories outside the root. Confirm the owned CLI child has exited and close its pseudoterminal. Remove only the harness-created disposable root and its owned contents, never following symbolic links or deleting an external reported survivor. Record cleanup completion or any remaining owned resource.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Use a finally path for every variant. Observe filesystem effects before cleanup can hide staging or destruction. Stop only the owned child, close terminal handles, then remove only verified harness-owned fixtures."
+}

@@ -1,0 +1,262 @@
+{
+  "schema_version": 1,
+  "id": "case-1e2242b404d7640f",
+  "revision": 1,
+  "title": "Scramble retains identity and length across chunk boundaries",
+  "suite_id": "file-destruction-bd4f034b",
+  "obligation_ids": [
+    "obl_b591ba37659336110e1efaef3408df7b"
+  ],
+  "guarantee": "A successful Scramble retains the selected regular file's identity and exact length; nonempty synthetic content is changed and the neighboring control is untouched.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:92–107 documents lurker scramble FILE, typed terminal confirmation and retained length. lurker/crates/lurker-core/src/shredder.rs:157–178 uses a 131072-byte buffer, writes the remaining partial chunk, syncs and rereads; :73–75 supplies the verified-success message. This boundary is a chunk size, not a maximum accepted length; equality and larger files are accepted.",
+  "risk": "An implementation discards the partial final chunk and truncates the retained file to a whole-buffer length while reporting success. In the 131073-byte variant this produces length 131072 and fails the fresh retained-length check.",
+  "failure_check": "retained-length",
+  "open_questions": [],
+  "actor": "Nonprivileged file user",
+  "operation": "Confirm /product/lurker scramble target.bin through its terminal interface.",
+  "boundary": "Real CLI dispatch and real disposable filesystem, including a fresh post-exit read; randomness is not replaced.",
+  "real_components": [
+    "CLI terminal confirmation and action dispatch",
+    "Real local file and inode identity",
+    "Product OS randomness and verification implementation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Cryptographic strength assessment or prediction of random output",
+    "Evidence that every byte differs: random overwrite can legitimately reproduce individual input bytes",
+    "Direct observation of internal sync calls or digest comparison",
+    "Physical erasure, snapshots and backups"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 131072,
+    "unit": "bytes"
+  },
+  "setup": "For each variant allocate an independent mode-0700 parent and isolated HOME and XDG data/config/cache directories. Create an owned mode-0600 single-link target of the specified length, filled with byte 0x41, and sentinel.bin containing keep-neighbor followed by LF. Store observations outside the selected parent. Reset completely between variants; each can run alone in any order. Budget approximately 90 seconds for all four variants including cleanup.",
+  "prerequisites": [
+    "Revision-built executable; use /product/lurker on supplied Linux workers and the corresponding build on other declared hosts when available.",
+    "Nonprivileged read-write local filesystem access and a pseudo-terminal supporting the documented typed confirmation.",
+    "Native host execution requires its actual environment; no inference of support or result from Linux worker availability."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty",
+      "inputs": {
+        "fill_byte": 65,
+        "length": 0,
+        "sentinel": "sentinel.bin",
+        "sentinel_bytes": "keep-neighbor\n",
+        "target": "target.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "below-chunk",
+      "inputs": {
+        "fill_byte": 65,
+        "length": 131071,
+        "sentinel": "sentinel.bin",
+        "sentinel_bytes": "keep-neighbor\n",
+        "target": "target.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "at-chunk",
+      "inputs": {
+        "fill_byte": 65,
+        "length": 131072,
+        "sentinel": "sentinel.bin",
+        "sentinel_bytes": "keep-neighbor\n",
+        "target": "target.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "above-chunk",
+      "inputs": {
+        "fill_byte": 65,
+        "length": 131073,
+        "sentinel": "sentinel.bin",
+        "sentinel_bytes": "keep-neighbor\n",
+        "target": "target.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Create the variant target and control. Capture target_identity as an object with device and inode; capture target_bytes as the complete original byte sequence. Capture sentinel_snapshot as an object with device, inode, length and full_bytes. Capture parent_entries as sorted parent entry names including hidden entries. Also retain baseline containing these snapshots and the original target length. Confirm target is a regular single-link file with read-write access.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target",
+        "sentinel",
+        "length",
+        "fill_byte",
+        "sentinel_bytes"
+      ],
+      "captures": [
+        "baseline",
+        "target_identity",
+        "target_bytes",
+        "sentinel_snapshot",
+        "parent_entries"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-scramble",
+      "action": "Run /product/lurker scramble target.bin in the selected parent with the isolated environment and a pseudo-terminal. At its confirmation prompt type scramble followed by Enter once. Record the complete transcript and wait for process exit; a prompt or acceptance alone is not completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "scramble-completed",
+          "observed": "CLI exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Completed process status",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "verified-message",
+          "observed": "Terminal transcript",
+          "comparison": "contains",
+          "expected": "File overwritten and verified.",
+          "evidence": "Terminal transcript after completion",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-retained-file",
+      "action": "After CLI exit, use new filesystem opens to inspect the selected path and sentinel and enumerate the parent including hidden entries. Compare identity, control and entry snapshots captured by record-baseline. For the content predicate, an empty target must read as empty; a nonempty target must not equal target_bytes captured by record-baseline. Do not demand different bytes at every offset.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target",
+        "sentinel",
+        "length"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retained-identity",
+          "observed": "Fresh selected-path identity object with device and inode",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-baseline.target_identity"
+          },
+          "evidence": "Captured target_identity and fresh lstat; missing path fails this check",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "retained-length",
+          "observed": "Selected file length from fresh metadata and complete read",
+          "comparison": "eq",
+          "expected": {
+            "$input": "length"
+          },
+          "evidence": "Fresh metadata and independently read byte count must both equal the input length",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "contents-overwritten",
+          "observed": "Empty input remains empty, or nonempty complete content differs from its captured original bytes",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Captured target_bytes and complete fresh read; empty variant establishes retention only",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "control-preserved",
+          "observed": "Fresh sentinel object with device, inode, length and full_bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-baseline.sentinel_snapshot"
+          },
+          "evidence": "Fresh control read and metadata compared with captured sentinel_snapshot",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "entries-preserved",
+          "observed": "Sorted selected-parent entry names including hidden entries",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-baseline.parent_entries"
+          },
+          "evidence": "Post-completion directory inventory before cleanup",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "Preserve all observations, terminate and reap any owned child still running, then remove only this variant's disposable tree without following symlinks. Perform this on every exit before starting a different variant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Each variant owns separate state. Observe retained files and resource release before removal; cleanup must not conceal missing files, changed controls or leftover entries."
+}

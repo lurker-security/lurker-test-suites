@@ -1,0 +1,184 @@
+{
+  "schema_version": 1,
+  "id": "case-dc96825f94fee86e",
+  "revision": 1,
+  "title": "Shred exactly the desktop-selected file without using Trash",
+  "suite_id": "file-destruction-bd4f034b",
+  "obligation_ids": [
+    "obl_3da3a23b10cb5a08bc675b7dfc0b7170"
+  ],
+  "guarantee": "Confirming Shred for the selected synthetic file permanently removes that entry without placing it in Trash, while the adjacent control file remains unchanged.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:92–103 identifies the Utilities controls, selection-only behavior and confirmation dialog. Lines 106–112 require verified overwrite followed by removal through an adjacent private directory, bypassing Trash, and exclude historical copies. lurker/crates/lurker-core/src/actions/catalog.rs:89 defines the Shred action.",
+  "risk": "Desktop path conversion could submit the neighboring file or an incorrect path. The observer selects a distinctive filename containing spaces and a non-ASCII character, checks the dialog target, then inspects both files, adjacent staging and Trash after completion. A wrong-target operation cannot pass both the removal and control-preservation checks.",
+  "failure_check": "control-preserved",
+  "open_questions": [
+    "The supplied evidence does not establish action availability for each supported native host; record applicability for the actual host before assigning execution."
+  ],
+  "actor": "Assigned native-desktop QA observer operating as a disposable unprivileged user",
+  "operation": "Select a file through Utilities Shredder and explicitly confirm Shred now",
+  "boundary": "Real native desktop file selection, confirmation, action execution and user-visible filesystem/Trash effects. No mocked picker, backend or display.",
+  "real_components": [
+    "Native Lurker desktop Utilities Shredder control",
+    "Native file chooser and confirmation dialog",
+    "Real local filesystem and native user Trash"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No CLI substitution for desktop selection or confirmation.",
+    "No physical-erasure, backup, snapshot or SSD-remnant claim.",
+    "No deterministic verification-failure injection or concurrent file replacement."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "In a fresh private directory owned by the disposable user, create exactly two regular files with one hard link each. Name them chosen α sample.txt and keep β sample.txt. Write exactly the ASCII bytes SELECTED-ONLY followed by LF to the chosen file, and KEEP-CONTROL followed by LF to the control file. Confirm read/write access and usable parent access. Record the absolute directory path, both files' names, identities, link counts and complete bytes, the complete parent listing including hidden entries, and the initial native Trash listing. Keep all evidence outside the fixture directory. Do not open a confirmation dialog until preparation is complete.",
+  "prerequisites": [
+    "Assigned observer with a native graphical session and a desktop build of the authorized revision on an applicable supported host.",
+    "A disposable unprivileged user profile with inspectable Trash and a private writable local directory; no real user files or credentials.",
+    "Utilities Shredder must be available in the selected build. If unavailable, record the host and build as a prerequisite limitation rather than a successful refusal."
+  ],
+  "resources": [
+    "One disposable graphical user profile and one private temporary directory.",
+    "Estimated complete observation and cleanup time: 300 seconds once the native environment is ready."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "native-desktop",
+      "inputs": {
+        "control_bytes": "KEEP-CONTROL\n",
+        "control_name": "keep β sample.txt",
+        "selected_bytes": "SELECTED-ONLY\n",
+        "selected_name": "chosen α sample.txt"
+      },
+      "expected": {},
+      "setup": "Run independently in the prepared disposable native profile. Record the actual host, build, desktop environment, observer and time; this row makes no unsupported assertion that every host exposes the action.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "select-file",
+      "action": "Launch the authorized desktop build, open Utilities and its Shredder control, and use the native file chooser to select chosen α sample.txt from the recorded private directory. Selection alone must not be used as confirmation. Record a screenshot identifying the selected file and its absolute parent.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "confirm-target",
+      "action": "Click Shred to open its confirmation dialog. Immediately inspect the displayed full path against the absolute fixture path recorded during setup, then click Shred now once, before the documented ten-second automatic start. If the displayed target is wrong, cancel immediately and retain evidence; do not knowingly destroy the wrong selection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "dialog-target",
+          "observed": "Confirmation dialog target path",
+          "comparison": "judgment",
+          "expected": "The displayed full path must identify chosen α sample.txt inside the exact private directory recorded at setup, not keep β sample.txt or any other entry.",
+          "evidence": "Setup path record and screenshot of the confirmation dialog before confirmation. Record cancellation if the comparison fails.",
+          "required": true,
+          "manual_by": "Assigned native-desktop QA observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-completion",
+      "action": "Observe the action until the desktop reports completion or an error, with an observation limit of 60 seconds. Record the exact result and elapsed time. A busy indicator, accepted request or countdown ending is not evidence of completed deletion. If no terminal result appears, leave completion unverified and record the timeout; do not clean fixtures while work may still be active.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-result",
+      "action": "After the desktop reports completed work, inspect the private parent afresh using a native file inspector with hidden entries visible. Attempt a fresh lookup of the chosen path, inspect any adjacent staging directory and every product-reported survivor within owned state, reopen the control file, and inspect native Trash. Preserve all observations before cleanup. If the action instead errors, preserve and record survivors without treating the error as success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_name",
+        "control_name",
+        "control_bytes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-removed",
+          "observed": "Desktop terminal result, fresh selected-path lookup, adjacent staging state and reported survivors",
+          "comparison": "judgment",
+          "expected": "The desktop reports successful completion; chosen α sample.txt is absent on fresh lookup; no selected-file survivor or deletion staging remains in the owned parent or at a product-reported owned survivor path. Original-path absence alone is insufficient.",
+          "evidence": "Completion screenshot, fresh complete parent listing including hidden entries, selected-path lookup result, and inspection of any staging or reported survivor before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native-desktop QA observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "control-preserved",
+          "observed": "Freshly reopened keep β sample.txt and its identity",
+          "comparison": "judgment",
+          "expected": "keep β sample.txt remains a regular file at the recorded path with the same identity recorded during setup, one hard link, and exactly the ASCII bytes KEEP-CONTROL followed by LF.",
+          "evidence": "Both setup and post-completion identity/link-count records and the control file's complete freshly read bytes.",
+          "required": true,
+          "manual_by": "Assigned native-desktop QA observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "trash-bypassed",
+          "observed": "Native Trash contents after completion compared with setup",
+          "comparison": "judgment",
+          "expected": "No new Trash item represents chosen α sample.txt or its SELECTED-ONLY followed by LF content; the selected file was not moved to Trash.",
+          "evidence": "Before and after native Trash listings with available original-path metadata and inspection of any candidate new entry. Do not infer bypass solely from absence in the original parent.",
+          "required": true,
+          "manual_by": "Assigned native-desktop QA observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After preserving all release observations, close the action window and verify no work remains active. If activity is unresolved, stop and obtain recovery assistance before touching its files. Remove only the owned fixture directory, owned survivors and any fixture-specific Trash entry identified by evidence. Never empty the entire Trash. Close the desktop and retire the disposable user state according to the environment's established procedure. Record cleanup completion or remaining owned resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "For success, error, cancellation or timeout, preserve the dialog/result evidence and inspect owned survivors before cleanup. Wait for completed or safely stopped work; remove only identified disposable state. Do not conceal a survivor or destroy unrelated Trash entries."
+}
