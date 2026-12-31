@@ -1,0 +1,472 @@
+{
+  "schema_version": 1,
+  "id": "case-6992c6113588081c",
+  "revision": 1,
+  "title": "Discover only trusted native FUSE libraries",
+  "suite_id": "folder-access-34e69bc2",
+  "obligation_ids": [
+    "obl_3ee22d002e5b06edc936809b97a10451"
+  ],
+  "guarantee": "Availability obeys native library presence and trust rules without mounting; FreeBSD selects .4 before .3 and skips a candidate resolving outside /usr/local/lib; DragonFly checks both alias and resolved ancestry.",
+  "basis": "Current behavior: lurker/native/folder/cryptomator/freebsd/FreeBsdFuseMountProvider.java:21–44 enumerates .4 then .3, skips absent/outside-parent candidates, validates alias ancestry and resolved file, and converts errors to false. lurker/native/folder/cryptomator/dragonfly/DragonFlyFuseMountProvider.java:21–28 selects /usr/local/lib/libfuse.so.2. DragonFlyNative.java:26–34 checks alias and resolved ancestry and regular-file status.",
+  "risk": "Discovery accepts the first existing alias without validating its resolved destination or ancestry. Rejected-path rows leave that alias present, so the availability check exposes false acceptance. A separate selection check exposes choosing .3 when trusted .4 is also present.",
+  "failure_check": "library-availability",
+  "open_questions": [],
+  "actor": "Folder API consumer",
+  "operation": "Call public boolean isSupported() on the delivered FreeBsdFuseMountProvider or DragonFlyFuseMountProvider.",
+  "boundary": "Delivered Java provider library discovery with actual filesystem resolution and metadata; native dependency behavior beyond discovery is excluded.",
+  "real_components": [
+    "Delivered providers and native identity checks",
+    "Actual path resolution, ownership and mode queries",
+    "Host mount inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No native library loading, symbol/version readiness, mounting or library implementation compatibility is claimed.",
+    "No privileged fixture construction or system-library alteration is proposed."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "provider",
+      "layout"
+    ],
+    "rows": [
+      {
+        "layout": "both",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "layout": "four",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "layout": "three",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "layout": "missing",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "layout": "outside",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "layout": "outside-fallback",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "layout": "alias-owner",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "layout": "alias-mode",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "layout": "resolved-owner",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "layout": "resolved-mode",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "layout": "not-regular",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "layout": "trusted",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      {
+        "layout": "missing",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      {
+        "layout": "alias-owner",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      {
+        "layout": "alias-mode",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      {
+        "layout": "resolved-owner",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      {
+        "layout": "resolved-mode",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      {
+        "layout": "not-regular",
+        "provider": "DragonFlyFuseMountProvider"
+      }
+    ]
+  },
+  "setup": "Use independently prepared disposable native FreeBSD amd64 and DragonFlyBSD amd64 installations, UID=EUID=1001 and GID=EGID=1001. No system library changes are allowed from this test. All unvaried path components are root-owned and not group/other writable. Trusted regular files have mode 0644 and directories 0755. FreeBSD aliases are /usr/local/lib/libfuse3.so.4 and .3; DragonFly alias is /usr/local/lib/libfuse.so.2. Both means distinct trusted regular .4 and .3 files; four and three mean only the named file exists. Missing means neither FreeBSD candidate, or the DragonFly alias, exists. Outside means FreeBSD .4 is a symlink to a trusted regular /opt/lurker-disposable/libfuse3.so.4 with .3 absent; outside-fallback adds trusted regular .3 under /usr/local/lib. For FreeBSD trust-rejection layouts, .3 remains present and trusted, so rejection of an untrusted .4 cannot be concealed by a missing fallback. Alias-owner uses a symlink owned by UID 1001 to an otherwise trusted regular target. Alias-mode makes /usr/local/lib group-writable, leaving ownership and target unchanged. Resolved-owner uses a root-owned symlink to a UID-1001-owned regular target under /usr/local/lib. Resolved-mode uses a root-owned symlink to a root-owned regular target of mode 0664 under /usr/local/lib. Not-regular uses a directory at the candidate path. FreeBSD altered candidate is .4. DragonFly resolved-owner and resolved-mode instead use a trusted alias to a regular target under /opt/lurker-disposable, with only the target's parent directory respectively UID-1001-owned or mode 0775; this isolates resolved ancestry from alias ancestry. DragonFly trusted uses a root-owned alias to a root-owned regular target beneath trusted /opt/lurker-disposable ancestry. No target is loaded or executed as part of this discovery test. Reset the entire prepared filesystem view and Java process between rows. Nominal observation budget is 300 seconds after provisioning; fixture provisioning time is unresolved.",
+  "prerequisites": [
+    "Delivered Java provider artifacts and their actual supported instantiation/loading route must be confirmed; the source declarations alone do not establish delivered accessibility.",
+    "Disposable native installations with these preprovisioned ownership, permission and symlink layouts are missing. Do not modify /usr/local/lib, /opt or host ownership in the sandbox.",
+    "The selected path is not returned by isSupported(), and library() is private. Successful-query selection needs an established delivered observation or supported hook identifying the resolved candidate. None is supplied. Selection verification remains unavailable unless such evidence is established; do not invoke the private method, invent an export, or infer .4 preference from a true Boolean.",
+    "A read-only independent host mount inventory observer is required. Keep the installation quiescent for before/after comparison."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd-both",
+      "inputs": {
+        "layout": "both",
+        "provider": "FreeBsdFuseMountProvider",
+        "selected_path": "/usr/local/lib/libfuse3.so.4"
+      },
+      "expected": {
+        "library-availability": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-four",
+      "inputs": {
+        "layout": "four",
+        "provider": "FreeBsdFuseMountProvider",
+        "selected_path": "/usr/local/lib/libfuse3.so.4"
+      },
+      "expected": {
+        "library-availability": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-three",
+      "inputs": {
+        "layout": "three",
+        "provider": "FreeBsdFuseMountProvider",
+        "selected_path": "/usr/local/lib/libfuse3.so.3"
+      },
+      "expected": {
+        "library-availability": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-missing",
+      "inputs": {
+        "layout": "missing",
+        "provider": "FreeBsdFuseMountProvider",
+        "selected_path": null
+      },
+      "expected": {
+        "library-availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-outside",
+      "inputs": {
+        "layout": "outside",
+        "provider": "FreeBsdFuseMountProvider",
+        "selected_path": null
+      },
+      "expected": {
+        "library-availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-outside-fallback",
+      "inputs": {
+        "layout": "outside-fallback",
+        "provider": "FreeBsdFuseMountProvider",
+        "selected_path": "/usr/local/lib/libfuse3.so.3"
+      },
+      "expected": {
+        "library-availability": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-alias-owner",
+      "inputs": {
+        "layout": "alias-owner",
+        "provider": "FreeBsdFuseMountProvider",
+        "selected_path": null
+      },
+      "expected": {
+        "library-availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-alias-mode",
+      "inputs": {
+        "layout": "alias-mode",
+        "provider": "FreeBsdFuseMountProvider",
+        "selected_path": null
+      },
+      "expected": {
+        "library-availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-resolved-owner",
+      "inputs": {
+        "layout": "resolved-owner",
+        "provider": "FreeBsdFuseMountProvider",
+        "selected_path": null
+      },
+      "expected": {
+        "library-availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-resolved-mode",
+      "inputs": {
+        "layout": "resolved-mode",
+        "provider": "FreeBsdFuseMountProvider",
+        "selected_path": null
+      },
+      "expected": {
+        "library-availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-not-regular",
+      "inputs": {
+        "layout": "not-regular",
+        "provider": "FreeBsdFuseMountProvider",
+        "selected_path": null
+      },
+      "expected": {
+        "library-availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-trusted",
+      "inputs": {
+        "layout": "trusted",
+        "provider": "DragonFlyFuseMountProvider",
+        "selected_path": "/opt/lurker-disposable/libfuse.so.2"
+      },
+      "expected": {
+        "library-availability": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-missing",
+      "inputs": {
+        "layout": "missing",
+        "provider": "DragonFlyFuseMountProvider",
+        "selected_path": null
+      },
+      "expected": {
+        "library-availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-alias-owner",
+      "inputs": {
+        "layout": "alias-owner",
+        "provider": "DragonFlyFuseMountProvider",
+        "selected_path": null
+      },
+      "expected": {
+        "library-availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-alias-mode",
+      "inputs": {
+        "layout": "alias-mode",
+        "provider": "DragonFlyFuseMountProvider",
+        "selected_path": null
+      },
+      "expected": {
+        "library-availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-resolved-owner",
+      "inputs": {
+        "layout": "resolved-owner",
+        "provider": "DragonFlyFuseMountProvider",
+        "selected_path": null
+      },
+      "expected": {
+        "library-availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-resolved-mode",
+      "inputs": {
+        "layout": "resolved-mode",
+        "provider": "DragonFlyFuseMountProvider",
+        "selected_path": null
+      },
+      "expected": {
+        "library-availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-not-regular",
+      "inputs": {
+        "layout": "not-regular",
+        "provider": "DragonFlyFuseMountProvider",
+        "selected_path": null
+      },
+      "expected": {
+        "library-availability": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "discovery-baseline",
+      "action": "Select and independently verify the prepared native fixture and every varied metadata/path condition. Capture its complete normalized mount inventory as discovery-mounts-before in memory. Treat a fixture mismatch as unavailable, not as a product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "provider",
+        "layout"
+      ],
+      "captures": [
+        "discovery-mounts-before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "discover",
+      "action": "Call isSupported() once through the confirmed delivered API route. Record the returned Boolean and any escaping exception. Where an established supported selection observer exists, retain its evidence from this same query; otherwise leave selection unverified without withholding the independent Boolean assertion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "provider"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "library-availability",
+          "observed": "Returned isSupported Boolean",
+          "comparison": "eq",
+          "evidence": "Provider, verified library layout, returned Boolean and any escaping exception; an exception is not a false return.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-selection",
+      "action": "For successful queries, compare the resolved selected path from established supported evidence with selected_path. For refused queries, verify that the query produced no successful library selection, represented as null; this is not a claim that no candidate was inspected or that no library was loaded elsewhere. Do not derive successful selection from availability alone. If the observer is unavailable, mark this check unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selection-rule",
+          "observed": "Resolved successfully selected path, or null for refused discovery",
+          "comparison": "eq",
+          "expected": {
+            "$input": "selected_path"
+          },
+          "evidence": "Supported selection evidence tied to the same query, including the two distinct candidates in the both-present row.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inventory-after",
+      "action": "Before Java process termination or fixture disposal, read a fresh complete mount inventory. Compare it in memory with discovery-baseline's discovery-mounts-before after canonical ordering and report exact equality as a Boolean.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "discovery-no-mount",
+          "observed": "Before/after mount inventories are exactly equal",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Both timestamped independent mount inventories and comparison result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-discovery",
+      "action": "Release the disposable Java process and observers. Preserve discovery and mount evidence. Quarantine any anomalous fixture for its authorized owner without attempting an unapproved unmount or library repair.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit release process and read-only observation resources. Preserve leak observations before fixture disposal. Do not repair, replace or remove system libraries; fixture disposal belongs to its separately authorized owner."
+}

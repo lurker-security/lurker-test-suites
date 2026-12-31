@@ -1,0 +1,509 @@
+{
+  "schema_version": 1,
+  "id": "case-f4c863b6390c7375",
+  "revision": 1,
+  "title": "Native provider mount admission rejects unsafe flags and targets",
+  "suite_id": "folder-access-34e69bc2",
+  "obligation_ids": [
+    "obl_a2d9c9cc8290cc6f8c37b0a5102de750",
+    "obl_f70f47b44c1c9a59d6d8dc970ffea84f"
+  ],
+  "guarantee": "Each provider refuses missing required flags or mountpoint, absent/file/final-symlink mountpoints and each listed forbidden flag without publishing a mount. An existing real directory passes setMountpoint admission; this positive row does not claim a completed mount.",
+  "basis": "FreeBsdFuseMountProvider.java:55 exposes forFileSystem(Path)->MountBuilder, :64–66 setMountpoint(Path) uses Files.isDirectory with NOFOLLOW_LINKS, :68–75 mount() checks required values and rejects flag substrings. DragonFlyFuseMountProvider.java:39,49–60 provides the corresponding behavior. Both validate login identity before mount-time required-value and flag checks. Inherited AbstractMountBuilder definitions and flag-setting signatures are not supplied.",
+  "risk": "The provider follows a final symlink or omits a forbidden-flag check. A fresh otherwise valid builder with exactly one bad input would then admit the wrong target or proceed past the required refusal; independent inventory catches any accidental publication before cleanup can conceal it.",
+  "failure_check": "admission-result",
+  "open_questions": [
+    "Does the inherited constructor leave flags and mountpoint unset? If omission installs defaults, the assigned omission refusal and public behavior need reconciliation; do not interpret a native-library failure as the expected missing-flags refusal."
+  ],
+  "actor": "Native folder API consumer",
+  "operation": "Call the delivered FreeBsdFuseMountProvider or DragonFlyFuseMountProvider through MountService.forFileSystem(Path), MountBuilder.setMountpoint(Path), the confirmed inherited flags interface, and MountBuilder.mount().",
+  "boundary": "Real delivered Java provider API and native mount inventory on its matching host; no copied validator, private-field mutation or substitute provider.",
+  "real_components": [
+    "Delivered org.cryptomator.frontend.fuse.mount.FreeBsdFuseMountProvider",
+    "Delivered org.cryptomator.frontend.fuse.mount.DragonFlyFuseMountProvider",
+    "Inherited MountBuilder API",
+    "Matching native login-identity implementation",
+    "Native mount inventory observer"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Null flag elements and flag-parser normalization",
+    "Builder reuse",
+    "Successful mounted I/O, persistence and closure guarantees",
+    "Cross-platform emulation of native identity checks",
+    "Automated system mounting in the supplied sandbox"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "provider",
+      "scenario"
+    ],
+    "rows": [
+      {
+        "provider": "FreeBSD",
+        "scenario": "flags-omitted"
+      },
+      {
+        "provider": "FreeBSD",
+        "scenario": "allow_other"
+      },
+      {
+        "provider": "FreeBSD",
+        "scenario": "allow_root"
+      },
+      {
+        "provider": "FreeBSD",
+        "scenario": "auto_unmount"
+      },
+      {
+        "provider": "FreeBSD",
+        "scenario": "kernel_cache"
+      },
+      {
+        "provider": "FreeBSD",
+        "scenario": "writeback_cache"
+      },
+      {
+        "provider": "FreeBSD",
+        "scenario": "point-missing"
+      },
+      {
+        "provider": "FreeBSD",
+        "scenario": "point-absent"
+      },
+      {
+        "provider": "FreeBSD",
+        "scenario": "point-file"
+      },
+      {
+        "provider": "FreeBSD",
+        "scenario": "point-symlink"
+      },
+      {
+        "provider": "FreeBSD",
+        "scenario": "point-directory"
+      },
+      {
+        "provider": "DragonFly",
+        "scenario": "flags-omitted"
+      },
+      {
+        "provider": "DragonFly",
+        "scenario": "allow_other"
+      },
+      {
+        "provider": "DragonFly",
+        "scenario": "allow_root"
+      },
+      {
+        "provider": "DragonFly",
+        "scenario": "auto_unmount"
+      },
+      {
+        "provider": "DragonFly",
+        "scenario": "kernel_cache"
+      },
+      {
+        "provider": "DragonFly",
+        "scenario": "writeback_cache"
+      },
+      {
+        "provider": "DragonFly",
+        "scenario": "point-missing"
+      },
+      {
+        "provider": "DragonFly",
+        "scenario": "point-absent"
+      },
+      {
+        "provider": "DragonFly",
+        "scenario": "point-file"
+      },
+      {
+        "provider": "DragonFly",
+        "scenario": "point-symlink"
+      },
+      {
+        "provider": "DragonFly",
+        "scenario": "point-directory"
+      }
+    ]
+  },
+  "setup": "For every variant independently create a private directory containing root with sentinel.txt bytes SENTINEL, empty real mount directory point, absent path absent, regular file file-point with bytes FILE, real directory symlink-target with marker bytes TARGET, and final symlink link-point pointing to symlink-target. Use fresh provider and builder instances per variant. Preserve an independent baseline manifest of these fixtures and native mount inventory; no preexisting unrelated mount is modified. Use only confirmed permitted flags except for the single forbidden token in that row. Estimated direct-call observation budget is 180 seconds total in an already prepared native environment, excluding prerequisite provisioning and any failure recovery.",
+  "prerequisites": [
+    "Importable delivered provider module and its supported consumer access. Public source declarations alone do not establish module accessibility; no private test hook is assumed.",
+    "Confirm the inherited public flags-setting signature, its representation, required-field defaults and how omission leaves mountFlags unset. Do not invent a setter or mutate private state.",
+    "Matching FreeBSD amd64 or DragonFly amd64 login-user runtime and Java 25-compatible delivered dependencies. Linux workers cannot stand in for these native identity checks.",
+    "An independent native inventory observer capable of recording complete mount identities and target paths immediately before and after each call, before cleanup. No invocation is supplied.",
+    "These negative mount() calls could publish a mount in a wrong implementation. Execution therefore requires a separately authorized isolated native environment capable of safely owning and normally releasing such an accidental mount. That capability and authority are absent here; do not execute these native calls under the supplied sandbox restrictions.",
+    "Confirm the delivered normal close interface for retained builders and accidental mounts before binding cleanup. Provider close() exists, but the complete delivered lifecycle route is not supplied."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd-flags-omitted",
+      "inputs": {
+        "provider": "FreeBSD",
+        "scenario": "flags-omitted"
+      },
+      "expected": {
+        "admission-result": "mount:NullPointerException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-allow-other",
+      "inputs": {
+        "provider": "FreeBSD",
+        "scenario": "allow_other"
+      },
+      "expected": {
+        "admission-result": "mount:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-allow-root",
+      "inputs": {
+        "provider": "FreeBSD",
+        "scenario": "allow_root"
+      },
+      "expected": {
+        "admission-result": "mount:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-auto-unmount",
+      "inputs": {
+        "provider": "FreeBSD",
+        "scenario": "auto_unmount"
+      },
+      "expected": {
+        "admission-result": "mount:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-kernel-cache",
+      "inputs": {
+        "provider": "FreeBSD",
+        "scenario": "kernel_cache"
+      },
+      "expected": {
+        "admission-result": "mount:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-writeback-cache",
+      "inputs": {
+        "provider": "FreeBSD",
+        "scenario": "writeback_cache"
+      },
+      "expected": {
+        "admission-result": "mount:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-point-missing",
+      "inputs": {
+        "provider": "FreeBSD",
+        "scenario": "point-missing"
+      },
+      "expected": {
+        "admission-result": "mount:NullPointerException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-point-absent",
+      "inputs": {
+        "provider": "FreeBSD",
+        "scenario": "point-absent"
+      },
+      "expected": {
+        "admission-result": "setMountpoint:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-point-file",
+      "inputs": {
+        "provider": "FreeBSD",
+        "scenario": "point-file"
+      },
+      "expected": {
+        "admission-result": "setMountpoint:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-point-symlink",
+      "inputs": {
+        "provider": "FreeBSD",
+        "scenario": "point-symlink"
+      },
+      "expected": {
+        "admission-result": "setMountpoint:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-point-directory",
+      "inputs": {
+        "provider": "FreeBSD",
+        "scenario": "point-directory"
+      },
+      "expected": {
+        "admission-result": "setMountpoint:return"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-flags-omitted",
+      "inputs": {
+        "provider": "DragonFly",
+        "scenario": "flags-omitted"
+      },
+      "expected": {
+        "admission-result": "mount:NullPointerException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-allow-other",
+      "inputs": {
+        "provider": "DragonFly",
+        "scenario": "allow_other"
+      },
+      "expected": {
+        "admission-result": "mount:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-allow-root",
+      "inputs": {
+        "provider": "DragonFly",
+        "scenario": "allow_root"
+      },
+      "expected": {
+        "admission-result": "mount:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-auto-unmount",
+      "inputs": {
+        "provider": "DragonFly",
+        "scenario": "auto_unmount"
+      },
+      "expected": {
+        "admission-result": "mount:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-kernel-cache",
+      "inputs": {
+        "provider": "DragonFly",
+        "scenario": "kernel_cache"
+      },
+      "expected": {
+        "admission-result": "mount:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-writeback-cache",
+      "inputs": {
+        "provider": "DragonFly",
+        "scenario": "writeback_cache"
+      },
+      "expected": {
+        "admission-result": "mount:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-point-missing",
+      "inputs": {
+        "provider": "DragonFly",
+        "scenario": "point-missing"
+      },
+      "expected": {
+        "admission-result": "mount:NullPointerException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-point-absent",
+      "inputs": {
+        "provider": "DragonFly",
+        "scenario": "point-absent"
+      },
+      "expected": {
+        "admission-result": "setMountpoint:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-point-file",
+      "inputs": {
+        "provider": "DragonFly",
+        "scenario": "point-file"
+      },
+      "expected": {
+        "admission-result": "setMountpoint:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-point-symlink",
+      "inputs": {
+        "provider": "DragonFly",
+        "scenario": "point-symlink"
+      },
+      "expected": {
+        "admission-result": "setMountpoint:IllegalArgumentException"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-point-directory",
+      "inputs": {
+        "provider": "DragonFly",
+        "scenario": "point-directory"
+      },
+      "expected": {
+        "admission-result": "setMountpoint:return"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Select the delivered provider matching the native host. Establish disposable fixtures and record inventory and fixture manifests as independent baselines. Confirm login-identity and API prerequisites without treating unavailable prerequisites as refusals. Obtain a fresh builder through forFileSystem(root).",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "provider",
+        "scenario"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "attempt",
+      "action": "For forbidden-token rows set point as mountpoint and use the confirmed public flags interface to supply the permitted profile plus exactly one option containing the scenario token, such as -oallow_other; then call mount once. For flags-omitted set point but omit flags, only after confirming omission leaves flags unset. For point-missing set permitted flags but omit mountpoint and call mount once. For point-absent, point-file and point-symlink set permitted flags and call setMountpoint with absent, file-point or link-point respectively; stop at that setter whether it returns or throws, so an incorrect setter does not lead to a deliberate mount at an invalid target. For point-directory call setMountpoint(point) with permitted flags and stop after admission, without mounting. Record operation stage and exact exception class, or normal return, in a JSON string of the form mount:IllegalArgumentException or setMountpoint:return. Keep any returned native handles in memory for owned cleanup, not JSON serialization. Record forbidden-flag refusal messages to distinguish the profile check from unrelated failures.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "provider",
+        "scenario"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "admission-result",
+          "observed": "Operation stage and exact outcome class",
+          "comparison": "eq",
+          "evidence": "Call inputs, operation stage, normal return or exception type and message; unrelated native/login/library failures are not the required refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-before-release",
+      "action": "Immediately after the attempt and before closing anything, independently inspect native mount inventory. Compare its full identity/target set with the saved baseline and report the Boolean equality result. Compare preexisting owned mount identities and the synthetic fixture manifest with their independent baselines. For symlink rows inspect link identity and target separately, without following the link for the mountpoint classification. If any new mount obscures fixtures, record owned-state=false rather than reading through it or deleting its directory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-publication",
+          "observed": "Native inventory equals the independent pre-attempt identity/target set",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Both inventory snapshots and exact set-comparison result before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "owned-state",
+          "observed": "Existing owned mount identities and fixture manifest equal their independent baselines",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Before/after owned identities, fixture bytes, path kinds and symlink target; Boolean comparison result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-owned",
+      "action": "After preserving all pre-cleanup observations, use only the confirmed normal delivered close route on owned builders or returned mounts. Independently observe release before removing fixture directories. If an accidental mount or uncertain release remains, retain its backing resources and evidence for authorized recovery; do not force unmount or delete through it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always close only owned builder/mount resources through the confirmed normal interface. Observe their release independently before deletion. Remove private fixtures only when no owned mount covers them; otherwise retain the workspace and report incomplete recovery. Never alter unrelated mounts."
+}

@@ -1,0 +1,345 @@
+{
+  "schema_version": 1,
+  "id": "case-a276e333a30e8671",
+  "revision": 1,
+  "title": "Admit only supported native provider callers",
+  "suite_id": "folder-access-34e69bc2",
+  "obligation_ids": [
+    "obl_849fdc6b19ca7ae43acc439fddbb60cd"
+  ],
+  "guarantee": "Provider isSupported() returns true only for the assigned supported native login identities with trusted libraries, returns false for the specified identity and platform refusals, and creates no mount.",
+  "basis": "Current behavior: FreeBsdFuseMountProvider.java:42–44 and DragonFlyFuseMountProvider.java:26–28 catch identity/library failures and return false. FreeBsdNative.java:35–40 requires FreeBSD/amd64, nonroot UID and matching real/effective UID and GID. DragonFlyNative.java:21–24 requires DragonFlyBSD/amd64, positive signed UID and matching identities. Paths are under lurker/native/folder/cryptomator/freebsd and dragonfly respectively.",
+  "risk": "A provider omits its identity guard and returns true whenever the trusted library exists. The refusal rows retain trusted libraries, so availability=false exposes this mistake rather than passing because of a missing library.",
+  "failure_check": "availability",
+  "open_questions": [
+    "Can a supported DragonFly environment represent UID 2147483648? If not, document the nonpositive signed-UID row as unavailable rather than substituting an identity override."
+  ],
+  "actor": "Folder API consumer",
+  "operation": "Call public boolean isSupported() on org.cryptomator.frontend.fuse.mount.FreeBsdFuseMountProvider or DragonFlyFuseMountProvider.",
+  "boundary": "Delivered Java provider API through real native identity queries and real filesystem library checks; not CLI mounting or private identity overrides.",
+  "real_components": [
+    "Delivered native provider classes",
+    "Native getuid/geteuid/getgid/getegid calls",
+    "Trusted library filesystem checks",
+    "Host mount inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Mount authority, successful mounting, version/symbol readiness, default flags and capabilities are not asserted.",
+    "No provisioning of privileged identities, modification of shared system libraries or mounting is proposed."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "provider",
+      "profile"
+    ],
+    "rows": [
+      {
+        "profile": "login",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "profile": "login",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      {
+        "profile": "root",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "profile": "root",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      {
+        "profile": "euid-mismatch",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "profile": "euid-mismatch",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      {
+        "profile": "egid-mismatch",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "profile": "egid-mismatch",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      {
+        "profile": "other-os",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "profile": "other-os",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      {
+        "profile": "other-arch",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      {
+        "profile": "negative-signed-uid",
+        "provider": "DragonFlyFuseMountProvider"
+      }
+    ]
+  },
+  "setup": "Use a fresh isolated intended-host fixture and Java process per variant, never change process identity or system libraries from the test. Base profiles: actual FreeBSD amd64 or DragonFlyBSD amd64, UID=EUID=1001 and GID=EGID=1001, with a preinstalled trusted provider library. FreeBSD uses /usr/local/lib/libfuse3.so.4; DragonFly uses /usr/local/lib/libfuse.so.2. Trusted files and ancestry are root-owned and not group/other writable; resolved files are regular and FreeBSD resolves directly under /usr/local/lib. Profile login uses the base. Root uses UID=EUID=0. Euid-mismatch uses UID=1001,EUID=1002. Egid-mismatch uses GID=1001,EGID=1002. Other-os uses an actual Linux amd64 environment with matching nonroot identities and the corresponding trusted library layout. Other-arch uses the provider's native OS on actual aarch64 with matching nonroot identities. Negative-signed-uid uses actual DragonFlyBSD amd64 UID=EUID=2147483648, observed as Java int -2147483648, and matching GIDs, only if that identity is representable by a supported environment. Do not spoof JVM platform properties. Keep each fixture quiescent so an exact before/after mount inventory comparison is meaningful. Nominal query and observation budget is 240 seconds across prepared rows; provisioning time is unresolved.",
+  "prerequisites": [
+    "Confirm delivered Java artifacts expose these public provider classes and resolve their actual construction/loading route; packaging and API accessibility are not established by the supplied excerpts. Do not replace this with a private test export.",
+    "A compatible native Java/FFM runtime and isolated preprovisioned intended-host fixtures are missing. Native FreeBSD and DragonFly identity rows cannot run in the supplied Linux sandbox.",
+    "Root and real/effective-identity mismatch fixtures require separately authorized prepared environments. No privilege elevation or identity-changing launcher is authorized or established here; these rows remain unavailable without such fixtures.",
+    "The unsupported native architecture and DragonFly high-UID fixtures are missing. Do not emulate identities with a private override or infer their availability from the target list.",
+    "A host-supported read-only mount inventory observer able to retain mount identity, source, target, type and options before and after the query is required."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd-login",
+      "inputs": {
+        "profile": "login",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      "expected": {
+        "availability": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-login",
+      "inputs": {
+        "profile": "login",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      "expected": {
+        "availability": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-root",
+      "inputs": {
+        "profile": "root",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      "expected": {
+        "availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-root",
+      "inputs": {
+        "profile": "root",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      "expected": {
+        "availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-euid",
+      "inputs": {
+        "profile": "euid-mismatch",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      "expected": {
+        "availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-euid",
+      "inputs": {
+        "profile": "euid-mismatch",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      "expected": {
+        "availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-egid",
+      "inputs": {
+        "profile": "egid-mismatch",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      "expected": {
+        "availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-egid",
+      "inputs": {
+        "profile": "egid-mismatch",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      "expected": {
+        "availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-os",
+      "inputs": {
+        "profile": "other-os",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      "expected": {
+        "availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-os",
+      "inputs": {
+        "profile": "other-os",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      "expected": {
+        "availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-arch",
+      "inputs": {
+        "profile": "other-arch",
+        "provider": "FreeBsdFuseMountProvider"
+      },
+      "expected": {
+        "availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-arch",
+      "inputs": {
+        "profile": "other-arch",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      "expected": {
+        "availability": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-negative-uid",
+      "inputs": {
+        "profile": "negative-signed-uid",
+        "provider": "DragonFlyFuseMountProvider"
+      },
+      "expected": {
+        "availability": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Select the independently prepared fixture for provider/profile. Verify actual OS, architecture, real/effective identities and trusted library metadata against setup before testing; fixture failure is an unavailable prerequisite, not a product refusal. Capture a normalized complete mount inventory as mounts-before, retaining it in memory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "provider",
+        "profile"
+      ],
+      "captures": [
+        "mounts-before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "query",
+      "action": "Through the confirmed delivered API route, instantiate the selected provider and call isSupported() once. Record its returned Boolean or any escaping exception; an escaping exception does not count as false.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "provider"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "availability",
+          "observed": "Returned isSupported Boolean",
+          "comparison": "eq",
+          "evidence": "Provider class, independently verified caller profile, return value and any escaping exception.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-mounts",
+      "action": "Immediately after query return and before process termination or cleanup, obtain a fresh complete mount inventory. Compare it in memory with baseline mounts-before after canonical ordering; observe the Boolean exact-equality result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mounts-unchanged",
+          "observed": "Before/after normalized mount inventories are exactly equal",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Both timestamped inventories and the equality result; no inference from availability alone.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "End the disposable Java process and release read-only observers. If an unexpected mount appeared, retain evidence and quarantine the disposable fixture for its authorized owner; do not attempt an unapproved unmount.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure release Java processes and observation handles. Preserve before/after mount evidence before disposal; quarantine anomalous host fixtures. Restore no shared host state because the test must not alter it."
+}
