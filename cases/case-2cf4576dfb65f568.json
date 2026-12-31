@@ -1,0 +1,367 @@
+{
+  "schema_version": 1,
+  "id": "case-2cf4576dfb65f568",
+  "revision": 1,
+  "title": "Bound timed-close waiting before launch",
+  "suite_id": "storage-close-4121b471",
+  "obligation_ids": [
+    "obl_fdec4b730f85b8daa6eab60cf339b2e5"
+  ],
+  "guarantee": "The timed wrapper selects min(requested seconds,119,remaining shutdown time). A zero budget, including malformed or non-future deadline, returns exit 124 without spawning; positive budgets reach one launch with the correct shorter wait.",
+  "basis": "lurker/crates/lurker-cli/src/session_close.rs:65-85 declares timed(args: &[OsString], seconds: u64, output: &Output) -> AppResult<()> and starts with Duration::from_secs(seconds.min(119)). Supplied Q3 evidence at lines 71,77,79 establishes deadline shortening and zero-budget exit 124 before spawn. cli.rs:214-218 routes parsed timeout requests on non-macOS when LURKER_CLOSE_WORKER is absent. The request parser bounds are not supplied.",
+  "risk": "The wrapper ignores an expired deadline, selects a positive budget and launches work. The expired-deadline row must observe both zero selected wait and zero launches, independently of whether the controlled child would finish quickly.",
+  "failure_check": "spawn-count",
+  "open_questions": [],
+  "actor": "Automated direct-call harness acting as an unprivileged timed-close caller",
+  "operation": "Exercise session_close::timed at its pre-launch wait decision with controlled Unix time and controlled process launch.",
+  "boundary": "Non-macOS CLI timed-wrapper component, not parser validation, native close completion or a backend deadline.",
+  "real_components": [
+    "Actual timed-wrapper wait calculation and decision ordering",
+    "Actual AppResult/AppError handling"
+  ],
+  "replacements": [
+    "Controlled SystemTime at exactly epoch second 2000000000 with zero fractional seconds",
+    "Controlled launch neighbor counting calls and returning an immediately successful owned child",
+    "Synthetic session sentinel instead of mounted storage; no backend or native interoperability claim"
+  ],
+  "exclusions": [],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "seconds",
+      "deadline"
+    ],
+    "rows": [
+      {
+        "deadline": null,
+        "seconds": 0
+      },
+      {
+        "deadline": null,
+        "seconds": 1
+      },
+      {
+        "deadline": null,
+        "seconds": 118
+      },
+      {
+        "deadline": null,
+        "seconds": 119
+      },
+      {
+        "deadline": null,
+        "seconds": 120
+      },
+      {
+        "deadline": "not-an-epoch",
+        "seconds": 120
+      },
+      {
+        "deadline": "1999999999",
+        "seconds": 120
+      },
+      {
+        "deadline": "2000000000",
+        "seconds": 120
+      },
+      {
+        "deadline": "2000000001",
+        "seconds": 120
+      },
+      {
+        "deadline": "2000000200",
+        "seconds": 118
+      },
+      {
+        "deadline": "2000000119",
+        "seconds": 120
+      }
+    ]
+  },
+  "setup": "For every row independently set the controlled Unix clock to exactly 2000000000 seconds. Ensure LURKER_CLOSE_WORKER is absent and save the original LURKER_SHUTDOWN_DEADLINE environment state. Create private disposable synthetic session state containing exactly session-A-active and preserve its initial bytes. Use an unprivileged caller, a fresh output collector and zeroed launch counter. Supply close arguments targeting only the synthetic source through the supported binding; the controlled child must not operate on real storage. Arrange positive-budget child completion as exit 0 immediately after the launch decision has been observed. No real-time sleeping is needed.",
+  "prerequisites": [
+    "A supported binding to pub fn timed(args: &[std::ffi::OsString], seconds: u64, output: &Output) -> AppResult<()> in the CLI component is missing. The function resides in a private binary module; its pub declaration is not an importable public hook.",
+    "A supported capability to control SystemTime and observe the selected Duration at the actual decision before worker creation is missing. Wall-clock elapsed time cannot replace this observation.",
+    "A supported controlled-launch seam that records calls and can complete a test-owned child successfully without executing native close is missing. Do not invent an export, environment switch or executable override, or treat the private helper as a runnable public interface.",
+    "Once those capabilities exist, bind valid child close arguments and an Output value according to their supported interfaces. The supplied evidence does not establish complete timeout parser syntax or bounds; these rows pass seconds directly and do not assert CLI acceptance of 0 or 120.",
+    "Serialize process-environment/time replacement and restore all state between rows. Intended component-test budget is approximately 60 seconds without real waits."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "zero-request",
+      "inputs": {
+        "deadline": null,
+        "seconds": 0
+      },
+      "expected": {
+        "returned-status": 124,
+        "spawn-count": 0,
+        "wait-selected": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "one-second",
+      "inputs": {
+        "deadline": null,
+        "seconds": 1
+      },
+      "expected": {
+        "returned-status": 0,
+        "spawn-count": 1,
+        "wait-selected": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "below-cap",
+      "inputs": {
+        "deadline": null,
+        "seconds": 118
+      },
+      "expected": {
+        "returned-status": 0,
+        "spawn-count": 1,
+        "wait-selected": 118
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "at-cap",
+      "inputs": {
+        "deadline": null,
+        "seconds": 119
+      },
+      "expected": {
+        "returned-status": 0,
+        "spawn-count": 1,
+        "wait-selected": 119
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "above-cap",
+      "inputs": {
+        "deadline": null,
+        "seconds": 120
+      },
+      "expected": {
+        "returned-status": 0,
+        "spawn-count": 1,
+        "wait-selected": 119
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "malformed-deadline",
+      "inputs": {
+        "deadline": "not-an-epoch",
+        "seconds": 120
+      },
+      "expected": {
+        "returned-status": 124,
+        "spawn-count": 0,
+        "wait-selected": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "expired-deadline",
+      "inputs": {
+        "deadline": "1999999999",
+        "seconds": 120
+      },
+      "expected": {
+        "returned-status": 124,
+        "spawn-count": 0,
+        "wait-selected": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "equal-deadline",
+      "inputs": {
+        "deadline": "2000000000",
+        "seconds": 120
+      },
+      "expected": {
+        "returned-status": 124,
+        "spawn-count": 0,
+        "wait-selected": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "shorter-deadline",
+      "inputs": {
+        "deadline": "2000000001",
+        "seconds": 120
+      },
+      "expected": {
+        "returned-status": 0,
+        "spawn-count": 1,
+        "wait-selected": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "longer-deadline",
+      "inputs": {
+        "deadline": "2000000200",
+        "seconds": 118
+      },
+      "expected": {
+        "returned-status": 0,
+        "spawn-count": 1,
+        "wait-selected": 118
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "deadline-at-cap",
+      "inputs": {
+        "deadline": "2000000119",
+        "seconds": 120
+      },
+      "expected": {
+        "returned-status": 0,
+        "spawn-count": 1,
+        "wait-selected": 119
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "set-deadline",
+      "action": "Unset LURKER_SHUTDOWN_DEADLINE when deadline is null; otherwise set it to exactly the input string. Keep the controlled clock at the setup instant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "deadline"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "observe-decision",
+      "action": "Invoke the actual timed wrapper with the row's seconds and the bound synthetic close arguments. At its final wait decision before the zero-budget return or launch, inspect the selected Duration. Do not derive the observed value from test-side min arithmetic.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "seconds"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "wait-selected",
+          "observed": "Actual selected timeout Duration at the pre-launch decision, expressed as exact seconds",
+          "comparison": "eq",
+          "evidence": "Wrapper decision probe with input seconds, deadline environment and controlled clock recorded.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": "seconds"
+        }
+      ]
+    },
+    {
+      "id": "observe-return",
+      "action": "For a positive budget, allow the controlled launched child to finish successfully and the wrapper to collect it. For a zero budget, observe the immediate wrapper return. Record the total launch count and normalize Ok(()) to status 0 or Err to its actual exit_code. Do not infer launch count from returned status.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "spawn-count",
+          "observed": "Number of worker-launch calls during this invocation",
+          "comparison": "eq",
+          "evidence": "Independent controlled-launch call log, including an explicit zero-call record for refused rows.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "returned-status",
+          "observed": "Wrapper result normalized to numeric status",
+          "comparison": "eq",
+          "evidence": "Actual returned AppResult, including AppError.exit_code for zero-budget rows; successful-child completion signal for positive rows.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-session-read",
+      "action": "After the wrapper returns, freshly read the synthetic session sentinel without rewriting it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "session-unchanged",
+          "observed": "Fresh synthetic session sentinel contents",
+          "comparison": "eq",
+          "expected": "session-A-active",
+          "evidence": "Fresh read after return and launch trace. For no-spawn rows this checks retained synthetic state; it is not a native-session persistence claim.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore-state",
+      "action": "Confirm any controlled child has exited, close only owned handles, restore original environment and time/launch controls, and remove the disposable sentinel.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit release and reap only test-owned children, restore all process-global environment and time/launch controls, close collectors and remove disposable state. No mounted storage is involved. A missing hook leaves the proposed checks unexecuted, not passed."
+}

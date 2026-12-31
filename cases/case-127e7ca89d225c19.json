@@ -1,0 +1,315 @@
+{
+  "schema_version": 1,
+  "id": "case-127e7ca89d225c19",
+  "revision": 1,
+  "title": "Close only the selected owned session",
+  "suite_id": "storage-close-4121b471",
+  "obligation_ids": [
+    "obl_92e47cc55acd00404f0b93067361e987"
+  ],
+  "guarantee": "For each supported owner profile, close and unmount accept the source or current mountpoint, release only session A, preserve its backing storage, and leave session B usable.",
+  "basis": "lurker/crates/lurker-cli/src/cli.rs:70 specifies both command names and both target forms; lurker/crates/lurker-core/src/actions/catalog.rs:35,46 defines the alias and close operation. api.rs:249-260 defines UnmountCommand and file-only mode assertion. session.rs:81-97 selects a matching mounted session and checks owner mode. DIRECTIVES/SPECS/CATALOGS/PLATFORMS.md:124-128 requires owned-resource teardown; FOLDER_SUPERVISION.md:40-49 requires verified identities and actual backend completion.",
+  "risk": "An implementation resolves a source target to the wrong active session, closes B, and reports success. Distinct sources, mounts, markers and recorded native identities make that error visible immediately after the request.",
+  "failure_check": "selected-released",
+  "open_questions": [
+    "The supplied fragments do not enumerate the complete supported host/method/filesystem/owner-mode matrix. Which concrete native and login-user profiles bind these rows on each declared host? This affects applicability, not the close/isolation expectations."
+  ],
+  "actor": "Session owner, with existing authorized native authority where required",
+  "operation": "Invoke lurker close TARGET or lurker unmount TARGET against two real disposable mounted sessions.",
+  "boundary": "Installed public CLI through real storage adapters, mount tables, attachments and owned backend processes. No desktop or internal shutdown invocation is substituted.",
+  "real_components": [
+    "Target-native installed lurker CLI",
+    "Supported real provider and filesystem driver",
+    "Native mount, attachment and process inspection",
+    "Public session list/status interface"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No physical devices, shared storage, forced or lazy unmounts, busy-close behavior, timeout behavior or abnormal worker termination.",
+    "Requested mode is not evidence of authority. Do not supply --mode for directory methods or native methods where explicit mode is unsupported.",
+    "DragonFly directory engines are not claimed supported by these rows."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Run each variant independently with a fresh observer-created private root that does not already exist. Under it use source-a.container/source-b.container for file profiles or source-a/source-b for directory profiles, and empty mount-a/mount-b. Supply disposable credentials at runtime using credential_profile viewer; store no credentials in evidence. Through confirmed public creation/open interfaces establish two owned writable sessions of the same supported profile. Write marker.txt containing exactly LURKER-A-127 and LURKER-B-127 respectively, close application handles, and verify both reads. Record absolute source and current mountpoint paths, source file/directory identities, method, owner/authority, native attachment and mount identities, and any owned backend/monitor PID and birth identity for A and B. Obtain fresh lurker session list/status observations. Both sessions must be idle and distinguishable; reset the entire setup between variants. Do not change HOME to attempt session isolation because the product uses the account home.",
+  "prerequisites": [
+    "An assigned native-environment observer and isolated disposable host/account with the actual adapter, filesystem and existing authority. These native mounts and elevated actions are unavailable in the supplied sandbox.",
+    "Bind native-authorized-file to a supported file-vault adapter on each applicable declared host; bind login-user-file to a supported Linux LUKS or VeraCrypt file provider; bind login-user-directory only to a supported login-user directory engine on that host. Confirm the exact host/method/filesystem support before binding; a provider merely being installed is insufficient.",
+    "Confirm public create/open invocation and credentials delivery for the bound profile, and the supported close mode selection if needed. Use --method with the confirmed method; use explicit --mode only for supported LUKS/VeraCrypt file assertions and existing matching ownership.",
+    "Observer needs independent native mount/attachment inspection and PID plus birth-identity inspection for any recorded owned backend/monitor. Resolve target-native inspection commands before starting; a session row alone cannot prove release."
+  ],
+  "resources": [
+    "Fresh private disposable directory, two container files or two encrypted directories, two mountpoints and disposable runtime credentials per variant.",
+    "Budget approximately 3600 seconds for the family in an intended native setup; record additional host/profile qualification time separately."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "native-close-source",
+      "inputs": {
+        "command": "close",
+        "owner_profile": "native-authorized-file",
+        "target_form": "source"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-close-mount",
+      "inputs": {
+        "command": "close",
+        "owner_profile": "native-authorized-file",
+        "target_form": "current-mountpoint"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-unmount-source",
+      "inputs": {
+        "command": "unmount",
+        "owner_profile": "native-authorized-file",
+        "target_form": "source"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-unmount-mount",
+      "inputs": {
+        "command": "unmount",
+        "owner_profile": "native-authorized-file",
+        "target_form": "current-mountpoint"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "user-file-close-source",
+      "inputs": {
+        "command": "close",
+        "owner_profile": "login-user-file",
+        "target_form": "source"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "user-file-close-mount",
+      "inputs": {
+        "command": "close",
+        "owner_profile": "login-user-file",
+        "target_form": "current-mountpoint"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "user-file-unmount-source",
+      "inputs": {
+        "command": "unmount",
+        "owner_profile": "login-user-file",
+        "target_form": "source"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "user-file-unmount-mount",
+      "inputs": {
+        "command": "unmount",
+        "owner_profile": "login-user-file",
+        "target_form": "current-mountpoint"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-close-source",
+      "inputs": {
+        "command": "close",
+        "owner_profile": "login-user-directory",
+        "target_form": "source"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-close-mount",
+      "inputs": {
+        "command": "close",
+        "owner_profile": "login-user-directory",
+        "target_form": "current-mountpoint"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-unmount-source",
+      "inputs": {
+        "command": "unmount",
+        "owner_profile": "login-user-directory",
+        "target_form": "source"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-unmount-mount",
+      "inputs": {
+        "command": "unmount",
+        "owner_profile": "login-user-directory",
+        "target_form": "current-mountpoint"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "select-target",
+      "action": "Review the two setup identity records and resolve the variant target_form to A's absolute source or current mountpoint. Confirm the current native observations still match both recorded sessions. If setup cannot establish the supported profile or authority, record an unavailable prerequisite rather than a product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "owner_profile",
+        "target_form"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-close",
+      "action": "Invoke installed lurker with the variant command and A's resolved TARGET, using only the previously confirmed method and applicable owner-mode selectors. Do not use --force or --timeout. Wait for the foreground command to return and record exit status and diagnostics; command acceptance alone is not completion evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "command"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "close-result",
+          "observed": "Foreground close/unmount exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Observer's command transcript, start/return times and exit status.",
+          "required": true,
+          "manual_by": "Native-environment test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-release",
+      "action": "Before any cleanup, obtain fresh session list and status observations for both sources, inspect native mount and attachment state, and inspect recorded owned backend/monitor identities. Inspect only resources recorded for these sessions. Distinguish disappearance of an optional row from actual release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-released",
+          "observed": "A's fresh inventory, mount, attachment and owned backend/monitor state",
+          "comparison": "judgment",
+          "expected": "A is no longer an active session; its recorded application mount and decrypted attachment are released, and any owned backend/monitor required to finish that session has completed. A missing optional session row alone is insufficient.",
+          "evidence": "Setup identity record and timestamped post-command session, native mount/attachment and process observations, before cleanup.",
+          "required": true,
+          "manual_by": "Native-environment test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "other-preserved",
+          "observed": "B's fresh inventory and native identities",
+          "comparison": "judgment",
+          "expected": "B remains active with the same source, mount, attachment and any owned process birth identities recorded at setup; no B resource was released or replaced by closing A.",
+          "evidence": "Both setup and fresh B identity observations, including independent native state.",
+          "required": true,
+          "manual_by": "Native-environment test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "backing-preserved",
+          "observed": "A and B backing sources and required recovery metadata",
+          "comparison": "judgment",
+          "expected": "Both original backing sources remain with their recorded file/directory identities and required accompanying metadata. Do not require encrypted bytes to be identical because normal close may flush changes.",
+          "evidence": "Source identity/existence and required metadata observations before cleanup, compared with setup.",
+          "required": true,
+          "manual_by": "Native-environment test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "use-other",
+      "action": "Through B's still-mounted filesystem, freshly read marker.txt, write probe.txt containing exactly LURKER-B-STILL-USABLE, close it and freshly read it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "other-usable",
+          "observed": "B marker and newly written probe read results",
+          "comparison": "judgment",
+          "expected": "marker.txt reads exactly LURKER-B-127 and probe.txt reads exactly LURKER-B-STILL-USABLE through the original B mount, without reopening B.",
+          "evidence": "Timestamped application read/write transcript tied to the recorded B mount.",
+          "required": true,
+          "manual_by": "Native-environment test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After recording all release observations, close only owned surviving sessions through normal public close. Confirm their release independently before removing the private test root. If identity or release is uncertain, preserve backing storage and state and hand recovery to the assigned operator; never terminate an unverified PID.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve pre-cleanup inventory and native observations first. Close verified owned survivors normally, confirm mounts/attachments/processes are released, then remove only disposable test files and credentials. Do not delete backing sources while release is uncertain."
+}

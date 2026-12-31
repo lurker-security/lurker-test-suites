@@ -1,0 +1,361 @@
+{
+  "schema_version": 1,
+  "id": "case-3216f299b48992be",
+  "revision": 1,
+  "title": "Bound close-log replay without conflating completion outcomes",
+  "suite_id": "storage-close-4121b471",
+  "obligation_ids": [
+    "obl_f7e7d0d0f60a1f32901b4f0e87e7e3c5"
+  ],
+  "guarantee": "The non-macOS timed close wrapper preserves success, child failure and wait-timeout distinctions and replays exactly the first min(log length,8192) child-log bytes.",
+  "basis": "session_close.rs:65 declares pub fn timed(args: &[std::ffi::OsString], seconds: u64, output: &Output) -> AppResult<()>. Supplied Q3 evidence at session_close.rs:129,154 establishes exit 124 on wait timeout and first-8192-byte replay. session_close.rs:125-132 propagates child failure and warns that timeout may leave closure running. cli.rs:214-218 calls this path for non-macOS timed requests. The CLI crate is a binary with a private session_close module (Cargo.toml:7-9; main.rs:2-3).",
+  "risk": "The wrapper treats a timed-out child as success or replays the entire 8193-byte log. The above-limit rows expose an off-by-one replay bound, independently of result propagation.",
+  "failure_check": "replay-length",
+  "open_questions": [],
+  "actor": "Native automated component-test runner, once the required binding exists",
+  "operation": "Directly exercise session_close::timed with controlled child outcomes and inspect its return and child-log replay.",
+  "boundary": "Real timed wrapper, its process-group launch, private file-backed log, polling, result conversion and replay. Only the child workload and scheduling are controlled; no storage backend operation is claimed.",
+  "real_components": [
+    "lurker-cli session_close::timed implementation on a non-macOS build",
+    "Real child process and anonymous log mechanics",
+    "lurker_core::Output with color disabled"
+  ],
+  "replacements": [
+    "A disposable controlled child workload emits ASCII L bytes, flushes them, then exits 0, exits 7 or remains alive past the wait bound. No storage adapter, mount or credential is used."
+  ],
+  "exclusions": [
+    "Public CLI coverage or registered shutdown-hook coverage",
+    "Native storage release, backend serialization and safe retry",
+    "Unestablished final handle-release timing",
+    "macOS, where this module is not compiled"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "child_outcome",
+      "log_length"
+    ],
+    "rows": [
+      {
+        "child_outcome": "success",
+        "log_length": 8191
+      },
+      {
+        "child_outcome": "success",
+        "log_length": 8192
+      },
+      {
+        "child_outcome": "success",
+        "log_length": 8193
+      },
+      {
+        "child_outcome": "failure",
+        "log_length": 8191
+      },
+      {
+        "child_outcome": "failure",
+        "log_length": 8192
+      },
+      {
+        "child_outcome": "failure",
+        "log_length": 8193
+      },
+      {
+        "child_outcome": "timeout",
+        "log_length": 8191
+      },
+      {
+        "child_outcome": "timeout",
+        "log_length": 8192
+      },
+      {
+        "child_outcome": "timeout",
+        "log_length": 8193
+      }
+    ]
+  },
+  "setup": "Create fresh isolated process state for every row. Budget approximately 60 seconds for the table once binding exists. Use seconds=1 with LURKER_SHUTDOWN_DEADLINE absent. args denotes the known close operation with one disposable nonexistent target; its exact worker arguments must be resolved at binding, not guessed from partial wrapper source. The controlled workload must replace actual close work before any dispatch. Prepare an independent expected log consisting of log_length repetitions of ASCII byte 0x4c. The fixture flushes the complete log before exiting or entering the controlled live wait. For success and failure, synchronize child completion within the wait; for timeout, keep the child alive until after wrapper return. No real storage or credentials are present.",
+  "prerequisites": [
+    "A supported native test binding to timed is missing: pub visibility inside the binary's private module is not an established importable library API. The writer must resolve native test access without claiming an invented export or hook exists.",
+    "The wrapper uses current_exe and an installed-CLI child. No supported facility is established for supplying the controlled child workload. A binding that preserves the real spawn/log/poll/replay path while controlling only that workload is required before these cases are runnable.",
+    "An independent child observer and synchronization capability must establish that all synthetic log bytes were flushed before the chosen timeout and distinguish child exit from parent wait completion. No such scheduling facility is supplied.",
+    "An observer for replayed child-log bytes, separately from wrapper-generated diagnostics, and for anonymous-log ownership/lifetime is required. Output::new(ColorMode::Never) is evidenced; an exact byte-capture binding for this path is not.",
+    "Run only nonprivileged with disposable state and no storage target. Isolate and restore LURKER_SHUTDOWN_DEADLINE and LURKER_CLOSE_WORKER. Native non-macOS bindings are needed on the declared Linux and BSD targets; Linux binary availability alone does not supply this component seam."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "success-8191",
+      "inputs": {
+        "child_outcome": "success",
+        "log_length": 8191,
+        "seconds": 1
+      },
+      "expected": {
+        "child-completion": true,
+        "exit-code": 0,
+        "replay-length": 8191,
+        "replay-prefix": "^L{8191}$",
+        "result-kind": "success"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "success-8192",
+      "inputs": {
+        "child_outcome": "success",
+        "log_length": 8192,
+        "seconds": 1
+      },
+      "expected": {
+        "child-completion": true,
+        "exit-code": 0,
+        "replay-length": 8192,
+        "replay-prefix": "^L{8192}$",
+        "result-kind": "success"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "success-8193",
+      "inputs": {
+        "child_outcome": "success",
+        "log_length": 8193,
+        "seconds": 1
+      },
+      "expected": {
+        "child-completion": true,
+        "exit-code": 0,
+        "replay-length": 8192,
+        "replay-prefix": "^L{8192}$",
+        "result-kind": "success"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "failure-8191",
+      "inputs": {
+        "child_outcome": "failure",
+        "log_length": 8191,
+        "seconds": 1
+      },
+      "expected": {
+        "child-completion": true,
+        "exit-code": 7,
+        "replay-length": 8191,
+        "replay-prefix": "^L{8191}$",
+        "result-kind": "child-failure"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "failure-8192",
+      "inputs": {
+        "child_outcome": "failure",
+        "log_length": 8192,
+        "seconds": 1
+      },
+      "expected": {
+        "child-completion": true,
+        "exit-code": 7,
+        "replay-length": 8192,
+        "replay-prefix": "^L{8192}$",
+        "result-kind": "child-failure"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "failure-8193",
+      "inputs": {
+        "child_outcome": "failure",
+        "log_length": 8193,
+        "seconds": 1
+      },
+      "expected": {
+        "child-completion": true,
+        "exit-code": 7,
+        "replay-length": 8192,
+        "replay-prefix": "^L{8192}$",
+        "result-kind": "child-failure"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "timeout-8191",
+      "inputs": {
+        "child_outcome": "timeout",
+        "log_length": 8191,
+        "seconds": 1
+      },
+      "expected": {
+        "child-completion": false,
+        "exit-code": 124,
+        "replay-length": 8191,
+        "replay-prefix": "^L{8191}$",
+        "result-kind": "wait-timeout"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "timeout-8192",
+      "inputs": {
+        "child_outcome": "timeout",
+        "log_length": 8192,
+        "seconds": 1
+      },
+      "expected": {
+        "child-completion": false,
+        "exit-code": 124,
+        "replay-length": 8192,
+        "replay-prefix": "^L{8192}$",
+        "result-kind": "wait-timeout"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "timeout-8193",
+      "inputs": {
+        "child_outcome": "timeout",
+        "log_length": 8193,
+        "seconds": 1
+      },
+      "expected": {
+        "child-completion": false,
+        "exit-code": 124,
+        "replay-length": 8192,
+        "replay-prefix": "^L{8192}$",
+        "result-kind": "wait-timeout"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-child",
+      "action": "Prepare the independent expected ASCII log and controlled workload for child_outcome and log_length. Establish the workload-ready and completion observers before invoking the real wrapper. Do not substitute a fake timed return or fake replay.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "child_outcome",
+        "log_length"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-timed",
+      "action": "Call the evidenced timed function with seconds, the bound close arguments and color-disabled Output. Await its return, independently recording the child's outcome and readiness. Capture AppResult, replayed child-log bytes and wrapper diagnostics as timed_result, replay_bytes and wrapper_diagnostics. Normalize Ok to exit code 0; preserve AppError.exit_code otherwise. Classify success only from Ok, child-failure from the independently completed exit-7 child, and wait-timeout from error 124 with the explicit may-still-be-running diagnostic.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "seconds"
+      ],
+      "captures": [
+        "timed_result",
+        "replay_bytes",
+        "wrapper_diagnostics"
+      ],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "result-kind",
+          "observed": "timed_result completion classification with independent child outcome and diagnostics",
+          "comparison": "eq",
+          "evidence": "Exact AppResult, wrapper diagnostics and independent child completion record; timeout classification requires the may-still-be-running warning.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "exit-code",
+          "observed": "Normalized timed_result exit code",
+          "comparison": "eq",
+          "evidence": "Ok or exact AppError.exit_code, independently of replay length.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "replay-length",
+          "observed": "Byte length of replay_bytes excluding wrapper-generated diagnostics",
+          "comparison": "eq",
+          "evidence": "Raw replay capture and fixture's independently prepared full log length.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "replay-prefix",
+          "observed": "replay_bytes decoded as ASCII without trimming or normalization",
+          "comparison": "matches",
+          "evidence": "Full raw child-log replay; the anchored pattern independently specifies every expected byte.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "child-completion",
+          "observed": "Independent child completion at wrapper return",
+          "comparison": "eq",
+          "evidence": "Child exit status for completed rows; recorded same-child liveness for timeout rows before fixture release. Parent return alone is insufficient.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-ownership",
+      "action": "Before cleanup, record child PID/process-group identity and anonymous-log descriptor ownership and lifetime at wrapper return. Record remaining references and the timeout child's continued liveness. Do not assert a final handle-release deadline not established by the supplied contract.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cleanup",
+      "action": "Release the controlled timeout workload, reap only the owned child, release test log/output handles and remove disposable files. Restore process environment and test controls on every exit, including failed assertions.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release and reap every owned fixture child, close test-owned handles, remove disposable files and restore environment after every row. Preserve ownership/liveness evidence before cleanup; no assertion of final product handle-release timing is made."
+}

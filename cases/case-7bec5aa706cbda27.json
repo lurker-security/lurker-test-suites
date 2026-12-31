@@ -1,0 +1,283 @@
+{
+  "schema_version": 1,
+  "id": "case-7bec5aa706cbda27",
+  "revision": 1,
+  "title": "Retain a busy session and complete a sequential retry",
+  "suite_id": "storage-close-4121b471",
+  "obligation_ids": [
+    "obl_801351103fcc13bd28de505dac27f8d8"
+  ],
+  "guarantee": "A normal close of an actually busy filesystem reports incomplete release and preserves retry state. After the holder is released, a sequential retry releases only the intended resources and ordinary reopen retains the marker.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/PLATFORMS.md:124-128 requires filesystem-first, owned-resource cleanup without routine forced or lazy unmount. DIRECTIVES/SPECS/FOLDER_SUPERVISION.md:40-50 requires identity verification, active-state retention on busy/live backends and actual successful engine exit for normal close. actions/catalog.rs:35,46 and cli.rs:70 establish close TARGET and its unmount alias, accepting source or current mountpoint.",
+  "risk": "The first busy close removes recovery state despite a live mount. The later retry can then fail to find the session or leave its decrypted backend alive even if the mount disappears.",
+  "failure_check": "retained",
+  "open_questions": [
+    "The complete supported host/provider table is not supplied. Additional macOS and BSD bindings require confirmation of supported adapter/filesystem combinations and their native observation facilities; these Linux variants do not establish those outcomes."
+  ],
+  "actor": "Session owner and assigned native-environment observer",
+  "operation": "Use the installed lurker CLI to close an owned busy session, inspect retained state, release its holder, retry, and reopen.",
+  "boundary": "Real public CLI, core, native adapter, filesystem, mount/mapping state and supervised processes; no substituted backend or simulated busy response.",
+  "real_components": [
+    "Installed target-native lurker executable",
+    "Selected native filesystem and encryption adapter",
+    "Real supervised directory engine for the folder variant",
+    "Public session inventory and independent native mount/process observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Force or lazy unmount, physical devices, shared storage and indiscriminate process termination",
+    "Overlapping retries, crash durability and abnormal-worker-loss qualification",
+    "Treating optional Sessions rows as recovery journals"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reserve approximately 3600 seconds for disposable setup, both checkpoints, reopen and final release. Start each variant independently in a unique owned temporary directory with source-A, mount-A, source-B and mount-B; never point at an existing user resource. Create and open two disposable sessions using the variant's provider. Write marker.txt in A containing exactly Lurker busy retry marker A\\n and sentinel.txt in B containing exactly Lurker unrelated session B\\n; close the writing handles. Record both sources' identities, mount identities, mappings, workers and relevant runtime-state identities. Start only the known holder within A. B remains an unrelated active control. No --force or --timeout option is used.",
+  "prerequisites": [
+    "An assigned observer with an authorized isolated native host, installed adapter and sufficient existing authority; native mounts and elevation are unavailable in the supplied sandbox.",
+    "For the vault variant, a disposable Linux LUKS2/Btrfs regular-file vault; for the folder variant, an isolated Linux gocryptfs directory with working local FUSE. Repeat these confirmed configurations on the six declared Linux distributions where available; availability is not execution evidence.",
+    "A native observation facility identifying each mount, backing mapping/device where applicable, engine/monitor PID and birth identity, and the operation-owned retry/runtime state without recording credentials. Exact native commands and runtime-state locations must be resolved before binding.",
+    "A test-owned holder, such as a process with its current directory and an open file beneath the mount, demonstrably making this selected filesystem busy. A holder that does not produce an actually busy mount is not an equivalent fixture.",
+    "Disposable credentials are supplied at runtime through credential_profile viewer; no credential material is recorded."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "busy-then-idle",
+      "inputs": {
+        "initial_command": "close",
+        "initial_target": "source-A",
+        "marker": "Lurker busy retry marker A\n",
+        "provider": "Linux LUKS2 regular-file vault with Btrfs",
+        "retry_command": "unmount",
+        "retry_target": "mount-A",
+        "sentinel": "Lurker unrelated session B\n"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "folder-busy-then-idle",
+      "inputs": {
+        "initial_command": "unmount",
+        "initial_target": "mount-A",
+        "marker": "Lurker busy retry marker A\n",
+        "provider": "Linux gocryptfs supervised directory",
+        "retry_command": "close",
+        "retry_target": "source-A",
+        "sentinel": "Lurker unrelated session B\n"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Record public inventory using lurker session list and lurker session status TARGET for A and B. Independently inspect native resource identities, read the marker and sentinel, and record the holder identity and its references into A.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "marker",
+        "sentinel"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline",
+          "observed": "Initial session, payload and holder evidence",
+          "comparison": "judgment",
+          "expected": "A and B are distinct active owned resources; both files equal their input text; the known holder references A only and the selected native environment supports the intended busy condition.",
+          "evidence": "Observer records inventory, file contents, native mount/mapping/process identities and holder references before any close.",
+          "required": true,
+          "manual_by": "Assigned native-environment observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "request-busy-close",
+      "action": "Invoke lurker with initial_command and the absolute path identified by initial_target. Record completion, diagnostics and exit status. Do not infer backend release from request acceptance or mount disappearance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "initial_command",
+        "initial_target"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "busy-result",
+          "observed": "Completed busy-close CLI exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Full invocation, completion time, exit status and incomplete-release diagnostics while the owned holder remains active.",
+          "required": true,
+          "manual_by": "Assigned native-environment observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-retention",
+      "action": "Before releasing the holder or performing cleanup, freshly inspect A and B through public inventory and independent native observations. Inspect operation-owned retry/runtime state without modifying it. Resolve the original close worker's identity and outcome; do not start another close while it remains active or uncertain.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retained",
+          "observed": "A mount/backend and retry state after busy refusal",
+          "comparison": "judgment",
+          "expected": "The busy session remains available for retry, with its active mount/backend and required retry state retained; no uncertain resource is reported as cleanly released.",
+          "evidence": "Busy-result evidence plus fresh native mount/mapping/process inspection and retained runtime-state identity. Optional session rows alone are insufficient.",
+          "required": true,
+          "manual_by": "Assigned native-environment observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "worker-settled",
+          "observed": "Original close worker before any retry",
+          "comparison": "judgment",
+          "expected": "The original close invocation has conclusively finished with incomplete release and no close worker remains active or uncertain. If this cannot be established, leave retry unverified rather than overlap it.",
+          "evidence": "Original worker identity, completion result and independent liveness observation before the next step.",
+          "required": true,
+          "manual_by": "Assigned native-environment observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-and-retry",
+      "action": "Release only the recorded test-owned holder and confirm it no longer references A. Invoke lurker with retry_command and the absolute path identified by retry_target. Wait for the public operation's completed result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "retry_command",
+        "retry_target"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retry-result",
+          "observed": "Completed retry CLI exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Holder release record, retry invocation, diagnostics and completed exit status.",
+          "required": true,
+          "manual_by": "Assigned native-environment observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-release",
+      "action": "Before any final cleanup, independently inspect native mounts, mappings/backing attachments and engine/monitor processes; refresh public inventory. Read B's sentinel through its still-active mount.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sentinel"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "released",
+          "observed": "A resources following successful retry",
+          "comparison": "judgment",
+          "expected": "A's mount and operation-owned decrypted mappings/backing attachments are released as applicable. Its backend and monitor have conclusively completed normally, not merely detached; no live decrypted resource remains. Required recovery/runtime cleanup follows confirmed release.",
+          "evidence": "Fresh public inventory, native mount/mapping observations, recorded worker identities and successful backend completion evidence before cleanup can conceal survivors.",
+          "required": true,
+          "manual_by": "Assigned native-environment observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "control-preserved",
+          "observed": "Unrelated session B",
+          "comparison": "judgment",
+          "expected": "B retains the same recorded resource identities and remains accessible; sentinel.txt still equals the sentinel input. Neither close request affected B.",
+          "evidence": "Baseline and fresh B inventory, native identities and sentinel read.",
+          "required": true,
+          "manual_by": "Assigned native-environment observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-read",
+      "action": "From a fresh CLI frontend, reopen A with lurker open SOURCE MOUNTPOINT using the recorded source and a fresh empty owned mountpoint. Read marker.txt after open completes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "marker-preserved",
+          "observed": "Reopened marker.txt contents",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker"
+          },
+          "evidence": "Fresh open result, source identity, new mount observation and exact marker read.",
+          "required": true,
+          "manual_by": "Assigned native-environment observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Release any remaining owned holder. Normally close reopened A and B through the public interface and inspect native release before deleting only the disposable source files/directories and empty mountpoints. Record unresolved survivors and preserve their backing/recovery state for authorized recovery; never delete that state to make cleanup appear successful.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, first preserve pre-cleanup mount/process/runtime evidence. Release only the identified holder, close only the two disposable sessions through public operations, verify release and then remove owned disposable data. Do not delete backing storage or retry state while release is uncertain."
+}

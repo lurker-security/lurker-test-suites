@@ -1,0 +1,242 @@
+{
+  "schema_version": 1,
+  "id": "case-1f1f06678ae61d01",
+  "revision": 1,
+  "title": "Close native storage and independently reopen its writes",
+  "suite_id": "storage-close-4121b471",
+  "obligation_ids": [
+    "obl_2d7aad3e317aceff2743a2f91eed7eb3"
+  ],
+  "guarantee": "Normal public close completes native release of the selected owned session, leaves unrelated sessions alone, and preserves newly synced synthetic bytes for a fresh public reopen.",
+  "basis": "Current behavior: DIRECTIVES/SPECS/CATALOGS/PLATFORMS.md:124–128 specifies filesystem-first release and ownership-limited cleanup. FOLDER_SUPERVISION.md:40–45 requires actual successful backend completion. Public close TARGET and open SOURCE MOUNTPOINT are evidenced by actions/catalog.rs:44–46 and cli.rs:69–70. route.rs:346 recognizes Close. Native absence/release evidence includes macos/lkl-guardian-native.h:130–148, macos/lurker-vm-btrfs.sh:23–40 and netbsd/lkl/netbsd-shutdown.h:55–74. The assignment requires macOS, NetBSD and OpenBSD adapter qualification; complete adapter wiring is not supplied.",
+  "risk": "A close implementation reports success after detach but before backend completion, losing a newly created file or retaining an owned decrypted attachment. The test checks native release before cleanup and compares both newly written files after an independent reopen, so a successful-looking status row cannot hide the mistake.",
+  "failure_check": "reopened-payload",
+  "open_questions": [
+    "Which complete supported adapter/method/filesystem combinations on each assigned host are shipped and reachable through the public operations?",
+    "Which native completion and source-custody observations and completion bounds apply to each admitted adapter?"
+  ],
+  "actor": "Session owner and native resource observer",
+  "operation": "Write and sync disposable mounted storage, close it publicly, inspect release, then freshly reopen and read it.",
+  "boundary": "Public native CLI close and fresh open, real native adapters, actual mounted filesystem and independently observed source custody/process lifetimes. Optional Sessions records are supplementary evidence only.",
+  "real_components": [
+    "Target-native lurker executable and real selected adapter",
+    "Native filesystem, mount inventory, backend workers and backing storage"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Forced or lazy close, power-loss durability and worker-crash recovery",
+    "Unsupported or merely diagnostic adapters",
+    "Real devices, shared data, external networks and production credentials"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Start each host/adapter run from independent disposable storage under a unique test root. Use source names selected.lurker-data and sentinel.lurker-data, or directories of those names where that adapter requires directories; use separate empty mountpoints selected-mount and sentinel-mount. Create/open them through their documented public route. Keep all backing/recovery metadata together. Record selected and sentinel source identities, native mount identities, owned worker birth identities, custody and fresh session state. Write sentinel.txt containing exactly 'unrelated session remains open\n' in the sentinel and sync it. Do not hold selected files or directories busy. Never use shared or physical storage.",
+  "prerequisites": [
+    "Supply native intended environments for Apple-silicon macOS and x86-64 NetBSD/OpenBSD, with installed supported adapters and existing authority. These outcomes cannot be established by the available unprivileged Linux sandbox.",
+    "Provide the catalog-supported assigned adapter matrix and confirm each adapter's public create/open/close route. Run each host row independently for every admitted assigned adapter on that host, recording method, filesystem, source kind, permissions and exact native artifacts. Do not infer support from internal format recognition.",
+    "Use the confirmed public forms lurker close TARGET, lurker open SOURCE MOUNTPOINT and lurker session status TARGET; bind any necessary documented method or authorization selectors before writing the test. session_close::close(UnmountCommand, &Output) is a known non-macOS function, not a substitute public invocation.",
+    "Provide documented disposable local file-backed or directory setup for each adapter, including suitable size where required, filesystem sync operation, completion bound, native source-custody observation and recovery procedure. No physical-device setup is permitted for these rows.",
+    "Provide an independent native observer capable of matching mount and worker birth identities globally, including moved mounts, and distinguishing completed backend shutdown from mount disappearance.",
+    "Estimated full intended procedure is 1800 seconds per distinct adapter, including setup, reopen and cleanup; add only documented backend waits. Adapter count and exact total remain dependent on the supplied matrix."
+  ],
+  "resources": [
+    "Fresh local disposable source and empty mountpoint per adapter run",
+    "A second independently owned disposable session used only as an unrelated-session sentinel",
+    "Non-secret credential profile viewer; disposable credentials are supplied at runtime"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "normal-close-macos",
+      "inputs": {
+        "first_bytes": "first write must survive close\n",
+        "first_path": "retain-first.txt",
+        "host": "Apple-silicon macOS",
+        "second_bytes": "second write must also survive close\n",
+        "second_path": "nested/retain-second.txt"
+      },
+      "expected": {},
+      "setup": "Bind and record each catalog-supported assigned macOS adapter independently; do not assume all internal LKL or VM formats are shipped.",
+      "required": true
+    },
+    {
+      "id": "normal-close-netbsd",
+      "inputs": {
+        "first_bytes": "first write must survive close\n",
+        "first_path": "retain-first.txt",
+        "host": "x86-64 NetBSD",
+        "second_bytes": "second write must also survive close\n",
+        "second_path": "nested/retain-second.txt"
+      },
+      "expected": {},
+      "setup": "Bind and record each catalog-supported assigned NetBSD adapter independently, including actual private ReFUSE/puffs prerequisites where applicable; do not use excluded CryFS backing configurations.",
+      "required": true
+    },
+    {
+      "id": "normal-close-openbsd",
+      "inputs": {
+        "first_bytes": "first write must survive close\n",
+        "first_path": "retain-first.txt",
+        "host": "x86-64 OpenBSD",
+        "second_bytes": "second write must also survive close\n",
+        "second_path": "nested/retain-second.txt"
+      },
+      "expected": {},
+      "setup": "Bind and record each catalog-supported assigned OpenBSD adapter independently with its documented existing authority and supported source kind.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "write-and-sync",
+      "action": "On host, create first_path with first_bytes in the selected mounted filesystem, then create nested and second_path with second_bytes. Complete the documented file and directory sync operations and close all test file handles. Read both files and record their exact bytes before close; the second write must not replace or remove the first.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "first_path",
+        "first_bytes",
+        "second_path",
+        "second_bytes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "written-baseline",
+          "observed": "Selected mounted file contents before close",
+          "comparison": "judgment",
+          "expected": "Both paths exist with exactly their supplied UTF-8 bytes, including the final newline; both documented sync operations completed without error.",
+          "evidence": "Exact pre-close byte comparisons against both literal variant inputs, sync results and timestamps.",
+          "required": true,
+          "manual_by": "Session owner",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-selected",
+      "action": "Invoke lurker close TARGET using the selected source recorded at setup and its documented required selectors. Wait for the final public operation result, not request acceptance. Do not clean up, reopen or close the sentinel yet.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "Observe the final close result within the supplied adapter completion bound; a timeout is not success.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "close-completed",
+          "observed": "Final public close exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Complete final CLI result, exit status and timestamps tied to the selected source.",
+          "required": true,
+          "manual_by": "Session owner",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-release",
+      "action": "Before any reopen or cleanup, independently inspect the selected source custody, captured native mount identity and owned backend/monitor workers. Inspect the sentinel through fresh native/session observations and read sentinel.txt.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "native-release",
+          "observed": "Selected native resources after reported normal close",
+          "comparison": "judgment",
+          "expected": "The selected mount identity is absent globally, all operation-owned backend/monitor resources have completed shutdown, and the selected decrypted layer/backing attachment or source custody has been released as applicable. A pathname disappearing or an unavailable inventory is insufficient.",
+          "evidence": "Fresh successful native inventories, baseline-to-final identity comparisons, actual backend completion evidence and adapter-specific source-custody evidence, before cleanup.",
+          "required": true,
+          "manual_by": "Native resource observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "backing-retained",
+          "observed": "Selected backing storage and required recovery metadata",
+          "comparison": "judgment",
+          "expected": "The selected backing storage still exists at its recorded identity, with required companion metadata retained; normal close has not deleted or replaced it.",
+          "evidence": "Fresh source identity and metadata observations compared with the setup record.",
+          "required": true,
+          "manual_by": "Native resource observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "other-session-retained",
+          "observed": "Unrelated sentinel session",
+          "comparison": "judgment",
+          "expected": "The sentinel remains mounted and usable with its recorded native/session identities, and sentinel.txt still contains exactly 'unrelated session remains open\n'. No selected-session cleanup has closed or modified it.",
+          "evidence": "Both setup and post-close native/session observations plus a fresh sentinel byte read.",
+          "required": true,
+          "manual_by": "Native resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-reopen-read",
+      "action": "After release is independently confirmed, start a fresh public lurker open SOURCE MOUNTPOINT invocation for the retained selected source using a new empty mountpoint and the documented selectors. Wait for usable mounted access. Read first_path and second_path from that newly opened filesystem and compare every byte with the variant inputs, not with cached pre-close reads.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "first_path",
+        "first_bytes",
+        "second_path",
+        "second_bytes"
+      ],
+      "captures": [],
+      "after": "Observe only after the fresh public open completes and both files can be freshly read.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reopened-payload",
+          "observed": "Both freshly reopened files",
+          "comparison": "judgment",
+          "expected": "Both paths are present in the fresh mount with exactly the supplied first_bytes and second_bytes. The first write remains visible after the second write and the complete close/reopen sequence.",
+          "evidence": "Fresh open result and mount identity, directory/path observations and exact byte comparisons of both files against the literal variant inputs.",
+          "required": true,
+          "manual_by": "Session owner",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-and-remove-disposable",
+      "action": "Preserve evidence, normally close the reopened selected session and sentinel, and independently confirm release of each owned native resource. Use documented owned-resource recovery on failure. Only after release remove this run's disposable backing files/directories, companion metadata and empty mountpoints; record completion or unresolved survivors.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always preserve release observations before cleanup can hide survivors. Close only the two identified disposable sessions through their documented routes. Do not force-unmount or kill unrelated processes. Remove backing data only after confirmed release; retain and identify any unresolved owned recovery state for the intended-environment operator."
+}

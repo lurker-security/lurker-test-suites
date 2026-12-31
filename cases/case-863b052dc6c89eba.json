@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "id": "case-863b052dc6c89eba",
+  "revision": 1,
+  "title": "Distinguish timed-close expiry from worker completion",
+  "suite_id": "storage-close-4121b471",
+  "obligation_ids": [
+    "obl_c2d456641ea1a036978932c6a5416cbe"
+  ],
+  "guarantee": "When an already-running close exceeds its valid shutdown deadline, the timed wrapper returns 124, warns the operator to inspect state before retry, and does not terminate the overdue close worker.",
+  "basis": "Current behavior: lurker/crates/lurker-cli/src/session_close.rs:65–79 bounds waiting using LURKER_SHUTDOWN_DEADLINE; :129–146 distinguishes timeout from continuing work. cli.rs:214–218 dispatches the timeout option on non-macOS hosts. main.rs:2–3 excludes this wrapper on macOS. The assignment supplies the 124 result and continuing-worker contract.",
+  "risk": "The wrapper treats deadline expiry as completed closure or kills its child. A worker held at a supported slow-close checkpoint past the deadline makes that mistake observable immediately, before releasing the checkpoint or issuing another close.",
+  "failure_check": "worker-survives",
+  "open_questions": [
+    "Which supported host/backend and public registration provide the controlled continuing close required by this row?",
+    "What timeout grammar, deadline encoding and documented completion bound apply to that registration?"
+  ],
+  "actor": "Shutdown operator with a separate native resource observer",
+  "operation": "Expire the deadline of a public timed-close invocation, inspect its still-running child, then observe completion of that same close.",
+  "boundary": "Actual non-macOS lurker CLI timeout dispatch, actual close worker and owned native resources. No replacement executable, private scheduling hook, or direct call to session_close::timed substitutes for the registered public path.",
+  "real_components": [
+    "Native lurker CLI and its actual close child",
+    "Selected disposable storage backend and native process/mount inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "macOS, where this wrapper is not compiled",
+    "Retry idempotency, forced closure, expired-before-spawn deadlines, and parser-limit qualification",
+    "Real devices, shared storage, networks and production credentials"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan a fresh disposable session under a unique local test root; use only synthetic files. Record the source, mount, session/recovery identity and baseline owned processes. Establish existing close authority without requesting new authority during shutdown. Arrange the supported slow-close condition. Record the exact accepted command, timeout, encoded future deadline and checkpoint-release procedure in the evidence; do not store credentials. Do not bind this row to a real device or shared session.",
+  "prerequisites": [
+    "Provide an intended native non-macOS environment, outside the unavailable sandbox mount boundary, with authority already established for the disposable session.",
+    "Bind the evidenced public close TARGET operation and timeout option to the registration that reaches cli.rs:214–218. The confirmed function is pub fn timed(args: &[std::ffi::OsString], seconds: u64, output: &Output) -> AppResult<()>; invoking it directly is not the test.",
+    "Supply the accepted timeout-option grammar and valid LURKER_SHUTDOWN_DEADLINE encoding. Choose a positive future deadline shorter than the accepted timeout, leaving enough time to establish the running child before expiry.",
+    "Supply a documented, non-destructive slow-close checkpoint that keeps the actual worker running beyond that deadline and can subsequently be released. A busy mount that immediately returns failure is not sufficient.",
+    "Provide independent native observations of the child's PID plus birth identity, lifetime, selected mount identity, session/recovery state and eventual resource release. Session rows alone cannot establish native release.",
+    "Estimated intended procedure: 600 seconds including setup and cleanup, plus any documented backend completion wait. No runnable slow-close setup or registration is supplied."
+  ],
+  "resources": [
+    "One disposable owned file-backed or directory session",
+    "An operator and an independent native resource observer",
+    "Non-secret credential profile viewer, with disposable credentials supplied only at runtime"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "timed-close",
+      "inputs": {
+        "deadline_relation": "valid future deadline reached while the verified child remains at the slow-close checkpoint",
+        "target": "owned disposable session source recorded at setup",
+        "timeout_relation": "accepted positive timeout longer than the future shutdown deadline"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "start-close",
+      "action": "Begin the bound public close TARGET invocation using the target, timeout_relation and deadline_relation. Record its start time and actual arguments with credential values omitted. Through the supported checkpoint and native observer, identify the newly started close worker by PID and birth identity before deadline expiry. Keep this close pending; do not issue another close.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target",
+        "timeout_relation",
+        "deadline_relation"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "slow-worker-established",
+          "observed": "Actual worker and checkpoint before deadline expiry",
+          "comparison": "judgment",
+          "expected": "The actual close child is alive at the supported slow-close checkpoint before the valid deadline; its PID and birth identity are recorded.",
+          "evidence": "Observer identity, timestamped process evidence, accepted deadline and checkpoint evidence. If the prerequisite cannot be established, leave subsequent checks unverified rather than treating a setup refusal as a timeout result.",
+          "required": true,
+          "manual_by": "Native resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-timeout",
+      "action": "Keep the checkpoint engaged until the wrapper returns. Record the wrapper exit status and complete diagnostic. Immediately inspect the identified child, selected mount and session/recovery state, before checkpoint release, retry or cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "Complete this observation at wrapper return caused by deadline expiry, not at eventual child completion.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "timeout-status",
+          "observed": "Wrapper process exit status",
+          "comparison": "eq",
+          "expected": 124,
+          "evidence": "Timestamped shell or process-runner exit-status record for the wrapper, not the child.",
+          "required": true,
+          "manual_by": "Shutdown operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "timeout-warning",
+          "observed": "Wrapper diagnostic",
+          "comparison": "matches",
+          "expected": "Timed out waiting for vault close \\(PID [0-9]+\\)\\. Close may still be running\\. Keep the session available and check its state before retrying\\.",
+          "evidence": "Complete wrapper stderr/output with the reported PID visible and credentials absent.",
+          "required": true,
+          "manual_by": "Shutdown operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "worker-survives",
+          "observed": "Identity and lifetime of overdue close child at wrapper return",
+          "comparison": "judgment",
+          "expected": "The child identified before expiry is still alive with the same birth identity after wrapper return and before checkpoint release; timeout has not terminated it.",
+          "evidence": "Paired timestamped native process observations bracketing wrapper return, correlated with the diagnostic PID and checkpoint state.",
+          "required": true,
+          "manual_by": "Native resource observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "state-inspected",
+          "observed": "Selected native mount, worker and session/recovery state at timeout",
+          "comparison": "judgment",
+          "expected": "All three states are independently recorded before any retry or cleanup. Any still-live or uncertain resource is treated as incomplete close, not as released because the wrapper returned.",
+          "evidence": "Native mount inventory, process identity evidence and fresh session/recovery observation at wrapper return. Record actual values without prescribing whether the mount has already detached.",
+          "required": true,
+          "manual_by": "Native resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "allow-completion",
+      "action": "Release only the documented slow-close condition. Do not retry close while this child remains active. Observe the original child's completion using the documented completion bound, then independently inspect all selected resources before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "Wait for the original close's documented completion signal; if it does not arrive within the supplied backend bound, record incomplete work and preserve evidence.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "eventual-release",
+          "observed": "Original close completion and selected resources after the checkpoint is released",
+          "comparison": "judgment",
+          "expected": "The same original close completes normally after the supported checkpoint is released; the selected mount, owned close workers and source custody are released. No overlapping retry was used to obtain this result.",
+          "evidence": "Original worker completion evidence and fresh native mount/process/source-custody observations, all taken before cleanup.",
+          "required": true,
+          "manual_by": "Native resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover-owned-state",
+      "action": "After preserving evidence, recover any still-active owned session using the documented backend recovery procedure. Wait for the original child before considering a retry. Confirm release before removing only this test's disposable files and runtime artifacts; record recovery completion or unresolved survivors.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit preserve wrapper output, worker identity and native state before recovery. Never blindly retry an active close or indiscriminately terminate processes. Recover only the identified disposable resources by documented means; leave unresolved resources identified for the intended-environment operator. Remove disposable backing data only after confirmed release."
+}

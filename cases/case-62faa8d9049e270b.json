@@ -1,0 +1,438 @@
+{
+  "schema_version": 1,
+  "id": "case-62faa8d9049e270b",
+  "revision": 1,
+  "title": "Qualify close-hook authority and source-type gates",
+  "suite_id": "storage-close-4121b471",
+  "obligation_ids": [
+    "obl_adb3fcd07b9049eaa1f8300ca2dd23cb"
+  ],
+  "guarantee": "The registered non-macOS close hook applies the evidenced session-mode authority and source-type gates before configured close. Refused requests leave the owned session, source, mount and workers unchanged; authorized controls reach and complete a normal close in a healthy prequalified setup.",
+  "basis": "lurker/crates/lurker-cli/src/session_close.rs:14–62 defines close(mut command: UnmountCommand, output: &Output) -> AppResult<()>. OpenBSD Cryfs is a native-directory exception; directory backends other than Pefs otherwise require login-user execution. Unprivileged mode requires Linux; login-directory or unprivileged requests reject effective UID 0, while other requests require it. The source must be a directory for directory volume types and a regular file otherwise. Only then is run_configured_close called. main.rs:2–3 makes this module non-macOS; public registration is not supplied. Assignment obl_adb3fcd07b9049eaa1f8300ca2dd23cb requires refusal-state observations and authorized controls.",
+  "risk": "A hook delegates to configured close before checking effective UID or source type. For example, root closing a Linux login-directory session could release the mount despite a later refusal message. Comparing live identity, bytes, workers and inventory immediately after the refused request detects that error even if its diagnostic looks correct.",
+  "failure_check": "mount-state",
+  "open_questions": [],
+  "actor": "Assigned native shutdown observer with separately confirmed caller contexts",
+  "operation": "Invoke the registered public non-macOS session-close hook for the row's disposable configured session.",
+  "boundary": "Actual public registration into session_close::close, real effective UID, source metadata, configured close and native session state. No direct private-function call, simulated UID, substituted mount inventory or forged tool output.",
+  "real_components": [
+    "Native Lurker executable and registered close hook",
+    "Owned disposable configured sessions",
+    "Real OS authority and filesystem metadata",
+    "Independent native mount and process observations and fresh product session inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "macOS does not compile this hook and is outside this case.",
+    "Timeout/deadline behavior, durable reopen testing and general recovery are outside this authority/type assignment.",
+    "Non-root execution is not proof that an arbitrary caller owns a session. All login-user rows use the independently confirmed owner.",
+    "No elevated operations, system mounts or real user sessions in the supplied sandbox."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "configuration"
+    ],
+    "rows": [
+      {
+        "configuration": "Linux Cryfs native, login user, directory"
+      },
+      {
+        "configuration": "Linux Cryfs native, root, directory"
+      },
+      {
+        "configuration": "Linux Luks unprivileged, login user, file"
+      },
+      {
+        "configuration": "Linux Luks unprivileged, root, file"
+      },
+      {
+        "configuration": "Linux Luks native, login user, file"
+      },
+      {
+        "configuration": "Linux Luks native, root, file"
+      },
+      {
+        "configuration": "Linux Cryfs native, login user, file instead of directory"
+      },
+      {
+        "configuration": "Linux Luks native, root, directory instead of file"
+      },
+      {
+        "configuration": "NetBSD Cryfs unprivileged, login user, directory"
+      },
+      {
+        "configuration": "FreeBSD Cryfs unprivileged, login user, directory"
+      },
+      {
+        "configuration": "OpenBSD Cryfs unprivileged, login user, directory"
+      },
+      {
+        "configuration": "DragonFly Cryfs unprivileged, login user, directory"
+      },
+      {
+        "configuration": "OpenBSD Cryfs native, login user, directory"
+      },
+      {
+        "configuration": "OpenBSD Cryfs native, root, directory"
+      },
+      {
+        "configuration": "FreeBSD Pefs native, login user, directory"
+      },
+      {
+        "configuration": "FreeBSD Pefs native, root, directory"
+      }
+    ]
+  },
+  "setup": "Provision each row independently in a private disposable environment with one owned healthy session and synthetic content named close-authority-sentinel containing 'close authority synthetic content'. Keep any runtime credentials in credential_profile=session-owner. Independently record the session identity, owner, backend, privilege mode, actual backing-source identity and type, read-only byte manifest, native mount identity, stable session-worker identities and product inventory row. Use fresh owned regular files or directories as mismatch operands without modifying the real backing source. For refusal rows preserve a quiescent session so unchanged-state comparisons are meaningful. For controls sync synthetic writes and release observer-held handles before closing. No row depends on a previous row's session.",
+  "prerequisites": [
+    "Resolve the actual registered public close-hook invocation and how it binds UnmountCommand volume_type, privilege_mode and target. The supplied signature is the most precise confirmed entry point, not a public command spelling.",
+    "Provide disposable native environments for the six declared Linux distributions and four BSDs, with supported backend artifacts, native authority contexts and owned synthetic sessions. Run Linux rows on each declared Linux distribution; BSD rows name their native host. No minimum supported OS versions are inferred.",
+    "Confirm that each selected configuration can reach this registered hook. In particular, non-Linux unprivileged requests must reach the evidenced refusal rather than merely a separate parser rejection. If public binding prevents that input, leave that row unverified and record the inaccessible hook observation.",
+    "Provide a safe public way to configure a mismatched source operand for the hook while retaining a separately observed owned session. Do not replace, rename or corrupt the backing source of a live session. If the public interface cannot bind this operand, the mismatch row needs that capability before execution.",
+    "Provide independent identity-aware mount observation, stable session-worker identity observation, a fresh product session-inventory read, and consistent read-only source byte manifests. Quiesce synthetic writes and unrelated session activity before baselines.",
+    "Prequalify successful ordinary closure for authorized control configurations. If downstream closure fails, preserve that evidence; gate acceptance alone does not establish completed closure."
+  ],
+  "resources": [
+    "Planning allowance: 900 seconds for a decision-table pass with sessions and caller contexts already provisioned. Native provisioning and repetition across supported hosts require separate scheduling; their duration is not established by the supplied evidence."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "directory-user",
+      "inputs": {
+        "configuration": "Linux Cryfs native, login user, directory",
+        "expected_disposition": "Pass the authority and type gates and complete ordinary configured close.",
+        "expected_inventory": "A fresh product inventory no longer reports the original session as open.",
+        "expected_mount": "The original mount identity is absent in an independent fresh native inventory.",
+        "expected_workers": "No original session-serving worker remains live; incidental hook process identity is excluded."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-root-refused",
+      "inputs": {
+        "configuration": "Linux Cryfs native, root, directory",
+        "expected_disposition": "Refuse with 'Run this hook as the login user that owns the vault session.'",
+        "expected_inventory": "The original session identity and open state equal the pre-request inventory.",
+        "expected_mount": "The original mount identity and attachment remain equal to the pre-request baseline.",
+        "expected_workers": "The original stable session-serving worker identities remain live and unchanged."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unprivileged-user",
+      "inputs": {
+        "configuration": "Linux Luks unprivileged, login user, file",
+        "expected_disposition": "Pass the authority and type gates and complete ordinary configured close.",
+        "expected_inventory": "A fresh product inventory no longer reports the original session as open.",
+        "expected_mount": "The original mount identity is absent in an independent fresh native inventory.",
+        "expected_workers": "No original session-serving worker remains live; incidental hook process identity is excluded."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unprivileged-root-refused",
+      "inputs": {
+        "configuration": "Linux Luks unprivileged, root, file",
+        "expected_disposition": "Refuse with 'Run this hook as the login user that owns the vault session.'",
+        "expected_inventory": "The original session identity and open state equal the pre-request inventory.",
+        "expected_mount": "The original mount identity and attachment remain equal to the pre-request baseline.",
+        "expected_workers": "The original stable session-serving worker identities remain live and unchanged."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "administrator-user-refused",
+      "inputs": {
+        "configuration": "Linux Luks native, login user, file",
+        "expected_disposition": "Refuse with 'Run this native session hook with existing administrator authority.'",
+        "expected_inventory": "The original session identity and open state equal the pre-request inventory.",
+        "expected_mount": "The original mount identity and attachment remain equal to the pre-request baseline.",
+        "expected_workers": "The original stable session-serving worker identities remain live and unchanged."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "administrator-root",
+      "inputs": {
+        "configuration": "Linux Luks native, root, file",
+        "expected_disposition": "Pass the authority and type gates and complete ordinary configured close.",
+        "expected_inventory": "A fresh product inventory no longer reports the original session as open.",
+        "expected_mount": "The original mount identity is absent in an independent fresh native inventory.",
+        "expected_workers": "No original session-serving worker remains live; incidental hook process identity is excluded."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-source-mismatch",
+      "inputs": {
+        "configuration": "Linux Cryfs native, login user, file instead of directory",
+        "expected_disposition": "Refuse with 'Configure the encrypted directory or container file as the vault source.'",
+        "expected_inventory": "The original session identity and open state equal the pre-request inventory.",
+        "expected_mount": "The original mount identity and attachment remain equal to the pre-request baseline.",
+        "expected_workers": "The original stable session-serving worker identities remain live and unchanged."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-source-mismatch",
+      "inputs": {
+        "configuration": "Linux Luks native, root, directory instead of file",
+        "expected_disposition": "Refuse with 'Configure the encrypted directory or container file as the vault source.' The disposable directory must first satisfy the privileged-source trust requirements so this tests the type gate.",
+        "expected_inventory": "The original session identity and open state equal the pre-request inventory.",
+        "expected_mount": "The original mount identity and attachment remain equal to the pre-request baseline.",
+        "expected_workers": "The original stable session-serving worker identities remain live and unchanged."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd-unprivileged-refused",
+      "inputs": {
+        "configuration": "NetBSD Cryfs unprivileged, login user, directory",
+        "expected_disposition": "Refuse with 'Unprivileged mode requires Linux.'",
+        "expected_inventory": "The original session identity and open state equal the pre-request inventory.",
+        "expected_mount": "The original mount identity and attachment remain equal to the pre-request baseline.",
+        "expected_workers": "The original stable session-serving worker identities remain live and unchanged."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-unprivileged-refused",
+      "inputs": {
+        "configuration": "FreeBSD Cryfs unprivileged, login user, directory",
+        "expected_disposition": "Refuse with 'Unprivileged mode requires Linux.'",
+        "expected_inventory": "The original session identity and open state equal the pre-request inventory.",
+        "expected_mount": "The original mount identity and attachment remain equal to the pre-request baseline.",
+        "expected_workers": "The original stable session-serving worker identities remain live and unchanged."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-unprivileged-refused",
+      "inputs": {
+        "configuration": "OpenBSD Cryfs unprivileged, login user, directory",
+        "expected_disposition": "Refuse with 'Unprivileged mode requires Linux.'",
+        "expected_inventory": "The original session identity and open state equal the pre-request inventory.",
+        "expected_mount": "The original mount identity and attachment remain equal to the pre-request baseline.",
+        "expected_workers": "The original stable session-serving worker identities remain live and unchanged."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-unprivileged-refused",
+      "inputs": {
+        "configuration": "DragonFly Cryfs unprivileged, login user, directory",
+        "expected_disposition": "Refuse with 'Unprivileged mode requires Linux.'",
+        "expected_inventory": "The original session identity and open state equal the pre-request inventory.",
+        "expected_mount": "The original mount identity and attachment remain equal to the pre-request baseline.",
+        "expected_workers": "The original stable session-serving worker identities remain live and unchanged."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-cryfs-user-refused",
+      "inputs": {
+        "configuration": "OpenBSD Cryfs native, login user, directory",
+        "expected_disposition": "Refuse with 'Run this native session hook with existing administrator authority.'",
+        "expected_inventory": "The original session identity and open state equal the pre-request inventory.",
+        "expected_mount": "The original mount identity and attachment remain equal to the pre-request baseline.",
+        "expected_workers": "The original stable session-serving worker identities remain live and unchanged."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-cryfs-root",
+      "inputs": {
+        "configuration": "OpenBSD Cryfs native, root, directory",
+        "expected_disposition": "Pass the authority and type gates and complete ordinary configured close.",
+        "expected_inventory": "A fresh product inventory no longer reports the original session as open.",
+        "expected_mount": "The original mount identity is absent in an independent fresh native inventory.",
+        "expected_workers": "No original session-serving worker remains live; incidental hook process identity is excluded."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "pefs-user-refused",
+      "inputs": {
+        "configuration": "FreeBSD Pefs native, login user, directory",
+        "expected_disposition": "Refuse with 'Run this native session hook with existing administrator authority.'",
+        "expected_inventory": "The original session identity and open state equal the pre-request inventory.",
+        "expected_mount": "The original mount identity and attachment remain equal to the pre-request baseline.",
+        "expected_workers": "The original stable session-serving worker identities remain live and unchanged."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "pefs-root",
+      "inputs": {
+        "configuration": "FreeBSD Pefs native, root, directory",
+        "expected_disposition": "Pass the authority and type gates and complete ordinary configured close.",
+        "expected_inventory": "A fresh product inventory no longer reports the original session as open.",
+        "expected_mount": "The original mount identity is absent in an independent fresh native inventory.",
+        "expected_workers": "No original session-serving worker remains live; incidental hook process identity is excluded."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Provision and identify the configuration's fresh owned session. Independently record actual effective UID and login-owner identity, request mode, volume type, source operand type and identity, backing-source byte manifest, native mount identity, stable serving-worker identities and fresh product inventory. For non-Linux unprivileged rows, keep the healthy session in its supported native mode and request unprivileged mode only in the close request; do not presume such sessions can be created. For mismatch rows record both the actual backing source and separate wrong-type operand. If public registration or safe observation is unavailable, mark the row unverified rather than manufacturing a refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "configuration"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-hook",
+      "action": "From the independently confirmed caller context, invoke the resolved registered public close hook with the configuration's request values. Do not use a private function harness or automatically retry. Retain the invocation, final status and full diagnostic. Wait for the hook invocation to return; for authorized controls also establish ordinary close completion rather than mere acceptance. A timeout is unresolved, not clean closure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "configuration"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "hook-disposition",
+          "observed": "Hook final result, diagnostic and completed-close evidence for controls",
+          "comparison": "judgment",
+          "expected": {
+            "$input": "expected_disposition"
+          },
+          "evidence": "Observer, timestamp, actual effective UID, resolved public invocation, final result and complete diagnostic; authorized controls also need the following independent state observations.",
+          "required": true,
+          "manual_by": "Assigned native shutdown observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-state",
+      "action": "Immediately after the invocation returns and before any cleanup or recovery action, independently query native mount identity, stable session-serving workers, fresh product inventory and source bytes. For refusals compare with both pre-request source manifests, including the separate mismatch operand where present. For authorized controls compare backing-source bytes after the pre-close sync with those after closure; this is an immediate preservation check, not a durability claim. Do not infer absence from a replaced pathname or failed inventory query.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mount-state",
+          "observed": "Fresh identity-aware native mount inventory",
+          "comparison": "judgment",
+          "expected": {
+            "$input": "expected_mount"
+          },
+          "evidence": "Preserve before and after native mount observations with the original identity, query success and observer timestamps. Unknown inventory cannot satisfy absence or unchanged-state requirements.",
+          "required": true,
+          "manual_by": "Assigned native shutdown observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "source-state",
+          "observed": "Independent source identities, lengths and complete byte manifests before and after the request",
+          "comparison": "judgment",
+          "expected": "Backing-source bytes and identity equal the quiescent pre-request baseline. For mismatch rows, the separate request operand's bytes and identity must also equal its baseline. For directory sources compare the complete synthetic tree, file contents and recorded source metadata; no refusal may mutate it.",
+          "evidence": "Both baseline and post-request independent observations for the backing source and any mismatch operand, with full comparison results. Do not use the post-request observation as its own reference.",
+          "required": true,
+          "manual_by": "Assigned native shutdown observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "worker-state",
+          "observed": "Fresh independent liveness observations for original stable session-serving worker identities",
+          "comparison": "judgment",
+          "expected": {
+            "$input": "expected_workers"
+          },
+          "evidence": "Before and after process identities including available start-identity information, liveness results and timestamps; distinguish stable serving workers from the short-lived request process.",
+          "required": true,
+          "manual_by": "Assigned native shutdown observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "inventory-state",
+          "observed": "Fresh product session inventory",
+          "comparison": "judgment",
+          "expected": {
+            "$input": "expected_inventory"
+          },
+          "evidence": "Preserve baseline and newly acquired product inventory with original session identity and state; cached output is insufficient.",
+          "required": true,
+          "manual_by": "Assigned native shutdown observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "Only after all state evidence is retained, use the correct owner or existing administrator context and supported normal close interface to release any surviving owned session. Confirm native mount and worker release before deleting disposable backing sources, mismatch operands and private directories. If release cannot be established, retain resources for authorized recovery and record the unresolved state; do not force-unmount or terminate unrelated workers.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply cleanup-owned independently after each row, including failed or unverified rows. Record release and removal completion. Never let cleanup supply the purported post-refusal observation or conceal an unintended close."
+}

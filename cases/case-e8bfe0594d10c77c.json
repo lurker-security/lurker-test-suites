@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "id": "case-e8bfe0594d10c77c",
+  "revision": 1,
+  "title": "Isolate timed-close worker from caller output",
+  "suite_id": "storage-close-4121b471",
+  "obligation_ids": [
+    "obl_1c9169d2fc6574449fee26a168d0d34c"
+  ],
+  "guarantee": "The timed wrapper launches a worker with null stdin, a process group distinct from its caller, and private file-backed stdout/stderr. Closing the caller's output pipe does not itself terminate that worker.",
+  "basis": "Supplied Q7/Q8 evidence identifies lurker/crates/lurker-cli/src/session_close.rs:87,97,102,104,105 as installed-CLI launch, separate process group, null stdin and anonymous file-backed output; lines 129-147 distinguish caller wait timeout from worker termination. The confirmed function declaration at line 65 is pub fn timed(args: &[std::ffi::OsString], seconds: u64, output: &Output) -> AppResult<()>. cli.rs:214-218 routes non-macOS timed requests; main.rs:2-3 excludes the wrapper on macOS.",
+  "risk": "The wrapper leaves the worker's output connected to the caller pipe. After the reader closes that pipe, a worker output write receives a broken pipe or terminates the worker instead of reaching its private log.",
+  "failure_check": "alive-after-pipe",
+  "open_questions": [],
+  "actor": "Automated direct-call harness with an instrumented owned child",
+  "operation": "Launch one controlled child through the actual timed wrapper, inspect launch resources, close the caller output pipe, and observe the child independently.",
+  "boundary": "Non-macOS timed-wrapper process launch and descriptor ownership. The launch settings remain real; only the worker workload is replaced. This is not native storage interoperability or a public-parser test.",
+  "real_components": [
+    "Actual timed-wrapper spawn configuration",
+    "OS process groups, null device and file descriptors",
+    "Actual private output-file creation and ownership"
+  ],
+  "replacements": [
+    "Instrumented disposable child workload replacing native close only through a supported substitution capability",
+    "Test-owned independent child readiness/control channel and independent liveness observer, if supported"
+  ],
+  "exclusions": [],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Start each run with no live test child and fresh owned pipe/control endpoints. Save and unset LURKER_SHUTDOWN_DEADLINE and LURKER_CLOSE_WORKER in the caller environment. Give the caller a non-null controlled stdin and pipe-backed output so accidental inheritance differs from the required settings. Arrange the instrumented worker to report its actual stdin/stdout/stderr descriptor classes and access metadata, PID, process group and birth identity through the independent channel, then wait at a readiness barrier. After release from that barrier it must attempt writes to both stdout and stderr, report completion of those attempts independently, and remain alive awaiting a separate final-exit instruction. Do not install signal handling that masks output-induced termination or silently accept broken-pipe writes. The wrapper's actual output-file creation must not be stubbed. Keep the wrapper wait comfortably longer than the controlled interaction.",
+  "prerequisites": [
+    "A supported direct binding to session_close::timed is missing. It is a pub function in a private binary module, not an established importable or public executable hook.",
+    "A supported way to substitute an instrumented owned worker while preserving the wrapper's actual process-group, stdin and output-file setup is missing. The implementation selects current_exe; no executable-override flag or environment variable is evidenced. Do not invent one or replace the spawn settings being tested.",
+    "The intended setup needs child descriptor inspection, process birth-identity/liveness observation and a control channel independent of stdin, stdout and stderr. It also needs caller output-pipe ownership/control so the reader can be closed while the worker remains blocked at a controlled barrier.",
+    "Run only as an unprivileged caller in an isolated non-macOS native component environment once supported binding capabilities exist. Do not use privileged executable-trust paths. Intended duration is approximately 30 seconds; use explicit readiness and completion signals, not inferred sleeps."
+  ],
+  "resources": [
+    "One test-owned caller output pipe, one instrumented worker, independent readiness/release controls, private disposable state and descriptor/process observers"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "startup-settings",
+      "inputs": {
+        "seconds": 30,
+        "stderr_marker": "LURKER-WORKER-STDERR",
+        "stdout_marker": "LURKER-WORKER-STDOUT"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-caller",
+      "action": "Before invoking the wrapper, record the actual caller process group and verify observer/control endpoint ownership.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "caller_pgid"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-startup",
+      "action": "Invoke timed with seconds and the supported instrumented workload binding. Wait for the independent worker-ready signal, then inspect the actual worker descriptors, group and output access metadata. Retain its PID and birth identity for subsequent independent observation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "seconds"
+      ],
+      "captures": [
+        "worker_pid",
+        "worker_birth_identity"
+      ],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "stdin-null",
+          "observed": "Actual worker fd 0 classification",
+          "comparison": "eq",
+          "expected": "null-device",
+          "evidence": "Worker-side descriptor identity and OS inspection; EOF alone is insufficient because a closed pipe can also yield EOF.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "group-isolated",
+          "observed": "Actual worker process group ID",
+          "comparison": "ne",
+          "expected": {
+            "$output": "record-caller.caller_pgid"
+          },
+          "evidence": "Caller group capture and independent worker group observation tied to worker birth identity.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "stdout-file",
+          "observed": "Actual worker fd 1 backing object class",
+          "comparison": "eq",
+          "expected": "regular-file",
+          "evidence": "Worker descriptor metadata and OS object identity, not merely captured text.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "stderr-file",
+          "observed": "Actual worker fd 2 backing object class",
+          "comparison": "eq",
+          "expected": "regular-file",
+          "evidence": "Worker descriptor metadata and OS object identity, not merely captured text.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "output-private",
+          "observed": "Worker output backing objects are private to the test caller identity",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Actual output-object ownership and effective access metadata, including ACLs where applicable; neither object permits unrelated-user access. Do not infer privacy merely from an unguessable name.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-caller-pipe",
+      "action": "Close the test-owned reader of the caller's output pipe while preserving the independent control/observation channel. Release the worker's write barrier and require attempted writes of stdout_marker and stderr_marker to its actual fd 1 and fd 2. Wait for the independent writes-completed signal, then check the original worker's liveness before sending any exit instruction. If the signal is missing or writes fail, the check does not pass merely because another process is alive.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "stdout_marker",
+        "stderr_marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "alive-after-pipe",
+          "observed": "Original worker remains alive with matching birth identity after both successful output writes and before final-exit instruction",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Caller pipe-close event, independent write-completion report without broken-pipe errors, and independent process/birth-identity liveness observation at the held final barrier.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-child",
+      "action": "Send the independent final-exit instruction, require the owned child's explicit exit/completion signal, and allow the wrapper to collect it. Record wrapper return and confirm the child is reaped before closing remaining owned handles. If ordinary release fails, recover only the identity-verified test child and record that recovery separately.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure first preserve launch, pipe-close and independent liveness evidence. Release and reap only the identity-verified owned child, close owned descriptors and remove disposable state; restore original environment. Do not use caller disappearance or a wait timeout as proof the worker exited. No storage is opened or closed."
+}

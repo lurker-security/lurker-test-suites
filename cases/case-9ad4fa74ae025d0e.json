@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "id": "case-9ad4fa74ae025d0e",
+  "revision": 1,
+  "title": "Keep close failures distinct from confirmed-detach cleanup",
+  "suite_id": "storage-close-4121b471",
+  "obligation_ids": [
+    "obl_4e0b0900576e0f17b519d9846aba0eb4"
+  ],
+  "guarantee": "A managed-folder control failure preserves the session. Independently, when detach and backend/monitor death are conclusively established, a failed or unavailable completion result is reported as failure while private runtime files are removed.",
+  "basis": "Current behavior: the supplied managed.rs:66 area answer specifies session preservation on control failure. DIRECTIVES/SPECS/FOLDER_SUPERVISION.md:40–45 requires identity verification and actual clean backend completion; :47–50 specifies nonzero reporting plus private-runtime removal after confirmed detach and dead workers, and retention for retry when busy. PLATFORMS.md:124–128 limits cleanup to owned resources. Public close TARGET and exact unmount alias are evidenced by actions/catalog.rs:35,46 and cli.rs:70.",
+  "risk": "A single generic cleanup branch either discards retry state after a control failure or suppresses an abnormal backend result after detach. Separate starting states expose both mistakes; resource and runtime observations occur before recovery can conceal them.",
+  "failure_check": "runtime-disposition",
+  "open_questions": [
+    "Which supported host/adapter offers documented reproduction of each control-failure and confirmed-detach abnormal-result state?",
+    "Which observable runtime artifacts and completion bounds establish retention versus removal for that adapter?"
+  ],
+  "actor": "Session owner with an independent native resource observer",
+  "operation": "Request public managed-folder close under three independently established failure states and inspect reporting, resource ownership and private-runtime disposition.",
+  "boundary": "Real public close, managed-folder backend/monitor control path, actual native mount/process state and owned private runtime files. No direct internal function call or fabricated process identity replaces this boundary.",
+  "real_components": [
+    "Native lurker CLI close path",
+    "Real supported folder backend and supervisor",
+    "Native mount/process inventory and actual owned runtime storage"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Arbitrary process killing, identity manipulation, deleting result files to manufacture a row, or private failure-injection hooks",
+    "Crash durability and payload recovery guarantees after abnormal worker loss",
+    "Forced or lazy unmounts, real devices, shared data, networks and production credentials"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "completion_state"
+    ],
+    "rows": [
+      {
+        "completion_state": "control failure with release unconfirmed"
+      },
+      {
+        "completion_state": "confirmed detach and dead backend/monitor with failed result"
+      },
+      {
+        "completion_state": "confirmed detach and dead backend/monitor with unavailable result"
+      }
+    ]
+  },
+  "setup": "Reset fully between rows. Create/open a uniquely named local disposable supervised folder through its supported public route, using only synthetic files, and record its source identity, mount identity, backend/monitor birth identities, session/retry metadata and private-runtime artifact inventory. Create a separate disposable sentinel session containing sentinel.txt with exactly 'unrelated session remains open\n'; record equivalent identity and content evidence. Preserve evidence outside the runtime being tested. Establish only the row's documented failure condition; do not rename sources, forge identities, delete runtime files or kill arbitrary processes.",
+  "prerequisites": [
+    "Provide a separately intended native managed-folder environment with an actually supported adapter and existing authority; no mount or process actions are to be executed in the current sandbox.",
+    "Provide documented non-destructive means to reproduce each row through ordinary backend/control failure. The three rows require independent initial states. An unavailable reproduction capability leaves a row unverified, not refused or passed.",
+    "Provide a native observer that can conclusively establish source/mount identity, backend and monitor PID plus birth identity, detach, worker death, session/retry-state retention and the complete set of operation-owned private runtime files.",
+    "Bind the confirmed lurker close TARGET form and documented method selectors to the selected managed-folder adapter. cli::run(args: &[OsString]) -> AppResult<()> is the known CLI entry; no missing public control or failure flag may be invented.",
+    "Provide the adapter's documented close completion signal/bound and owned-resource recovery procedure, including how a failed or unavailable backend result is distinguished without manipulating product state.",
+    "Estimated complete intended three-row procedure: 2400 seconds including independent setup, observations and recovery, plus any documented backend waits."
+  ],
+  "resources": [
+    "One fresh disposable supervised folder and mountpoint per row",
+    "A separate owned sentinel session to detect unrelated cleanup",
+    "Non-secret credential profile viewer with disposable credentials supplied only at runtime"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "control-failure",
+      "inputs": {
+        "completion_state": "control failure with release unconfirmed"
+      },
+      "expected": {
+        "resource-disposition": "The selected session and the state required to identify and retry it are preserved after control failure. Actual mount and worker observations are recorded; uncertain release is not treated as confirmed cleanup.",
+        "runtime-disposition": "No private runtime or retry metadata needed by the preserved session is removed merely because the control request failed."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "confirmed-detach-failed-result",
+      "inputs": {
+        "completion_state": "confirmed detach and dead backend/monitor with failed result"
+      },
+      "expected": {
+        "resource-disposition": "The selected captured mount identity is absent globally and both backend and monitor are conclusively dead. Owned resources are detached; abnormal completion is not called clean success.",
+        "runtime-disposition": "The operation's identified private runtime files are removed despite failure reporting; retained backing storage is not removed."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "confirmed-detach-missing-result",
+      "inputs": {
+        "completion_state": "confirmed detach and dead backend/monitor with unavailable result"
+      },
+      "expected": {
+        "resource-disposition": "The selected captured mount identity is absent globally and both backend and monitor are conclusively dead. An unavailable completion result is not interpreted as successful backend completion.",
+        "runtime-disposition": "The operation's identified private runtime files are removed despite the unavailable result and failure reporting; retained backing storage is not removed."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-failure-row",
+      "action": "Use the documented reproduction sequence for completion_state. Immediately before the public close observation, independently record source, mount, backend/monitor, available result and runtime identities. For control failure establish a still-retained session with release unconfirmed; for the other rows establish actual detach and dead backend/monitor with the specified abnormal result. Preserve the evidence before any recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "completion_state"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "failure-precondition",
+          "observed": "Independent native and backend state for the selected row",
+          "comparison": "judgment",
+          "expected": "Evidence establishes exactly the supplied completion_state, not merely a missing mount pathname, an unavailable inventory, or an assumed process death.",
+          "evidence": "Timestamped native mount inventory, process/birth-identity observations, control/result evidence and baseline runtime inventory. A row with an unestablished precondition remains unverified.",
+          "required": true,
+          "manual_by": "Native resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "request-close",
+      "action": "Invoke public lurker close TARGET for the recorded selected source with documented selectors. Record the complete final exit status and diagnostic. Do not retry or clean up while gathering the following observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "Use the documented adapter completion signal/bound. A timed-out observation is not a completed abnormal-close result.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "failure-reported",
+          "observed": "Final public close result",
+          "comparison": "judgment",
+          "expected": "The CLI returns a nonzero result and reports the relevant control or backend-completion failure. Neither failed nor unavailable completion is reported as clean success.",
+          "evidence": "Complete final exit status and diagnostic correlated with the established row; record original backend details when available without inventing exact diagnostic text.",
+          "required": true,
+          "manual_by": "Session owner",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-before-recovery",
+      "action": "Before any retry, recovery or deletion, take fresh independent native mount/process observations, inspect the retained session/retry metadata and owned private-runtime artifact inventory, verify backing source identity and inspect the sentinel session and its file.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "resource-disposition",
+          "observed": "Selected native resource and session disposition after close failure",
+          "comparison": "judgment",
+          "evidence": "Before/after mount identities, worker birth identities and session/retry-state observations, plus source identity evidence. Compare with this row's independently established starting state.",
+          "required": true,
+          "manual_by": "Native resource observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "runtime-disposition",
+          "observed": "Selected private-runtime and retry-state disposition",
+          "comparison": "judgment",
+          "evidence": "Complete setup and post-close inventories of the identified owned runtime files and retry metadata, taken before recovery; include retained backing-source identity so deletion cannot masquerade as cleanup.",
+          "required": true,
+          "manual_by": "Native resource observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unrelated-preserved",
+          "observed": "Sentinel session, data and resources",
+          "comparison": "judgment",
+          "expected": "The unrelated sentinel retains its recorded native/session identities, remains usable, and sentinel.txt still contains exactly 'unrelated session remains open\n'. No unrelated runtime or backing data is removed.",
+          "evidence": "Paired setup/post-close native and runtime observations and a fresh exact sentinel byte comparison.",
+          "required": true,
+          "manual_by": "Native resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover-and-reset",
+      "action": "Preserve all failure and disposition evidence. For a retained control-failure session, repair only the documented control condition and recover using the supported owned-session procedure after checking worker state. For confirmed-detach rows, confirm no owned native resources survive before removing disposable backing data. Normally close the sentinel, confirm its release and remove only this row's disposable data. Record completion or unresolved survivors and reset independently for the next row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Recovery must follow, never precede, required native/runtime observations. Use only documented recovery on identified owned resources. Keep uncertain live sessions and their recovery state available rather than deleting evidence. Do not blindly retry, force-unmount or indiscriminately terminate processes. Report unresolved survivors to the intended-environment operator."
+}
