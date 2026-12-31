@@ -1,0 +1,270 @@
+{
+  "schema_version": 1,
+  "id": "case-6d0a7ea6e676775e",
+  "revision": 1,
+  "title": "Create and independently verify explicitly selected detached signatures",
+  "suite_id": "file-signing-a2f14ea3",
+  "obligation_ids": [
+    "obl_bc7a15b16b338b588ab1d86f3da3ff10"
+  ],
+  "guarantee": "Signing the synthetic input with an explicitly selected supported identity produces a detached signature accepted for those exact bytes and that identity by the product and an independent compatible consumer, without changing the input.",
+  "basis": "SignatureCreate INPUT SIGNATURE with method, signer and private-key fields is catalogued at lurker/crates/lurker-core/src/actions/catalog.rs:80–81; SignatureVerify accepts method, signer and ca-file at :82–83. Request::run_file(FileBackend, &Secrets) delegates signature actions at lurker/crates/lurker-core/src/file_crypto/operations.rs:110–120,179. The public executable enters cli::run(&[OsString]) through lurker/crates/lurker-cli/src/main.rs:12–15. Identity conversion and signature encoding are not shown.",
+  "risk": "The signer option is ignored and a default decoy identity signs the correct file. Artifact existence and verification without a pinned identity could both pass; independent verification pinned to the prepared intended public identity must expose this.",
+  "failure_check": "independent-verifies",
+  "open_questions": [],
+  "actor": "Unprivileged CLI signer in isolated disposable state",
+  "operation": "Use public signatureCreate and signatureVerify commands with explicit backend and identity, then independently verify the detached artifact.",
+  "boundary": "Built lurker executable, real GnuPG or OpenSSL backend, local signature artifact and a separate compatible verifier process pinned to fixture public material. No signature-function replacement.",
+  "real_components": [
+    "/product/lurker on available Linux workers; corresponding native executable on other qualified hosts",
+    "Real selected signing backend",
+    "Independent compatible GnuPG or OpenSSL detached-signature consumer"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No cryptanalysis, malformed-signature research, identity-default contract, omitted-signer behavior or CA-policy exploration.",
+    "No assumed encryption destination/force rules applied to signature publication.",
+    "No network, real credentials, mounts or elevation."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create a new owned scratch directory per variant and a regular payload.bin whose bytes are hex 00010203ff804c75726b65720a. Set signature destination payload.sig to a nonexistent path. Prepare intended and decoy disposable identities with distinguishable public identities. For GnuPG use an isolated disposable home with the decoy selected as the backend default; for OpenSSL keep both identities available but pass only the intended identity explicitly. Generate any needed disposable CA root locally. No secret values enter this record, command evidence or logs. Reserve 1200 seconds for both backend variants on a prepared host.",
+  "prerequisites": [
+    "Confirm public argument binding for catalogued signatureCreate INPUT SIGNATURE and signatureVerify INPUT SIGNATURE, including explicit method, signer and private-key fields. Public help is available as lurker help signatureCreate and lurker help signatureVerify; do not invent identity syntax.",
+    "Resolve the supported explicit GnuPG full-fingerprint representation and OpenSSL signing-key/certificate representation, including the expected certificate and CA-root inputs for verification. These conversions are absent; they are required bindings for the known explicit-identity behavior.",
+    "Install compatible GnuPG and OpenSSL tooling for the relevant variants. CMS environments require OpenSSL 3+ and matching libcrypto as stated in the supplied Files answer.",
+    "Provide runtime-generated disposable signing profiles and a compatible independent detached-signature verification invocation for the actual emitted format. Do not guess an encoding, export or private implementation hook.",
+    "Ensure actual account state, credential homes and any backend agents are disposable and isolated; changing HOME alone must not be assumed to isolate all product state."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "explicit-gnupg",
+      "inputs": {
+        "credential_profile": "synthetic-gnupg-signer",
+        "input_name": "payload.bin",
+        "method": "gnupg",
+        "payload_hex": "00010203ff804c75726b65720a",
+        "signature_name": "payload.sig"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "explicit-openssl",
+      "inputs": {
+        "credential_profile": "synthetic-openssl-signer",
+        "input_name": "payload.bin",
+        "method": "openssl",
+        "payload_hex": "00010203ff804c75726b65720a",
+        "signature_name": "payload.sig"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-identity",
+      "action": "In the owned per-variant directory prepare the supplied payload and runtime credential_profile. Independently obtain the intended public identity from fixture public material before invoking the product; capture a normalized identity suitable for comparing verifier evidence. Record the resolved public CLI and independent-verifier argument forms without secret contents.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "credential_profile",
+        "payload_hex",
+        "input_name",
+        "signature_name"
+      ],
+      "captures": [
+        "intended_identity"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "create-signature",
+      "action": "Invoke the built lurker signatureCreate operation with input_name and signature_name, explicit method, and the confirmed explicit intended identity binding. Supply any private-key path through the supported field, with disposable secret material supplied at runtime. Wait for process exit and retain status and redacted stdout/stderr; a timeout is not completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "credential_profile",
+        "input_name",
+        "signature_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sign-completed",
+          "observed": "Signing process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Process exit status and redacted stdout/stderr after process termination.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-artifact",
+      "action": "After signing exits, freshly open signature_name through an independent file read and record its size. Retain the artifact for both verification consumers; do not treat this observation alone as signing success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "signature_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "artifact-readable",
+          "observed": "Freshly read detached artifact byte count",
+          "comparison": "gt",
+          "expected": 0,
+          "evidence": "Independent file-read result and byte count.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-product",
+      "action": "Invoke the public lurker signatureVerify operation on input_name and signature_name with explicit method and the intended expected full fingerprint or signer certificate, plus disposable CA roots where required by the confirmed binding. Wait for exit.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "credential_profile",
+        "input_name",
+        "signature_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "product-verifies",
+          "observed": "Product verification exit status for intended identity and original payload",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Verifier arguments identifying public fixture material, exit status and redacted output.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-independent",
+      "action": "Launch a fresh compatible backend consumer against the detached artifact and original input, pinned to the intended public material captured during preparation, not an identity learned from the artifact. For GnuPG record the full verified signer identity; for OpenSSL verify with the prepared intended certificate/public key and record its independently derived public identity. Require a real verification result, not parse success or artifact existence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "credential_profile",
+        "input_name",
+        "signature_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "independent-verifies",
+          "observed": "Independent consumer verification exit status pinned to intended public material",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Independent verifier invocation, pinned public-material identification, verification result and exit status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "verified-identity",
+          "observed": "Normalized identity authenticated by the independent verification",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-identity.intended_identity"
+          },
+          "evidence": "Successful independent verification plus full fingerprint or prepared certificate/public-key identity evidence, normalized using the same rule as preparation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-original",
+      "action": "Freshly read input_name after both verification operations and compare its bytes directly with payload_hex, without using the signature or a product-generated digest as the expected value.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "input_name",
+        "payload_hex"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "input-unchanged",
+          "observed": "Original input bytes encoded as lowercase hex",
+          "comparison": "eq",
+          "expected": {
+            "$input": "payload_hex"
+          },
+          "evidence": "Independent fresh read and exact byte comparison.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-owned-state",
+      "action": "Before deleting files, record any still-running owned child or backend agent. Stop only owned processes through their supported shutdown route, then remove the owned scratch directory and disposable credential state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit preserve non-secret failure evidence, observe owned processes before teardown, stop only owned children or agents and delete only the per-variant scratch directory, disposable keys/certificates and credential home. Do not touch shared keyrings or existing user configuration."
+}
