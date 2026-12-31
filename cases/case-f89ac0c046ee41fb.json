@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "id": "case-f89ac0c046ee41fb",
+  "revision": 1,
+  "title": "Retain separate credential drafts",
+  "suite_id": "desktop-credential-7ad0683c",
+  "obligation_ids": [
+    "obl_d9322a01fbb3348088e4338dd5996669"
+  ],
+  "guarantee": "Switching credential alternatives within a form restores each alternative's own draft and does not copy a current, new or other alternative's value into it.",
+  "basis": "lurker/crates/lurker-desktop/src/choices.rs:58-90 constructs current/new alternatives; :182 constructs the file Credential selector; :234-249 saves the old draft and restores the selected draft. :305-325 binds visible choice selection. logic.rs:652 projects only at preparation. The assigned obligation requires public form-local retention, not submission or restart persistence.",
+  "risk": "Activation uses one shared draft buffer, so returning to Passphrase restores the keyfile path or another credential field's draft. Editing and reswitching one field can also overwrite a different field's earlier value.",
+  "failure_check": "first-drafts-restored",
+  "open_questions": [
+    "Which actual actions/methods expose the paired current/new and file Credential forms on each supported desktop configuration?",
+    "Does the visible secret editor provide an exact-value observation suitable for the assigned observer?"
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Edit visible Passphrase and Keyfile alternatives, switch through the public choice controls, and revisit them without submitting.",
+  "boundary": "Real native form, alternative-selection binding and visible editors. No direct call to activate or model-only replacement.",
+  "real_components": [
+    "Native lurker-desktop",
+    "Actual offered credential form and its choice/edit controls"
+  ],
+  "replacements": [
+    "Runtime synthetic credentials and owned disposable keyfiles replace user data."
+  ],
+  "exclusions": [
+    "No submission, backend mutation, durable retention, clearing behavior or restart-persistence assertion.",
+    "No secret values or key contents in evidence."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Allow approximately 600 seconds for offered forms. Start every variant in a fresh, unsubmitted form with no inherited drafts. Allocate one owned temporary workspace and distinguishable keyfile paths such as current-draft.key and new-draft.key, with disposable contents supplied at runtime. Use credential_profile viewer; never embed credentials in this record. Maintain a private runtime comparison ledger per role and alternative. Public evidence records only non-secret labels, paths and observer attestations. Do not use another variant's form state.",
+  "prerequisites": [
+    "Native display and assigned observer, unavailable in the supplied sandbox.",
+    "Identify an actual offered current/new form and an actual file Credential form offering Passphrase and Keyfile alternatives. Record visible navigation, labels and role mapping before binding; complete action/method registrations are absent.",
+    "Runtime credential_profile viewer supplies distinct valid synthetic passphrase drafts, distinguishable owned keyfile paths and a replacement draft for one role. Provide a supported visible way for the observer to compare a secret field's value without private instrumentation. If none exists, the exact-value check remains unverified rather than being inferred from mask length."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "current-and-new",
+      "inputs": {
+        "credential_profile": "viewer",
+        "first_alternative": "Passphrase",
+        "form_kind": "An offered paired current/new credential form",
+        "roles": [
+          "current",
+          "new"
+        ],
+        "second_alternative": "Keyfile"
+      },
+      "expected": {},
+      "setup": "Map each role to its actual visible alternative labels, including New Passphrase/New Keyfile where used. All four drafts must differ.",
+      "required": true
+    },
+    {
+      "id": "file-credential",
+      "inputs": {
+        "credential_profile": "viewer",
+        "first_alternative": "Passphrase",
+        "form_kind": "An offered file Credential form",
+        "roles": [
+          "Credential"
+        ],
+        "second_alternative": "Keyfile"
+      },
+      "expected": {},
+      "setup": "Use a file method that actually offers these two independent alternatives, not Combined. The two runtime drafts must differ.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "populate-drafts",
+      "action": "Open form_kind. For each role, select first_alternative and enter its runtime draft, then select second_alternative and enter its different runtime draft. Leave every role on the second alternative. Record non-secret role/alternative labels and the entered keyfile paths; privately record the expected secret values for exact comparison.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "form_kind",
+        "roles",
+        "first_alternative",
+        "second_alternative"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "return-first",
+      "action": "For every role, return to first_alternative. Compare its visible value with that role's original runtime draft before making any edits.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "roles",
+        "first_alternative"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-drafts-restored",
+          "observed": "First alternative's restored draft in each role",
+          "comparison": "judgment",
+          "expected": "Every first-alternative draft exactly equals the value originally entered for that role; it is not empty, a keyfile path, or another role's draft.",
+          "evidence": "Both original-entry and return observations, identified by role/alternative, with exact-match observer attestation and secrets redacted.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "return-second",
+      "action": "Switch every role back to second_alternative and compare the displayed keyfile path with that role's original selection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "roles",
+        "second_alternative"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "second-drafts-restored",
+          "observed": "Second alternative's restored draft in each role",
+          "comparison": "judgment",
+          "expected": "Each displayed keyfile path exactly equals that role's originally selected owned keyfile path, not another role's path or passphrase draft.",
+          "evidence": "Original and returned non-secret keyfile paths with role labels, observer and time.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "edit-one-revisit-all",
+      "action": "In the first listed role, switch to first_alternative and replace its draft with the distinct runtime replacement. Switch that role to second_alternative and back. Revisit both alternatives of every other role, then revisit the edited role. Compare all drafts with the runtime ledger, which changes only the edited draft.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "roles",
+        "first_alternative",
+        "second_alternative"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "edited-draft-isolated",
+          "observed": "All drafts after one draft is replaced and alternatives revisited",
+          "comparison": "judgment",
+          "expected": "Only the edited first-alternative draft contains the replacement. Its second-alternative path remains the original path, and every other role retains both original drafts. In a single-role form, its untouched second alternative still retains the original path.",
+          "evidence": "Before-edit ledger labels, edited-role identification, and return observations for every alternative; exact secret comparisons attested without disclosing values.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cancel-and-clean",
+      "action": "Cancel or leave the form without submission. Close test dialogs and remove only owned disposable keyfiles and the temporary workspace. Discard the private runtime ledger and credentials; record cleanup completion on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Never submit the form. On every exit cancel the test form, remove only owned files, discard runtime secret material, and record any incomplete cleanup."
+}

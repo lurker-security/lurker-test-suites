@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "id": "case-bbc936092d01e83b",
+  "revision": 1,
+  "title": "Clear visible and inactive credential drafts",
+  "suite_id": "desktop-credential-7ad0683c",
+  "obligation_ids": [
+    "obl_df590bec29f3a2c7941d63618fe29aed"
+  ],
+  "guarantee": "The public credential-clear action empties the visible credential values and all inactive current, new or file-credential drafts in the applicable form; switching alternatives afterward does not restore a cleared value.",
+  "basis": "lurker/crates/lurker-desktop/src/choices.rs:221-231 clears Field.value and every alternative draft for $current, $new and $file. :234-249 activates an alternative and restores its draft into the visible value. :1-2 states drafts are form-local; :98-182 constructs backend-specific file credential alternatives. The assigned obligation requires public clearing and revisiting, not request projection or submission.",
+  "risk": "The clear binding empties only the visible value, leaving an inactive draft intact. Filling every offered alternative, clearing without rebuilding the form and switching back makes that stale value visible again.",
+  "failure_check": "inactive_empty",
+  "open_questions": [],
+  "actor": "Assigned native desktop tester",
+  "operation": "Populate every offered credential alternative, use the actual public credential-clear action and revisit all alternatives in the same form.",
+  "boundary": "Real native desktop credential selectors, editors and clear binding. Direct calls to clear_credentials are not a substitute for the public interaction.",
+  "real_components": [
+    "Native lurker-desktop credential form and its actual clear binding",
+    "Real current/new/file alternative switching and form-local draft state"
+  ],
+  "replacements": [
+    "Runtime synthetic credentials and owned disposable credential files replace real user data only."
+  ],
+  "exclusions": [
+    "No submission, backend access change, request projection, secret extraction, whitespace treatment or null input behavior is tested.",
+    "Do not clear by navigating away, restarting the desktop or rebuilding the form; those actions could hide an incomplete clear.",
+    "Do not assume every form or method exposes the same alternatives."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant start a fresh applicable form with empty credential fields and no pending operation. Record its public title, selected method, all offered current/new/file credential selectors and the actual clear control. Use credential_profile viewer to provide distinct runtime synthetic values or owned file selections for every alternative. Record only role labels, alternative names and empty/nonempty observations; never credential contents. Do not submit the form.",
+  "prerequisites": [
+    "An authorized native desktop on a confirmed supported host and an assigned observer are required; no native display or public desktop automation interface is supplied in the sandbox.",
+    "Identify the actual public clear action and confirm which credential fields it clears before binding the steps. The supplied source establishes the clearing function but omits the exact public control and binding. Do not invent a control or substitute a private function invocation.",
+    "Identify applicable public forms exposing current/new selectors and file-credential selectors respectively. Resolve actual offered alternatives from those forms; the partial source does not establish a complete form/method inventory. If multiple forms are necessary to cover the offered current and new fields, repeat the complete isolated variant for each applicable form.",
+    "The viewer fixture profile supplies distinct synthetic values for every offered alternative at runtime, including valid owned credential files where needed. Do not store password, token, key material or secret-bearing screenshots in this record."
+  ],
+  "resources": [
+    "Estimated intended-setup execution time: 420 seconds for the credential-clearing workflow; additional applicable form configurations require their own isolated repetition.",
+    "A private workspace for disposable key files or other credential-selection files, if the actual alternatives require them."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "current-new-alternatives",
+      "inputs": {
+        "credential_profile": "viewer",
+        "form_family": "applicable current/new credential form"
+      },
+      "expected": {},
+      "setup": "Select a confirmed applicable form exposing current and/or new credential selectors. Cover every offered alternative of both roles across the applicable forms without assuming a particular method or adding an unsupported selector.",
+      "required": true
+    },
+    {
+      "id": "file-alternatives",
+      "inputs": {
+        "credential_profile": "viewer",
+        "form_family": "applicable file credential form"
+      },
+      "expected": {},
+      "setup": "Select a confirmed file-operation form exposing its file-credential selector. Populate every alternative actually offered for its recorded action and method, including applicable conditional credential editors; do not infer hidden alternatives from another method.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "populate-drafts",
+      "action": "In the recorded applicable form, visit every offered alternative of each credential selector and populate its applicable editor using a distinct runtime value or owned file from viewer. Cycle through the alternatives again to verify the drafts are present. Leave one populated alternative active in each selector, so at least one populated draft remains inactive wherever alternatives exist. Do not submit or navigate away.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "form_family"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "drafts_present",
+          "observed": "Populated credential editors before clearing",
+          "comparison": "judgment",
+          "expected": "Every offered credential alternative has a populated applicable editor when revisited, including inactive alternatives restored by switching; the current/new/file roles present in this form are all covered.",
+          "evidence": "Tester records form, method, role and alternative names plus populated-state observations before clearing. Use redacted evidence and runtime profile role labels, not credential values.",
+          "required": true,
+          "manual_by": "Assigned native desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "clear-visible",
+      "action": "Without changing form or method, invoke the identified public credential-clear action with its confirmed scope. If separate public clear controls apply to separate credential roles, invoke each applicable control and record the order. Immediately inspect every currently visible credential editor before switching alternatives.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "active_empty",
+          "observed": "Visible credential values immediately after clear",
+          "comparison": "judgment",
+          "expected": "Every visible credential value within the clear action's applicable current/new/file scope is empty. A still-selected alternative is allowed, but its value or credential-file selection is not retained.",
+          "evidence": "Tester records the exact public clear action and scope, then redacted empty-state observations for each active credential editor before any alternative switch.",
+          "required": true,
+          "manual_by": "Assigned native desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "revisit-inactive",
+      "action": "In the same uncleared-by-navigation form, switch through every previously populated alternative of every covered credential selector. Inspect its applicable editor immediately on activation, including the alternatives that were inactive when clear was invoked. Finally return to each alternative that was active at clear time. Do not enter replacement values, change method, rebuild the form or submit.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inactive_empty",
+          "observed": "Credential values restored by alternative switching after clear",
+          "comparison": "judgment",
+          "expected": "Every previously populated alternative displays an empty credential value or empty credential-file selection on activation, including all alternatives inactive at clear time and the alternatives revisited last. None of the baseline drafts reappears.",
+          "evidence": "Tester provides a role-by-alternative before/after table covering every offered alternative, with populated baseline and empty post-clear observations. Evidence identifies the unchanged form and method without recording secrets.",
+          "required": true,
+          "manual_by": "Assigned native desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "Cancel or leave the unsubmitted form after recording all checks. Clear any remaining synthetic values through the public controls, close the disposable desktop session and remove only the owned credential files and workspace. On failure, preserve redacted empty/nonempty evidence before discarding the form; never submit a surviving draft to investigate it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Cancel without submission on every exit, discard the disposable form/session and remove only owned synthetic credential files. Keep evidence limited to role labels and empty/nonempty states; do not retain credential material."
+}
