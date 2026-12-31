@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "id": "case-bb5c973a384cf785",
+  "revision": 1,
+  "title": "Keep failed key generation unpublished and recover safely",
+  "suite_id": "key-file-655feff4",
+  "obligation_ids": [
+    "obl_da62bd5f34677cd42c03ec36e52ae657"
+  ],
+  "guarantee": "A staging write or sync failure returns an error without publishing a partial credential. A publication conflict returns an error and preserves the competing destination. After inspection and removal of the injected fault, generation at an eligible absent path succeeds with exactly 32 bytes.",
+  "basis": "lurker/crates/lurker-core/src/credentials.rs:25-48 shows initial occupied-name refusal, tempfile staging, write_all at line 42, sync_all at line 43, persist_noclobber at line 46 and success only after publication. lib.rs:50 exports generate_keyfile(path: &Path) -> AppResult<()>. Assigned obligation obl_da62bd5f34677cd42c03ec36e52ae657 and supplied Q1/Q5 answers require complete-before-publication and competing-destination preservation; exact staging-retention guarantees are not supplied.",
+  "risk": "An implementation publishes the staging path before checking write or sync completion, or replaces a destination created after its initial absence check. The first post-failure inspection then finds a partial credential at the final name or altered competing bytes.",
+  "failure_check": "failed-final-state",
+  "open_questions": [
+    "What staging-retention and ownership-release guarantees, if any, are contractual after these failures? This affects any future pass/fail assertion on remnants; the current cases only record them."
+  ],
+  "actor": "API user",
+  "operation": "Fail generate_keyfile before successful publication, inspect retained state, then retry generation at an eligible absent path",
+  "boundary": "Exported lurker-core generate_keyfile with actual staging and no-clobber publication; narrowly controlled operation failures or competing creation only",
+  "real_components": [
+    "Exported generate_keyfile",
+    "Real staging file, randomness, write_all, sync_all and persist_noclobber",
+    "Independent filesystem reads and ordinary competing-file creation"
+  ],
+  "replacements": [
+    "Only the selected staging I/O failure is controlled; successful writes and final publication retain product behavior."
+  ],
+  "exclusions": [
+    "No process-kill, power-loss, directory-entry durability or idempotent replay claim.",
+    "No assumption that staging remnants are forbidden, nor that any observed remnant policy is a contract.",
+    "No credential-strength assessment, cryptanalysis or use of real credentials."
+  ],
+  "method": "recovery",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "interruption": "Fail the staging write after partial progress, fail staging sync after the complete write, or occupy the final name after its initial absence check and before publication",
+    "retry": "Inspect final-name ownership and staging state first; clear the fault, then retry at the same still-absent path for write/sync failures or at a separate absent path while preserving the competing destination"
+  },
+  "setup": "For each variant, use a fresh private disposable directory. failed.key and retry.key initially do not exist. Create protected.txt with the non-secret literal bytes 'protected-competing-entry\n'. Preserve protected.txt throughout. In the conflict variant, a controlled competing actor creates failed.key with those same synthetic control bytes after the product's initial absence check and before publication. No injected error may affect the test's independent inspection reads. Keep generated credential contents out of persistent evidence.",
+  "prerequisites": [
+    "An importable build exposing generate_keyfile(path: &Path) -> AppResult<()> is needed.",
+    "Supported fault control must allow a real staging write to make partial progress and then fail, and a staging sync to fail after the complete write. No fault-injection interface is supplied.",
+    "The conflict row requires an acknowledged barrier after the initial absence check and before final publication so a competing ordinary file can be created at the final name. No such hook is supplied.",
+    "A supported observer must associate staging resources and outstanding ownership with the completed call before cleanup; it must not replace staging or publication. Such an observer is not supplied. These are prerequisites, not established runnable private interfaces."
+  ],
+  "resources": [
+    "Approximately 90 seconds for all three failure-and-retry sequences after the missing controls are available.",
+    "Each sequence uses its own independent directory and can run in any order. Intended hosts are the eleven declared catalog targets, subject to an importable build and supported controls."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "staging-write-failure",
+      "inputs": {
+        "failed_path": "failed.key",
+        "failure_point": "After 16 of the intended 32 staging bytes have been written, make further staging write progress fail with an I/O error",
+        "protected_text": "protected-competing-entry\n",
+        "retry_path": "failed.key"
+      },
+      "expected": {
+        "failed-final-state": {
+          "failed_path_bytes": null,
+          "failed_path_exists": false
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "staging-sync-failure",
+      "inputs": {
+        "failed_path": "failed.key",
+        "failure_point": "Allow the complete 32-byte staging write, then fail its sync_all operation with an I/O error",
+        "protected_text": "protected-competing-entry\n",
+        "retry_path": "failed.key"
+      },
+      "expected": {
+        "failed-final-state": {
+          "failed_path_bytes": null,
+          "failed_path_exists": false
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "publication-conflict",
+      "inputs": {
+        "failed_path": "failed.key",
+        "failure_point": "After acknowledged initial absence and before publication, create failed.key containing protected_text; let real persist_noclobber encounter the conflict",
+        "protected_text": "protected-competing-entry\n",
+        "retry_path": "retry.key"
+      },
+      "expected": {
+        "failed-final-state": {
+          "failed_path_bytes": "protected-competing-entry\n",
+          "failed_path_exists": true
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "fail-generation",
+      "action": "Call generate_keyfile on failed_path with only failure_point enabled. Preserve real staging and publication. Record the exact reached failure point and wait for the call to return; an unavailable fault control is an unmet prerequisite, not a product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "failed_path",
+        "failure_point",
+        "protected_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "failure-return",
+          "observed": "Completed failing call returned AppResult::Err",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Completed function result and acknowledged fault or competing-creation event in operation order.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-failure",
+      "action": "Before retry or cleanup, independently inspect failed_path using metadata that distinguishes absence from inspection failure. If present, freshly read its complete bytes. Record the normalized existence/bytes pair. Inventory owned staging entries, their lengths and outstanding ownership without changing or deleting them. In the conflict row record both the competing creation and this fresh inspection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "failed_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "failed-final-state",
+          "observed": "Object with failed_path_exists boolean and failed_path_bytes equal to the complete synthetic control text when present, or null when absent",
+          "comparison": "eq",
+          "evidence": "Fresh final-name metadata and complete byte comparison after the failed call, before retry or cleanup; inspection errors are not treated as absence.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "retry-generation",
+      "action": "Disable the selected fault only after the failure-state inspection. Confirm retry_path is absent without deleting failed_path or any competing destination. Call generate_keyfile on retry_path and wait for its completed return. Write/sync rows reuse the same still-absent final name; the conflict row uses retry.key and leaves failed.key occupied.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "retry_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retry-success",
+          "observed": "Retry completed with AppResult::Ok(())",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Completed retry result after fault removal and confirmed eligible absent destination.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-retry",
+      "action": "Independently reopen retry_path and read its complete contents. Freshly read protected.txt. For the conflict row also freshly reread failed_path. Before cleanup, record final staging and outstanding ownership observations from both calls; do not turn their inventory into an undocumented cleanup assertion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "retry_path",
+        "failed_path",
+        "failure_point",
+        "protected_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retry-size",
+          "observed": "Length of complete freshly read retry file",
+          "comparison": "eq",
+          "expected": 32,
+          "evidence": "Fresh read after the successful retry; record size and comparison results, not generated credential contents.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "protected-preserved",
+          "observed": "All applicable protected entries still contain exactly protected_text: protected.txt in every row and failed_path in the publication-conflict row",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh exact byte comparisons against the independently supplied synthetic control text, including the competing destination after retry.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On success or failure, disable fault controls, release any barrier, wait for all actors to finish, record remaining ownership before releasing observers, and remove only this variant's private directory and owned files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always remove fault controls and unblock actors before releasing state. Observe staging and ownership before cleanup can conceal them. Remove only disposable files within the variant directory; never delete the competing destination to make retry succeed."
+}
