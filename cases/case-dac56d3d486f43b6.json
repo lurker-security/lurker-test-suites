@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "id": "case-dac56d3d486f43b6",
+  "revision": 1,
+  "title": "Preserve clipboard when Copy is unavailable",
+  "suite_id": "clipboard-d9d27b07",
+  "obligation_ids": [
+    "obl_e8cea5806d9588610dacf6e2d2f7b456"
+  ],
+  "guarantee": "Copy is disabled for empty/idle, empty/busy and nonempty/busy states; attempting normal activation in each state leaves the synthetic clipboard sentinel unchanged.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/app-window.slint:480 enables Copy only when generated is nonempty and busy is false; :481 selects and copies the result. Required rows and clipboard-preservation expectation are supplied in obligation obl_e8cea5806d9588610dacf6e2d2f7b456.",
+  "risk": "An implementation checks only whether output exists, leaving Copy enabled during nonempty/busy. The observer establishes that exact state before attempting activation and checks enablement independently of clipboard preservation, because the busy overlay could mask the erroneous enablement.",
+  "failure_check": "copy-disabled",
+  "open_questions": [
+    "Which public actions expose empty/busy and nonempty/busy on this page, and what observable event establishes each interval? The supplied UI excerpt specifies the guard but not these state transitions."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Attempt ordinary activation of the passphrase page's Copy control",
+  "boundary": "Real installed desktop, native Copy control, actual clipboard and independent local paste recipient; no callback invocation or replacement clipboard.",
+  "real_components": [
+    "Installed lurker-desktop",
+    "Native display and clipboard",
+    "Independent local plain-text paste recipient"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Clipboard retention after window closure and clipboard-manager history are unspecified.",
+    "No real credentials, storage mounts or elevated actions."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "generated_nonempty",
+      "busy"
+    ],
+    "rows": [
+      {
+        "busy": false,
+        "generated_nonempty": false
+      },
+      {
+        "busy": true,
+        "generated_nonempty": false
+      },
+      {
+        "busy": true,
+        "generated_nonempty": true
+      }
+    ]
+  },
+  "setup": "Use a disposable desktop session with clipboard synchronization and history disabled. Run each row independently with fresh product state and a blank, unsaved local paste recipient. On the supplied Linux build, launch /product/lurker-desktop; use the installed desktop application on other hosts. Reach the passphrase-generation page identified by the Generated passphrase result and adjacent Copy control. Establish the row using only the qualified public workflow. Allow about 240 seconds for the three rows per intended desktop configuration, excluding environment provisioning.",
+  "prerequisites": [
+    "Authorized disposable native desktop with installed product and local plain-text paste recipient. Intended coverage is the six declared Linux distributions, macOS and four BSD hosts; exercise Linux X11 and Wayland where supported. Missing hosts are execution blockers, not exclusions.",
+    "A documented public navigation route to the passphrase-generation page and a public workflow exposing each required generated/busy combination. The supplied excerpt does not establish how to retain either empty or nonempty output while busy; confirm this prerequisite before attempting the busy rows. Do not inject properties, invoke callbacks or add delays through private hooks.",
+    "The observer must be able to identify the control's disabled state independently of the busy overlay and capture the target state throughout activation. If timing or presentation prevents that observation, leave that row unverified rather than count an unchanged clipboard as proof of disabled enablement."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty-idle",
+      "inputs": {
+        "busy": false,
+        "generated_nonempty": false,
+        "sentinel": "LURKER-copy-refusal-empty-idle-731"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-busy",
+      "inputs": {
+        "busy": true,
+        "generated_nonempty": false,
+        "sentinel": "LURKER-copy-refusal-empty-busy-842"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonempty-busy",
+      "inputs": {
+        "busy": true,
+        "generated_nonempty": true,
+        "sentinel": "LURKER-copy-refusal-nonempty-busy-953"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-state",
+      "action": "In the independent text recipient, enter and copy the literal sentinel. Paste once into another blank local field to verify seeding, then clear that recipient field without copying. Using the qualified public workflow, establish this row's output emptiness and busy state on the passphrase page. Record the actions and state evidence. If the required state cannot be reached or observed, mark the row blocked, not refused or passed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "generated_nonempty",
+        "busy",
+        "sentinel"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "attempt-copy",
+      "action": "While the required state remains present, observe Copy's disabled presentation and ordinary focus/activation behavior. Attempt a normal pointer click and, if normally reachable, keyboard activation. Do not bypass overlays or force the handler. Record the state before and during the attempts; an overlay intercepting the click alone does not prove the control is disabled.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "generated_nonempty",
+        "busy"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "copy-disabled",
+          "observed": "Copy enablement while the specified generated/busy state is present",
+          "comparison": "judgment",
+          "expected": "Copy is disabled in this row. Evidence must establish the control's disabled state, not merely that a busy overlay prevented delivery of a click.",
+          "evidence": "Observer identity, host/display configuration, time, state screenshots or recording, and enablement/activation observations.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "paste-sentinel",
+      "action": "Immediately after the activation attempt, paste into the cleared independent local field without any intervening copy operation. Keep this evidence before cleanup or another row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sentinel"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sentinel-preserved",
+          "observed": "Complete pasted text after attempted Copy activation",
+          "comparison": "eq",
+          "expected": {
+            "$input": "sentinel"
+          },
+          "evidence": "Original literal sentinel and complete pasted text, with observer and time. Record any intervening desktop clipboard event as invalidating the comparison.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-row",
+      "action": "After retaining observations, let any generation finish normally. Clear only this test's clipboard content, erase the unsaved recipient text, and close disposable product windows. If completion is unavailable, record the outstanding operation and use ordinary application/session shutdown; do not manipulate unrelated processes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or blocked prerequisites, retain available observations before clearing clipboard content. Remove only synthetic test text and dispose of the dedicated session. Reset product and recipient state before another row."
+}

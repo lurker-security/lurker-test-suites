@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "id": "case-debfcaa655b76ee1",
+  "revision": 1,
+  "title": "Paste the complete current generated result",
+  "suite_id": "clipboard-d9d27b07",
+  "obligation_ids": [
+    "obl_c13f922caf2718ca130d119fa03e5be5"
+  ],
+  "guarantee": "When output is nonempty and idle, Copy transfers the entire current displayed result through the native clipboard despite a partial selection. After replacement, Copy transfers the new result rather than the previous one. The result remains read-only.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/app-window.slint:470–474 binds the read-only Generated passphrase field to generated; :480 enables Copy for nonempty idle output; :481 calls select-all before copy. Obligation obl_c13f922caf2718ca130d119fa03e5be5 requires real native copy/paste before and after replacement.",
+  "risk": "The Copy handler copies only the existing selection or retains the first generated value. The observer records distinct results A and B, makes a proper partial selection in B, then pastes after the second Copy; either defect makes the final text differ from the independently recorded complete B.",
+  "failure_check": "replacement-copy-current",
+  "open_questions": [
+    "Confirm the installed public menu route and generation settings used to obtain and replace the displayed result; these are not supplied in the partial UI excerpt."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Generate, copy, replace, partially select, copy again and paste locally",
+  "boundary": "Real desktop generation workflow through the Copy control, actual native clipboard and an independent plain-text paste recipient.",
+  "real_components": [
+    "Installed lurker-desktop generation workflow",
+    "Generated passphrase read-only field and Copy control",
+    "Native clipboard",
+    "Independent local plain-text paste recipient"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Generator strength and distribution are outside this copying case.",
+    "Clipboard ownership after application closure and clipboard-manager retention have no supplied contract."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh disposable desktop session with clipboard history/synchronization disabled and an empty unsaved plain-text recipient. On the supplied Linux build launch /product/lurker-desktop; elsewhere launch the installed desktop product. Reach the public passphrase-generation page containing the Generated passphrase field and Copy control. Seed the clipboard with the input sentinel using the independent recipient. Allow about 300 seconds per intended desktop configuration, excluding installation and provisioning. Run the single variant independently.",
+  "prerequisites": [
+    "Authorized disposable native desktop, installed product, assigned observer and independent local plain-text recipient. Cover the six declared Linux distributions, macOS and four BSD hosts where installations are supplied, including Linux X11 and Wayland where supported. Unavailable installations are execution blockers.",
+    "Public navigation and generation submission must be available. The supplied excerpt identifies the generation page and result field but does not supply menu labels or generation settings; the writer must document the installed public route without inventing a test-only entry point.",
+    "The ordinary public generation workflow must produce two different disposable results of at least two characters. Record the public settings and actions actually used. Never use these generated strings as real credentials."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "copy-current-result",
+      "inputs": {
+        "edit_marker": "EDIT-MUST-NOT-APPEAR-725",
+        "sentinel": "LURKER-copy-workflow-sentinel-614"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "generate-first",
+      "action": "Submit generation through the page's ordinary public generation action. Wait for generation to complete, the busy presentation to end and nonempty output to be displayed. Record the actual settings and completion evidence. Independently record every character of this displayed result as A, using visual horizontal navigation if necessary; do not use the Copy action under test to establish this reference. If the output cannot be fully read, leave the equality checks unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "verify-read-only",
+      "action": "Record the complete displayed A before editing attempts. Focus the Generated passphrase field, attempt ordinary typing of edit_marker and a deletion, then inspect the entire displayed field again. Do not submit a new generation during this step.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "edit_marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "result-read-only",
+          "observed": "Displayed result before and after ordinary edit attempts",
+          "comparison": "judgment",
+          "expected": "Every character after the editing attempts equals the independently recorded A; neither insertion nor deletion changes the result.",
+          "evidence": "Complete before/after text observations and the attempted edit actions, with observer and time.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "copy-first",
+      "action": "With A still displayed and generation idle, inspect Copy, activate it normally, and paste into the cleared independent local recipient. No intervening copy operation is permitted.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "copy-enabled",
+          "observed": "Copy control in nonempty idle state",
+          "comparison": "judgment",
+          "expected": "Copy is enabled and accepts ordinary activation while the nonempty result is idle.",
+          "evidence": "Nonempty idle state, control presentation and activation recorded by the observer.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "first-copy-complete",
+          "observed": "Complete text pasted after the first Copy",
+          "comparison": "judgment",
+          "expected": "The pasted text equals every character of independently recorded A, with no omission, conversion or added characters; it is not the initial sentinel.",
+          "evidence": "Independent full A reference and full pasted text, plus copy/paste action order and observer identity.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "replace-result",
+      "action": "Use the same public generation workflow to replace A. Wait for completed idle output. Independently record every character as B and establish that B differs from A and contains at least two characters. If necessary repeat ordinary generation until those setup conditions hold, recording the attempts; do not edit or inject the result. Do not copy from any other field. Clear the recipient by deletion only.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "copy-replacement",
+      "action": "In the Generated passphrase field select a proper nonempty substring of B, strictly shorter than B, and record the selection. Activate Copy normally. Paste into the cleared independent recipient and inspect the entire pasted value before clearing anything.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "replacement-copy-current",
+          "observed": "Complete pasted text after Copy with a partial selection in replacement result B",
+          "comparison": "judgment",
+          "expected": "The pasted text equals every character of independently recorded B, not A and not merely the selected substring, with no conversion, omission or additional characters.",
+          "evidence": "Independent full A and B references, visible partial-selection evidence, complete final pasted text and ordered activation/paste observations, with host, observer and time.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-clipboard",
+      "action": "After preserving both paste observations and read-only evidence, clear only this test's clipboard content, erase unsaved recipient text and close disposable application windows. Record cleanup completion. If another actor has replaced the clipboard, do not overwrite that actor's content; dispose of the dedicated session instead.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, retain available evidence before clearing synthetic data. Finish or normally close any in-flight generation, erase disposable recipient text and dispose of the isolated session. No storage, external account or privileged resource is involved."
+}
