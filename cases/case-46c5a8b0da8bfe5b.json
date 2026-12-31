@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "id": "case-46c5a8b0da8bfe5b",
+  "revision": 1,
+  "title": "Reject malformed Linux loop-lease invocations",
+  "suite_id": "loop-lease-5121d49c",
+  "obligation_ids": [
+    "obl_5516572e3c0189214290dffb7f2ca186",
+    "obl_749824a9e41b4c4ffc8a5aa3bf6c7801"
+  ],
+  "guarantee": "On Linux, zero or two endpoint operands, and leading --as-root with one endpoint, terminate with status 64 before service dispatch. These early returns produce no stdout or stderr.",
+  "basis": "Current behavior: lurker/crates/lurker-helper/src/main.rs:19–25 parses leading --as-root; :75–83 rejects missing endpoints, --as-root and extra endpoints before serve_loop_lease; :15 exits with the returned status. Input references: assigned obligations obl_5516572e3c0189214290dffb7f2ca186 and obl_749824a9e41b4c4ffc8a5aa3bf6c7801.",
+  "risk": "An implementation ignores the surplus endpoint or drops the !as_root guard and delegates to the service with endpoint-a.sock. The invocation can then remain running or create an endpoint instead of immediately returning 64. A timeout is a failure, not a syntax refusal.",
+  "failure_check": "status-64",
+  "open_questions": [],
+  "actor": "Unprivileged helper client represented by a pytest process wrapper",
+  "operation": "Invoke /product/lurker-helper with malformed loop-lease argument vectors",
+  "boundary": "Real Linux helper executable, process status, standard streams and disposable working-directory state. No valid service invocation, privilege broker, mount or device operation is planned.",
+  "real_components": [
+    "Built lurker-helper argument parser and Linux dispatch"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Lease acquisition, endpoint validation, empty endpoint behavior and service termination protocols",
+    "Effective-UID enforcement: --as-root is tested only as syntax",
+    "Native authorization, mounts, networks and real devices"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "endpoint_count",
+      "as_root"
+    ],
+    "rows": [
+      {
+        "as_root": false,
+        "endpoint_count": 0
+      },
+      {
+        "as_root": false,
+        "endpoint_count": 2
+      },
+      {
+        "as_root": true,
+        "endpoint_count": 1
+      }
+    ]
+  },
+  "setup": "For each variant independently, create a private disposable root containing work, home, tmp and runtime directories. Set work as cwd and create only work/sentinel.txt with bytes loop-lease-refusal\\n. Use a minimal explicit environment with PATH=/usr/bin:/bin, HOME pointing to home, TMPDIR pointing to tmp, XDG_RUNTIME_DIR pointing to runtime and LANG=C; do not inherit product supervisor or development overrides. Both endpoint names are relative to work and absent. Keep captured evidence outside work. Do not share this root across variants. Estimated execution: about 10 seconds for all three rows on a prepared worker.",
+  "prerequisites": [
+    "An executable Linux x86_64 /product/lurker-helper built from source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165 and a nonprivileged pytest worker. Missing artifacts or inability to create private disposable directories are unavailable prerequisites, not product refusals.",
+    "Use a process wrapper supporting argument arrays, separate stdout/stderr capture, a two-second deadline and termination of its own process group."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "missing-endpoint",
+      "inputs": {
+        "argv": [
+          "loop-lease"
+        ],
+        "as_root": false,
+        "endpoint_count": 0
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "extra-endpoint",
+      "inputs": {
+        "argv": [
+          "loop-lease",
+          "endpoint-a.sock",
+          "endpoint-b.sock"
+        ],
+        "as_root": false,
+        "endpoint_count": 2
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "as-root-syntax",
+      "inputs": {
+        "argv": [
+          "--as-root",
+          "loop-lease",
+          "endpoint-a.sock"
+        ],
+        "as_root": true,
+        "endpoint_count": 1
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke",
+      "action": "Start /product/lurker-helper with argv as the exact argument array, without a shell, using the prepared cwd and environment. Close stdin, capture both streams, and wait for process exit for at most 2000 ms. Record elapsed time and return status. If the deadline expires, record a timeout failure and preserve pre-cleanup evidence; do not reinterpret a later forced-termination status as the result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 2000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "status-64",
+          "observed": "Process return status at normal completion; null if no normal completion before the deadline",
+          "comparison": "eq",
+          "expected": 64,
+          "evidence": "Argument vector, elapsed time, normal-exit or timeout indicator and wrapper return-status record",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "stdout-empty",
+          "observed": "Captured stdout bytes decoded without discarding whitespace",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Complete captured stdout, retained separately from wrapper diagnostics",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "stderr-empty",
+          "observed": "Captured stderr bytes decoded without discarding whitespace",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Complete captured stderr; main.rs:77–81 returns directly without printing usage",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-before-cleanup",
+      "action": "Before terminating any remaining owned process or deleting anything, enumerate work without following symlinks and read the sentinel as a regular file. Record any endpoint, other unexpected entry or still-running owned process. These observations concern refusal side effects only and do not establish service lifecycle correctness.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "work-unchanged",
+          "observed": "Sorted immediate entry names in work",
+          "comparison": "eq",
+          "expected": [
+            "sentinel.txt"
+          ],
+          "evidence": "Timestamped pre-cleanup directory listing including file types and any endpoint entries",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-preserved",
+          "observed": "Contents of work/sentinel.txt",
+          "comparison": "eq",
+          "expected": "loop-lease-refusal\n",
+          "evidence": "Pre-cleanup sentinel read; missing or nonregular sentinel fails the check",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "After preserving release and side-effect evidence, terminate and reap only the process group created by this wrapper if it remains alive. Remove only this variant's disposable root. Retain output and timeout evidence in the test report. Record cleanup problems separately.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run cleanup on success, refusal, timeout and assertion failure. Observe unexpected endpoint entries and owned-process liveness before cleanup can conceal them. Never start a correctly formed loop-lease invocation or manipulate unrelated services to clean up this test."
+}

@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "id": "case-cfd3a9073e6526de",
+  "revision": 1,
+  "title": "Refuse loop-lease on non-Linux hosts",
+  "suite_id": "loop-lease-5121d49c",
+  "obligation_ids": [
+    "obl_fcfa2acd242063360971b5a9906174ec"
+  ],
+  "guarantee": "A target-native helper on each catalogued non-Linux host rejects loop-lease with one endpoint through usage dispatch and exits with status 64.",
+  "basis": "Current behavior: lurker/crates/lurker-helper/src/main.rs:75 makes the loop-lease arm Linux-only; :112–115 prints usage and returns 64 for unmatched actions; :15 exits with that status. Supported host families are identified by supplied catalog evidence DIRECTIVES/SPECS/CATALOGS/README.md:5–7. Input reference: obl_fcfa2acd242063360971b5a9906174ec.",
+  "risk": "The Linux-only dispatch guard is removed or widened, exposing a service path on a non-Linux build. With a single endpoint argument the command can start work, hang or return a service result instead of the required usage refusal.",
+  "failure_check": "platform-status-64",
+  "open_questions": [],
+  "actor": "Assigned native-host observer acting as an unprivileged helper client",
+  "operation": "Run the native lurker-helper loop-lease command with one disposable endpoint",
+  "boundary": "Actual macOS, FreeBSD, OpenBSD, NetBSD and DragonFly helper artifacts, their native process status, diagnostic streams and local disposable state. Linux emulation or a replacement binary cannot establish this platform gate.",
+  "real_components": [
+    "Target-native helper argument parser and platform-conditional command dispatch"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Linux service behavior and lease acquisition or release",
+    "Supported minimum OS-version determinations",
+    "Privilege enforcement and native storage adapters"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "On each host independently, create a private disposable root containing work and evidence directories. Inside work create sentinel.txt containing exactly loop-lease-platform\\n and ensure endpoint.sock does not exist. Use a clean ordinary login environment without product supervisor or development overrides. Resolve lurker-helper to the verified target-native executable before the action. Keep evidence outside work. Each host variant can run alone and in any order. Allow approximately two minutes per prepared host, including evidence and cleanup; artifact provisioning is a prerequisite.",
+  "prerequisites": [
+    "For each variant, an assigned observer and target-native lurker-helper built from revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165 on the identified host family and architecture. Record host identity, artifact identity and the resolved executable path before testing. Unavailable native artifacts or observers leave the variant unverified, not refused.",
+    "An ordinary nonprivileged account, a POSIX shell and permission to create a private disposable directory. No administrator authorization, device or mount access is needed."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "macos",
+      "inputs": {
+        "architecture": "arm64",
+        "host": "macOS"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd",
+      "inputs": {
+        "architecture": "x86_64",
+        "host": "FreeBSD"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd",
+      "inputs": {
+        "architecture": "x86_64",
+        "host": "OpenBSD"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd",
+      "inputs": {
+        "architecture": "x86_64",
+        "host": "NetBSD"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonflybsd",
+      "inputs": {
+        "architecture": "x86_64",
+        "host": "DragonFly BSD"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke-native",
+      "action": "The assigned native-host observer confirms host and architecture match the variant, then changes to work and invokes the verified helper using its resolved absolute path in place of lurker-helper in: lurker-helper loop-lease ./endpoint.sock >../evidence/stdout.txt 2>../evidence/stderr.txt; result=$?; printf '%s\\n' \"$result\" >../evidence/status.txt . Record observer, time, command and artifact identity. Expect immediate normal completion. If it has not exited within 5000 ms, record a timeout failure and preserve evidence before interrupting only this invocation; interruption is not the required exit result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "architecture"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "platform-status-64",
+          "observed": "Normal process exit status recorded immediately after invocation, before any other shell command",
+          "comparison": "eq",
+          "expected": 64,
+          "evidence": "status.txt together with the command transcript, host and artifact identity; timeout or interruption does not count as normal status 64",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "usage-diagnostic",
+          "observed": "Contents of evidence/stderr.txt",
+          "comparison": "contains",
+          "expected": "usage: lurker-helper [--as-root] run | list-native [--tracked] | capabilities | vault-plan JSON",
+          "evidence": "Complete retained stderr file and observer's time-stamped inspection",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "platform-stdout-empty",
+          "observed": "Contents of evidence/stdout.txt",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Retained stdout file including its byte count",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-native-refusal",
+      "action": "Before cleanup or interrupting any unexpectedly live invocation, inspect work with native file-listing tools without following symlinks. Record endpoint.sock presence or absence, the sentinel contents and any observed owned process still running. Inspect the endpoint as a directory entry so a dangling symlink does not count as absence. Do not infer lease lifecycle behavior from these refusal checks.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "endpoint-absent",
+          "observed": "Whether any directory entry named endpoint.sock exists in work",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Time-stamped directory listing before cleanup and observer's explicit presence/absence record",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "platform-sentinel-preserved",
+          "observed": "Contents of work/sentinel.txt",
+          "comparison": "eq",
+          "expected": "loop-lease-platform\n",
+          "evidence": "Pre-cleanup sentinel read; a missing or nonregular sentinel fails this check",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-native",
+      "action": "Retain command, output, status and pre-cleanup observations. If the invocation unexpectedly remains alive, interrupt and reap only that owned process and record the deviation. Remove the disposable root only after confirming no owned process remains. If an unexpected endpoint or process cannot be safely released with ordinary ownership-limited actions, preserve the root and report incomplete cleanup rather than invoking an undocumented service protocol.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "The observer performs cleanup on success or failure, records completion or retained state, and never targets unrelated processes or shared storage. All release observations precede removal of disposable state."
+}
