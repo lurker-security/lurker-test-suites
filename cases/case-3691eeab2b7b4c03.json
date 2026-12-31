@@ -1,0 +1,326 @@
+{
+  "schema_version": 1,
+  "id": "case-3691eeab2b7b4c03",
+  "revision": 1,
+  "title": "Admit only supported OpenBSD reader geometry",
+  "suite_id": "storage-open-8713143a",
+  "obligation_ids": [
+    "obl_50d73061cc5612e1061d7abf6e140462"
+  ],
+  "guarantee": "The reader geometry gate accepts power-of-two sectors from 512 through 65536 bytes inclusive and a single nonempty terminal a partition. Independently invalid geometry refuses, including overflowing end arithmetic, without modifying the synthetic image. Passing this gate is not mount acceptance.",
+  "basis": "Current behavior supplied by the open-storage Q3 answer, citing lurker/crates/lurker-core/src/bsd/openbsd/filesystems.rs:229,237,242, and assignment obl_50d73061cc5612e1061d7abf6e140462. These establish the inclusive sector range, power-of-two requirement and terminal single-partition layout. The numbered source excerpts do not include the reader validator, its signature or public dispatch. CommandAction::Mount at api.rs:10 and MountCommand at api.rs:205 describe a related operation, not a confirmed geometry-validator entry point.",
+  "risk": "An implementation that checks only the inclusive sector range accepts the 513-byte row even though its otherwise terminal single-a layout is well formed. geometry-admission distinguishes that mistake without invoking a mount or relying on a diagnostic's wording.",
+  "failure_check": "geometry-admission",
+  "open_questions": [
+    "The end-arithmetic type and parsed field widths are absent. Can a losslessly representable metadata input reach an overflowing end calculation, including the specified wrap-to-image-length construction? If not, the overflow row requires clarification rather than fabricated encoding. The sector and other layout rows remain independently defined."
+  ],
+  "actor": "Storage owner presenting an existing synthetic reader image",
+  "operation": "Exercise the actual OpenBSD reader geometry admission boundary with one isolated sector or partition-layout condition per row.",
+  "boundary": "Actual reader geometry validation before native activation; neither filesystem mounting nor encrypted-volume activation is included.",
+  "real_components": [
+    "Actual OpenBSD reader geometry validation and its actual metadata decoding where required by the confirmed entry point",
+    "Ordinary isolated regular-file reads for image comparison"
+  ],
+  "replacements": [
+    "No replacement of geometry calculation or admission logic. Stop at the validation result, before any native activation."
+  ],
+  "exclusions": [
+    "No claim about public import dispatch, unsupported reader command syntax, native mounts, authentication or usable filesystem content.",
+    "No exact refusal diagnostic is asserted because it is not supplied.",
+    "Acceptance means only admission by this geometry gate, not acceptance by every later reader or adapter check."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "sector_bytes",
+      "layout"
+    ],
+    "rows": [
+      {
+        "layout": "terminal-a",
+        "sector_bytes": 511
+      },
+      {
+        "layout": "terminal-a",
+        "sector_bytes": 512
+      },
+      {
+        "layout": "terminal-a",
+        "sector_bytes": 513
+      },
+      {
+        "layout": "terminal-a",
+        "sector_bytes": 32768
+      },
+      {
+        "layout": "terminal-a",
+        "sector_bytes": 65535
+      },
+      {
+        "layout": "terminal-a",
+        "sector_bytes": 65536
+      },
+      {
+        "layout": "terminal-a",
+        "sector_bytes": 65537
+      },
+      {
+        "layout": "empty-a",
+        "sector_bytes": 512
+      },
+      {
+        "layout": "additional-partition",
+        "sector_bytes": 512
+      },
+      {
+        "layout": "nonterminal-a",
+        "sector_bytes": 512
+      },
+      {
+        "layout": "overflow-end",
+        "sector_bytes": 512
+      }
+    ]
+  },
+  "setup": "Create a fresh private root per variant. Treat sector_bytes and layout as logical metadata inputs to the actual reader representation once resolved. For ordinary sector rows, set image length to 16 times sector_bytes, a start to 4 sectors and a size to 12 sectors, and leave every other data partition empty; thus a ends exactly at image end for every sector row. Keep required non-data or reserved metadata valid according to the actual reader contract. Use deterministic bounded synthetic bytes and valid unrelated metadata. Layout empty-a uses sector_bytes 512, image length 8192 bytes, a start 16 sectors and size 0, preserving terminal end while violating nonemptiness. Layout additional-partition uses the normal a at sectors 4 through 16 and a nonempty b at start sector 2 with size 1, disjoint from a. Layout nonterminal-a uses a start 4 and size 11 sectors, ending at sector 15 rather than 16. For overflow-end, retain a physical image length of 8192 bytes and one nonempty a. If the actual checked end arithmetic uses unsigned W-bit byte offsets and its metadata can represent them, use a start of 2^W minus 512 bytes and a size of 8704 bytes: unchecked wrapping would falsely produce end 8192. This mathematical input must be mapped losslessly to the actual fields; its representability remains the explicit open question below. No real storage source, filesystem mount or credential is used.",
+  "prerequisites": [
+    "Identify the real geometry-validator symbol, signature, metadata types and configuration in openbsd/filesystems.rs before binding. None is supplied. No private export, diagnostic command or public import route may be invented.",
+    "Establish a validation-only direct-call route that cannot activate native storage. If the actual validator is inaccessible, record that missing internal observation capability rather than claiming a runnable public test. The supplied MountCommand declaration does not establish this route.",
+    "Resolve the actual metadata encoding, required magic/version/checksum fields, partition slots and units. Supply valid values for all unrelated fields and use only reader-recognized empty or reserved slots; the numbers below describe logical geometry, not an invented on-disk encoding.",
+    "Determine whether the actual validator can run in a nonprivileged Linux native build or requires an OpenBSD build and host. An unavailable OpenBSD binding remains a prerequisite, not a reader refusal. No kernel mapping, device or elevated operation is permitted for these direct checks.",
+    "For overflow-end, identify the end-arithmetic integer width and a representable parsed metadata input that overflows it. Keep the image physically bounded. Do not truncate an unrepresentable value into a different input or allocate a huge backing file."
+  ],
+  "resources": [
+    "One fresh private synthetic regular-file image per variant; maximum ordinary image length is 1048592 bytes.",
+    "Estimated direct validation and comparisons: 60 seconds for all rows after an appropriate build and binding exist. Native environment provisioning is not included."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "sector-511",
+      "inputs": {
+        "layout": "terminal-a",
+        "sector_bytes": 511
+      },
+      "expected": {
+        "geometry-admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sector-512",
+      "inputs": {
+        "layout": "terminal-a",
+        "sector_bytes": 512
+      },
+      "expected": {
+        "geometry-admission": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sector-513",
+      "inputs": {
+        "layout": "terminal-a",
+        "sector_bytes": 513
+      },
+      "expected": {
+        "geometry-admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sector-32768",
+      "inputs": {
+        "layout": "terminal-a",
+        "sector_bytes": 32768
+      },
+      "expected": {
+        "geometry-admission": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sector-65535",
+      "inputs": {
+        "layout": "terminal-a",
+        "sector_bytes": 65535
+      },
+      "expected": {
+        "geometry-admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sector-65536",
+      "inputs": {
+        "layout": "terminal-a",
+        "sector_bytes": 65536
+      },
+      "expected": {
+        "geometry-admission": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sector-65537",
+      "inputs": {
+        "layout": "terminal-a",
+        "sector_bytes": 65537
+      },
+      "expected": {
+        "geometry-admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-a",
+      "inputs": {
+        "layout": "empty-a",
+        "sector_bytes": 512
+      },
+      "expected": {
+        "geometry-admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "additional-partition",
+      "inputs": {
+        "layout": "additional-partition",
+        "sector_bytes": 512
+      },
+      "expected": {
+        "geometry-admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonterminal-a",
+      "inputs": {
+        "layout": "nonterminal-a",
+        "sector_bytes": 512
+      },
+      "expected": {
+        "geometry-admission": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "overflow-end",
+      "inputs": {
+        "layout": "overflow-end",
+        "sector_bytes": 512
+      },
+      "expected": {
+        "geometry-admission": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "After resolving the actual validation interface, construct the selected bounded synthetic image and metadata from the shared logical geometry. Check that unrelated required metadata is valid. Capture baseline as the full image bytes and file length. For overflow-end, require lossless representability and confirmation that unchecked end arithmetic would wrap to image length; otherwise retain the unresolved row without substituting another malformed input.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sector_bytes",
+        "layout"
+      ],
+      "captures": [
+        "baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "validate",
+      "action": "Call the actual reader geometry admission entry point once with the prepared image or metadata, as required by its confirmed signature. Stop at its validation result. Capture the complete result and any diagnostic. Do not call MountCommand execution or a native activation path. A decoding failure caused by incorrect test encoding, a missing interface or an unrelated validation failure is not the required geometry refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "sector_bytes",
+        "layout"
+      ],
+      "captures": [
+        "validation-result"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "geometry-admission",
+          "observed": "Boolean admission by the actual geometry gate: true for geometry accepted by this gate, false for its geometry refusal.",
+          "comparison": "eq",
+          "evidence": "Exact logical geometry, actual encoded metadata or typed arguments, actual validation result and any returned diagnostic. Retain enough information to distinguish geometry refusal from an unavailable binding or malformed test encoding.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-image",
+      "action": "After validation returns, freshly read the entire bounded image and its length before cleanup, on accepted and refused rows alike.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unchanged-image",
+          "observed": "Fresh full image bytes and file length.",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare.baseline"
+          },
+          "evidence": "Complete before-and-after byte and length comparisons; retain differences if any.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On success or failure, release reader handles and metadata values and remove only the variant's private image and temporary root after preserving the validation and unchanged-image observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release all local handles and delete the owned temporary root on every outcome after observing the image. No native resource should have been activated; do not invoke native detach as a substitute for a validation-only boundary."
+}

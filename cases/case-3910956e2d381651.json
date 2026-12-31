@@ -1,0 +1,212 @@
+{
+  "schema_version": 1,
+  "id": "case-3910956e2d381651",
+  "revision": 1,
+  "title": "Bound FreeBSD detector reads to the image tail",
+  "suite_id": "storage-open-8713143a",
+  "obligation_ids": [
+    "obl_9ce1ea78f9967e39441a8dbdb6bd7090"
+  ],
+  "guarantee": "Detection inspects no more than the final 65536 bytes, takes the separate below-512-byte path for smaller images, and leaves source bytes unchanged. Recognition is not authentication.",
+  "basis": "Assigned obligation obl_9ce1ea78f9967e39441a8dbdb6bd7090 and supplied Q3 answer cite lurker/crates/lurker-core/src/bsd/freebsd.rs:28,86,95. The numbered source excerpt confirms BACKING_SECTORS at line 28 and the bounded, no-device-attachment inspection description at line 63; the function body and signature are not supplied. lib.rs:4-10 establishes native BSD conditional compilation. MountCommand and public open routing do not establish a callable detector-only interface.",
+  "risk": "An implementation reads the first 65536 bytes instead of the last 65536. On the 65537-byte image, its read at offset zero violates the permitted tail interval even if its recognition result looks plausible.",
+  "failure_check": "read-window",
+  "open_questions": [],
+  "actor": "Storage user, represented by a direct detector caller",
+  "operation": "Inspect detector read bounds on disposable regular images without activating storage",
+  "boundary": "Actual FreeBSD GELI format detector and its source-file reads; not the mount lifecycle or a substitute parser",
+  "real_components": [
+    "Product FreeBSD detector",
+    "Ordinary disposable regular file and real file reads"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No mount, mapping, native device attachment, credential testing, authentication claim, cryptanalysis or format-version acceptance assertion.",
+    "Do not use folder_supervisor::collect as a detector entry point; its declaration concerns unrelated output collection."
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 65536,
+    "unit": "bytes"
+  },
+  "setup": "For each variant, create an independent private disposable directory and one regular image.bin containing exactly image_size bytes, with byte i equal to i modulo 251. Keep the complete baseline in memory. Reset the detector and read observation state before each variant. Sizes 511/512/513 cover the separate 512-byte guard; sizes 65535/65536/65537 cover the inclusive tail-window limit. No image is claimed to be a valid GELI volume.",
+  "prerequisites": [
+    "An authorized FreeBSD-compatible build and nonprivileged detector-only invocation are needed; the supplied Linux executables do not establish this capability.",
+    "Resolve the actual detector function signature and a supported way to call only that detector. No callable detector export is established by the supplied declarations.",
+    "A supported observer must report actual detector source-read offsets, requested and returned lengths, and whether the below-512-byte path was selected, without changing file contents or read behavior. Such an observer is not supplied. Do not substitute public open results for read-extent evidence."
+  ],
+  "resources": [
+    "Approximately 30 seconds for the six variants once invocation and observation prerequisites exist; currently not established as runnable."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "image-511",
+      "inputs": {
+        "image_size": 511
+      },
+      "expected": {
+        "small-image-path": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "image-512",
+      "inputs": {
+        "image_size": 512
+      },
+      "expected": {
+        "small-image-path": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "image-513",
+      "inputs": {
+        "image_size": 513
+      },
+      "expected": {
+        "small-image-path": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "image-65535",
+      "inputs": {
+        "image_size": 65535
+      },
+      "expected": {
+        "small-image-path": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "image-65536",
+      "inputs": {
+        "image_size": 65536
+      },
+      "expected": {
+        "small-image-path": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "image-65537",
+      "inputs": {
+        "image_size": 65537
+      },
+      "expected": {
+        "small-image-path": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "seed",
+      "action": "Create the variant's synthetic image and freshly read its complete baseline before enabling the detector-only observer. Capture baseline bytes in memory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "image_size"
+      ],
+      "captures": [
+        "baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "detect",
+      "action": "Invoke the actual FreeBSD detector once on image.bin through the resolved detector-only interface. Record its completed result, full source-read trace and selection of the below-512-byte path. Do not infer authentication or assert recognition of these synthetic bytes. At detector completion evaluate the checks against the trace.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "image_size"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "read-window",
+          "observed": "Trace predicate: every source-read interval lies within [max(0,image_size-65536), image_size], and total bytes returned from the source are at most min(image_size,65536)",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Completed detector result and ordered read offsets, requested lengths and returned lengths, associated only with image.bin.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "small-image-path",
+          "observed": "Detector selected its separate below-512-byte path",
+          "comparison": "eq",
+          "evidence": "Observed detector path selection at completion, not a classification inferred solely from the input size.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read",
+      "action": "After detector completion, independently reopen image.bin and read every byte outside the detector observer.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-preserved",
+          "observed": "Freshly read complete image bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "seed.baseline"
+          },
+          "evidence": "Baseline and fresh complete read, including their lengths and exact byte-comparison result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After recording completed reads and observations, release detector and observer handles and remove only the variant's private directory, including on failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release detector, file and observer handles before deleting the private synthetic image. Perform cleanup on success or failure; never attach or detach native storage."
+}

@@ -1,0 +1,234 @@
+{
+  "schema_version": 1,
+  "id": "case-ea569d351cfcf0c1",
+  "revision": 1,
+  "title": "Open the intended storage mounted or unlock-only",
+  "suite_id": "storage-open-8713143a",
+  "obligation_ids": [
+    "obl_682baa0ed684d928a0a08fc1d49d4ec3"
+  ],
+  "guarantee": "On an admitted native route, open and its mount alias expose the intended usable filesystem. An admitted vault unlock-only request with omitted mountpoint activates the intended vault without mounting a filesystem. Process success alone is insufficient.",
+  "basis": "lurker/crates/lurker-core/src/actions/catalog.rs:35,44 defines open and mount; cli.rs:69 documents --no-mount with omitted mountpoint and explicit veracrypt for unidentified sources. FOLDERS.md:8 excludes directory unlock-only and :43-47 defines FreeBSD PEFS detection. PLATFORMS.md:3-5,148-156 requires real native adapters and distinguishes desktop helper from direct CLI. route.rs:365-366 restricts an explicit mode to regular-file vaults.",
+  "risk": "The backend returns success after opening the wrong source or without establishing the requested filesystem. Source identity inspection and a source-specific marker read at the actual mountpoint expose this even when session labels look correct.",
+  "failure_check": "requested-state",
+  "open_questions": [
+    "The complete admitted host/method/source/filesystem/provider matrix and supported detection profiles are missing. They determine the required route repetitions, including OpenBSD and additional native combinations; the Linux starting binding does not cover these gaps.",
+    "Which admitted vault routes support unlock-only and what native object identifies usable activation on each? The invariant is defined, but per-route binding must be confirmed before execution.",
+    "Which public desktop controls expose the same selected inputs and negotiated helper fields? Without that contract this CLI workflow cannot establish desktop/helper parity."
+  ],
+  "actor": "Assigned native storage test operator and application reading the mounted filesystem",
+  "operation": "Public open/mount, independent state inspection, content read and owned close",
+  "boundary": "Target-native public CLI through actual storage adapters and filesystem consumers; desktop/helper is not substituted by a CLI run",
+  "real_components": [
+    "Target-native lurker executable",
+    "Actual admitted adapters, provider libraries and filesystem drivers",
+    "Native activation/mount/process state and application content reads",
+    "Fresh public session inspection"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No removed --readonly option, physical devices, arbitrary storage or simulated interoperability adapters.",
+    "Directory routes do not run unlock-only.",
+    "No cryptographic strength assessment, crash durability or forced/lazy unmount testing.",
+    "CLI success does not substantiate desktop/helper field forwarding; that observation remains unverified without a public desktop binding."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Prepare disposable file-backed vaults and supported encrypted directories with source-specific open-marker.txt bytes equal to lurker-open-marker-v1 followed by a newline. Retain an independent source identity record and a separate closed control source with a different marker, lurker-control-marker-v1 followed by a newline. Use private empty mountpoints and runtime credentials from {\"credential_profile\":\"viewer\"}. Reset to confirmed closed state before every variant and every route repetition. Do not use physical devices or existing user storage. Budget up to 14400 seconds for selected admitted native route repetitions, including shared preparation and release; one prepared route normally requires approximately 10-20 minutes. The complete route count is not supplied, so this estimate is not a claim of exhaustive coverage.",
+  "prerequisites": [
+    "Authorized intended native environments are needed: Arch, Debian, Ubuntu, Fedora, openSUSE and Gentoo x86-64; macOS arm64; FreeBSD, OpenBSD, NetBSD and DragonFly x86-64. Native mounts, authority, non-Linux builds and these observations are unavailable in the sandbox.",
+    "Before binding each repetition, obtain the actual admitted host/method/source/filesystem/provider matrix and installed prerequisites. Repeat mounted variants for every admitted selected route, and unlock-only only for admitted vault routes. The supplied excerpts do not provide that complete matrix; do not infer admission from available targets or a format name.",
+    "A concrete confirmed starting binding is a Linux LUKS2 regular-file vault on each of the six declared Linux distributions. Bind --method luks2, a compatible prepared inner filesystem and real independently authorized activation. The writer must confirm the actual filesystem/provider combination before execution.",
+    "Additional evidenced route candidates requiring admission confirmation are macOS Apple file images, DragonFly VeraCrypt files using real libtcplay/providers, NetBSD CGD images with their recovery sidecar, and FreeBSD PEFS directories. The supplied evidence does not establish a concrete OpenBSD row or every admitted BSD/macOS combination.",
+    "The operator needs independent native mount, raw mapping and process inventories that establish ownership and source/backing identity, not only frontend labels. Public inspection syntax is lurker session list --json and lurker session status TARGET --json.",
+    "Bind explicit methods using the documented --method option. Detection repetitions must use only documented detection profiles; unidentified VeraCrypt requires explicit --method veracrypt. FreeBSD PEFS detection requires the exact .pefs.conf link text aes256-xts:600000 and nonempty regular .pefs.db without following either marker.",
+    "The exact desktop storage controls and helper request binding are not supplied. Desktop/helper negotiation coverage requires those public controls and a native graphical observer; do not invent a control, protocol payload or private invocation."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "open-mounted",
+      "inputs": {
+        "command": "open",
+        "credential_profile": "viewer",
+        "intent": "mounted",
+        "route_selection": "Each independently confirmed admitted mounted route; explicit method and documented detection are separate reset repetitions"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mount-mounted",
+      "inputs": {
+        "command": "mount",
+        "credential_profile": "viewer",
+        "intent": "mounted",
+        "route_selection": "The same confirmed mounted route selections as open-mounted, each from a fresh closed state"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "open-unlock-only",
+      "inputs": {
+        "command": "open",
+        "credential_profile": "viewer",
+        "intent": "unlock-only",
+        "route_selection": "Each independently confirmed admitted file-vault unlock-only route; exclude directories"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "identify",
+      "action": "Select one confirmed route under route_selection and record exact host, build revision, method or documented detection profile, source type, filesystem, provider/tool versions and independently granted authority. Record actual invocation values before proceeding. Establish closed source identity, the distinct control source identity, empty mountpoint and baseline native/session inventories. Resolve route admission before treating this repetition as executable.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "route_selection"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "open",
+      "action": "For mounted intent invoke lurker COMMAND [--method METHOD] SOURCE MOUNTPOINT using the selected command, supplying --method for explicit-method repetitions and omitting it only for documented detection. For unlock-only invoke lurker open [--method METHOD] --no-mount SOURCE with no mountpoint. Supply runtime viewer credentials through the real supported secret input. Do not supply --mode unless independently testing a documented regular-file LUKS/VeraCrypt mode binding. Record acceptance separately from completed work and wait for the real startup completion or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "command",
+        "intent",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "request-completed",
+          "observed": "Public request completed successfully",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Observer, host, timestamp, exact non-secret argv, redacted output and process exit status. A timeout, missing authority or engine exit without usable state is not a passing workflow.",
+          "required": true,
+          "manual_by": "Native storage test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "Before close inspect native source/backing identities, mounts, raw mappings and owned workers. Query session list and status in fresh public invocations. For mounted intent read open-marker.txt through the mounted filesystem as the intended owner. For unlock-only inspect all relevant native mounts for the source and backing mapping without mounting it merely to obtain a content read.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "intended-source",
+          "observed": "Activated resource identity and ownership",
+          "comparison": "judgment",
+          "expected": "Activation resolves to the recorded disposable source and intended owner, not the separate control source. The control source remains closed and unchanged.",
+          "evidence": "Baseline and activated source/backing identities, owner information and control-source native inventories.",
+          "required": true,
+          "manual_by": "Native storage test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "requested-state",
+          "observed": "Actual native state for the requested intent",
+          "comparison": "judgment",
+          "expected": "Mounted rows have the requested usable filesystem at the specified mountpoint backed by the intended source. Unlock-only has the intended usable unlocked mapping or native activation but no filesystem mount for that source or its backing resource. Native state, not a successful-looking message, decides.",
+          "evidence": "Independent native mount and raw activation inventories plus application access for mounted rows, collected after startup completion and before cleanup.",
+          "required": true,
+          "manual_by": "Native storage test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "session-state",
+          "observed": "Fresh session inspection relative to actual native state",
+          "comparison": "judgment",
+          "expected": "Fresh status and any published session record identify the intended source and requested mounted or unlocked state without contradicting native evidence. Absence of an optional tracking row is not itself proof of absent activation; report it separately.",
+          "evidence": "Fresh session list/status output paired with native inventories and recorded source identity.",
+          "required": true,
+          "manual_by": "Native storage test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "marker",
+          "observed": "Mounted marker content or unlock-only absence of filesystem access",
+          "comparison": "judgment",
+          "expected": "Mounted rows read exact bytes lurker-open-marker-v1 followed by a newline through the requested mountpoint, never the control marker. Unlock-only rows retain an unmounted source and do not claim a filesystem marker read; the raw activation and no-mount observations are required instead.",
+          "evidence": "Actual application read and exact byte comparison for mounted rows; native no-mount evidence for unlock-only, with observer and time.",
+          "required": true,
+          "manual_by": "Native storage test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "action": "Close the recorded owned session through lurker close TARGET using its source or current mountpoint. Wait for completed close, then independently inspect native mounts, mappings, owned workers and fresh public inventory before fixture deletion. Preserve state if identity or release is uncertain.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "released",
+          "observed": "Owned storage release before deletion",
+          "comparison": "judgment",
+          "expected": "Owned mounted filesystem, decrypted activation and associated owned workers are released. The control source remains untouched. A busy or uncertain close is reported and its recovery state retained, not concealed by fixture deletion.",
+          "evidence": "Close output and completion status, followed by native identity-based inventories and fresh public inspection before cleanup.",
+          "required": true,
+          "manual_by": "Native storage test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-data",
+      "action": "After confirmed release remove only disposable owned vaults/directories, necessary sidecars, mountpoints and test-account data. On failed release retain them and record authorized recovery responsibility.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release through the public close operation and observe native state before deletion on success or failure. Do not delete recovery evidence, detach unrelated resources or kill arbitrary processes."
+}

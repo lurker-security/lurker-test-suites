@@ -1,0 +1,190 @@
+{
+  "schema_version": 1,
+  "id": "case-095aaa434cad4bf1",
+  "revision": 1,
+  "title": "Require a regular file for explicit open mode",
+  "suite_id": "storage-open-8713143a",
+  "obligation_ids": [
+    "obl_be432c99fcdb0399ef144287cd01a84d"
+  ],
+  "guarantee": "An explicit mode on Open refuses a directory source with the evidenced regular-file error before a storage handoff. A regular-file control passes this gate without implying native adapter acceptance. Neither routing attempt changes the input files or directories.",
+  "basis": "Current behavior at lurker/crates/lurker-core/src/actions/route.rs:360-366 obtains regular-file device/inode metadata and returns --mode requires a regular file vault. when explicit mode has no regular-file identity. Confirmed entry point: Request::route(&self, secrets: &Secrets) -> AppResult<Route>. Route::Storage(CommandAction) is declared at route.rs:15-16; CommandAction::Mount and MountCommand are declared at api.rs:10 and api.rs:205-225. PrivilegeMode::parse recognizes privileged at model.rs:24-28. Open vocabulary is supplied at actions/catalog.rs:44-45.",
+  "risk": "A route that omits the file-only mode guard constructs a storage command for the directory. With explicit veracrypt and privileged mode fixed in both rows, the directory would reach the controlled consumer instead of producing the required error; mode-gate detects this before any real activation.",
+  "failure_check": "mode-gate",
+  "open_questions": [],
+  "actor": "Storage owner requesting an explicit open mode",
+  "operation": "Call Request::route for Open with explicit method veracrypt and explicit mode privileged, varying only the source's regular-file versus directory type.",
+  "boundary": "Real request routing and its returned Storage command; native command execution is replaced by a nonactivating recorder.",
+  "real_components": [
+    "Request::route and its actual source metadata inspection",
+    "Route and CommandAction variants"
+  ],
+  "replacements": [
+    "Replace downstream execution only: a test-owned recorder consumes a successfully returned Storage/Mount command and performs no storage action."
+  ],
+  "exclusions": [
+    "No native open, authentication, mounting, adapter support or privilege authorization claim.",
+    "No public --readonly option; it is not used.",
+    "The requested privileged mode is input data, not proof that the test process has or obtains administrator authority."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "source_kind"
+    ],
+    "rows": [
+      {
+        "source_kind": "directory"
+      },
+      {
+        "source_kind": "regular-file"
+      }
+    ]
+  },
+  "setup": "Reset all recorder state between variants. Under a fresh private temporary root create source-file as a regular file containing exactly regular-file-control\n, source-directory as a directory containing marker.txt with exactly directory-control\n, and an empty mountpoint directory. Select only the source named by source_kind. Construct Action::Open with that source and mountpoint, explicit method veracrypt, explicit mode privileged, no no-mount request and no tag or keyfile. Use the disposable runtime credential profile {\"credential_profile\":\"viewer\"} only if the real Secrets contract requires credentials; never persist its credential values. Arrange all other real request defaults to satisfy unrelated routing validation. No encrypted image is required because the test stops before adapter execution.",
+  "prerequisites": [
+    "Resolve the real exported Request construction and Secrets construction. Their declarations are not supplied. Preserve explicit option presence rather than populating only an effective privilege mode.",
+    "Bind the real Open routing path to Request::route; do not substitute fixed_file_mode or construct MountCommand directly, since that would bypass the guard under test.",
+    "Satisfy unrelated request-validation requirements so the regular-file control reaches Route::Storage(CommandAction::Mount). The full remaining route body is not supplied. An unrelated refusal before the file-only gate is an unavailable control setup, not evidence that this guard passed.",
+    "Bind a test-owned consumer to the returned Route value. It records a Storage/Mount handoff without invoking lurker_core::run, a native adapter, elevation, a helper or a mount. No private product hook is assumed or needed for this consumer."
+  ],
+  "resources": [
+    "Fresh disposable files and directories owned by an unprivileged test process.",
+    "Estimated routing and comparison execution: 30 seconds for both rows, excluding binding and build preparation."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "explicit-mode-directory",
+      "inputs": {
+        "source_kind": "directory"
+      },
+      "expected": {
+        "adapter-handoff": 0,
+        "mode-gate": {
+          "message": "--mode requires a regular file vault.",
+          "result": "error"
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "explicit-mode-file",
+      "inputs": {
+        "source_kind": "regular-file"
+      },
+      "expected": {
+        "adapter-handoff": 1,
+        "mode-gate": {
+          "message": null,
+          "result": "storage-mount"
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare",
+      "action": "Construct the real request and secrets using the selected source type. Confirm the source's actual filesystem type. Capture baseline as the temporary-root entry set, file types and exact file bytes, excluding access timestamps. Initialize the nonactivating handoff recorder to zero.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_kind"
+      ],
+      "captures": [
+        "baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "route",
+      "action": "Call Request::route once. Retain the complete return or AppError. Classify only the exact evidenced refusal as error with its message, or Route::Storage(CommandAction::Mount) as storage-mount with message null. An unrelated error must remain visible and must not be classified as passage of the file-only gate. If a Storage/Mount command is returned, deliver it once to the test-owned recorder and stop; never execute it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_kind"
+      ],
+      "captures": [
+        "route-result"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mode-gate",
+          "observed": "Routing result projection containing result and message, as classified above.",
+          "comparison": "eq",
+          "evidence": "Actual AppError message or actual returned Route and CommandAction discriminants, together with the selected source metadata.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "adapter-handoff",
+          "observed": "Number of Storage/Mount commands received by the nonactivating consumer after this route call.",
+          "comparison": "eq",
+          "evidence": "Recorder count and ordered record of the returned command handoff; no claim of native adapter execution.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-inputs",
+      "action": "After the route and recorder observation, freshly read the owned temporary-root entry set, file types and file bytes, including after refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unchanged-inputs",
+          "observed": "Fresh disposable-input structural snapshot.",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare.baseline"
+          },
+          "evidence": "Before-and-after directory entries, file types and exact source and marker bytes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On success or failure, release request, secrets and recorder values and remove only the owned temporary root after preserving observations. Do not attempt native close because nothing was activated.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release in-process state and delete the private disposable root after the refusal, handoff and unchanged-input observations, on every outcome."
+}

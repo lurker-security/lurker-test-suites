@@ -1,0 +1,240 @@
+{
+  "schema_version": 1,
+  "id": "case-14f8c5e21106cef7",
+  "revision": 1,
+  "title": "Refused opens preserve storage and existing access",
+  "suite_id": "storage-open-8713143a",
+  "obligation_ids": [
+    "obl_4f6e04e48ea2a496d63234166eec5b99"
+  ],
+  "guarantee": "Wrong credentials leave no new unlocked session, mapping, mount or backend worker. A sequential duplicate open refuses a conflicting attachment and leaves the original session and marker usable.",
+  "basis": "Assigned open obligation and Q1 require authentication refusal without surviving access. DIRECTIVES/SPECS/CATALOGS/PLATFORMS.md:115-122 assigns duplicate protection to backend runtime locks, not optional session rows. FOLDERS.md:102 requires a single CryFS writer. FOLDER_SUPERVISION.md:31-38 distinguishes confirmed rollback from uncertainty; uncertain recovery evidence must not be erased.",
+  "risk": "A duplicate opens a second writer or tears down the original while refusing the new request. Attempting the second open at a different empty mountpoint and then reading the original marker exposes both errors.",
+  "failure_check": "no-new-access",
+  "open_questions": [
+    "Complete host/provider/credential coverage is not supplied. These concrete rows do not establish refusal parity for every admitted route.",
+    "The excerpts do not enumerate legitimate duplicate-attempt metadata housekeeping; any difference must be explained against the actual adapter contract rather than silently excluded from comparison."
+  ],
+  "actor": "Assigned native storage test operator acting as owner of disposable storage",
+  "operation": "Attempt public open with an incorrect credential or against already-open storage",
+  "boundary": "Real native executable, credential entry, backend locks, mounts, mappings, processes and session inspection",
+  "real_components": [
+    "Target-native lurker executable",
+    "Actual LUKS2 or CryFS adapter and native filesystem",
+    "Public session commands and independent native resource observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No concurrent scheduling claims, crash injection, lost-reply replay or cryptanalysis.",
+    "No real user data, physical devices, shared mounts or indiscriminate process termination.",
+    "Uncertain private recovery journals need not disappear merely because the public request failed."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "profile",
+      "initial_state",
+      "credential_profile"
+    ],
+    "rows": [
+      {
+        "credential_profile": "incorrect-viewer",
+        "initial_state": "closed",
+        "profile": "linux-luks2-file"
+      },
+      {
+        "credential_profile": "viewer",
+        "initial_state": "open",
+        "profile": "linux-luks2-file"
+      },
+      {
+        "credential_profile": "viewer",
+        "initial_state": "open",
+        "profile": "freebsd-cryfs-directory"
+      }
+    ]
+  },
+  "setup": "Use dedicated native test accounts and disposable file-backed storage only. Prepare a Linux LUKS2 file vault with an admitted inner filesystem, or a FreeBSD CryFS directory as selected. Each contains refusal-marker.txt with exact UTF-8 bytes lurker-refusal-marker-v1 followed by a newline. Fixture profiles supply disposable credentials at runtime; never put credentials in argv, evidence or this record. Use two distinct empty private mountpoints original-mount and attempt-mount. Reset all storage and runtime state between rows. For duplicate rows open the original successfully and record its identities and readable marker before the attempted duplicate. Capture closed source bytes for the authentication row, or quiescent backing-file/metadata inventory for duplicate rows. Record native mounts, mappings, workers and fresh public session inventory immediately before each attempt. Allow approximately 40 minutes for the three rows including setup and release.",
+  "prerequisites": [
+    "An authorized intended Linux or FreeBSD native environment with actual admitted tools, filesystem drivers and independently granted authority; none is available in this sandbox.",
+    "The writer must bind the real credential prompt or supported credential input and an admitted inner filesystem. No secret-bearing CLI flag is supplied or assumed.",
+    "Native read-only inventory facilities must distinguish resources by source identity, mountpoint, mapping and process birth identity. Public session inspection is lurker session list --json and lurker session status TARGET --json; optional session rows alone are insufficient.",
+    "Native builds, a real CryFS backend and a responsible operator are required. Unsupported configuration or missing authority is an unavailable prerequisite, not authentication refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "wrong-credential",
+      "inputs": {
+        "credential_profile": "incorrect-viewer",
+        "initial_state": "closed",
+        "method": "luks2",
+        "profile": "linux-luks2-file"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "duplicate-vault",
+      "inputs": {
+        "credential_profile": "viewer",
+        "initial_state": "open",
+        "method": "luks2",
+        "profile": "linux-luks2-file"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "duplicate-cryfs",
+      "inputs": {
+        "credential_profile": "viewer",
+        "initial_state": "open",
+        "method": "cryfs",
+        "profile": "freebsd-cryfs-directory"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "On the selected profile establish the initial_state and record source identity, source byte/metadata baseline, original-mount state, attempt-mount emptiness, public inventory and native resource identities. For an open initial state read refusal-marker.txt through original-mount and record the exact bytes. Retain both baseline and later evidence for comparisons.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "profile",
+        "initial_state"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "attempt",
+      "action": "Invoke lurker open --method METHOD SOURCE attempt-mount with the selected method, supplying the selected runtime credential profile only through the supported secret input. Wait for completed refusal; record process status and redacted diagnostics. A timeout is unresolved, not a refusal. The duplicate uses exactly the original source, not a copy.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "Completed attempted open has nonzero exit status and reports refusal rather than success",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Observer, timestamp, exact non-secret invocation, exit status and redacted output. Record whether refusal occurred before credential entry.",
+          "required": true,
+          "manual_by": "Native storage test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "Before cleanup independently inspect native mounts, mappings and live workers, then run fresh public session list/status commands. Compare identities and counts with baseline. Read the original marker again for duplicate rows. For the closed authentication row compare the full source bytes with baseline; for duplicate rows compare source identity and backing metadata/content inventory without treating optional tracking files as authority. Document retained recovery state separately from decrypted access.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-new-access",
+          "observed": "Attempt created no surviving new mounted/unlocked attachment, mapping, backend worker or active session",
+          "comparison": "judgment",
+          "expected": "Native resource identity sets equal baseline for duplicate rows; the closed authentication row has no active source attachment. attempt-mount remains an ordinary empty directory. A retained recovery journal is identified separately, never counted as proof of unlocked access.",
+          "evidence": "Before/after native resource inventories and fresh public session output, including process identities and attempt-mount inspection, collected before any cleanup.",
+          "required": true,
+          "manual_by": "Native storage test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "source-preserved",
+          "observed": "Source state after refusal compared with baseline",
+          "comparison": "judgment",
+          "expected": "The closed authentication row's source bytes are identical. Duplicate rows retain the same source identity and unchanged quiescent encrypted payload/required metadata; no replacement, truncation or payload write resulted from the refused attempt.",
+          "evidence": "Both source byte comparisons or corresponding backing metadata inventories, with timestamps and any backend housekeeping distinguished explicitly.",
+          "required": true,
+          "manual_by": "Native storage test operator",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "original-preserved",
+          "observed": "Original access after the refused request",
+          "comparison": "judgment",
+          "expected": "For duplicate rows exactly the original attachment survives, its source/mount/process identities match baseline, and refusal-marker.txt still contains lurker-refusal-marker-v1 followed by a newline. For the initially closed row the source remains closed with no original session to preserve.",
+          "evidence": "Baseline and post-attempt identities and marker reads, or both closed-state inventories for the authentication row.",
+          "required": true,
+          "manual_by": "Native storage test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Close only captured owned sessions using lurker close TARGET. Independently inspect native mounts, mappings and workers and public inventory before deleting anything. If close is busy or identity is uncertain, preserve recovery state and record required operator recovery; do not force unrelated resources away.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": [
+        {
+          "id": "release-observed",
+          "observed": "Owned test resources released before fixture deletion",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Completed close result and independent post-close native inventories. If release cannot be established, leave this check unverified and retain the fixture.",
+          "required": true,
+          "manual_by": "Native storage test operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-data",
+      "action": "Only after confirmed release remove disposable storage, mountpoints and test-account artifacts; record cleanup completion on either test outcome.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Observe refused-request state before cleanup. Close only owned identity-checked resources. Delete disposable data only after release is confirmed; retain uncertain recovery state for the authorized operator."
+}

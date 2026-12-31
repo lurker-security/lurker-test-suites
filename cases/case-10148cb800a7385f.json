@@ -1,0 +1,406 @@
+{
+  "schema_version": 1,
+  "id": "case-10148cb800a7385f",
+  "revision": 1,
+  "title": "Validate open and mount argument grammar",
+  "suite_id": "storage-open-8713143a",
+  "obligation_ids": [
+    "obl_36cd3efd1107211942b5da96431e0f29"
+  ],
+  "guarantee": "The public parser accepts two-path open/mount requests and one-path requests with --no-mount; it refuses missing or excess operands, an omitted mountpoint without --no-mount, and removed --readonly.",
+  "basis": "lurker/crates/lurker-core/src/actions/catalog.rs:35,44 establishes the alias, one-to-two operand range and options. lurker/crates/lurker-cli/src/cli.rs:69 requires --no-mount when omitting the mountpoint. Assigned obligation supplies rejection of removed --readonly. main.rs:12-15 invokes cli::run(&[OsString]) and reports AppError status and message; the supplied run excerpt stops before parser implementation.",
+  "risk": "The mount alias uses a separate permissive parser, allowing a single source without --no-mount. The mount-one row must expose that acceptance at the parser checkpoint, not merely observe a later missing-source failure.",
+  "failure_check": "grammar",
+  "open_questions": [
+    "Does this revision expose any public non-mutating parser/conversion result? Without one, acceptance and converted alias/no-mount intent remain unobservable at this boundary; refusal checks remain independently useful."
+  ],
+  "actor": "Storage owner through an isolated process wrapper",
+  "operation": "Invoke the built lurker executable with open or mount arguments",
+  "boundary": "Public executable argument parsing only; no credential acquisition, adapter activation or mount operation",
+  "real_components": [
+    "Built lurker executable and its real parser and request conversion"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Native routing, alias dispatch equivalence and actual unlock-only effects are not proved by parser observations.",
+    "No private parser hook or fabricated public validation command.",
+    "No inference of a mount from command output or a missing-source error."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "command",
+      "operands",
+      "no_mount",
+      "readonly"
+    ],
+    "rows": [
+      {
+        "command": "open",
+        "no_mount": false,
+        "operands": [],
+        "readonly": false
+      },
+      {
+        "command": "open",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img"
+        ],
+        "readonly": false
+      },
+      {
+        "command": "open",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img",
+          "empty-mount"
+        ],
+        "readonly": false
+      },
+      {
+        "command": "open",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img",
+          "empty-mount",
+          "extra"
+        ],
+        "readonly": false
+      },
+      {
+        "command": "open",
+        "no_mount": true,
+        "operands": [
+          "absent-vault.img"
+        ],
+        "readonly": false
+      },
+      {
+        "command": "open",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img",
+          "empty-mount"
+        ],
+        "readonly": true
+      },
+      {
+        "command": "mount",
+        "no_mount": false,
+        "operands": [],
+        "readonly": false
+      },
+      {
+        "command": "mount",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img"
+        ],
+        "readonly": false
+      },
+      {
+        "command": "mount",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img",
+          "empty-mount"
+        ],
+        "readonly": false
+      },
+      {
+        "command": "mount",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img",
+          "empty-mount",
+          "extra"
+        ],
+        "readonly": false
+      },
+      {
+        "command": "mount",
+        "no_mount": true,
+        "operands": [
+          "absent-vault.img"
+        ],
+        "readonly": false
+      },
+      {
+        "command": "mount",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img",
+          "empty-mount"
+        ],
+        "readonly": true
+      }
+    ]
+  },
+  "setup": "For each row use a fresh disposable working directory, with absent-vault.img absent and empty-mount an empty owned directory. Use an isolated disposable account with no existing Lurker state or storage and explicit disposable HOME/data directories. HOME alone is not isolation: ARCHITECTURE.md:268-271 says runtime paths use the account home. Use /product/lurker on available Linux workers, closed stdin, no terminal, no credentials, no network or available elevation authority. Budget approximately 60 seconds for the table once the required validation capability is available.",
+  "prerequisites": [
+    "A public non-mutating validation path that exposes parser acceptance/refusal and, if available, the converted action and no-mount intent is not established by the supplied excerpts. The writer must establish that public capability before binding acceptance rows; do not invent a dry-run flag, private hook or export.",
+    "For refusal rows, establish that the public invocation fails during argument validation without prompting or dispatch. Isolated process control must enforce a bounded completion deadline. A timeout or unavailable prerequisite is not a successful refusal.",
+    "If no public acceptance observation exists, leave acceptance checks unverified and report that capability gap; execute independently bindable refusal checks only. Help output and downstream missing-source errors are not substitutes for an acceptance result."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "open-zero",
+      "inputs": {
+        "command": "open",
+        "no_mount": false,
+        "operands": [],
+        "readonly": false
+      },
+      "expected": {
+        "grammar": "refuse"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "open-one",
+      "inputs": {
+        "command": "open",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img"
+        ],
+        "readonly": false
+      },
+      "expected": {
+        "grammar": "refuse"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "open-two",
+      "inputs": {
+        "command": "open",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img",
+          "empty-mount"
+        ],
+        "readonly": false
+      },
+      "expected": {
+        "grammar": "accept"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "open-three",
+      "inputs": {
+        "command": "open",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img",
+          "empty-mount",
+          "extra"
+        ],
+        "readonly": false
+      },
+      "expected": {
+        "grammar": "refuse"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "open-unlock",
+      "inputs": {
+        "command": "open",
+        "no_mount": true,
+        "operands": [
+          "absent-vault.img"
+        ],
+        "readonly": false
+      },
+      "expected": {
+        "grammar": "accept"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "open-readonly",
+      "inputs": {
+        "command": "open",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img",
+          "empty-mount"
+        ],
+        "readonly": true
+      },
+      "expected": {
+        "grammar": "refuse"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mount-zero",
+      "inputs": {
+        "command": "mount",
+        "no_mount": false,
+        "operands": [],
+        "readonly": false
+      },
+      "expected": {
+        "grammar": "refuse"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mount-one",
+      "inputs": {
+        "command": "mount",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img"
+        ],
+        "readonly": false
+      },
+      "expected": {
+        "grammar": "refuse"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mount-two",
+      "inputs": {
+        "command": "mount",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img",
+          "empty-mount"
+        ],
+        "readonly": false
+      },
+      "expected": {
+        "grammar": "accept"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mount-three",
+      "inputs": {
+        "command": "mount",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img",
+          "empty-mount",
+          "extra"
+        ],
+        "readonly": false
+      },
+      "expected": {
+        "grammar": "refuse"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mount-unlock",
+      "inputs": {
+        "command": "mount",
+        "no_mount": true,
+        "operands": [
+          "absent-vault.img"
+        ],
+        "readonly": false
+      },
+      "expected": {
+        "grammar": "accept"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mount-readonly",
+      "inputs": {
+        "command": "mount",
+        "no_mount": false,
+        "operands": [
+          "absent-vault.img",
+          "empty-mount"
+        ],
+        "readonly": true
+      },
+      "expected": {
+        "grammar": "refuse"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "validate",
+      "action": "After establishing the public non-mutating validation binding, submit command and operands, adding --no-mount or --readonly only when the respective input is true. Record exact argv, stdout, stderr, process status and the positively identified parser result. For independently bindable refusal rows, use the ordinary executable invocation and require argument-stage evidence. Never classify an arbitrary downstream error as parser acceptance or rejection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "command",
+        "operands",
+        "no_mount",
+        "readonly"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "grammar",
+          "observed": "Positively evidenced argument-validation outcome, classified as accept or refuse",
+          "comparison": "eq",
+          "evidence": "Exact invocation and completed-process output/status, plus public validation result where needed. Preserve the distinction between parser outcome and routing failure.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-status",
+          "observed": "Every row whose contract requires refusal completed with a nonzero exit status; for acceptance rows this conditional has no refusal to evaluate",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Raw completed-process exit status for each refusal row; no inferred numeric AppError code.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-data",
+      "action": "Stop only owned wrapper children if any and remove the disposable working directory and account state. Record any unexpected prompt, adapter attempt or persistent state before removal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or prerequisite failure stop owned processes and remove disposable data. Do not operate on shared account runtime directories."
+}
