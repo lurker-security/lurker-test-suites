@@ -1,0 +1,210 @@
+{
+  "schema_version": 1,
+  "id": "case-55232e6fc6ebf8c4",
+  "revision": 1,
+  "title": "Refuse independently incompatible native ZFS installations",
+  "suite_id": "zfs-compatibility-7530b740",
+  "obligation_ids": [
+    "obl_825ba60793a9520e59e48990bc31de6b"
+  ],
+  "guarantee": "Each independently incompatible installation returns status 125, no success marker and no observable pool creation or modification when the installed creator receives --check.",
+  "basis": "Current behavior: lurker/native/macos/openzfs/lurker_create.c:22-30 rejects dependency paths outside the two permitted prefixes and requires exact kernel/userland versions. Lines 63-68 print the compatibility diagnostic and return 125 before the --check success marker on incompatibility. Line 16 identifies the installed executable.",
+  "risk": "An implementation omits one compatibility predicate and admits a row whose other two conditions are compatible. Its --check returns status 0 and a success marker rather than the required compatibility refusal.",
+  "failure_check": "refusal-status",
+  "open_questions": [],
+  "actor": "Assigned native macOS observer using an authorized root session in an isolated disposable installation",
+  "operation": "Invoke /Library/Lurker/OpenZFS/zpool-create --check in each independently qualified incompatible installation",
+  "boundary": "Installed native macOS executable and actual kernel, userland and loaded dependencies; no stubbed version function or invented loader hook.",
+  "real_components": [
+    "Installed native creator",
+    "Actual OpenZFS kernel/userland",
+    "Actual dependency image locations",
+    "Native storage inventory interfaces"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Installing or changing native components during a row",
+    "Injected loader hooks or modified test-only executables",
+    "Creation requests",
+    "Production installations, pools, devices and user data"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "kernel_condition",
+      "userland_condition",
+      "library_condition"
+    ],
+    "rows": [
+      {
+        "kernel_condition": "A present kernel version unequal to 2.4.1-p3",
+        "library_condition": "Every dependency image after index 0 is under /usr/lib/ or /System/Library/",
+        "userland_condition": "Exactly zfs-2.4.1-p3"
+      },
+      {
+        "kernel_condition": "Exactly 2.4.1-p3",
+        "library_condition": "Every dependency image after index 0 is under /usr/lib/ or /System/Library/",
+        "userland_condition": "A present userland version unequal to zfs-2.4.1-p3"
+      },
+      {
+        "kernel_condition": "Exactly 2.4.1-p3",
+        "library_condition": "At least one actual dependency image after index 0 is outside both /usr/lib/ and /System/Library/",
+        "userland_condition": "Exactly zfs-2.4.1-p3"
+      }
+    ]
+  },
+  "setup": "Reserve approximately 3600 seconds for the three rows after environment provisioning. For each row, start from its independently qualified installation and record observer, time, executable identity, actual component versions and actual dependency paths. Record all pool and dataset identities, backing devices, persistent configuration and properties, mount/attachment state, control dataset file manifest and exact sentinel bytes. Use native read-only zpool list/status/get and zfs list/get observations. Preserve full output, distinguishing volatile counters from persistent state. Use a separately authorized root session so an unrelated non-root creation-authority refusal cannot explain status 125. Rows may run alone or in any order; do not convert one row's installation into another during execution.",
+  "prerequisites": [
+    "Separately authorized disposable Apple-silicon macOS installations, assigned native observer and authority to inspect them. These resources are unavailable in the supplied sandbox.",
+    "Supply three independently qualified installation configurations matching the rows. Record actual version strings and actual loaded-image paths separately from the product's --check result. A missing driver or failed executable launch is not the kernel-version-mismatch row.",
+    "The library-location row requires an actual installed executable that reaches main with a disallowed dependency image loaded. Do not substitute a loader rejection, injected library, private hook or hypothetical path. If no such qualified installation is available, leave this row unavailable rather than count it as a refusal.",
+    "Provide independently qualified component and loaded-image inspection plus native read-only zpool/zfs inventory tools. Do not use the observed refusal to establish the row's input conditions.",
+    "Each environment must be idle and exclusively disposable, with a small procedure-owned control pool and dataset containing sentinel.txt with exact bytes lurker-incompatible-check\\n, prepared outside this test. No production storage may be present."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "kernel-mismatch",
+      "inputs": {
+        "kernel_condition": "A present kernel version unequal to 2.4.1-p3",
+        "library_condition": "Every dependency image after index 0 is under /usr/lib/ or /System/Library/",
+        "userland_condition": "Exactly zfs-2.4.1-p3"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "userland-mismatch",
+      "inputs": {
+        "kernel_condition": "Exactly 2.4.1-p3",
+        "library_condition": "Every dependency image after index 0 is under /usr/lib/ or /System/Library/",
+        "userland_condition": "A present userland version unequal to zfs-2.4.1-p3"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "library-location-mismatch",
+      "inputs": {
+        "kernel_condition": "Exactly 2.4.1-p3",
+        "library_condition": "At least one actual dependency image after index 0 is outside both /usr/lib/ and /System/Library/",
+        "userland_condition": "Exactly zfs-2.4.1-p3"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "qualify-row",
+      "action": "Compare the independent installation qualification evidence with all three selected input conditions. Record concrete version strings and dependency paths. Proceed only if exactly the selected incompatibility is established and the executable can reach its compatibility precheck. Otherwise mark the row unavailable, not refused.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "kernel_condition",
+        "userland_condition",
+        "library_condition"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-check",
+      "action": "Record effective UID 0 and invoke exactly /Library/Lurker/OpenZFS/zpool-create --check in the qualified installation. At process exit, retain complete stdout, stderr and numeric exit status. No creation operands are permitted.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refusal-status",
+          "observed": "Completed creator process exit status",
+          "comparison": "eq",
+          "expected": 125,
+          "evidence": "Timestamped command transcript, executable identity and numeric exit status at completion.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-stdout",
+          "observed": "Complete stdout, including absence of a compatibility success marker",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Unedited stdout from the completed invocation.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-stderr",
+          "observed": "Complete compatibility diagnostic on stderr",
+          "comparison": "eq",
+          "expected": "Requires matching OpenZFS 2.4.1-p3 driver and libraries\n",
+          "evidence": "Unedited stderr from the completed invocation; a loader or authorization error is not this diagnostic.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-refusal-effects",
+      "action": "Before environment retirement or any corrective action, obtain fresh native pool, dataset, mount and attachment inventories and independently reread the control dataset manifest and sentinel bytes. Compare with this row's setup baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refusal-storage-unchanged",
+          "observed": "Post-refusal storage inventory, persistent configuration and control payload",
+          "comparison": "judgment",
+          "expected": "No pool or dataset was added or removed; pool identities, devices, persistent configuration, dataset properties, mount/attachment state, file manifest and exact sentinel bytes equal this row's setup baseline. Ignore only documented volatile counters and observation timestamps.",
+          "evidence": "Both baseline and fresh native inventory outputs and payload observations, with the observer's comparison recorded before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-row",
+      "action": "Preserve qualification evidence, invocation transcripts and pre-cleanup storage observations on every exit. Record any incomplete invocation for owner-managed recovery. End the root session and return only this disposable installation to its authorized owner for retirement; record completion. Do not repair the mismatch or delete unexpected storage to conceal an effect.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Each row owns its independent environment. Preserve observations before retirement, end elevated sessions and have the authorized owner retire that environment on success or failure. Never modify another installation or remove pre-existing external resources."
+}

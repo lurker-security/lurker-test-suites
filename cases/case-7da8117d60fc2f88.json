@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "id": "case-7da8117d60fc2f88",
+  "revision": 1,
+  "title": "Check compatible native ZFS installation without creation authority",
+  "suite_id": "zfs-compatibility-7530b740",
+  "obligation_ids": [
+    "obl_61b94eb7cefdd6b43b5b84656c3f231c"
+  ],
+  "guarantee": "On an independently qualified compatible installation, the installed creator's --check returns the exact v2 marker and status 0 as both a login user and root, without observable pool creation or modification.",
+  "basis": "Current behavior: lurker/native/macos/openzfs/lurker_create.c:15,22-30 requires kernel 2.4.1-p3, userland zfs-2.4.1-p3 and permitted dependency image paths. Lines 61-71 perform compatibility checking and the --check return before the creation-authority test. Line 16 identifies /Library/Lurker/OpenZFS/zpool-create.",
+  "risk": "An implementation moves the root requirement before the --check branch. The login-user invocation then returns 125 even though all compatibility prerequisites are satisfied; the later root invocation alone would conceal this mistake.",
+  "failure_check": "login-status",
+  "open_questions": [],
+  "actor": "Assigned native macOS observer, using a login-user session and a separately authorized root session",
+  "operation": "Invoke the installed native creator with its single --check argument",
+  "boundary": "Real signed installed native executable, actual OpenZFS driver/userland and actual loaded dependencies on Apple-silicon macOS; no substituted compatibility function.",
+  "real_components": [
+    "/Library/Lurker/OpenZFS/zpool-create",
+    "Installed OpenZFS kernel and userland components",
+    "Native pool and dataset inventory interfaces"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Pool creation requests and creation admissibility",
+    "Helper or desktop negotiation",
+    "Installer changes and version transitions",
+    "Any production pool, device or user data"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reserve approximately 900 seconds after environment provisioning. Record observer, time, OS, executable identity and independent component qualification. Record the control pool's GUID, devices, configuration and persistent properties; dataset names and persistent properties; mount/attachment state; and the control dataset's file manifest and exact sentinel bytes. Use native read-only zpool list/status/get and zfs list/get observations, retaining full output while comparing persistent fields rather than counters. Establish an inventory of all pools and datasets, not just the control pool. Keep both sessions idle except for the actions below. Retain this baseline as written evidence, not as an automated capture.",
+  "prerequisites": [
+    "A separately authorized disposable Apple-silicon macOS environment and assigned observer; this is not executable in the supplied sandbox.",
+    "Independently establish kernel version 2.4.1-p3, userland version zfs-2.4.1-p3, executable identity and that each dependency image after image index 0 is under /usr/lib/ or /System/Library/. Do not use --check success itself to qualify these conditions.",
+    "Provide native read-only zpool/zfs inventory tools and an independently qualified way to establish loaded-image locations. If unavailable, report an unavailable prerequisite rather than a compatibility refusal.",
+    "Provide an idle, exclusively procedure-owned environment with a small disposable control pool and dataset containing sentinel.txt with exact bytes lurker-compatible-check\\n. Prepare these outside the test; no production resources may be present.",
+    "Provide separately authorized login-user and root sessions without recording credentials."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "compatible-root-and-login-user",
+      "inputs": {},
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "login-check",
+      "action": "In the qualified login-user session, record effective UID as nonzero. Invoke exactly /Library/Lurker/OpenZFS/zpool-create --check, without elevation or additional arguments. At process exit, record the complete stdout, stderr and numeric exit status.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "login-status",
+          "observed": "Login-user process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Timestamped invocation transcript including effective UID and exit status at process completion.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "login-stdout",
+          "observed": "Complete login-user stdout",
+          "comparison": "eq",
+          "expected": "lurker-zpool-create-v2 zfs-2.4.1-p3\n",
+          "evidence": "Unedited stdout from the completed login-user invocation.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "login-stderr",
+          "observed": "Complete login-user stderr",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Separately retained stderr from the completed login-user invocation.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-login-effects",
+      "action": "Before invoking the creator again or performing any cleanup, obtain fresh native pool, dataset, mount and attachment inventories. Independently reread the control dataset's file manifest and exact sentinel bytes. Compare these observations with the recorded setup baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "login-storage-unchanged",
+          "observed": "Fresh storage inventory, persistent configuration and control payload after login-user check",
+          "comparison": "judgment",
+          "expected": "No pool or dataset was added or removed; pool identities, backing devices, persistent configuration, dataset properties, mount/attachment state, file manifest and exact sentinel bytes equal the setup baseline. Ignore only documented volatile counters and observation timestamps.",
+          "evidence": "Both baseline and fresh native inventory outputs and payload observations, with observer's field-by-field comparison recorded before any cleanup.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "root-check",
+      "action": "In the separately authorized root session, record effective UID 0. Invoke exactly /Library/Lurker/OpenZFS/zpool-create --check, with no creation arguments. At process exit, record complete stdout, stderr and numeric exit status.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "root-status",
+          "observed": "Root process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Timestamped root invocation transcript and exit status at process completion.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "root-stdout",
+          "observed": "Complete root stdout",
+          "comparison": "eq",
+          "expected": "lurker-zpool-create-v2 zfs-2.4.1-p3\n",
+          "evidence": "Unedited stdout from the completed root invocation.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "root-stderr",
+          "observed": "Complete root stderr",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Separately retained stderr from the completed root invocation.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-root-effects",
+      "action": "Before cleanup, repeat the independent storage and payload observations and compare with the original setup baseline, preserving any effect from the first invocation as well as the second.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "root-storage-unchanged",
+          "observed": "Fresh storage inventory, persistent configuration and control payload after root check",
+          "comparison": "judgment",
+          "expected": "No pool or dataset was added or removed; pool identities, backing devices, persistent configuration, dataset properties, mount/attachment state, file manifest and exact sentinel bytes equal the original setup baseline. Ignore only documented volatile counters and observation timestamps.",
+          "evidence": "Original baseline and final fresh native inventory outputs and payload observations, with observer comparison recorded before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-environment",
+      "action": "On success or failure, preserve transcripts and pre-cleanup inventories. If either invocation remains running, record the incomplete observation and let the environment owner contain it under the authorized recovery process. End the root session and return the disposable environment to its owner for retirement. Record recovery and retirement completion; do not delete or alter unexpected pools to make the evidence match.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Retain release observations before environment retirement. End elevated sessions, preserve evidence and have the authorized owner retire only this disposable environment on every exit. Do not remove resources belonging to another installation."
+}
