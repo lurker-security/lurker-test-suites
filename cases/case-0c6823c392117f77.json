@@ -1,0 +1,267 @@
+{
+  "schema_version": 1,
+  "id": "case-0c6823c392117f77",
+  "revision": 1,
+  "title": "Existing storage retains ownership across opening",
+  "suite_id": "open-storage-1796eef5",
+  "obligation_ids": [
+    "obl_6263cd3103cd674bead132af54813a4b"
+  ],
+  "guarantee": "Opening existing storage does not rewrite stored ownership. Mounted root and files follow the admitted adapter's ownership presentation, including after normal close and fresh reopen.",
+  "basis": "Assigned existing-storage ownership contract and lifecycle Q3; public open routing actions/route.rs:344 and MountCommand api.rs:205. DragonFly filesystems.rs:9-13 distinguishes POSIX ownership from NTFS/exFAT/FAT32, and filesystems/fuse.rs:78-94 supplies invoking uid/gid with umask 077 for exFAT and NTFS presentation. FreeBSD filesystems.rs:281-290 similarly supplies ownership options.",
+  "risk": "An open path recursively rewrites existing POSIX owners to the invoking user. The POSIX source contains a file owned by a different synthetic UID/GID, so comparing the first mounted view and fresh reopened stored ownership against the pre-open baseline exposes that rewrite.",
+  "failure_check": "stored-ownership",
+  "open_questions": [
+    "The complete admitted host/adapter ownership matrix is not supplied. Additional adapters require their documented presentation rules before binding further qualification rows."
+  ],
+  "actor": "Authorized storage owner and assigned native observer",
+  "operation": "Open existing disposable storage, inspect ownership, normally close, freshly reopen and compare ownership, then release.",
+  "boundary": "Real admitted public volume-open and normal-close interfaces, native filesystem presentation and independently recorded source ownership. Only disposable data and runtime credentials replace production material.",
+  "real_components": [
+    "Real product dispatch and native volume adapter",
+    "Real mounted filesystem ownership reporting and independent filesystem-aware baseline inspection"
+  ],
+  "replacements": [
+    "Prepared disposable compatible existing images containing synthetic files and numeric ownership metadata"
+  ],
+  "exclusions": [
+    "Creation, key changes, ownership repair and arbitrary devices",
+    "No claim that projected exFAT ownership is stored POSIX metadata",
+    "Unresolved FreeBSD XFS/Btrfs access combinations"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Each row runs alone from a restored disposable source named owner-vault-A and an empty owner-mount-A directory. Use credential_profile viewer with disposable credentials supplied only at runtime. Record the invoking user's numeric UID/GID, backing source identity and metadata, filesystem type, mounted-root ownership baseline, and ownership and content of marker.txt and other-owner.txt. Both files contain distinct synthetic text. In the POSIX row record stored numeric owners independently before product open; other-owner.txt must have a different synthetic owner/group from the invoking user. In the projected row use existing exFAT, explicitly record that it has no stored POSIX UID/GID baseline, and keep a content and backing-file metadata baseline. Record native resources before opening. Do not perform chown, chmod, repair or content edits during the test.",
+  "prerequisites": [
+    "Prepared, separately authorized native host with admitted file-volume route, documented public open/close invocations, native dependencies and observer access; unavailable in the sandbox.",
+    "Before binding resolve exact public client syntax and normal-close addressing. Action Open/Close and CommandAction Mount/Unmount are evidenced, but complete CLI registration is absent. Do not invoke a private adapter as a substitute.",
+    "Supply a POSIX-owning admitted image with independently recorded root/file numeric UID/GID values, including a synthetic file whose UID/GID differs from the invoking user's. Preparation requiring authority must already be authorized; this plan grants none.",
+    "Supply an admitted DragonFly exFAT FUSE image for the projected row, with the current native tools. Record the actual invoking UID/GID before opening. If that route is unavailable, mark the prerequisite unavailable rather than inferring admission from an installed executable.",
+    "Provide read-only filesystem-aware inspection of the closed disposable image, or another independently validated way to compare stored POSIX ownership before the first open and after the final close. No invented private observation hook is permitted.",
+    "Provide native mount/source identity, attachment and worker inventories and documented readiness/completion signals. Repeat qualification separately where an admitted adapter has different ownership rules.",
+    "Estimated whole prepared-host procedure: 1200 seconds for both applicable rows, including baseline inspection, both opens, release observations and cleanup; native setup and missing-interface resolution are additional."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "stored-posix-ownership",
+      "inputs": {
+        "credential_profile": "viewer",
+        "destination": "owner-mount-A",
+        "ownership_model": "stored-posix",
+        "source": "owner-vault-A"
+      },
+      "expected": {
+        "first-ownership": "Mounted root, marker.txt and other-owner.txt have exactly their independently recorded pre-open numeric UID/GID values. The differing synthetic owner is not replaced by the invoking user's identity.",
+        "reopened-ownership": "Root and both files retain the original pre-open numeric UID/GID values after fresh reopen; content is unchanged.",
+        "stored-ownership": "Independent inspection after final release reports the same stored numeric UID/GID values as before the first open, including the differing synthetic owner. Backing-file ownership is unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "projected-fuse-ownership",
+      "inputs": {
+        "credential_profile": "viewer",
+        "destination": "owner-mount-A",
+        "ownership_model": "dragonfly-exfat-fuse",
+        "source": "owner-vault-A"
+      },
+      "expected": {
+        "first-ownership": "Mounted root and both files present the invoking user's recorded UID/GID as required by the DragonFly exFAT FUSE ownership options. Their synthetic contents are unchanged.",
+        "reopened-ownership": "Fresh reopen presents the same recorded invoking UID/GID for root and both files, with unchanged contents.",
+        "stored-ownership": "No stored POSIX UID/GID is asserted for exFAT. The closed source retains its original logical files and content, and backing-file numeric ownership equals its pre-open baseline; presentation is not treated as persistent ownership metadata."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Record independent closed-source ownership and content baselines, backing source identity and ownership, invoking UID/GID, destination underlay and native resources. Confirm the POSIX row contains a file with owner/group different from the invoking user.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "destination",
+        "ownership_model",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "open-existing",
+      "action": "Invoke the admitted public open for source and destination, supplying credentials through credential_profile. Use ordinary existing-storage open, not creation, formatting or ownership repair. Record acceptance separately from documented completed readiness.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "destination",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-first",
+      "action": "Independently verify the mounted source chain identifies the prepared source. Inspect numeric UID/GID of the mounted root, marker.txt and other-owner.txt and read both files. Compare with the row's pre-open baseline and ownership model.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "ownership_model"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-ownership",
+          "observed": "Mounted root and file numeric ownership and contents at first readiness",
+          "comparison": "judgment",
+          "evidence": "Pre-open baseline, invoking UID/GID, native source-chain evidence and first mounted numeric ownership/content listings; names alone are insufficient.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-first",
+      "action": "Normally close through the real product interface, wait for completed result and independently inspect native resources before any external cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-release",
+          "observed": "Resources owned by the first open after normal close",
+          "comparison": "judgment",
+          "expected": "All owned mounts, attachments, mappings and workers are released while unrelated baseline resources remain unchanged.",
+          "evidence": "First close result and independent before/after native mount, mapping, attachment and worker inventories.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-existing",
+      "action": "Start a fresh client process and invoke the same admitted public open with the same source, destination and runtime credential profile. At completed readiness verify source identity and inspect numeric ownership and content again; compare with the original pre-open baseline, not merely the first mounted view.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "destination",
+        "credential_profile",
+        "ownership_model"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reopened-ownership",
+          "observed": "Numeric ownership and content after fresh reopen",
+          "comparison": "judgment",
+          "evidence": "Original baseline, fresh client/open evidence, second native source chain and second mounted root/file numeric ownership and content listings.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-final",
+      "action": "Normally close the second observed session. Independently inspect release before offline inspection or cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-release",
+          "observed": "Resources owned by the second open after normal close",
+          "comparison": "judgment",
+          "expected": "No request-owned mount, attachment, mapping or worker survives; unrelated baseline resources are unchanged.",
+          "evidence": "Second close completion and fresh independent native inventories obtained before recovery or cleanup.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-stored",
+      "action": "Only after confirmed release, use the established independent read-only inspection to compare the closed source with its original ownership/content baseline. Inspect backing-file numeric ownership as well. Distinguish stored POSIX ownership from projected exFAT ownership.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "ownership_model"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "stored-ownership",
+          "observed": "Closed-source ownership and content relative to pre-open baseline",
+          "comparison": "judgment",
+          "evidence": "Both pre-open and post-release independent filesystem-aware records, backing-file UID/GID records and the row's declared ownership model.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-row",
+      "action": "Preserve evidence. Recover only positively identified disposable resources through the separately authorized procedure if needed; after independent release confirmation remove the disposable source and private directory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit record native survivors before recovery. Preserve the source and recovery records if release is uncertain; never delete through a mounted path. After authorized recovery and independent release confirmation remove only this row's disposable material. Record completion; recovery cannot satisfy the normal-release checks."
+}

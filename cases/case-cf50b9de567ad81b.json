@@ -1,0 +1,180 @@
+{
+  "schema_version": 1,
+  "id": "case-cf50b9de567ad81b",
+  "revision": 1,
+  "title": "Refuse invalid public open sources before acquisition",
+  "suite_id": "open-storage-1796eef5",
+  "obligation_ids": [
+    "obl_65e46886df00f9d57ae31352493bf136"
+  ],
+  "guarantee": "Public open refuses a nonexistent source and a directory supplied with a regular-file-only --mode selection, without changing source or target, mounting or attempting elevation.",
+  "basis": "Assigned obligation obl_65e46886df00f9d57ae31352493bf136 and supplied Q2 answer citing actions/route.rs:344–377 establish missing-source validation and regular-file-only --mode routing. linux_workflow.rs:101–105 refuses unsupported source kinds. lurker-cli/src/main.rs:12–15 passes arguments to cli::run and reports errors with a nonzero exit code. The provided route excerpt is partial; complete argument placement and accepted --mode values must be bound from public help.",
+  "risk": "Routing a directory with a file-vault mode reaches an acquisition or elevated backend before source validation, modifying the directory or destination even though the request ultimately fails.",
+  "failure_check": "no-acquisition",
+  "open_questions": [],
+  "actor": "Unprivileged CLI user",
+  "operation": "Invoke the built /product/lurker public Open command with invalid synthetic sources",
+  "boundary": "Executable argument parsing and public source validation through process completion, fresh filesystem observations and externally visible acquisition attempts. This does not establish private call counts.",
+  "real_components": [
+    "Built Linux /product/lurker executable",
+    "Disposable local filesystem and ordinary process environment"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No mounts, elevation, privileged services, arbitrary devices or networks are authorized for automated execution",
+    "No backend success, encryption interoperability or internal invocation-count claim"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "source_kind",
+      "mode"
+    ],
+    "rows": [
+      {
+        "mode": "omitted",
+        "source_kind": "missing"
+      },
+      {
+        "mode": "accepted-file-vault-mode",
+        "source_kind": "directory"
+      }
+    ]
+  },
+  "setup": "Use a new private working directory for every variant. Create source-dir/marker.txt with exact bytes SOURCE-SENTINEL\\n, an empty destination directory, and keep missing-source absent. Record recursive source and destination inventories including type, identity, mode and regular-file bytes, plus the absence of missing-source and attributable native mount baseline. Use no credentials. Run each row independently on the six declared Linux distributions where the revision's executable is available. Estimated 90 seconds for the two rows on one prepared host, excluding prerequisite observer provisioning.",
+  "prerequisites": [
+    "Bind public Open spelling, argument placement and an accepted regular-file --mode value using /product/lurker public help. Do not use an invented flag or unsupported value: parser refusal would not test the assigned source validation.",
+    "Provide isolated home/config/runtime/temporary locations using the product's confirmed environment conventions; do not point at an existing installation's state.",
+    "A permitted nonprivileged process-execution observer is needed to detect attempted elevation or mount-tool execution attributable to the command, including short-lived children. Snapshotting the child list only after exit is insufficient. The supplied material does not provide that observer or its invocation.",
+    "Keep execution in a containment environment that cannot grant elevation or system mount access. Containment does not prove absence of attempts; an attempted acquisition is a failure, not a successful validation check."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "missing-source",
+      "inputs": {
+        "destination": "destination",
+        "mode": "omitted",
+        "source": "missing-source",
+        "source_kind": "missing"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-with-mode",
+      "inputs": {
+        "destination": "destination",
+        "mode": "accepted-file-vault-mode",
+        "source": "source-dir",
+        "source_kind": "directory"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke",
+      "action": "Start the permitted external observer, then invoke /product/lurker using the help-confirmed Open syntax and relative disposable source/destination arguments. Omit --mode for missing-source; for directory-with-mode pass the help-confirmed accepted file-vault mode. Supply no secrets, close stdin, capture stdout/stderr and exit status, and await process completion. Treat timeout or inability to observe execution as incomplete evidence, not refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_kind",
+        "mode",
+        "source",
+        "destination"
+      ],
+      "captures": [
+        "exit_status",
+        "stdout",
+        "stderr"
+      ],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "Completed CLI process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Captured exit status and complete stdout/stderr after the process exits; retain resolved invocation and public-help evidence showing valid action/options.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-state",
+      "action": "After command completion and before cleanup, freshly inspect both source locations and destination using filesystem reads, compare the recorded inventories and bytes, and finish collecting attributable process-execution and mount observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-preserved",
+          "observed": "Fresh source inventories, absence of missing-source and marker bytes compared with setup",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent before/after file type, identity, mode and byte comparison; missing-source remains absent and source-dir/marker.txt remains SOURCE-SENTINEL followed by a newline.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "target-preserved",
+          "observed": "Fresh destination inventory and identity equal the empty setup destination",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Before/after destination inventory, identity and mode comparison before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-acquisition",
+          "observed": "Any attributable elevation execution attempt, mount-tool execution attempt or new mount observed during the request",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Complete permitted process-execution observations over the request lifetime and independent mount observations. Do not infer this value solely from nonzero exit status, denied privileges or no surviving child.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Preserve output, process evidence and fresh-state differences on every exit. Stop only owned test children. Remove only the disposable workspace after confirming it is not mounted; if unexpected acquisition is observed, stop further automated actions and retain the isolated state for review rather than attempting privileged recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Remove disposable home/runtime/workspace state only after observations and confirmation that removal cannot traverse a mount. No privileged cleanup is permitted."
+}

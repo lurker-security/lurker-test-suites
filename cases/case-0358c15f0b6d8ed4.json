@@ -1,0 +1,345 @@
+{
+  "schema_version": 1,
+  "id": "case-0358c15f0b6d8ed4",
+  "revision": 1,
+  "title": "Open, inspect, close and freshly reopen existing storage",
+  "suite_id": "open-storage-1796eef5",
+  "obligation_ids": [
+    "obl_f147e3a2a4b381326f3aac885fa5a1ae"
+  ],
+  "guarantee": "An admitted public open resolves the intended existing source without formatting. Unlock-only creates no filesystem mount; mounted access follows resolved capability. Normal close releases owned resources, and fresh reopen retains completed writable content or unchanged reader-only content.",
+  "basis": "Assigned native-qualification contract; actions/route.rs:344-345 identifies Open and no-mount routing; api.rs:205-215 defines MountCommand source, mountpoint, open_only and authority; linux_workflow.rs:101-120 validates and locks sources. BSD filesystems.rs:13-28 separates detected filesystem access from crypto transport and forbids arbitrary-error RO fallback. Further native routes are evidenced by macos.rs:553-568, bsd/dragonfly/linear.rs:219-221 and the supplied lifecycle Q1/Q9/Q10 answers.",
+  "risk": "Open attaches another valid image instead of the selected one. Two distinguishable prepared images make this observable at the mapping-identity checkpoint even in unlock-only mode; mounted rows additionally expose it through different marker contents.",
+  "failure_check": "source-identity",
+  "open_questions": [
+    "Which complete host/method/source/filesystem profiles and capability-derived reader-only imports are publicly admitted? The supplied evidence does not establish the complete matrix.",
+    "Does another admitted FreeBSD adapter fulfill the catalog's XFS/Btrfs RW promise despite the packaged LKL refusal? These combinations remain excluded from acceptance assertions pending resolution."
+  ],
+  "actor": "Authorized storage owner and assigned native observer",
+  "operation": "Public open, normal close, then fresh-process open and normal close of disposable existing storage.",
+  "boundary": "Real client dispatch, admitted native adapter, filesystem driver and native mapping/mount/process inventory. Synthetic images and runtime credentials replace user data, not product or OS behavior.",
+  "real_components": [
+    "Real product open and close interfaces and native adapters",
+    "Independent native source, mount, mapping and worker observations",
+    "Fresh client process for the second open"
+  ],
+  "replacements": [
+    "Disposable compatible file images containing only synthetic data"
+  ],
+  "exclusions": [
+    "Arbitrary devices, shared installations and real user data",
+    "No frontend read-only selector; reader-only access must be capability-derived.",
+    "FreeBSD XFS/Btrfs acceptance assertions are excluded pending resolution of catalog RW versus packaged LKL refusal.",
+    "Folder routes are not assumed to admit unlock-only; bind only rows actually admitted by their documented public interface."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Run every row independently from a restored baseline in a private disposable directory. Prepare vault-A and a separate compatible vault-B with distinguishable native file identities and logical markers. vault-A contains marker.txt with exactly airstrike-open-A-v1 followed by a newline; vault-B contains airstrike-open-B-v1 followed by a newline. Record source identities, filesystem type, logical file manifest and native resource inventory before opening. Create an empty mount-A directory where required. No resources from another row may be active. Credentials are supplied at runtime through credential_profile viewer, never recorded. For an admitted folder profile the same A/B distinction applies to recognized vault directories; do not apply file-only unlock semantics to it.",
+  "prerequisites": [
+    "Separately authorized prepared native environment with documented public open/close invocations, native drivers, independent observer tools and runtime credential profile viewer. Native mounts and elevated operations are unavailable in the sandbox.",
+    "Resolve exact client command registration and arguments before binding. Confirmed interfaces are Action Open/Close and CommandAction::Mount(MountCommand)/Unmount; internal Linux and macOS run(CommandAction, Output) functions are not substitutes for a public invocation. The route recognizes no-mount, but its complete CLI spelling and forwarding are not supplied.",
+    "Supply a qualification manifest identifying host, adapter, method, file/folder source kind, backing filesystem, authority, resolved access capability, normal-close addressing and admitted rows. Repeat separately for admitted profiles on Arch, Debian, Ubuntu, Fedora, openSUSE Leap, Gentoo, Apple-silicon macOS, FreeBSD, OpenBSD, NetBSD and DragonFly; available workers do not establish admission.",
+    "For each bound profile supply native commands that resolve the complete backing-source chain, identify mount source/type/flags and enumerate owned attachments and workers. Supply the documented readiness/completion signals and operational waiting limits; no private hook is assumed.",
+    "Provide prepared compatible sources rather than adding creation to this test. A reader-only source must be admitted as an existing import; an unavailable adapter is a prerequisite failure, not a product refusal result.",
+    "Estimated whole procedure family: 7200 seconds per prepared native host's admitted rows, including both opens, access observations, release inspection and cleanup; host installation and unresolved route qualification are additional."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "unlock-only",
+      "inputs": {
+        "access": "unlock-only",
+        "credential_profile": "viewer",
+        "destination": "mount-A",
+        "initial_marker": "airstrike-open-A-v1\n",
+        "new_content": "airstrike-completed-write-v2\n",
+        "open_only": true,
+        "other_source": "vault-B",
+        "source": "vault-A"
+      },
+      "expected": {
+        "access-effect": "No filesystem write is attempted during either unlock-only open.",
+        "initial-content": "No mounted-file read is attempted; mapping identity and absence of a filesystem mount are independently verified.",
+        "mount-and-access": "The intended decrypted mapping exists, but no filesystem mount for this request exists at mount-A or elsewhere.",
+        "reopened-content": "Fresh unlock-only open resolves vault-A again and creates no filesystem mount; the prepared filesystem-content baseline remains unchanged under an authorized independent inspection."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mounted-writable",
+      "inputs": {
+        "access": "writable",
+        "credential_profile": "viewer",
+        "destination": "mount-A",
+        "initial_marker": "airstrike-open-A-v1\n",
+        "new_content": "airstrike-completed-write-v2\n",
+        "open_only": false,
+        "other_source": "vault-B",
+        "source": "vault-A"
+      },
+      "expected": {
+        "access-effect": "Creating retained.txt with exactly airstrike-completed-write-v2 followed by a newline completes successfully; its fresh read matches and marker.txt remains unchanged.",
+        "initial-content": "marker.txt contains exactly airstrike-open-A-v1 followed by a newline, and the prepared logical file manifest is present.",
+        "mount-and-access": "The mounted source chain resolves to vault-A, filesystem type matches the prepared profile, and effective access is the admitted writable capability.",
+        "reopened-content": "In a fresh client open, marker.txt remains airstrike-open-A-v1 followed by a newline and retained.txt contains airstrike-completed-write-v2 followed by a newline. The original manifest remains present."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mounted-reader-only",
+      "inputs": {
+        "access": "reader-only",
+        "credential_profile": "viewer",
+        "destination": "mount-A",
+        "initial_marker": "airstrike-open-A-v1\n",
+        "new_content": "airstrike-completed-write-v2\n",
+        "open_only": false,
+        "other_source": "vault-B",
+        "source": "vault-A"
+      },
+      "expected": {
+        "access-effect": "Attempting to create retained.txt is refused as non-writable; retained.txt is absent and existing marker content is unchanged.",
+        "initial-content": "marker.txt contains exactly airstrike-open-A-v1 followed by a newline, and the prepared logical file manifest is present.",
+        "mount-and-access": "The mounted source chain resolves to vault-A, filesystem type matches the prepared profile, and flags plus actual access show the admitted reader-only capability, not fallback after an arbitrary mount error.",
+        "reopened-content": "Fresh open reads the original marker and logical manifest unchanged; retained.txt remains absent and access remains capability-derived reader-only."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Record the profile, source and other_source identities and distinct content baselines, destination underlay, invoking authority and native resource inventory. Confirm there are no active resources for either source.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "other_source",
+        "destination",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "open",
+      "action": "Use the confirmed public open interface with source, destination and open_only, using credential_profile at runtime. Do not pass a read-only selector. Record initial request acceptance separately, then wait for documented completed readiness. If open fails, inspect survivors before cleanup and retain the failure rather than classifying it as reader-only success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "destination",
+        "open_only",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-ready",
+      "action": "At completed readiness independently inspect the actual mapping/backing chain and all request-related mounts, including mounts outside destination. Compare with the recorded A/B identities and admitted capability.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "other_source",
+        "destination",
+        "access"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-identity",
+          "observed": "Native mapping or session source chain",
+          "comparison": "judgment",
+          "expected": "Every request-owned mapping/session resolves to the recorded vault-A source identity, not vault-B or a replacement. Any method-specific intermediate layers must trace to vault-A.",
+          "evidence": "Baseline file or directory identities and independent native mapping/session chain at readiness; include method-specific intermediate providers.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "mount-and-access",
+          "observed": "Mount source, filesystem type, flags and effective capability",
+          "comparison": "judgment",
+          "evidence": "Native mapping and mount listings at readiness, prepared profile and access observations; absence claims include the complete relevant native inventory.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-original",
+      "action": "For mounted rows read marker.txt and compare the complete prepared logical manifest. For unlock-only, do not mount through another route merely to satisfy this checkpoint; record that no mounted read was attempted.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "open_only",
+        "initial_marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "initial-content",
+          "observed": "Initial logical content or unlock-only non-access",
+          "comparison": "judgment",
+          "evidence": "Exact marker bytes and manifest comparison for mounted rows; native mapping/mount evidence for unlock-only.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "exercise-access",
+      "action": "For writable mounted access create retained.txt with new_content, complete the normal file write and close, and freshly read it while preserving marker.txt. For reader-only mounted access attempt that same creation and record refusal and absence. For unlock-only perform no filesystem write.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "access",
+        "new_content"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "access-effect",
+          "observed": "Actual file-write result and immediate content state",
+          "comparison": "judgment",
+          "evidence": "Write completion or refusal, fresh read or absence of retained.txt, and retained original marker; not merely mount flags.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-first",
+      "action": "Invoke the documented normal public close for the observed session. Record acceptance and completed result separately. Before reopening or external cleanup, freshly enumerate native mounts, mappings, attachments and owned workers.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-release",
+          "observed": "Owned native resources after first normal close",
+          "comparison": "judgment",
+          "expected": "All resources owned by this open are released; unrelated baseline resources are unchanged. Close acceptance or inventory disappearance alone is insufficient.",
+          "evidence": "Close result plus before/after independent native mount, attachment, mapping and process inventories, including any retained recovery record.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-fresh",
+      "action": "Start a fresh client process and repeat the same public open with the same source, destination and open_only. Wait for completed readiness, verify source identity again, then inspect the row's expected persisted content or unlock-only baseline without relying on a retained form or cached inventory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "destination",
+        "open_only",
+        "credential_profile",
+        "access",
+        "initial_marker",
+        "new_content"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reopened-content",
+          "observed": "Freshly reopened source, logical content and access",
+          "comparison": "judgment",
+          "evidence": "Fresh process identity, second open result, native source and mount observations, and exact content/manifest comparisons. For unlock-only include the separately authorized content-baseline inspection after release.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-final",
+      "action": "Normally close the second observed session and inspect release before any external cleanup can conceal a survivor.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-release",
+          "observed": "Owned resources after second normal close",
+          "comparison": "judgment",
+          "expected": "No request-owned mount, mapping, attachment or worker survives; unrelated baseline resources remain unchanged.",
+          "evidence": "Second close completion and fresh independent native inventories taken before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-row",
+      "action": "Preserve evidence, recover only positively identified disposable resources through the authorized native recovery procedure if necessary, and delete the disposable sources and directory only after independent release confirmation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit inspect and record resources before recovery. If a resource survives, retain its backing source and recovery state; never delete through a live mountpoint. Use only the separately authorized recovery procedure for identified disposable resources, confirm release, then remove the private row data. A recovery action does not convert a failed normal-close check into a pass."
+}

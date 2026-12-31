@@ -1,0 +1,295 @@
+{
+  "schema_version": 1,
+  "id": "case-a40c44e45222e92a",
+  "revision": 1,
+  "title": "Preserve source identity at Linux tag truncation boundaries",
+  "suite_id": "open-storage-1796eef5",
+  "obligation_ids": [
+    "obl_7d4386e67af822a64888da2561bfb5e1"
+  ],
+  "guarantee": "A sanitized-empty tag is refused. Usable tags immediately below, at and above the 56-character retention limit preserve the correct source identity. Two tags sharing the retained prefix cannot cause wrong-source access or wrong-session close; collision refusal or safe distinct naming is acceptable.",
+  "basis": "Assigned obligation obl_7d4386e67af822a64888da2561bfb5e1. linux.rs:112–114 forwards explicit tags to mapper_name_for_tag(raw_tag: &str) -> AppResult<String>; :134–136 sanitizes and rejects sanitized-empty input. Supplied Q3 answer cites linux.rs:134 and linux_workflow.rs:153 for retention of at most 56 sanitized characters. linux.rs:322–324 declares resolve_umount_target(target: &Path, tag_override: Option<&str>); the full public close syntax and collision policy are not supplied.",
+  "risk": "The second open reuses the first source's truncated mapping name and a later close of the second source detaches the first. Keeping A open while opening and closing B with the same retained prefix exposes this wrong-session behavior.",
+  "failure_check": "a-survives",
+  "open_questions": [],
+  "actor": "Storage owner and assigned Linux native observer",
+  "operation": "Public Linux open and close with explicit tags",
+  "boundary": "Real public routing, tag-to-mapping naming, backing-source identity, usable mounted contents and selected-session release on a disposable native Linux host",
+  "real_components": [
+    "Public Lurker executable and actual Linux storage backend",
+    "Native mapping, loop and mount identity observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No assumption that a mapping's complete name is limited to 56 characters; the bound applies to its retained sanitized tag component",
+    "No invented collision renaming or collision-success requirement",
+    "No private pause hook or cryptographic analysis"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 56,
+    "unit": "sanitized characters"
+  },
+  "setup": "Reset A and B, targets, source identities and owned-resource inventory independently before each variant. Record distinct marker bytes and native baseline resources. Construct tags exactly from the character/count inputs, not from example ellipses. For shared-prefix use 56 lowercase a characters followed by x for A, and the same 56 a characters followed by y for B. Never close solely by an ambiguous truncated name. Repeat on an authorized Linux host with the selected real backend; record distribution and versions. Estimated 1200 seconds for all five rows on one prepared native setup, including final release and cleanup; native provisioning is additional.",
+  "prerequisites": [
+    "Authorized manual disposable Linux native environment with the privileges and drivers required by the bound public route. It is not available in the sandbox.",
+    "Bind exact public tag, Open and Close syntax, including an explicitly supplied empty tag and source-specific closure, from the public interface. Do not assume an API declaration is a command.",
+    "Provide two independently prepared closed compatible synthetic vaults A and B with runtime credential_profile storage-owner. A contains marker.txt bytes VAULT-A\\n; B contains marker.txt bytes VAULT-B\\n. Use distinct empty mount targets.",
+    "Provide independent native mapping-to-backing-source, loop association, mount identity and owned-resource release observations. Provide a documented way to distinguish the retained tag component from any name prefix/suffix.",
+    "Confirm lowercase ASCII a, x and y are retained unchanged by the public tag sanitizer before binding these usable-tag rows. The partial excerpt omits sanitizer details; no punctuation-based sanitized-empty example is assumed."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty-tag",
+      "inputs": {
+        "scenario": "empty",
+        "tag_a": {
+          "character": "a",
+          "count": 0,
+          "suffix": ""
+        },
+        "tag_b": null
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "tag-55",
+      "inputs": {
+        "scenario": "single",
+        "tag_a": {
+          "character": "a",
+          "count": 55,
+          "suffix": ""
+        },
+        "tag_b": null
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "tag-56",
+      "inputs": {
+        "scenario": "single",
+        "tag_a": {
+          "character": "a",
+          "count": 56,
+          "suffix": ""
+        },
+        "tag_b": null
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "tag-57",
+      "inputs": {
+        "scenario": "single",
+        "tag_a": {
+          "character": "a",
+          "count": 57,
+          "suffix": ""
+        },
+        "tag_b": null
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "shared-prefix",
+      "inputs": {
+        "scenario": "collision",
+        "tag_a": {
+          "character": "a",
+          "count": 56,
+          "suffix": "x"
+        },
+        "tag_b": {
+          "character": "a",
+          "count": 56,
+          "suffix": "y"
+        }
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-a",
+      "action": "Construct tag A from its character repetition and suffix. Publicly open vault A at target A with that explicit tag, recording invocation and completed result. For empty-tag, inspect refusal and affected state and then proceed only to cleanup. For other rows verify native backing/mount identity and read A's marker.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "scenario",
+        "tag_a"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "empty-refused",
+          "observed": "Empty-tag completed public-open result",
+          "comparison": "judgment",
+          "expected": "The explicitly empty tag is refused; no successful open is reported.",
+          "evidence": "Exact invocation preserving the empty argument and completed diagnostic/result.",
+          "required": true,
+          "manual_by": "Assigned Linux native observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "empty-unchanged",
+          "observed": "Empty-tag sources, targets and native resources after refusal",
+          "comparison": "judgment",
+          "expected": "Source bytes, identities and target underlays equal baseline; no owned acquisition survives. Require baseline and post-refusal observations before cleanup.",
+          "evidence": "Before/after inventories and native mapping, loop and mount observations.",
+          "required": true,
+          "manual_by": "Assigned Linux native observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "source-a",
+          "observed": "Nonempty-tag open result, mapping identity and mounted marker",
+          "comparison": "judgment",
+          "expected": "A opens successfully using A's backing identity, and marker.txt reads exactly VAULT-A followed by a newline, never B's marker.",
+          "evidence": "Completed open result, independent mapping/backing and mount identities, and mounted-file byte read.",
+          "required": true,
+          "manual_by": "Assigned Linux native observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "retained-bound",
+          "observed": "Length of retained sanitized tag component for successful nonempty-tag opens",
+          "comparison": "le",
+          "expected": 56,
+          "evidence": "Record raw tag construction, effective name and identified tag component. Do not count unrelated name prefixes or suffixes as tag characters.",
+          "required": true,
+          "manual_by": "Assigned Linux native observer",
+          "prohibited": "",
+          "unit": "sanitized characters"
+        }
+      ]
+    },
+    {
+      "id": "open-b",
+      "action": "Only for shared-prefix, leave A open and usable. Construct tag B and publicly open B at its separate target. At completed result, independently inspect both sources, mappings and targets. Record whether B was safely refused or opened as a distinct correct session. An unavailable prerequisite is not a collision refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "scenario",
+        "tag_b"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "collision-isolation",
+          "observed": "Second-open result and both source/session identities",
+          "comparison": "judgment",
+          "expected": "Either B is cleanly refused with no B acquisition or affected-state mutation, or B opens as a separately identified B session reading VAULT-B followed by a newline with at most 56 retained tag characters. Neither outcome may substitute A for B, alter A's mapping, or change source bytes.",
+          "evidence": "Completed B result; before/after native mapping, loop and mount identities; A and, if opened, B marker reads; source and target comparisons on refusal.",
+          "required": true,
+          "manual_by": "Assigned Linux native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-b",
+      "action": "Only for shared-prefix, if B opened, invoke the confirmed public source/session-specific Close for B using its original requested tag where required. If B was refused, do not issue a close for a nonexistent session. Before closing A, independently inspect both targets and mappings and freshly read A's marker.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-close",
+          "observed": "B close completion or clean B refusal state",
+          "comparison": "judgment",
+          "expected": "If B opened, its close completes and only its owned mapping/mount resources are released. If B was refused, no B acquisition survives and no B close is attempted. Both branches preserve A's session identity.",
+          "evidence": "B open/close results and independent resource observations with the branch explicitly identified.",
+          "required": true,
+          "manual_by": "Assigned Linux native observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "a-survives",
+          "observed": "A's session and marker after B's completed close or refusal",
+          "comparison": "judgment",
+          "expected": "A remains mounted under the same recorded source/session identity and marker.txt still reads exactly VAULT-A followed by a newline. Require evidence of A's identity both before opening B and after the second action.",
+          "evidence": "Independent before/after A mapping/backing and mount observations plus a fresh mounted-file byte read before A's own close.",
+          "required": true,
+          "manual_by": "Assigned Linux native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-a",
+      "action": "For every nonempty-tag row, normally close the positively identified A session through the public interface. Inspect owned mappings, loops and mounts before removing disposable files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "all-released",
+          "observed": "Completed A close and final owned-resource inventory",
+          "comparison": "judgment",
+          "expected": "A and any successfully opened B session are released, while unrelated baseline resources remain unchanged. Missing cached status alone is insufficient to prove release.",
+          "evidence": "Close result and independent final mapping, loop and mount observations before cleanup.",
+          "required": true,
+          "manual_by": "Assigned Linux native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On every exit preserve observations first. Close only positively identified owned sessions using supported public operations. If a collision makes ownership uncertain, retain disposable state for authorized recovery instead of closing by a guessed name. After independent release confirmation remove only disposable data and record cleanup completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Never detach an unidentified mapping or delete a mounted target. Preserve failures and uncertain resources for authorized recovery; deletion follows release observations."
+}

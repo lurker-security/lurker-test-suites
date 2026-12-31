@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "id": "case-3988baba984e8ca9",
+  "revision": 1,
+  "title": "Refuse unavailable native CryFS prerequisites",
+  "suite_id": "open-storage-1796eef5",
+  "obligation_ids": [
+    "obl_fa5bc9b0566abde53843a5151919e01c"
+  ],
+  "guarantee": "Public folder open refuses the specified missing native prerequisites without reporting readiness or treating refusal as authority to clean source, target, or recovery state. Fully provisioned controls establish usable CryFS mounting, not merely executable discovery.",
+  "basis": "Assigned obligation obl_fa5bc9b0566abde53843a5151919e01c supplies the refusal contract, including exFAT exclusion. lurker/crates/lurker-core/src/folder/netbsd.rs:1,6–8,12–44 requires packaged ReFUSE, usermount, and read/write access to the native puffs character device. Supplied Q9 identifies the NetBSD CryFS exFAT exclusion. folder/openbsd.rs:12–14 validates the backend and :165–189 confines launch using checked owned directories. actions/route.rs:344 identifies Action::Open; api.rs:205 supplies MountCommand. Full public CLI binding and OpenBSD runtime validation criteria are not supplied.",
+  "risk": "Startup checks only whether a CryFS executable exists, then reports ready despite disabled usermount, inaccessible puffs, excluded backing storage, or an invalid OpenBSD runtime. Refusal rows retain valid credentials and all other prerequisites, so startup-result exposes this mistake rather than a credential failure.",
+  "failure_check": "startup-result",
+  "open_questions": [],
+  "actor": "Assigned native-platform observer acting as the disposable login user; authorized administrator provisions isolated profiles only.",
+  "operation": "Open an existing synthetic CryFS encrypted folder through the product's public Open operation, using its source directory, empty mountpoint, and runtime-supplied disposable credentials.",
+  "boundary": "Real NetBSD ReFUSE/puffs permissions and backing filesystem, or real OpenBSD confined privileged CryFS runtime, through public product open. No replacement runtime, simulated permission result, or private prerequisite function call establishes interoperability.",
+  "real_components": [
+    "Public folder-open routing and CryFS adapter",
+    "Native backing filesystem, mount table, permission enforcement, CryFS runtime and product recovery state"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No sandbox mounts, elevation, device access, or global host-policy changes",
+    "No SQLite WAL coverage, other folder engines, cryptographic analysis, or unsupported runtime execution"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "profile"
+    ],
+    "rows": [
+      {
+        "profile": "netbsd-control"
+      },
+      {
+        "profile": "netbsd-no-refuse"
+      },
+      {
+        "profile": "netbsd-no-usermount"
+      },
+      {
+        "profile": "netbsd-no-puffs-access"
+      },
+      {
+        "profile": "netbsd-exfat"
+      },
+      {
+        "profile": "openbsd-control"
+      },
+      {
+        "profile": "openbsd-invalid-runtime"
+      }
+    ]
+  },
+  "setup": "Estimate 2400 seconds for the complete table in preconfigured native environments, excluding provisioning and unresolved binding work. Give every row fresh source and target directories under a private owned root named lurker-prereq-row. Use a supported non-exFAT backing filesystem except for netbsd-exfat. Record directory identities, recursive source/target byte manifests, ownership and permissions, native mounts, relevant process birth identities, and recovery records. Maintain a test-owned recovery sentinel outside the mountpoint, with bytes preserve-prerequisite-state-v1. Use a fresh profile and fixture copy for every row; never run rows cumulatively.",
+  "prerequisites": [
+    "Separately authorized disposable NetBSD x86-64 and OpenBSD x86-64 native environments; unavailable in the supplied sandbox.",
+    "Resolve the public CLI spelling and source/target/credential binding for Action::Open before execution. The supplied Linux and macOS run functions are not confirmed BSD folder entry points.",
+    "Provide an independently verified compatible CryFS fixture containing marker.txt with bytes lurker-prerequisite-marker-v1 followed by a newline. Supply credentials at runtime under credential_profile viewer; do not place secrets in evidence.",
+    "Provide separately provisioned native profiles isolating each condition, including NetBSD exFAT backing and an OpenBSD runtime known to fail product validation. Exact runtime validation criteria and supported provisioning instructions are missing; do not fabricate or execute an untrusted binary.",
+    "Identify native mount/process observation interfaces, product recovery-state locations, and an authorized close/recovery route. Observe native state independently of product success text."
+  ],
+  "resources": [
+    "Disposable source and empty target directories owned by the invoking test account",
+    "Administrator-prepared isolated native profiles; no shared system configuration"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "netbsd-control",
+      "inputs": {
+        "credential_profile": "viewer",
+        "profile": "netbsd-control"
+      },
+      "expected": {
+        "native-readiness": "Native mount identity corresponds to the selected source and target, and marker.txt reads exactly lurker-prerequisite-marker-v1 followed by a newline.",
+        "refusal-preservation": "For this successful control, source and target identities and ownership remain correct, the recovery sentinel remains unchanged, and no unrelated state is modified. Legitimate engine metadata changes are not refusal damage.",
+        "startup-result": "ready"
+      },
+      "setup": "NetBSD: packaged compatible ReFUSE, usermount enabled, native puffs read/write access, supported non-exFAT backing.",
+      "required": true
+    },
+    {
+      "id": "netbsd-no-refuse",
+      "inputs": {
+        "credential_profile": "viewer",
+        "profile": "netbsd-no-refuse"
+      },
+      "expected": {
+        "native-readiness": "No test mount is ready and no marker is presented through the target as mounted content.",
+        "refusal-preservation": "Source and target byte manifests, identities, ownership and permissions equal the baseline; preexisting recovery state and the recovery sentinel remain intact. No cleanup is justified solely by an absent status observation.",
+        "startup-result": "refused"
+      },
+      "setup": "NetBSD: required packaged ReFUSE unavailable; usermount enabled, puffs access and non-exFAT backing otherwise valid.",
+      "required": true
+    },
+    {
+      "id": "netbsd-no-usermount",
+      "inputs": {
+        "credential_profile": "viewer",
+        "profile": "netbsd-no-usermount"
+      },
+      "expected": {
+        "native-readiness": "No test mount is ready and no marker is presented through the target as mounted content.",
+        "refusal-preservation": "Source and target byte manifests, identities, ownership and permissions equal the baseline; preexisting recovery state and the recovery sentinel remain intact. No cleanup is justified solely by an absent status observation.",
+        "startup-result": "refused"
+      },
+      "setup": "NetBSD: usermount disabled; packaged ReFUSE, puffs access and non-exFAT backing otherwise valid.",
+      "required": true
+    },
+    {
+      "id": "netbsd-no-puffs-access",
+      "inputs": {
+        "credential_profile": "viewer",
+        "profile": "netbsd-no-puffs-access"
+      },
+      "expected": {
+        "native-readiness": "No test mount is ready and no marker is presented through the target as mounted content.",
+        "refusal-preservation": "Source and target byte manifests, identities, ownership and permissions equal the baseline; preexisting recovery state and the recovery sentinel remain intact. No cleanup is justified solely by an absent status observation.",
+        "startup-result": "refused"
+      },
+      "setup": "NetBSD: invoking user lacks required read/write puffs access; packaged ReFUSE, usermount and non-exFAT backing otherwise valid.",
+      "required": true
+    },
+    {
+      "id": "netbsd-exfat",
+      "inputs": {
+        "credential_profile": "viewer",
+        "profile": "netbsd-exfat"
+      },
+      "expected": {
+        "native-readiness": "No test mount is ready and no marker is presented through the target as mounted content.",
+        "refusal-preservation": "Source and target byte manifests, identities, ownership and permissions equal the baseline; preexisting recovery state and the recovery sentinel remain intact. No cleanup is justified solely by an absent status observation.",
+        "startup-result": "refused"
+      },
+      "setup": "NetBSD: exFAT backing; packaged ReFUSE, usermount, puffs access and credentials otherwise valid.",
+      "required": true
+    },
+    {
+      "id": "openbsd-control",
+      "inputs": {
+        "credential_profile": "viewer",
+        "profile": "openbsd-control"
+      },
+      "expected": {
+        "native-readiness": "Native mount identity corresponds to the selected source and target, and marker.txt reads exactly lurker-prerequisite-marker-v1 followed by a newline.",
+        "refusal-preservation": "For this successful control, source and target identities and ownership remain correct, the recovery sentinel remains unchanged, and no unrelated state is modified. Legitimate engine metadata changes are not refusal damage.",
+        "startup-result": "ready"
+      },
+      "setup": "OpenBSD: product-validated privileged confined CryFS runtime and authorized native launch route.",
+      "required": true
+    },
+    {
+      "id": "openbsd-invalid-runtime",
+      "inputs": {
+        "credential_profile": "viewer",
+        "profile": "openbsd-invalid-runtime"
+      },
+      "expected": {
+        "native-readiness": "No test mount is ready and no marker is presented through the target as mounted content.",
+        "refusal-preservation": "Source and target byte manifests, identities, ownership and permissions equal the baseline; preexisting recovery state and the recovery sentinel remain intact. No cleanup is justified solely by an absent status observation.",
+        "startup-result": "refused"
+      },
+      "setup": "OpenBSD: administrator-provided CryFS runtime known not to satisfy product validation; remaining native launch prerequisites and credentials valid.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Have the responsible observer independently verify the assigned profile using its variant setup and record initial source, target, permissions, mounts, processes and recovery state. Stop as prerequisite unavailable if the profile cannot be established; do not count that as product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "open",
+      "action": "Invoke the confirmed public folder Open operation on this row's source and target, supplying disposable credentials at runtime. Observe until the operation returns or the product's documented startup completion signal occurs. Classify the product result as ready or refused, retaining complete non-secret output; a hang remains unverified, not a refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "startup-result",
+          "observed": "Product open outcome classified from completed output",
+          "comparison": "eq",
+          "evidence": "Observer, host/profile, timestamp, public invocation with secrets omitted, completion evidence and output",
+          "required": true,
+          "manual_by": "Assigned native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect",
+      "action": "Before restoration or cleanup, independently inspect native mounts, relevant process identities, source and target state, and recovery records. For a control, read marker.txt through the mounted target. Compare observations against the recorded baseline using the row's rule.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "native-readiness",
+          "observed": "Independent mount identity and target marker read",
+          "comparison": "judgment",
+          "evidence": "Native mount/process evidence and marker read or target absence, alongside the public result",
+          "required": true,
+          "manual_by": "Assigned native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-preservation",
+          "observed": "Source/target and recovery-state comparison before cleanup",
+          "comparison": "judgment",
+          "evidence": "Before/after byte manifests, directory identities, ownership, permissions, recovery inventory and sentinel bytes; retain evidence of survivors",
+          "required": true,
+          "manual_by": "Assigned native-platform observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After release observations are recorded, close only confirmed test-owned sessions through the authorized public route. Inspect native release before removing unmounted test directories. Retain uncertain sessions and recovery state for the authorized recovery operator; never recursively delete a mountpoint or restore permissions without established ownership. Retire the disposable profile and record completion or unresolved recovery needs.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply cleanup-owned on success or failure. Preserve evidence of mounts, processes and retained recovery state before cleanup can conceal survivors. Do not alter real puffs devices or shared usermount policy."
+}
