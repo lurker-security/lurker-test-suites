@@ -1,0 +1,304 @@
+{
+  "schema_version": 1,
+  "id": "case-42765dd573d6537e",
+  "revision": 1,
+  "title": "Refuse unauthorized native inventory calls",
+  "suite_id": "native-inventory-4f85fe23",
+  "obligation_ids": [
+    "obl_75c4988bf89f9d801a073775b6d768c5"
+  ],
+  "guarantee": "An ordinary-user call returns Err rather than native-session rows: non-BSD hosts report unsupported inventory, and BSD hosts report missing administrator authorization.",
+  "basis": "Current behavior in lurker/crates/lurker-core/src/lib.rs:385-414: list_native_active_volumes(selected: &[PathBuf]) returns AppResult<Vec<ActiveVolume>>; lines 393-396 reject non-root BSD callers and lines 403-413 reject non-BSD callers.",
+  "risk": "A misplaced or removed guard permits discovery to return Ok, possibly exposing private rows, instead of the required refusal.",
+  "failure_check": "refusal-kind",
+  "open_questions": [
+    "Observation gap: the obligation also requests proof that neither native nor directory discovery was invoked. No counted discovery seam is supplied. The return checks preserve independently observable refusal coverage, but cannot establish zero calls; an authorized existing observation seam is needed for that internal assertion."
+  ],
+  "actor": "Selected-session caller running as an ordinary user",
+  "operation": "Call lurker_core::list_native_active_volumes(&selected).",
+  "boundary": "Real exported Rust function, real target-OS compilation and real effective identity. Observe only its return; do not substitute the helper CLI for this boundary.",
+  "real_components": [
+    "lurker_core::list_native_active_volumes",
+    "Real effective UID and target-OS branches"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No privileged calls or native resources.",
+    "No claim about successful inventory or selected-path filtering.",
+    "Discovery invocation counts are inaccessible with the supplied interfaces."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "host"
+    ],
+    "rows": [
+      {
+        "host": "archlinux"
+      },
+      {
+        "host": "debian"
+      },
+      {
+        "host": "ubuntu"
+      },
+      {
+        "host": "fedora"
+      },
+      {
+        "host": "opensuse"
+      },
+      {
+        "host": "gentoo"
+      },
+      {
+        "host": "macos"
+      },
+      {
+        "host": "freebsd"
+      },
+      {
+        "host": "openbsd"
+      },
+      {
+        "host": "netbsd"
+      },
+      {
+        "host": "dragonfly"
+      }
+    ]
+  },
+  "setup": "For each independent variant, select its native host build and create a fresh owned temporary working directory. Use two synthetic relative paths native-a and native-b; do not create devices, sessions, credentials or tracking records. Keep runner evidence outside the disposable directory. The assigned execution allowance is 45 seconds for this family once native runner prerequisites are available.",
+  "prerequisites": [
+    "An importable lurker-core build from the assigned revision and a native Rust runner on each listed host. Standalone Linux executables do not establish this prerequisite.",
+    "Run each variant with actual effective UID other than zero; verify that prerequisite before calling. Do not emulate identity or target_os.",
+    "Missing host builds or runners are unavailable prerequisites, not successful refusals."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "archlinux",
+      "inputs": {
+        "host": "archlinux",
+        "selected": [
+          "native-a",
+          "native-b"
+        ]
+      },
+      "expected": {
+        "refusal-message": "Authorized native listing is supported on BSD only."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "debian",
+      "inputs": {
+        "host": "debian",
+        "selected": [
+          "native-a",
+          "native-b"
+        ]
+      },
+      "expected": {
+        "refusal-message": "Authorized native listing is supported on BSD only."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ubuntu",
+      "inputs": {
+        "host": "ubuntu",
+        "selected": [
+          "native-a",
+          "native-b"
+        ]
+      },
+      "expected": {
+        "refusal-message": "Authorized native listing is supported on BSD only."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fedora",
+      "inputs": {
+        "host": "fedora",
+        "selected": [
+          "native-a",
+          "native-b"
+        ]
+      },
+      "expected": {
+        "refusal-message": "Authorized native listing is supported on BSD only."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "opensuse",
+      "inputs": {
+        "host": "opensuse",
+        "selected": [
+          "native-a",
+          "native-b"
+        ]
+      },
+      "expected": {
+        "refusal-message": "Authorized native listing is supported on BSD only."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gentoo",
+      "inputs": {
+        "host": "gentoo",
+        "selected": [
+          "native-a",
+          "native-b"
+        ]
+      },
+      "expected": {
+        "refusal-message": "Authorized native listing is supported on BSD only."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos",
+      "inputs": {
+        "host": "macos",
+        "selected": [
+          "native-a",
+          "native-b"
+        ]
+      },
+      "expected": {
+        "refusal-message": "Authorized native listing is supported on BSD only."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd",
+      "inputs": {
+        "host": "freebsd",
+        "selected": [
+          "native-a",
+          "native-b"
+        ]
+      },
+      "expected": {
+        "refusal-message": "Native volume listing requires administrator authorization."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd",
+      "inputs": {
+        "host": "openbsd",
+        "selected": [
+          "native-a",
+          "native-b"
+        ]
+      },
+      "expected": {
+        "refusal-message": "Native volume listing requires administrator authorization."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd",
+      "inputs": {
+        "host": "netbsd",
+        "selected": [
+          "native-a",
+          "native-b"
+        ]
+      },
+      "expected": {
+        "refusal-message": "Native volume listing requires administrator authorization."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly",
+      "inputs": {
+        "host": "dragonfly",
+        "selected": [
+          "native-a",
+          "native-b"
+        ]
+      },
+      "expected": {
+        "refusal-message": "Native volume listing requires administrator authorization."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "call",
+      "action": "On the selected native host, convert each selected string to std::path::PathBuf, preserving the two-element list, and directly call lurker_core::list_native_active_volumes(&selected). At return, retain the complete Result for evidence. Match Err versus Ok without converting an empty Ok vector into a refusal. Extract AppError.message only from Err; a missing error fails the message check.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "selected"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refusal-kind",
+          "observed": "Returned Result discriminant",
+          "comparison": "eq",
+          "expected": "Err",
+          "evidence": "Native host/build identity, effective UID, exact input paths and the returned Result, including any unexpected Ok rows.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "refusal-message",
+          "observed": "Returned AppError.message",
+          "comparison": "eq",
+          "evidence": "Exact error message from the same returned Result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After recording the returned Result, release runner-owned values and restore the previous working directory before removing the owned temporary directory. Apply this finalization after success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release owned runner state, restore the working directory and remove only the per-variant temporary directory after return evidence is retained. No native handles or sessions are intentionally created."
+}

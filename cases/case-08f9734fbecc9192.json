@@ -1,0 +1,241 @@
+{
+  "schema_version": 1,
+  "id": "case-08f9734fbecc9192",
+  "revision": 1,
+  "title": "Report unsupported native inventory despite process success",
+  "suite_id": "native-inventory-4f85fe23",
+  "obligation_ids": [
+    "obl_6bf9cdeadba066af3133d5f8e61d5bab"
+  ],
+  "guarantee": "On each catalog non-BSD host, the baseline list-native command completes with status zero but returns a structured unsuccessful response with no volumes and the BSD-only error; disposable state remains unchanged.",
+  "basis": "lurker/crates/lurker-helper/src/main.rs:91-102 serializes the list-native response and returns status 0. Lines 159-169 construct the unsupported response before native selection or elevation. lurker/crates/lurker-core/src/api.rs:340-344 defines NativeVolumeListResponse fields ok, volumes and error.",
+  "risk": "The helper returns a successful empty inventory on an unsupported host, allowing a client that sees process success to mistake unavailable discovery for completed inventory.",
+  "failure_check": "unsupported-response",
+  "open_questions": [],
+  "actor": "Unprivileged inventory client",
+  "operation": "Invoke the built lurker-helper with the sole argument list-native.",
+  "boundary": "Real helper executable and process output on Linux x86_64 and Apple-silicon macOS; no broker or backend replacements.",
+  "real_components": [
+    "Host-built lurker-helper",
+    "NativeVolumeListResponse serialization",
+    "Actual process exit status"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No BSD discovery, authorization prompts, devices, sessions or native mounts.",
+    "No claim about frontend interpretation beyond the helper's observable envelope.",
+    "Filesystem preservation is checked within owned disposable state only."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reset between variants. Create an owned mode-0700 temporary root containing work, home, config, cache, data, state, runtime and tmp directories. Set HOME, XDG_CONFIG_HOME, XDG_CACHE_HOME, XDG_DATA_HOME, XDG_STATE_HOME, XDG_RUNTIME_DIR and TMPDIR to these owned directories; use work as cwd. Do not inherit graphical-display variables or user configuration. Write work/guard.txt with the literal bytes inventory-refusal-guard followed by a newline. Keep evidence and runner files outside this root. Select the executable for the variant's actual native host; do not simulate hosts. The assigned execution allowance for this host family is 45 seconds once artifacts and runners are available.",
+  "prerequisites": [
+    "Use /product/lurker-helper on the six supplied Linux builds. For macOS use an absolute path to the authorized revision's host-built helper supplied by the build provider; its artifact is currently unavailable.",
+    "An ordinary-user process runner must be available on each host. Missing macOS capacity or an artifact is an unavailable prerequisite, not a product refusal.",
+    "Clear inherited product configuration and supervisor-request environment variables; use an explicit minimal environment and no credentials."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "archlinux",
+      "inputs": {
+        "argv": [
+          "list-native"
+        ],
+        "host": "archlinux"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "debian",
+      "inputs": {
+        "argv": [
+          "list-native"
+        ],
+        "host": "debian"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ubuntu",
+      "inputs": {
+        "argv": [
+          "list-native"
+        ],
+        "host": "ubuntu"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fedora",
+      "inputs": {
+        "argv": [
+          "list-native"
+        ],
+        "host": "fedora"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "opensuse",
+      "inputs": {
+        "argv": [
+          "list-native"
+        ],
+        "host": "opensuse"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gentoo",
+      "inputs": {
+        "argv": [
+          "list-native"
+        ],
+        "host": "gentoo"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos",
+      "inputs": {
+        "argv": [
+          "list-native"
+        ],
+        "host": "macos"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Before launching the helper, record a recursive manifest of the owned temporary root: relative entry names, entry types, permission bits, regular-file bytes and symbolic-link targets. Do not follow symlinks. Exclude access and modification timestamps. Capture this manifest as manifest.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "manifest"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request",
+      "action": "Invoke the host-built helper using argv in the isolated environment, with stdin closed at EOF. On Linux the actual command is /product/lurker-helper list-native. On macOS invoke the supplied absolute helper path with list-native. Wait for process completion, retaining status, stdout and stderr separately. Parse the complete stdout as one JSON response; malformed JSON or extra non-whitespace output fails the response check. A zero exit status alone must never satisfy the response check. Retain process-completion evidence before any cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "argv"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "process-status",
+          "observed": "Completed helper process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Actual executable path, host/build identity, argv and exit status after process completion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "unsupported-response",
+          "observed": "Complete parsed stdout JSON response",
+          "comparison": "eq",
+          "expected": {
+            "error": "Authorized native listing is supported on BSD only.",
+            "ok": false,
+            "volumes": []
+          },
+          "evidence": "Raw stdout plus parsed JSON, retaining Boolean and array types.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "stderr-empty",
+          "observed": "Completed process stderr",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Separately captured stderr bytes decoded without discarding content.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-state",
+      "action": "After the helper has exited and before cleanup, freshly read the owned root using the same manifest rules as baseline. Compare against baseline.manifest, including guard.txt bytes and all configured state directories.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "state-preserved",
+          "observed": "Fresh post-command disposable-root manifest",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.manifest"
+          },
+          "evidence": "Both manifests and their difference, read before deleting any files.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "In finalization after success, failure or timeout, terminate and reap any still-running owned helper before removing only the owned temporary root. Preserve output, completion or timeout evidence and any available pre-cleanup manifest first. Restore runner environment and cwd.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Require normal process completion for the status check; timeout is not success. Retain completion and state observations before removing disposable data. On abnormal termination, stop and reap only owned processes, retain failure evidence, then remove the owned root and restore runner state."
+}

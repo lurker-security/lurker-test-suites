@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "id": "case-145a97eddd47387c",
+  "revision": 1,
+  "title": "List an empty tracked BSD inventory without authorization",
+  "suite_id": "native-inventory-4f85fe23",
+  "obligation_ids": [
+    "obl_71e8c1a79cc660d231d664b11f69ea03"
+  ],
+  "guarantee": "On each supported BSD, an ordinary caller listing an empty tracked selection receives structured empty success without authorization, registry changes or native mutation.",
+  "basis": "Current behavior: lurker/crates/lurker-helper/src/main.rs:91-102 parses and serializes list-native; :167-175 returns early for empty native_sources before identity checks or elevation at :185-203. lurker/crates/lurker-core/src/api.rs:340-343 defines the response fields. Assignment obl_71e8c1a79cc660d231d664b11f69ea03 requires repetition across the four BSDs.",
+  "risk": "Moving the empty-selection return below elevation makes an ordinary caller request authorization even though discovery is unnecessary. An output-only empty-result check could still pass after authorization, so authorization activity must be observed throughout the invocation.",
+  "failure_check": "no-authorization",
+  "open_questions": [
+    "What supported interface establishes, isolates and freshly reads the tracked-source registry on each BSD? No concrete registry interface is supplied.",
+    "Which supported independent native-state and broker-activity observation interfaces are available on each intended host?"
+  ],
+  "actor": "Assigned BSD inventory observer using an ordinary disposable login account",
+  "operation": "Invoke lurker-helper list-native --tracked against an independently verified empty tracked-source registry.",
+  "boundary": "Actual host-specific helper process, tracked-source lookup, response serialization and actual authorization route. Preserve real identity and broker behavior; no broker replacement.",
+  "real_components": [
+    "Host-specific lurker-helper from the authorized revision",
+    "Actual tracked-source registry",
+    "Actual host authorization facilities and native inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Non-BSD unsupported-host behavior",
+    "Populated discovery, effective-root filtering and cancellation",
+    "Direct editing of undocumented registry files or access to shared storage"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently, reserve an otherwise idle disposable BSD installation and ordinary login account. Using the prerequisite supported registry interface, establish an empty isolated tracked selection and retain a fresh baseline read showing no entries. Record an independent native-state baseline covering identities, attachment and mount state on this disposable installation. Identify the authorization activity observer and begin recording before invocation. No native resource needs to be created for this case. Reserve approximately 600 seconds per host including setup, observations and cleanup; unavailable interface definitions block execution, not this plan.",
+  "prerequisites": [
+    "An authorized disposable host and matching revision helper for each BSD variant, available as lurker-helper on the observer's PATH; verify the resolved executable before starting.",
+    "An identified supported interface for establishing and independently reopening an isolated tracked-source registry. Its command, location and isolation mechanism are not supplied. Obtain these before running; do not guess registry paths or assume HOME redirects a root-owned registry.",
+    "A supported independent read of the disposable host's native inventory and a read-only way to observe actual authorization requests, including requests without a visible prompt. Identify these interfaces before running.",
+    "An assigned observer with permission to perform these reads and record process completion. Missing prerequisites mean unavailable, not a product refusal or a passing check."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty-tracked",
+      "inputs": {
+        "command": "lurker-helper list-native --tracked",
+        "host": "FreeBSD 15.2-RELEASE amd64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-tracked-openbsd",
+      "inputs": {
+        "command": "lurker-helper list-native --tracked",
+        "host": "OpenBSD 8.0 amd64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-tracked-netbsd",
+      "inputs": {
+        "command": "lurker-helper list-native --tracked",
+        "host": "NetBSD 11.1 amd64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-tracked-dragonfly",
+      "inputs": {
+        "command": "lurker-helper list-native --tracked",
+        "host": "DragonFly 6.4-RELEASE x86_64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "On the selected host, verify the ordinary caller identity, resolved helper revision and independently read empty tracked registry. Record timestamped registry and native-state baselines using the prerequisite interfaces. Start continuous authorization observation before proceeding. If isolation or registry emptiness cannot be established, stop as unavailable.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke",
+      "action": "As that ordinary caller, execute the command with no extra arguments and no stdin payload. Record stdout, stderr and process status separately. Do not approve any unexpected authorization request. Observe authorization activity from launch through helper completion. Use 120 seconds as an observation limit, not a promised product latency; an unfinished invocation is not an empty-success result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "command"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "empty-response",
+          "observed": "Completed helper stdout decoded as NativeVolumeListResponse",
+          "comparison": "eq",
+          "expected": {
+            "error": null,
+            "ok": true,
+            "volumes": []
+          },
+          "evidence": "Observer records the complete stdout and successful decoding after process termination, with stderr and status alongside it. Process acceptance or status alone is insufficient.",
+          "required": true,
+          "manual_by": "Assigned BSD inventory observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-authorization",
+          "observed": "Authorization requests attributable to this invocation from launch through completion",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Continuous observer record plus the prerequisite actual-broker activity observation covering the invocation. Absence of a visible prompt alone is insufficient. Record any unexpected request without granting it.",
+          "required": true,
+          "manual_by": "Assigned BSD inventory observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-state",
+      "action": "Before removing any owned state, freshly reopen the tracked registry through the prerequisite supported read interface and repeat the independent native-state read. Preserve both baseline and fresh evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "registry-unchanged",
+          "observed": "Fresh tracked registry compared with the baseline",
+          "comparison": "judgment",
+          "expected": "The fresh registry is empty and has the same entries and persistent tracked state as the baseline; both observations must be evidenced.",
+          "evidence": "Timestamped baseline and fresh supported registry reads, with the observer's comparison. Do not use the listing response as the registry read.",
+          "required": true,
+          "manual_by": "Assigned BSD inventory observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "native-unchanged",
+          "observed": "Fresh independent native identities, attachments and mounts compared with baseline",
+          "comparison": "judgment",
+          "expected": "All independently observed native identities, attachments and mounts equal the recorded baseline; there are no additions, removals or changed associations.",
+          "evidence": "Baseline and post-invocation native-state observations from the prerequisite independent interface, obtained before cleanup.",
+          "required": true,
+          "manual_by": "Assigned BSD inventory observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Before cleanup, inspect the invocation's helper and broker process lineage and record completion or any surviving owned processes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "released",
+          "observed": "Live processes owned by this invocation after completion",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Observer records helper termination and a host process observation identifying any attributable descendants before cleanup can hide them.",
+          "required": true,
+          "manual_by": "Assigned BSD inventory observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On success or failure, preserve evidence first. Stop only surviving processes attributable to this invocation, dismiss any unexpected authorization request without granting it, and remove only the disposable account/state through the prerequisite supported cleanup interface. Record recovery completion; never alter unrelated native resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve response, authorization, fresh registry/native reads and release evidence before recovery. Remove only owned disposable state and processes on every outcome. Reset to an independently verified empty registry for every variant."
+}

@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "id": "case-00e0707bfff118f3",
+  "revision": 1,
+  "title": "Reject an extra native-list argument",
+  "suite_id": "native-inventory-4f85fe23",
+  "obligation_ids": [
+    "obl_e501db4392357cf374eb3d429dc6a358"
+  ],
+  "guarantee": "The built helper rejects an unexpected positional argument with status 64, emits no native inventory response, and preserves the isolated disposable filesystem state.",
+  "basis": "Current behavior: lurker/crates/lurker-helper/src/main.rs:91-97 accepts no list-native argument or the admitted --tracked form; the other parser branch returns 64 before handle_native_list. NativeVolumeListResponse is defined at lurker/crates/lurker-core/src/api.rs:340-343. Assignment variant extra-positional supplies one synthetic extra argument.",
+  "risk": "The parser ignores the extra positional argument and enters ordinary native listing. On Linux this could return an unsupported-operation response instead of the required parser refusal; argument-rejected distinguishes that route without needing native resources.",
+  "failure_check": "argument-rejected",
+  "open_questions": [],
+  "actor": "Nonprivileged inventory client",
+  "operation": "Invoke /product/lurker-helper list-native airstrike-extra and inspect completion and disposable state.",
+  "boundary": "Real helper executable, argument parser, process status and output, plus the isolated directories visible to the test. No helper or native-discovery replacement.",
+  "real_components": [
+    "/product/lurker-helper from the assigned revision",
+    "Host process execution and disposable local filesystem"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Successful BSD discovery, authorization and native-resource release are outside this parser case.",
+    "Filesystem observations cover only the disposable tree; they do not establish absence of every possible host-side effect.",
+    "No exact diagnostic wording is asserted because the supplied parser fragment specifies the return code, not an error message."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each invocation create a fresh private temporary root. Inside it create empty home, config, data, state, cache, runtime, tmp and work directories. Create work/sentinel.txt containing exactly inventory-parser-sentinel followed by a newline. Set HOME and XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_STATE_HOME, XDG_CACHE_HOME, XDG_RUNTIME_DIR and TMPDIR to their respective directories; use work as the working directory. Keep standard input closed and capture stdout and stderr in memory. Use no credentials, native sessions, device access or network resources. Reset by using a new tree for every invocation.",
+  "prerequisites": [
+    "The supplied Linux x86_64 helper executable is available at /product/lurker-helper.",
+    "The runner uses an ordinary non-root identity and can create a private temporary directory and control its owned child process."
+  ],
+  "resources": [
+    "Linux x86_64 runner with pytest; apply the same case on the six catalog Linux distributions when their assigned binary is available.",
+    "Planning budget: 15 seconds per invocation, including setup and cleanup."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "extra-positional",
+      "inputs": {
+        "extra_arg": "airstrike-extra"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Before starting the helper, snapshot the entire disposable tree. Capture baseline as a sorted map of relative path to entry type, permission mode, symlink target where applicable, and exact regular-file bytes. Exclude access and modification timestamps from comparison.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke",
+      "action": "Start /product/lurker-helper with argument vector [list-native, extra_arg], using the prepared environment and working directory. Do not use a shell or supply --as-root. Wait for process completion; preserve exit status and both output streams. Decode stdout only for observation: inventory_response_present is true if a complete JSON object on stdout contains the NativeVolumeListResponse fields ok, volumes and error. Do not require any particular stderr text.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "extra_arg"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "argument-rejected",
+          "observed": "Completed helper process exit status",
+          "comparison": "eq",
+          "expected": 64,
+          "evidence": "Executable path, exact argument vector, effective identity, completion status and captured stdout/stderr.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-inventory",
+          "observed": "inventory_response_present",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Raw stdout and the recorded result of examining it for a NativeVolumeListResponse object.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-state",
+      "action": "After helper completion and before any cleanup, freshly snapshot the disposable tree using the same fields and normalization as baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "state-preserved",
+          "observed": "Fresh disposable-tree snapshot",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.baseline"
+          },
+          "evidence": "Both complete snapshots and any path-level differences, recorded before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After preserving observations, stop and reap any remaining process owned by this invocation. If the helper timed out, record that as failure rather than parser refusal. Remove only this invocation's disposable tree; never inspect or remove shared storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve process evidence and the available pre-cleanup tree snapshot, stop and reap owned children, and remove only the private temporary tree. Do not retry the command with elevated authority."
+}

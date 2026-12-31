@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "id": "case-f1e4189008fa170f",
+  "revision": 1,
+  "title": "Reject incompatible native-inventory flags",
+  "suite_id": "native-inventory-4f85fe23",
+  "obligation_ids": [
+    "obl_c14bc0e1abf19498b92f78cbf70dc501"
+  ],
+  "guarantee": "The built helper rejects the recognized leading --as-root mode combined with list-native --tracked at argument parsing, without emitting a native-list result or changing disposable state.",
+  "basis": "Current behavior: lurker/crates/lurker-helper/src/main.rs:19-25 recognizes leading --as-root; :91-96 permits --tracked only when !as_root and otherwise returns parser failure before handle_native_list at :97. Assignment obl_c14bc0e1abf19498b92f78cbf70dc501 requires argument rejection without depending on an exact diagnostic or undocumented status code.",
+  "risk": "Dropping the !as_root parser condition would admit the conflicting flags. On Linux the request would reach handle_native_list and emit an unsupported native-list envelope with zero process status, so the required nonzero completion status exposes this mistake even without BSD devices.",
+  "failure_check": "syntax-rejected",
+  "open_questions": [],
+  "actor": "Unprivileged inventory client driven by a pytest process wrapper",
+  "operation": "Execute /product/lurker-helper --as-root list-native --tracked with no stdin payload.",
+  "boundary": "Built helper process argument parser, exit/output boundary and disposable filesystem state. No core-function substitution, authorization broker replacement or native discovery fixture.",
+  "real_components": [
+    "/product/lurker-helper argument parser and process entry point"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Native backend interoperability and BSD authorization outcomes",
+    "Exact diagnostic wording and exact numeric parser status",
+    "Unobservable internal calls are not inferred from filesystem equality alone"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create a unique temporary root containing work, home, config, data, cache and tmp directories, plus work/keep.txt containing exactly inventory-parser-sentinel followed by a newline. Use work as cwd. Supply an explicit environment with HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_CACHE_HOME and TMPDIR pointing to the owned directories, PATH=/nonexistent, LANG=C and LC_ALL=C; omit DISPLAY, WAYLAND_DISPLAY and all inherited LURKER-specific settings. Invoke the absolute binary path, so PATH does not resolve the helper. These variables are isolation inputs, not a claim that they relocate the product's private native registry. Do not create or edit any native registry. Keep wrapper evidence outside the directory being compared. Use a fresh root for every run. Budget approximately 15 seconds including cleanup.",
+  "prerequisites": [
+    "Linux x86_64 worker with pytest and /product/lurker-helper built from the authorized revision.",
+    "Unprivileged isolated execution with no privileged services, native mounts, credentials or shared user data accessible. Observe only the owned process group and disposable files."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "conflicting-flags",
+      "inputs": {
+        "argv": [
+          "/product/lurker-helper",
+          "--as-root",
+          "list-native",
+          "--tracked"
+        ],
+        "stdin": ""
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "snapshot-before",
+      "action": "The wrapper records a sorted manifest of every entry under the disposable root, including relative path, entry type, permissions, regular-file bytes and symlink target. Exclude access timestamps and store evidence outside the root. Capture this manifest as before_manifest.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "before_manifest"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke",
+      "action": "Launch argv directly without a shell in the prepared cwd/environment and a new owned process group. Supply stdin and close it. Capture stdout, stderr, termination mode and exit status separately. Wait at most five seconds for completion; a timeout or signal termination is not argument rejection. Record completion before inspecting state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv",
+        "stdin"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "syntax-rejected",
+          "observed": "Normally completed helper numeric exit status; timeout or signal termination fails this observation",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Wrapper command record, normal-completion marker, numeric exit status, stdout and stderr. A launch failure cannot satisfy this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-native-response",
+          "observed": "Helper stdout bytes decoded losslessly for comparison",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Complete captured stdout after process completion. Parser rejection occurs before native-list serialization; stderr is retained without an exact-text assertion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "snapshot-after",
+      "action": "After helper completion and before cleanup, build a fresh disposable-root manifest using the same independent wrapper algorithm and compare it with before_manifest.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "disposable-state-unchanged",
+          "observed": "Fresh disposable-root manifest",
+          "comparison": "eq",
+          "expected": {
+            "$output": "snapshot-before.before_manifest"
+          },
+          "evidence": "Both sorted manifests and a structural diff covering added, removed and changed entries, including sentinel content. Evidence files remain outside the compared root.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Before cleanup, inspect the owned invocation process group after reaping the helper. Count surviving attributable processes, without including unrelated worker processes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "processes-released",
+          "observed": "Live members of the invocation-owned process group after helper completion",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Reaped helper status and independent owned-process-group observation obtained before any recovery termination.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On success, failure or timeout, preserve available output, state and release evidence first; terminate and reap only invocation-owned surviving processes, then remove the unique disposable root. Never invoke a privileged cleanup command or touch a shared registry.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always reap owned processes and remove only the unique temporary root after release and state observations. Preserve evidence outside that root. No native resources or credentials are allocated."
+}

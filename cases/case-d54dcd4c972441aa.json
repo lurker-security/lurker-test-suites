@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "id": "case-d54dcd4c972441aa",
+  "revision": 1,
+  "title": "Report denied BSD inventory authorization as refusal",
+  "suite_id": "native-inventory-4f85fe23",
+  "obligation_ids": [
+    "obl_e36941e2f10723596a4f5f1a01c0642a"
+  ],
+  "guarantee": "An actual broker denial of an ordinary caller's nonempty tracked listing produces structured refusal rather than successful discovery, preserves tracked and native state, and releases invocation-owned processes.",
+  "basis": "Current behavior: lurker/crates/lurker-helper/src/main.rs:167-203 routes a nonempty tracked selection from an ordinary caller to elevation; :206-223 launches and decodes the native-list response; :159-164 constructs refusal envelopes. :375-410 waits for the broker child, and :450-466 decodes its output. lurker/crates/lurker-core/src/api.rs:340-343 defines NativeVolumeListResponse. Assignment obl_e36941e2f10723596a4f5f1a01c0642a explicitly distinguishes denial from cancellation.",
+  "risk": "The denial path could swallow a broker error and return ok:true with an empty inventory. With no ordinary caller elevation and a nonempty selection established before invocation, the completed refusal-response check distinguishes that wrong result from legitimate empty discovery.",
+  "failure_check": "refusal-response",
+  "open_questions": [
+    "Which supported registry and disposable native-resource setup/read/cleanup interfaces apply to each BSD? Their concrete commands are not supplied.",
+    "Which actual broker route on each BSD supports an explicitly observable denial distinct from cancellation, and what supported mechanism prevents cached authorization from bypassing that scenario?"
+  ],
+  "actor": "Assigned BSD authorizing operator and inventory observer",
+  "operation": "Invoke lurker-helper list-native --tracked as an ordinary caller and explicitly deny the resulting authorization request through the actual supported broker.",
+  "boundary": "Actual host helper, trusted executable selection, actual broker denial, response decoding and independently observed registry/native state. No simulated broker or helper response.",
+  "real_components": [
+    "Host-specific helper from the authorized revision",
+    "Actual supported authorization broker",
+    "Real isolated tracked registry and disposable native resources"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Cancellation, including the special pkexec status-126 cancellation mapping",
+    "Successful authorized discovery and root authority filtering",
+    "Invented broker denial status codes or exact diagnostic wording",
+    "Shared resources, real user data and automated privileged setup"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Run each variant independently on an otherwise idle authorized disposable host. Through the prerequisite supported product workflow, establish at least one tracked disposable native source and record its exact identity. Use an ordinary caller and verify a nonempty tracked registry using the independent prerequisite interface. Record complete baseline tracked records and independent native identities, attachment state and mounts after setup has finished. Confirm no cached authorization will bypass the broker and identify the actual denial action before invoking the helper. Reserve approximately 900 seconds per host for the whole procedure. Do not proceed if the registry interface, disposable workflow or actual denial route has not been identified.",
+  "prerequisites": [
+    "Separately authorized disposable BSD installation with a matching revision helper installed through an acceptable trusted route and available as lurker-helper. No native or privileged operation is performed in the sandbox.",
+    "Identify the supported registry setup/read interface and isolation mechanism. These are not supplied; do not invent commands, registry paths or private test hooks.",
+    "Identify a supported product workflow for establishing a nonempty tracked selection of disposable native resources, its cleanup workflow, and independent supported reads of registry and native state. Exact setup commands are not supplied.",
+    "An actual supported authorization broker route on the host that allows an explicit denial distinct from cancellation, with an assigned operator and observer. Identify its refusal control or policy outcome and evidence before execution. Prevent cached authorization from bypassing the request using that broker's supported mechanism.",
+    "Independent host process observation sufficient to identify invocation-owned helper and broker processes. If a prerequisite is unavailable, report unavailable rather than treating setup failure as denial."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "bsd-authorization-denied",
+      "inputs": {
+        "command": "lurker-helper list-native --tracked",
+        "host": "FreeBSD 15.2-RELEASE amd64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-authorization-denied-openbsd",
+      "inputs": {
+        "command": "lurker-helper list-native --tracked",
+        "host": "OpenBSD 8.0 amd64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-authorization-denied-netbsd",
+      "inputs": {
+        "command": "lurker-helper list-native --tracked",
+        "host": "NetBSD 11.1 amd64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bsd-authorization-denied-dragonfly",
+      "inputs": {
+        "command": "lurker-helper list-native --tracked",
+        "host": "DragonFly 6.4-RELEASE x86_64"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Verify selected host, installed helper revision, ordinary effective identity, nonempty isolated tracked selection and actual broker denial route. Record baseline registry and native observations and start process/broker observation. Preserve the disposable setup until after post-denial reads.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-and-deny",
+      "action": "Invoke the command without --as-root, extra arguments or stdin payload. When the actual broker requests authorization, perform the identified explicit denial action, not cancellation or successful authentication. Record the broker outcome and distinguish it from an unavailable broker or pre-broker executable rejection. Allow up to 120 seconds after denial to observe helper completion; this is an observation bound, not a product latency contract.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "command"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "denial-observed",
+          "observed": "Actual broker outcome for this listing request",
+          "comparison": "judgment",
+          "expected": "The identified actual broker received this invocation and explicitly denied its authorization; the outcome was neither cancellation, authorization success nor failure before reaching the broker.",
+          "evidence": "Operator, time, request identity, actual denial action and broker outcome recorded without credentials. If no request reaches the broker, this denial scenario remains unverified.",
+          "required": true,
+          "manual_by": "Assigned BSD authorizing operator and inventory observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "completed-response",
+      "action": "After the denied invocation terminates, preserve stdout, stderr and exit status separately and decode stdout as NativeVolumeListResponse. Do not interpret a zero process status as authorization success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refusal-response",
+          "observed": "Completed response fields ok, volumes and error",
+          "comparison": "judgment",
+          "expected": "The response decodes as NativeVolumeListResponse with ok=false, volumes=[], and a nonempty string error reporting failure/refusal rather than successful discovery. No exact broker diagnostic or denial status code is required.",
+          "evidence": "Complete stdout and decoded fields, stderr, process status and preceding independently evidenced broker denial. Request acceptance is not completion.",
+          "required": true,
+          "manual_by": "Assigned BSD inventory observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-state",
+      "action": "Before any cleanup, freshly read the registry through the prerequisite independent interface and independently reread disposable native identities, attachments and mounts. Compare with the recorded baselines.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "registry-preserved",
+          "observed": "Fresh tracked registry compared with the pre-request registry",
+          "comparison": "judgment",
+          "expected": "The fresh registry has exactly the baseline entries, identities and persistent tracked values; no entry is added, removed or changed. Require evidence of both reads.",
+          "evidence": "Timestamped baseline and fresh registry reads plus explicit observer comparison; the helper's refusal response is not a registry read.",
+          "required": true,
+          "manual_by": "Assigned BSD inventory observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "native-preserved",
+          "observed": "Fresh independent native state compared with the pre-request native state",
+          "comparison": "judgment",
+          "expected": "Native identities, attachments and mount associations exactly match the recorded baseline, including the disposable tracked source. Require evidence of both observations.",
+          "evidence": "Independent baseline and fresh native-state records, obtained before any recovery can conceal mutation.",
+          "required": true,
+          "manual_by": "Assigned BSD inventory observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Inspect the helper/broker lineage after completion, before stopping anything or removing disposable resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owned-processes-exited",
+          "observed": "Live processes attributable to this invocation",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Recorded parent completion and host process observations identifying any surviving invocation-owned helper or broker descendants, excluding pre-existing broker services.",
+          "required": true,
+          "manual_by": "Assigned BSD inventory observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Preserve all evidence first. Recover only invocation-owned surviving processes and close/remove only the owned disposable native resources through the prerequisite supported product workflow. Independently confirm their release before removing their backing files and disposable registry/account state. Record cleanup or recovery completion on success and failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Keep the original nonempty state until refusal, fresh-state and release observations are complete. Then use only the identified supported workflow to release owned resources and remove disposable state. Never force operations on unrelated devices or reuse another variant's baseline."
+}
