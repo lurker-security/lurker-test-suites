@@ -1,0 +1,396 @@
+{
+  "schema_version": 1,
+  "id": "case-0a4e0d80348cea4c",
+  "revision": 1,
+  "title": "Inspect exact-empty draft removal eligibility",
+  "suite_id": "session-drafts-8089408c",
+  "obligation_ids": [
+    "obl_71c2d0f53320f3fe99302bffbf0607a4"
+  ],
+  "guarantee": "The rendered session row exposes Remove empty row exactly when live is false and both source and point are exactly empty strings, independently of busy.",
+  "basis": "Current component behavior: lurker/crates/lurker-desktop/ui/sessions.slint:107 defines empty as !entry.live && entry.source == empty string && entry.point == empty string; :160–164 conditionally renders Remove empty row. SessionPage supplies rows and busy at :248–275. Assignment scopes this case to eligibility, not removal effects.",
+  "risk": "A trim-based emptiness check exposes removal for a whitespace-only source. The source-space variants retain one literal space at component input, so removal-exposed detects this mistake rather than testing upstream normalization.",
+  "failure_check": "removal-exposed",
+  "open_questions": [],
+  "actor": "Authorized native desktop observer",
+  "operation": "Render SessionPage with controlled rows and busy inputs; inspect the Remove empty row affordance without activating it.",
+  "boundary": "Real native Slint SessionPage, SessionList and SessionLine rendering. Controlled input delivery is a prerequisite, not a claimed public application hook.",
+  "real_components": [
+    "SessionPage and its real SessionList/SessionLine rendering",
+    "Native Slint layout and rendering"
+  ],
+  "replacements": [
+    "Disposable controlled row data instead of live storage sessions; no backend actions are invoked."
+  ],
+  "exclusions": [
+    "No removal activation, callback routing, backing-data deletion, pending-work behavior or persistence assertion.",
+    "No claim that upstream controllers preserve whitespace or permit every component input combination.",
+    "No actual live vault, device or privileged service is needed."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "live",
+      "source",
+      "point",
+      "busy"
+    ],
+    "rows": [
+      {
+        "busy": false,
+        "live": false,
+        "point": "",
+        "source": ""
+      },
+      {
+        "busy": true,
+        "live": false,
+        "point": "",
+        "source": ""
+      },
+      {
+        "busy": false,
+        "live": true,
+        "point": "",
+        "source": ""
+      },
+      {
+        "busy": true,
+        "live": true,
+        "point": "",
+        "source": ""
+      },
+      {
+        "busy": false,
+        "live": false,
+        "point": "",
+        "source": "draft-source-A"
+      },
+      {
+        "busy": true,
+        "live": false,
+        "point": "",
+        "source": "draft-source-A"
+      },
+      {
+        "busy": false,
+        "live": false,
+        "point": "draft-point-A",
+        "source": ""
+      },
+      {
+        "busy": true,
+        "live": false,
+        "point": "draft-point-A",
+        "source": ""
+      },
+      {
+        "busy": false,
+        "live": false,
+        "point": "draft-point-A",
+        "source": "draft-source-A"
+      },
+      {
+        "busy": true,
+        "live": false,
+        "point": "draft-point-A",
+        "source": "draft-source-A"
+      },
+      {
+        "busy": false,
+        "live": false,
+        "point": "",
+        "source": " "
+      },
+      {
+        "busy": true,
+        "live": false,
+        "point": "",
+        "source": " "
+      },
+      {
+        "busy": false,
+        "live": false,
+        "point": " ",
+        "source": ""
+      },
+      {
+        "busy": true,
+        "live": false,
+        "point": " ",
+        "source": ""
+      }
+    ]
+  },
+  "setup": "Use a disposable session model with one inert Vault File row, selected=-1 and no backing file operations. Hold appearance, zoom and window geometry constant at a readable size that exposes the session list. For every variant start from fresh model state, deliver the exact live/source/point/busy inputs, and verify the delivered strings by a representation that distinguishes empty string from one space. No actual path lookup is required. Record observer, host, build, time and input-delivery evidence.",
+  "prerequisites": [
+    "An authorized observer and a native graphical display with the authorized desktop component build; unavailable in the supplied sandbox.",
+    "A supported, documented setup capable of delivering exact SessionPage rows and busy inputs and confirming them before rendering, including live=true with empty strings and unnormalized single-space paths. No such setup or controller route is supplied; the writer must establish it before binding this test. Do not invent a private application control or present a substituted renderer as the product.",
+    "The complete SessionRow definition and valid values for fields outside live/source/point must be available to construct an otherwise valid inert row. Hold those fields constant, including mounted=false and suspended=false where applicable.",
+    "Busy must be controllable without launching privileged storage work or an overlay that prevents inspection of the component under test."
+  ],
+  "resources": [
+    "Approximately 600 seconds for the complete 14-row manual table in an already prepared native setup."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty-idle",
+      "inputs": {
+        "busy": false,
+        "live": false,
+        "point": "",
+        "source": ""
+      },
+      "expected": {
+        "removal-exposed": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-busy",
+      "inputs": {
+        "busy": true,
+        "live": false,
+        "point": "",
+        "source": ""
+      },
+      "expected": {
+        "removal-exposed": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "live-idle",
+      "inputs": {
+        "busy": false,
+        "live": true,
+        "point": "",
+        "source": ""
+      },
+      "expected": {
+        "removal-exposed": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "live-busy",
+      "inputs": {
+        "busy": true,
+        "live": true,
+        "point": "",
+        "source": ""
+      },
+      "expected": {
+        "removal-exposed": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "source-idle",
+      "inputs": {
+        "busy": false,
+        "live": false,
+        "point": "",
+        "source": "draft-source-A"
+      },
+      "expected": {
+        "removal-exposed": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "source-busy",
+      "inputs": {
+        "busy": true,
+        "live": false,
+        "point": "",
+        "source": "draft-source-A"
+      },
+      "expected": {
+        "removal-exposed": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "point-idle",
+      "inputs": {
+        "busy": false,
+        "live": false,
+        "point": "draft-point-A",
+        "source": ""
+      },
+      "expected": {
+        "removal-exposed": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "point-busy",
+      "inputs": {
+        "busy": true,
+        "live": false,
+        "point": "draft-point-A",
+        "source": ""
+      },
+      "expected": {
+        "removal-exposed": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "both-idle",
+      "inputs": {
+        "busy": false,
+        "live": false,
+        "point": "draft-point-A",
+        "source": "draft-source-A"
+      },
+      "expected": {
+        "removal-exposed": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "both-busy",
+      "inputs": {
+        "busy": true,
+        "live": false,
+        "point": "draft-point-A",
+        "source": "draft-source-A"
+      },
+      "expected": {
+        "removal-exposed": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "source-space-idle",
+      "inputs": {
+        "busy": false,
+        "live": false,
+        "point": "",
+        "source": " "
+      },
+      "expected": {
+        "removal-exposed": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "source-space-busy",
+      "inputs": {
+        "busy": true,
+        "live": false,
+        "point": "",
+        "source": " "
+      },
+      "expected": {
+        "removal-exposed": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "point-space-idle",
+      "inputs": {
+        "busy": false,
+        "live": false,
+        "point": " ",
+        "source": ""
+      },
+      "expected": {
+        "removal-exposed": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "point-space-busy",
+      "inputs": {
+        "busy": true,
+        "live": false,
+        "point": " ",
+        "source": ""
+      },
+      "expected": {
+        "removal-exposed": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "deliver-row",
+      "action": "Reset disposable model state, deliver the variant inputs through the established setup, and retain evidence of exact component input values. Keep selected=-1 so the session list remains visible. Do not click any row action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "live",
+        "source",
+        "point",
+        "busy"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-removal",
+      "action": "After the updated row has completed native layout and is visibly stable, inspect its right-side controls and identify whether Remove empty row is exposed. Retain a screenshot and the input-delivery record. If layout never settles, leave the observation unverified rather than classify missing setup as a refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "removal-exposed",
+          "observed": "Presence of the row's Remove empty row affordance after layout",
+          "comparison": "eq",
+          "evidence": "Native screenshot paired with exact live/source/point/busy delivery evidence and observer identification; whitespace must be documented as one literal space.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reset",
+      "action": "Discard only the disposable row model, reset busy to false, and close the test-owned native view after retaining evidence. Repeat independently for the next variant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "After success or failure, discard disposable model state, release the native view and record recovery completion. No backing data or real sessions are modified."
+}

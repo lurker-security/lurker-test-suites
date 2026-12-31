@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "id": "case-467abb731d56564f",
+  "revision": 1,
+  "title": "Scroll the activation-time draft model to its bottom",
+  "suite_id": "session-drafts-8089408c",
+  "obligation_ids": [
+    "obl_f4b01d6df2c52137be1c0d4e7b43a614"
+  ],
+  "guarantee": "Activating Add Row while idle moves the viewport to the bottom of the model present at activation without changing existing row values. This does not guarantee visibility of a subsequently inserted asynchronous row.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/sessions.slint:210–212 enables Add Row when !busy, forwards add, then assigns viewport-y=min(0px, visible-height-viewport-height). :188 clamps scrolling on height changes and :273 forwards add through SessionPage. Assignment obl_f4b01d6df2c52137be1c0d4e7b43a614 requires a fixed activation-time model.",
+  "risk": "An implementation forwards add but omits the viewport assignment. Starting at the top of an overflowing list leaves its final row out of view, causing bottom-visible to fail despite successful activation.",
+  "failure_check": "bottom-visible",
+  "open_questions": [],
+  "actor": "Authorized native desktop observer",
+  "operation": "Click the visible Add Row control on an idle SessionPage containing an overflowing, temporarily fixed disposable model.",
+  "boundary": "Native SessionPage/SessionList rendering, actual Add Row click handler and ScrollView. Controller insertion and later geometry changes are outside this local claim.",
+  "real_components": [
+    "Real native SessionPage and SessionList",
+    "Add Row Press control and real ScrollView layout"
+  ],
+  "replacements": [
+    "Disposable draft model with delivery held stable during the observation; no storage backend is invoked."
+  ],
+  "exclusions": [
+    "No assertion about new-row defaults, insertion count or visibility of a later asynchronous insertion.",
+    "No callback-count or controller-persistence claim.",
+    "No busy-state or responsive-layout matrix beyond the assigned idle overflowing-list behavior."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh disposable model of twelve non-live Vault File drafts. For rows 01 through 12 use source labels draft-source-01 through draft-source-12 and point labels draft-point-01 through draft-point-12; mounted=false and suspended=false where applicable. Use no actual backing storage and invoke no session actions. Keep busy=false, selected=-1, appearance and zoom fixed, and choose a readable window height small enough for the model to overflow. Hold row count, row order, values and geometry stable through the observation. Record the exact initial model and observer/host/build identity.",
+  "prerequisites": [
+    "An authorized observer, native graphical display and authorized native Slint build; unavailable in the supplied sandbox.",
+    "A supported setup capable of supplying disposable SessionPage rows and keeping that model and geometry unchanged through Add Row activation and the visual observation. Such a setup is not supplied; the writer must establish it without inventing a public flag, export or private application hook.",
+    "The full SessionRow definition and a valid inert draft configuration are needed to bind row construction.",
+    "The established setup must permit the real Add Row handler to run while withholding later model delivery, without changing its scroll behavior. If normal controller behavior cannot provide this, this local observation remains blocked rather than being replaced by an asynchronous insertion test."
+  ],
+  "resources": [
+    "Approximately 240 seconds for setup confirmation, reference recording, activation, inspection and cleanup in an already prepared native environment."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "overflowing-list",
+      "inputs": {
+        "busy": false,
+        "row_count": 12,
+        "selected": -1
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "reference-bottom",
+      "action": "Confirm twelve ordered rows, busy=false and selected=-1. Manually scroll to the lower endpoint and record a reference screenshot showing the final row draft-source-12/draft-point-12 and the lower content edge. Record the full ordered row values through the established setup, including rows not simultaneously visible. Return to the top so Add Row is visible and the final row is outside the viewport. Record this pre-activation screenshot. Keep model and geometry fixed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "row_count",
+        "busy",
+        "selected"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "activate-add",
+      "action": "Click Add Row once while idle. Do not manually scroll afterward. Retain the activation time and wait for native layout to settle with the activation-time model still unchanged.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-bottom",
+      "action": "Before allowing any later model delivery, compare the settled viewport with the lower-endpoint reference and compare all existing row values with the setup record. Retain evidence before cleanup or additional scrolling can conceal the result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "bottom-visible",
+          "observed": "Settled viewport position following Add Row activation",
+          "comparison": "judgment",
+          "expected": "The viewport must match the manually established lower endpoint for the same model and geometry, with row 12 and the lower content edge visible; the pre-activation view must show row 12 outside the viewport.",
+          "evidence": "Reference lower-endpoint screenshot, top-of-list pre-activation screenshot, activation record and post-layout screenshot, all tied to the unchanged model and geometry.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "existing-values-unchanged",
+          "observed": "Ordered source and point values of all twelve existing rows after activation",
+          "comparison": "judgment",
+          "expected": "All twelve row positions and source/point strings must equal the values documented before activation; no existing value may change as a scrolling side effect.",
+          "evidence": "Complete before-and-after model records from the established setup, with native screenshots corroborating the visible rows. Evidence is required for offscreen rows as well.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reset",
+      "action": "After retaining the settled viewport and row-value evidence, release the model hold, discard only disposable test model state and close the test-owned view. Record recovery completion even if a check failed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release any setup-owned delivery hold on success or failure, discard the disposable drafts and close the test-owned native view. Do not remove real sessions or backing files."
+}
