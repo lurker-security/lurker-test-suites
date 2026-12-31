@@ -1,0 +1,185 @@
+{
+  "schema_version": 1,
+  "id": "case-a6b317866def9010",
+  "revision": 1,
+  "title": "Refuse conflicting file password sources",
+  "suite_id": "file-encrypt-2e1e1dcc",
+  "obligation_ids": [
+    "obl_d4dd7663018d7cddebe1462e3b8b8c50"
+  ],
+  "guarantee": "Supplying a password while enabling interactive prompting returns the specific conflict refusal, preserves the input and leaves the existing destination unchanged.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/file_crypto/mod.rs:36-58 declares FileRequest and run(FileRequest, bool); :87-93 validates the destination and then rejects duplicate password sources with 'Specify the passphrase only once.' before staging at :105. Public module access is confirmed by lurker/crates/lurker-core/src/lib.rs:13. DIRECTIVES/SPECS/CATALOGS/FILES.md:75-84 establishes destination validation and preservation behavior.",
+  "risk": "An implementation silently prefers the supplied password, encrypts successfully and replaces the sentinel destination. Using force=true with a different regular destination prevents an earlier occupied-destination refusal from masking this mistake.",
+  "failure_check": "conflict-refused",
+  "open_questions": [],
+  "actor": "Core API caller through an automated native test harness",
+  "operation": "Call lurker_core::file_crypto::run(request: FileRequest, ask_passphrase: bool) with a runtime-supplied password and ask_passphrase=true.",
+  "boundary": "Real exported core API, request validation and local filesystem state. No CLI substitution or private hook.",
+  "real_components": [
+    "lurker_core::file_crypto::run and FileRequest",
+    "Real disposable regular files and fresh filesystem reads"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Backend format interoperability and successful encryption",
+    "Prompt contents, cryptographic strength and private internal instrumentation"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Allocate a unique private temporary directory. Create input.bin and sentinel.out as distinct regular files containing the respective variant byte arrays. Close setup writers before calling the product. Use force=true so the existing sentinel is an otherwise permitted destination. Resolve profile viewer only at runtime. Estimated execution in a prepared native harness: 60 seconds.",
+  "prerequisites": [
+    "A native test harness able to link the authorized lurker-core revision and call its exported file_crypto module; the supplied executables alone do not provide this direct-call harness.",
+    "A disposable credential fixture selected by profile viewer, supplying a nonempty password without NUL, CR or LF at runtime. Do not record its value in inputs, diagnostics or evidence.",
+    "An unprivileged writable temporary directory. No external GnuPG/OpenSSL installation, elevation or network is needed for this pre-backend refusal.",
+    "Run the same direct case on supported Linux, Apple-silicon macOS and x86_64 BSD targets when corresponding native runners and matching library builds are available; unavailable runners are prerequisites, not product refusals."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "supplied-password-prompt-conflict",
+      "inputs": {
+        "ask_passphrase": true,
+        "backend": "Age",
+        "credential_profile": "viewer",
+        "force": true,
+        "input_bytes": [
+          0,
+          76,
+          117,
+          114,
+          107,
+          101,
+          114,
+          255,
+          10
+        ],
+        "input_name": "input.bin",
+        "operation": "Encrypt",
+        "output_name": "sentinel.out",
+        "sentinel_bytes": [
+          83,
+          69,
+          78,
+          84,
+          73,
+          78,
+          69,
+          76,
+          0,
+          254
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke-conflicting-request",
+      "action": "Construct FileRequest using FileBackend::Age, FileOperation::Encrypt, the two setup paths and force=true. Populate its supplied-password member from the runtime viewer profile. Set key_file, private_key and certificate to None and public_keys to an empty vector. Call the exported run with ask_passphrase=true. Do not supply another interactive password. At return, inspect the actual AppResult and, for Err, its message; retain no credential value in evidence. A harness timeout is a failure to complete, not evidence of refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "backend",
+        "operation",
+        "input_name",
+        "output_name",
+        "force",
+        "ask_passphrase"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "returned-error",
+          "observed": "returned AppResult is Err",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record only the Boolean return classification.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "conflict-refused",
+          "observed": "returned error message, or null if the call returned Ok",
+          "comparison": "eq",
+          "expected": "Specify the passphrase only once.",
+          "evidence": "Record the returned conflict message after the call completes; a destination, terminal or backend error does not satisfy this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read-files",
+      "action": "After the call returns and before cleanup, independently reopen both paths and read their complete contents as byte arrays. A missing or unreadable file fails its preservation check.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "input_bytes",
+        "sentinel_bytes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "input-preserved",
+          "observed": "fresh input file byte array",
+          "comparison": "eq",
+          "expected": {
+            "$input": "input_bytes"
+          },
+          "evidence": "Record the full synthetic input bytes from the fresh read.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-preserved",
+          "observed": "fresh destination file byte array",
+          "comparison": "eq",
+          "expected": {
+            "$input": "sentinel_bytes"
+          },
+          "evidence": "Record the full synthetic sentinel bytes from the fresh read; this observation precedes cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-disposable-state",
+      "action": "After collecting return and preservation evidence, close all test-owned handles, release the runtime credential fixture and remove only this variant's private temporary directory. Apply the same cleanup on failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release the runtime credential fixture and all handles, then remove the uniquely owned temporary directory on success or failure. Never remove files outside that directory."
+}
