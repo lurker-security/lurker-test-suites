@@ -1,36 +1,38 @@
 {
   "schema_version": 1,
   "id": "case-c969c56add25b268",
-  "revision": 1,
+  "revision": 2,
   "title": "Complete managed close only after its bound reply is written",
   "suite_id": "folder-close-9fd70e28",
   "obligation_ids": [
     "obl_2547a8732193607c68902219479463e2"
   ],
-  "guarantee": "awaitClosed remains incomplete before and during partial delivery of the bound CLOSED reply, and completes after that reply is fully written. Control cleanup leaves the socket inode for verified fixture cleanup.",
-  "basis": "Current behavior: lurker/native/folder/cryptomator/src/main/java/org/lurker/cryptomator/ManagedClose.java:33-44 describes the sole builder close authority, acknowledgment ordering and retained socket inode; :86-112 defines open(Path,String,UserPrincipal); :140-181 provides socketPath, resource attachment, startup and awaitClosed observers. Assignment obl_2547a8732193607c68902219479463e2 requires the real socket and a partial-write checkpoint. The supplied excerpt stops inside performClose and omits the protocol and write implementation.",
-  "risk": "The close action counts down the completion latch when resources close or when any reply bytes are written. With a successful close and the reply held partially written, awaitClosed would then return prematurely.",
+  "guarantee": "For a successful managed close submitted through the real Unix socket, awaitClosed remains incomplete at zero-byte and partial-reply checkpoints and completes after the bound CLOSED reply is fully written. ManagedClose.close leaves the original socket inode for verified cleanup.",
+  "basis": "Current behavior in lurker/native/folder/cryptomator/src/main/java/org/lurker/cryptomator/ManagedClose.java:33-44 specifies sole builder close authority, acknowledgment-gated awaitClosed, control-descriptor release and retained socket inode. Lines 86-112 define open(Path,String,UserPrincipal); 140-181 expose socketPath, setResources, markMounted and both awaitClosed overloads. Assignment obl_2547a8732193607c68902219479463e2 requires submission through the real socket and observation during a partial write. The supplied source ends inside performClose at :205 and does not establish the client grammar or reply-write checkpoint implementation.",
+  "risk": "An implementation counts down the completion latch when successful resource disposal ends, or when the first reply bytes are written. Successful counted resources followed by a deliberately held partial reply would then make awaitClosed return early; partial-write detects either mistake before cleanup.",
   "failure_check": "partial-write",
   "open_questions": [
-    "The omitted close/serve tails do not establish exact listener and thread release timing after acknowledgment. What release completion signal and deadline, if any, are part of that contract?"
+    "The omitted serve and close tails do not establish exact listener, selector and thread release timing or a completion signal for that release. What release assertions and deadline, if any, are supported? Record these observations without inventing release expectations."
   ],
-  "actor": "Local close client and managed close worker",
-  "operation": "Submit an authenticated close through the ManagedClose Unix socket and observe acknowledgment-gated completion.",
-  "boundary": "Real ManagedClose lifecycle, Unix socket admission, reply writing and awaitClosed. Synthetic AutoCloseable resources replace builder, CryptoFS and returned mount only. No native mount or CLI-to-provider integration claim.",
+  "actor": "Local close client, managed reply writer and independent completion observer",
+  "operation": "Submit a supported authenticated close through ManagedClose.socketPath(), control delivery of its bound CLOSED reply, and observe acknowledgment-gated completion.",
+  "boundary": "Real ManagedClose lifecycle, Unix socket request admission, reply writer and awaitClosed. Replace only builder, CryptoFS and returned-mount resources with counted AutoCloseable objects. A missing write-control capability is a prerequisite, not an existing public product interface.",
   "real_components": [
-    "ManagedClose.open(Path sessionDirectory, String token64hex, UserPrincipal expectedOwner)",
-    "setResources(AutoCloseable, AutoCloseable)",
-    "markMounted(AutoCloseable)",
-    "socketPath()",
-    "awaitClosed(long, TimeUnit)",
-    "ManagedClose.close() and the real Unix socket writer"
+    "org.lurker.cryptomator.ManagedClose.open(Path sessionDirectory, String token64hex, UserPrincipal expectedOwner)",
+    "setResources(AutoCloseable builderAttempt, AutoCloseable cryptoFs)",
+    "markMounted(AutoCloseable returnedMount)",
+    "socketPath(), state(), listenerFailed()",
+    "awaitClosed() and awaitClosed(long timeout, TimeUnit unit)",
+    "ManagedClose.close() and real Unix socket request/reply processing"
   ],
   "replacements": [
-    "Three separately counted successful AutoCloseable objects; the returned-mount counter detects accidental second close authority."
+    "Three distinct successful counted AutoCloseable instances for builderAttempt, cryptoFs and returnedMount; retain their identities and counters in memory.",
+    "A deterministic reply-write scheduling capability is required but not supplied. It must preserve actual socket transport, reply bytes, request binding and product completion logic."
   ],
   "exclusions": [
-    "Native FUSE release, provider selection and CLI routing",
-    "Protocol limit, authentication-negative and socket-replacement testing"
+    "Native FUSE mounting or release, provider selection and CLI-to-managed-close routing",
+    "Protocol-limit, authentication-negative, socket-replacement, startup-failure and retry-policy testing",
+    "Treating socket disappearance, resource disposal or client read delay as proof of acknowledgment delivery"
   ],
   "method": "schedule",
   "method_version": 1,
@@ -39,24 +41,24 @@
   "parameters": {
     "actors": [
       "local close client",
-      "managed close worker",
+      "managed reply writer",
       "completion observer"
     ],
-    "allowed": "Completion remains pending until the entire correlated CLOSED reply has been written.",
+    "allowed": "awaitClosed remains incomplete before the bound CLOSED reply is fully written; partial delivery does not establish completion. Completion follows full writing of that reply, not necessarily client consumption.",
     "orders": [
-      "resource close completes; observer samples before reply write; reply prefix writes; observer samples; reply remainder writes; client reads reply; observer completes"
+      "successful resource close; writer pauses before first byte; observer checks pending completion; writer resumes and writes a proper prefix; writer pauses before remainder; observer checks pending completion; writer resumes and fully writes reply; client reads bound reply; observer confirms completion"
     ],
-    "pause": "Reply writer before its first byte and again after a nonempty proper prefix of the bound CLOSED reply"
+    "pause": "Managed reply writer before the first byte of the bound CLOSED reply, and again after a nonempty proper prefix"
   },
-  "setup": "For this variant create a new disposable directory named with an acknowledgment-test prefix, owned by the non-root test identity and with exactly mode 0700. Supply a valid 64-hex-character bootstrap token privately at runtime; do not record it. Open ManagedClose with that directory and its owner. Record the socket's no-follow identity and type before requests. Attach distinct counted successful builder and CryptoFS resources, then markMounted with the distinct returned-mount object. Use a separate observer to sample awaitClosed with zero timeout. Budget approximately 60 seconds in the intended instrumented setup; this is a planning allowance, not a product deadline.",
+  "setup": "For this independently runnable variant create a fresh directory with an acknowledgment-test prefix, owned by the non-root test identity with exactly mode 0700. Supply a valid 64-character hexadecimal bootstrap token privately at runtime; never record its value. Resolve the expected UserPrincipal from that disposable directory's owner. Create three distinct successful counted AutoCloseable instances. Open ManagedClose, attach builderAttempt and cryptoFs using the two-argument setResources overload, and call markMounted with returnedMount. Keep strong references to all counters and the original directory/socket no-follow identities in memory. Budget approximately 60 seconds in the intended prepared instrumented environment; this is an estimate, not a product deadline. Do not attempt native mounting or elevated operations.",
   "prerequisites": [
-    "Java 25 build of the supplied ManagedClose implementation and a nonprivileged runtime supporting its Unix socket and peer-identity requirements. The supplied Rust executables alone do not provide this direct Java boundary.",
-    "The complete supported LFMC1 request/reply grammar, authentication exchange and CLOSED-reply correlation rules are missing. Resolve them before binding the real socket client; do not invent a wire format or call private requestClose instead.",
-    "A deterministic capability to observe a pending bound CLOSED reply, stop before its first write, allow a nonempty proper prefix, and stop before the remaining write is missing. Client-side failure to read is not proof that the server has not fully written a small reply. This case is not presently runnable through a supplied public partial-write control.",
-    "Resource-effect, listener-descriptor and named control/action-thread observations are needed. Exact post-close listener/thread release semantics are not supplied; collect these observations without inferring them from CLOSED."
+    "A Java 25 build of the authorized ManagedClose source and an isolated nonprivileged runtime supporting its Unix-domain sockets, peer-identity requirements and POSIX ownership attributes. The available Rust binaries alone do not expose this Java boundary.",
+    "The supported LFMC1 client grammar, authentication exchange, request nonce rules and CLOSED-reply binding rules are missing. Resolve these before constructing the socket exchange; do not invent protocol bytes or substitute private requestClose calls.",
+    "A deterministic capability to identify this request's bound CLOSED reply, stop its real writer before the first byte, allow exactly a nonempty proper prefix, stop before the remainder, and confirm each resume and actual write progress is missing. An unread client socket or a sleep cannot establish these checkpoints. No supplied public interface currently makes this partial-write test runnable.",
+    "Independent observations of product-owned listener descriptors, selector and control/action-thread liveness are needed before fixture cleanup. These must not be inferred from CLOSED or awaitClosed alone."
   ],
   "resources": [
-    "One isolated test JVM, one uniquely named caller-owned temporary directory, and one local socket client"
+    "One isolated disposable JVM, one caller-owned private temporary directory, one local Unix socket client and independent completion observer"
   ],
   "fixtures": {},
   "rules": {},
@@ -68,20 +70,18 @@
         "write_sequence": "zero bytes, then a nonempty proper prefix, then all remaining bytes"
       },
       "expected": {},
-      "setup": "",
+      "setup": "Use fresh state and fresh runtime credentials; no other close requests or retry actions occur.",
       "required": true
     }
   ],
   "steps": [
     {
       "id": "open",
-      "action": "Establish the disposable mounted-state ManagedClose described in setup. Capture the original no-follow socket file identity and start recording separate resource close effects.",
-      "actor": "",
+      "action": "Establish the fresh mounted-state ManagedClose described in setup. Record initial counters and the socket's no-follow type. Keep its native file identity and the directory identity in memory as independent references; do not stringify native fileKey objects for equality. Start recording resource effects and control-resource observations.",
+      "actor": "local close client",
       "operation": "",
       "inputs": [],
-      "captures": [
-        "socket_identity"
-      ],
+      "captures": [],
       "after": "",
       "timeout_ms": 0,
       "control": "",
@@ -90,8 +90,8 @@
     },
     {
       "id": "request",
-      "action": "Using the resolved supported grammar, submit request A through socketPath(). Let the close action reach a bound CLOSED reply and hold the writer before its first byte. Record resource effects separately; neither those effects nor state CLOSED establishes acknowledgment delivery.",
-      "actor": "",
+      "action": "Using the resolved supported protocol, submit close request A through the real socket returned by socketPath(). Keep this connection open. Let successful resource disposal finish and let the product prepare the bound CLOSED reply. Record the actual request/reply association without recording the bootstrap token. Do not interpret request acceptance, state CLOSED or completed resource effects as acknowledgment delivery.",
+      "actor": "local close client",
       "operation": "",
       "inputs": [
         "request_label",
@@ -106,22 +106,73 @@
     },
     {
       "id": "before",
-      "action": "While the writer is confirmed paused before its first byte, sample awaitClosed(0, TimeUnit.MILLISECONDS).",
-      "actor": "",
+      "action": "Stop the real writer before the first byte of that bound CLOSED reply. Confirm the active checkpoint and actual zero bytes written for this reply. While held, have the independent observer call awaitClosed(0, TimeUnit.MILLISECONDS). Record successful resource effects separately; all these observations precede cleanup.",
+      "actor": "managed reply writer",
       "operation": "",
       "inputs": [],
       "captures": [],
       "after": "",
       "timeout_ms": 0,
-      "control": "",
+      "control": "pause",
       "cleanup": false,
       "checks": [
         {
+          "id": "before-checkpoint",
+          "observed": "native checkpoint confirms this bound CLOSED reply is held before its first byte, with zero bytes written",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Checkpoint signal, request association and server-side actual write count from the same held interval.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "resources-closed",
+          "observed": "resource close-call counts in builderAttempt, cryptoFs, returnedMount order",
+          "comparison": "eq",
+          "expected": [
+            1,
+            1,
+            0
+          ],
+          "evidence": "Independent counted AutoCloseable logs at the prepared CLOSED-reply checkpoint; builder and CryptoFS calls succeeded.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
           "id": "before-write",
-          "observed": "zero-time awaitClosed result before the bound reply write",
+          "observed": "awaitClosed(0, TimeUnit.MILLISECONDS) result before reply writing",
           "comparison": "eq",
           "expected": false,
-          "evidence": "Reply-write checkpoint transcript and the timed awaitClosed return value from the same paused interval.",
+          "evidence": "Timed awaitClosed return value obtained while the zero-byte checkpoint is confirmed active.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "advance-prefix",
+      "action": "Resume the held writer with scheduling limited to a nonempty proper prefix of the same bound CLOSED reply. Require a native resume/progress signal; do not use client read timing as the signal. Arrange the next hold before any remaining bytes can be written.",
+      "actor": "managed reply writer",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "resume",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "prefix-resumed",
+          "observed": "native signal confirms release of the zero-byte hold and actual positive write progress for the same reply",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Ordered scheduling trace and actual socket write progress linked to request A.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -131,22 +182,33 @@
     },
     {
       "id": "prefix",
-      "action": "Allow a nonempty proper prefix of that same bound CLOSED reply to be written through the real socket, then hold its remaining bytes. Sample awaitClosed(0, TimeUnit.MILLISECONDS) while that hold is confirmed.",
-      "actor": "",
+      "action": "Hold the remaining bytes after a nonempty proper prefix has actually been written. Compare actual written bytes against the independently known complete encoded reply length in memory: require written bytes greater than zero and less than total length. While that hold is confirmed active, have the independent observer call awaitClosed(0, TimeUnit.MILLISECONDS).",
+      "actor": "managed reply writer",
       "operation": "",
       "inputs": [],
       "captures": [],
       "after": "",
       "timeout_ms": 0,
-      "control": "",
+      "control": "pause",
       "cleanup": false,
       "checks": [
         {
+          "id": "prefix-checkpoint",
+          "observed": "native checkpoint confirms the remainder is held and 0 < actual written bytes < complete encoded reply length",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Active hold signal, correlated reply identity and actual/total byte counts from the same interval.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
           "id": "partial-write",
-          "observed": "zero-time awaitClosed result after prefix write and before remaining bytes",
+          "observed": "awaitClosed(0, TimeUnit.MILLISECONDS) result after prefix write and before remainder",
           "comparison": "eq",
           "expected": false,
-          "evidence": "Correlated reply identity, positive prefix byte count, smaller-than-total write count, active hold signal and awaitClosed result.",
+          "evidence": "Timed awaitClosed return value while the independently confirmed partial-write hold remains active.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -156,22 +218,33 @@
     },
     {
       "id": "finish",
-      "action": "Release the remaining reply write. Observe server-side full-write completion independently of the client read. Read the complete reply and verify its CLOSED result and binding to request A and this endpoint according to the resolved protocol. Then await completion with a 5000 ms harness guard, not a claimed product deadline.",
-      "actor": "",
+      "action": "Release the remaining write for the same reply and confirm the native resume signal. Independently observe server-side full writing, rather than inferring it from resource disposal. Read and decode the complete client reply; verify CLOSED and its binding to request A and this endpoint using the resolved protocol. Then call awaitClosed(5000, TimeUnit.MILLISECONDS). The 5000 ms wait is a harness guard, not a documented product latency limit; retain scheduling evidence if it expires.",
+      "actor": "managed reply writer",
       "operation": "",
       "inputs": [],
       "captures": [],
       "after": "",
       "timeout_ms": 5000,
-      "control": "",
+      "control": "resume",
       "cleanup": false,
       "checks": [
         {
-          "id": "fully-written",
-          "observed": "bytes written for the bound reply equal its complete encoded length",
+          "id": "remainder-resumed",
+          "observed": "native signal confirms release of the remaining-byte hold for the same reply",
           "comparison": "eq",
           "expected": true,
-          "evidence": "Server-side full-write completion and encoded-length record for the same reply.",
+          "evidence": "Ordered scheduling trace identifying the reply and remainder-release event.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "fully-written",
+          "observed": "server-side actual bytes written equal the complete encoded length of this bound reply",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Server-side full-write completion and actual/total byte counts for the same reply.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -179,10 +252,10 @@
         },
         {
           "id": "bound-reply",
-          "observed": "complete client reply is CLOSED and satisfies the protocol's binding checks for request A and this endpoint",
+          "observed": "complete decoded client reply is CLOSED and passes supported binding checks for request A and this endpoint",
           "comparison": "eq",
           "expected": true,
-          "evidence": "Redacted decoded reply and binding verification; omit bootstrap credentials.",
+          "evidence": "Redacted decoded reply and binding-verification result; omit credentials.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -190,10 +263,10 @@
         },
         {
           "id": "completed",
-          "observed": "awaitClosed(5000, TimeUnit.MILLISECONDS) result after confirmed full write",
+          "observed": "awaitClosed(5000, TimeUnit.MILLISECONDS) result after confirmed full writing",
           "comparison": "eq",
           "expected": true,
-          "evidence": "Full-write completion signal followed by the awaitClosed return value.",
+          "evidence": "Full-write completion signal followed by the timed awaitClosed result.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -203,8 +276,8 @@
     },
     {
       "id": "release-control",
-      "action": "After the acknowledged completion call ManagedClose.close(). Before external cleanup, record listener descriptors, client connection status and control/action-thread liveness. Inspect the socket entry without following links.",
-      "actor": "",
+      "action": "After acknowledged completion, call ManagedClose.close(). Before any external cleanup, record listener/selector descriptor state, client connection status, control/action-thread liveness and resource counters. Inspect the socket entry without following links. Compare its native file identity with the independent original reference in memory and separately verify it remains a socket in the unchanged private directory. Do not infer an exact thread-release deadline from completion.",
+      "actor": "local close client",
       "operation": "",
       "inputs": [],
       "captures": [],
@@ -215,12 +288,10 @@
       "checks": [
         {
           "id": "inode-retained",
-          "observed": "socket entry's no-follow file identity after ManagedClose.close()",
+          "observed": "in-memory comparison confirms the original socket inode remains a socket in the unchanged owned directory after ManagedClose.close()",
           "comparison": "eq",
-          "expected": {
-            "$output": "open.socket_identity"
-          },
-          "evidence": "Original and post-close no-follow file identities and socket file type. External unlink has not occurred.",
+          "expected": true,
+          "evidence": "Pre-request and post-close no-follow identity/type observations and native equality result, recorded before external unlink.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -230,8 +301,8 @@
     },
     {
       "id": "cleanup",
-      "action": "Close the client and observer. Preserve release observations first. Remove the socket only after verifying it is still the originally recorded socket in the unchanged private directory. Remove only the owned disposable directory. On failure release test barriers and stop only the isolated test JVM if normal control cleanup cannot finish; preserve evidence before doing so.",
-      "actor": "",
+      "action": "Preserve release observations first. On success or failure release scheduling holds, close client and observer handles, and attempt normal control cleanup where permitted. Remove the socket only after verifying it is still the originally recorded socket in the unchanged owned directory. Never unlink an unverified replacement entry. Remove only the owned disposable directory. If normal cleanup cannot terminate, preserve evidence before stopping only the isolated test JVM; JVM termination is not evidence of successful managed release.",
+      "actor": "local close client",
       "operation": "",
       "inputs": [],
       "captures": [],
@@ -242,5 +313,5 @@
       "checks": []
     }
   ],
-  "cleanup": "Always release test barriers and client handles. Record resource, descriptor and thread state before cleanup can conceal leaks. Never unlink an unverified or changed endpoint. Do not treat termination of the disposable JVM as successful managed closure."
+  "cleanup": "Always release scheduling holds and client handles. Observe resources, descriptors, threads and the socket before cleanup could conceal a leak. Verify native socket and directory identities before unlinking. Stop only the disposable test JVM if necessary; never touch unrelated sessions or endpoints."
 }
