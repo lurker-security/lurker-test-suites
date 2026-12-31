@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "id": "case-6ab66796ae41a1da",
+  "revision": 1,
+  "title": "Disabled Copy preserves the native clipboard",
+  "suite_id": "copy-output-fb2c6836",
+  "obligation_ids": [
+    "obl_c76a068504a79bb4bcdffcdebd97506c"
+  ],
+  "guarantee": "In the generation view, Copy is disabled whenever generated text is empty or the application is busy. Pointer and keyboard attempts through this button leave the independently seeded native clipboard unchanged.",
+  "basis": "Current UI behavior in lurker/crates/lurker-desktop/ui/app-window.slint:458-481: the generatePassphrase view renders the generated TextInput; Copy is enabled only for root.generated != empty and !root.busy, and its clicked handler selects all and copies. Q10 requires the real native clipboard, not a replacement.",
+  "risk": "Copy enablement checks only nonempty text and omits busy. In the nonempty-busy row a pointer attempt would overwrite the seeded sentinel with generated text; pointer-preserves-clipboard would fail.",
+  "failure_check": "pointer-preserves-clipboard",
+  "open_questions": [
+    "Which catalog host/display configurations are supported for this desktop revision?"
+  ],
+  "actor": "Assigned desktop observer",
+  "operation": "Attempt pointer and keyboard activation of Copy in each disabled condition and paste into an independent native document.",
+  "boundary": "Actual desktop generation view, actual Copy control, OS clipboard and independent native plain-text application. Observe only this button's behavior; do not use the generated TextInput's own copy commands.",
+  "real_components": [
+    "Product desktop and its real UI event handling",
+    "Native clipboard and independent native plain-text application"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No private UI property setters, synthetic clipboard adapters, privileged actions or real credentials.",
+    "Enabled-copy behavior is not assigned here.",
+    "No assertion that all catalog hosts support this desktop build."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "generated_state",
+      "busy"
+    ],
+    "rows": [
+      {
+        "busy": false,
+        "generated_state": "empty"
+      },
+      {
+        "busy": true,
+        "generated_state": "nonempty"
+      },
+      {
+        "busy": true,
+        "generated_state": "empty"
+      }
+    ]
+  },
+  "setup": "Start each variant independently in a fresh disposable desktop session and product state. Open the generation view using the public UI. Use a new unsaved plain-text document solely for clipboard seeding and paste evidence. Establish the specified generated_state and busy value using the confirmed public actions; any generated value is disposable and never used as a credential. Before each attempt copy the exact literal COPY-SENTINEL-v1 from the independent document into the native clipboard, without a trailing newline, and verify it by pasting into a separate empty area. For busy rows, prepare the seed before entering busy if switching applications would prevent preserving the required state. Reset product state and document between variants.",
+  "prerequisites": [
+    "Provide a native desktop with this revision's supported product build, real pointer/keyboard access and a separate disposable native plain-text application. The sandbox has no native display or clipboard.",
+    "Resolve and document real public UI actions that establish each generated_state/busy row without private setters. Busy rows must remain in that state throughout both activation attempts and clipboard observations; provide publicly observable evidence of the busy interval and completion. If a row cannot be held or observed, leave it unverified rather than substituting an idle state.",
+    "Use only synthetic generated values and a dedicated test login/clipboard with clipboard synchronization and unrelated writers absent. Do not read or preserve a real user's clipboard.",
+    "Assign a desktop observer to record platform, display backend, case revision, variant, action times, state evidence and independent paste results. Estimated intended manual duration is 300 seconds excluding environment provisioning."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty-idle",
+      "inputs": {
+        "busy": false,
+        "clipboard_sentinel": "COPY-SENTINEL-v1",
+        "generated_state": "empty"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonempty-busy",
+      "inputs": {
+        "busy": true,
+        "clipboard_sentinel": "COPY-SENTINEL-v1",
+        "generated_state": "nonempty"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-busy",
+      "inputs": {
+        "busy": true,
+        "clipboard_sentinel": "COPY-SENTINEL-v1",
+        "generated_state": "empty"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "inspect-disabled-state",
+      "action": "Establish the row through confirmed public UI actions. Record the generated field and evidence of busy or idle state, then inspect Copy availability. For busy rows record an interval covering all following attempts and observations; if the state expires, restart the row rather than counting the attempt.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "generated_state",
+        "busy"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "required-state",
+          "observed": "Generation view, generated field and application activity during the observation interval",
+          "comparison": "judgment",
+          "expected": "The generation view must show the row's empty or nonempty generated field, and the confirmed public state evidence must establish the row's busy value throughout both attempts and pastes. Missing or expired state makes the row unverified.",
+          "evidence": "Timestamped view and public activity evidence before, during and after the attempts.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "copy-disabled",
+          "observed": "Actual Copy control availability",
+          "comparison": "judgment",
+          "expected": "Copy must be visibly or accessibly disabled in this row, not merely hidden behind another window or modal.",
+          "evidence": "Screenshot and, where exposed, native accessibility availability observation for the Copy control.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attempt-pointer",
+      "action": "With the row still established and the independently verified clipboard sentinel seeded, attempt a normal pointer click on Copy. Switch to the independent document and paste into an empty area. Do not copy anything from the product text field. Record the attempt and pasted text.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "clipboard_sentinel"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pointer-preserves-clipboard",
+          "observed": "Independent paste after pointer activation attempt",
+          "comparison": "judgment",
+          "expected": "The post-attempt paste must equal the exact input clipboard_sentinel, character for character, with no added, removed or replaced text. Evidence must show both the seed verification and post-attempt paste while the required row remained established.",
+          "evidence": "Timestamped pointer attempt, state interval, seed paste and post-attempt independent paste.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attempt-keyboard",
+      "action": "Reseed and independently verify the exact sentinel, preserving or reestablishing the same row. Use normal forward and reverse Tab traversal around Copy; record whether it is skipped. If it receives focus, attempt Space and Enter on Copy only. Do not activate another focused control or use the generated field's copy shortcut. Paste into a fresh empty area of the independent document while the row remains established.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "clipboard_sentinel"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "keyboard-preserves-clipboard",
+          "observed": "Keyboard reachability/activation attempt and subsequent independent paste",
+          "comparison": "judgment",
+          "expected": "Disabled Copy must not activate through keyboard navigation. It may be skipped; if focusable, Space and Enter must not copy. The post-attempt paste must equal the exact input clipboard_sentinel. Retain evidence of both seed and final paste and the required state interval.",
+          "evidence": "Focus traversal and attempted keys, public state evidence, seed verification and final independent paste.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-desktop",
+      "action": "Record the busy action's ordinary completion or use its supported cancellation if available. Do not declare release from a closed window alone. Record any unresolved owned activity, close only disposable documents and the owned product session, clear the test clipboard, discard synthetic output and remove disposable session data.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, finish or safely cancel only the owned unprivileged activity through its supported public interface, record unresolved activity before closing, discard documents and synthetic output, clear the test clipboard and remove the disposable session. Do not restore or inspect any real user clipboard."
+}
