@@ -1,0 +1,331 @@
+{
+  "schema_version": 1,
+  "id": "case-bb2730086a87f49c",
+  "revision": 1,
+  "title": "Verify detached signatures against the expected signer",
+  "suite_id": "signature-verify-e0aa6501",
+  "obligation_ids": [
+    "obl_5c94f41bf14f9a383aa109f534c5f800",
+    "obl_72b8fbc929697d27695ebe6202b59505",
+    "obl_bffccc45d99792326298974c1831f5ae"
+  ],
+  "guarantee": "Verification accepts an independently valid detached signature from explicitly expected A, refuses a changed payload and a valid signature from B when A is expected, and leaves verification inputs unchanged.",
+  "basis": "actions/catalog.rs:82–83 declares signatureVerify INPUT SIGNATURE with method, signer and ca-file options for gnupg and openssl. cli.rs:75 requires an expected full fingerprint or signer certificate with CA roots. file_crypto/operations.rs:110,179 dispatches Request::run_file to signature handling. Assigned obligations define the three outcomes; the implementation body and exact result encoding are not supplied.",
+  "risk": "An implementation checks generic signature validity but ignores the expected identity. The B-signed unchanged payload would then succeed even though the same request explicitly expects A.",
+  "failure_check": "verify-result",
+  "open_questions": [],
+  "actor": "Recipient using an isolated invoking-user CLI environment",
+  "operation": "Invoke the built lurker executable's signatureVerify action with INPUT, SIGNATURE, selected method and explicit expected signer configuration.",
+  "boundary": "Real executable, parser, file-action dispatch and installed GnuPG or OpenSSL backend. Independently generated signatures are inputs, not replacements for verification.",
+  "real_components": [
+    "/product/lurker on supplied Linux workers; revision-matching executable on other supported hosts",
+    "Actual selected GnuPG or OpenSSL verification dependencies"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Signer omission, malformed identities, trust-policy edge cases and signature creation by Lurker",
+    "Cryptographic attacks, hardness assessment and vulnerability research",
+    "Real identities, shared keyrings, networks and privileged operations"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "provider",
+      "scenario"
+    ],
+    "rows": [
+      {
+        "provider": "gnupg",
+        "scenario": "valid-expected-signer"
+      },
+      {
+        "provider": "gnupg",
+        "scenario": "changed-content"
+      },
+      {
+        "provider": "gnupg",
+        "scenario": "different-valid-signer"
+      },
+      {
+        "provider": "openssl",
+        "scenario": "valid-expected-signer"
+      },
+      {
+        "provider": "openssl",
+        "scenario": "changed-content"
+      },
+      {
+        "provider": "openssl",
+        "scenario": "different-valid-signer"
+      }
+    ]
+  },
+  "setup": "For each variant independently create private disposable state and synthetic identities A and B. Use credential_profile signature-test to supply any disposable credentials at runtime; store no secrets in the case or report. Prepare content.bin as ASCII LURKER-SIGNATURE-CONTROL-01 followed by LF. Independently create detached signatures by A and B over exactly these bytes and verify both with the external provider. Configure both identities as otherwise acceptable under the same isolated trust configuration so B cannot fail merely for missing trust. Record public fingerprints or certificate identities. Keep originals separate from the working content.bin and signature.bin. Limit filesystem manifests to names, sizes and digests, not key bytes. Reset all working inputs and trust state between variants.",
+  "prerequisites": [
+    "Bind the signatureVerify invocation using the public command interface: INPUT SIGNATURE, method gnupg or openssl, signer, and applicable ca-file. The supplied catalog confirms these names but does not include complete parser grammar or signature encoding requirements.",
+    "Confirm the accepted detached-signature encoding and signer representation for each backend before preparing artifacts. Use a full A fingerprint for GnuPG and A's signer certificate with disposable CA roots for OpenSSL.",
+    "Provide matching installed backend prerequisites, including OpenSSL 3+ and matching libcrypto for CMS; establish isolated trust/keyring and agent state without network discovery.",
+    "Run on the six catalog Linux distributions and, when executable/runner environments exist, Apple-silicon macOS and the four catalog x86-64 BSDs. Current Linux workers do not establish availability on the other hosts."
+  ],
+  "resources": [
+    "Disposable local directory and synthetic identities A and B",
+    "Approximately 600 seconds for the shared two-provider, three-scenario family in an equipped environment"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "gnupg-valid-expected-signer",
+      "inputs": {
+        "expected_identity": "A",
+        "input_path": "content.bin",
+        "provider": "gnupg",
+        "scenario": "valid-expected-signer",
+        "signature_path": "signature.bin"
+      },
+      "expected": {
+        "verify-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-changed-content",
+      "inputs": {
+        "expected_identity": "A",
+        "input_path": "content.bin",
+        "provider": "gnupg",
+        "scenario": "changed-content",
+        "signature_path": "signature.bin"
+      },
+      "expected": {
+        "verify-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-different-valid-signer",
+      "inputs": {
+        "expected_identity": "A",
+        "input_path": "content.bin",
+        "provider": "gnupg",
+        "scenario": "different-valid-signer",
+        "signature_path": "signature.bin"
+      },
+      "expected": {
+        "verify-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openssl-valid-expected-signer",
+      "inputs": {
+        "expected_identity": "A",
+        "input_path": "content.bin",
+        "provider": "openssl",
+        "scenario": "valid-expected-signer",
+        "signature_path": "signature.bin"
+      },
+      "expected": {
+        "verify-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openssl-changed-content",
+      "inputs": {
+        "expected_identity": "A",
+        "input_path": "content.bin",
+        "provider": "openssl",
+        "scenario": "changed-content",
+        "signature_path": "signature.bin"
+      },
+      "expected": {
+        "verify-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openssl-different-valid-signer",
+      "inputs": {
+        "expected_identity": "A",
+        "input_path": "content.bin",
+        "provider": "openssl",
+        "scenario": "different-valid-signer",
+        "signature_path": "signature.bin"
+      },
+      "expected": {
+        "verify-result": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "control-baseline",
+      "action": "Install the original content and independently prepared A signature as the working inputs. Snapshot a manifest of content, signature and supplied signer/public-identity/CA files into manifest. Include exported identity inputs, not mutable backend caches.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "manifest"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "control",
+      "action": "Invoke signatureVerify on the working original content and A signature, explicitly expecting A. Wait for process exit and retain exit status, stdout and stderr. Freshly read the verification inputs and compare their manifest with control-baseline.manifest.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "provider",
+        "input_path",
+        "signature_path",
+        "expected_identity"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "control-accepted",
+          "observed": "CLI process exit status equals zero",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Completed real CLI invocation, exit status and relevant output",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "control-inputs-preserved",
+          "observed": "Fresh manifest of verification inputs after the control invocation",
+          "comparison": "eq",
+          "expected": {
+            "$output": "control-baseline.manifest"
+          },
+          "evidence": "Pre-call and freshly read post-call manifests",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "select-scenario",
+      "action": "For valid-expected-signer retain original content and A signature. For changed-content change only content byte zero from ASCII L to ASCII M, leaving the A signature unchanged. For different-valid-signer restore original content and select the independently valid B signature. Keep the explicit expected identity A and its accepted trust configuration unchanged in every scenario.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "scenario"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "snapshot",
+      "action": "After scenario preparation and before verification, capture manifest of the working content, signature and all supplied public identity/CA inputs. The modified payload, when selected, is the baseline to preserve.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "manifest"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "verify",
+      "action": "Invoke the same real signatureVerify action with the selected scenario's working inputs and explicit expected A. Wait for process completion. Record the exact request without secrets, exit status, stdout and stderr; distinguish backend refusal from a missing executable, parser failure, timeout or unavailable prerequisite.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "provider",
+        "input_path",
+        "signature_path",
+        "expected_identity"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "verify-result",
+          "observed": "Completed verification exits successfully with status zero",
+          "comparison": "eq",
+          "evidence": "Exit status and output from the actual verification request; setup/control evidence establishes a valid invocation and independently valid artifacts",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread",
+      "action": "Read each verification input afresh after process exit and build the same manifest used by snapshot.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inputs-preserved",
+          "observed": "Fresh post-verification manifest",
+          "comparison": "eq",
+          "expected": {
+            "$output": "snapshot.manifest"
+          },
+          "evidence": "Independent pre-call and post-call file manifests, including content, signature and supplied identity/CA inputs",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "After recording all comparisons, stop only owned backend agents/children and remove the variant's disposable directory and isolated trust state on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit retain non-secret result evidence, stop owned children and agents, then remove only the variant's disposable files and isolated trust state. An unavailable prerequisite is not a signature refusal."
+}
