@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "id": "case-7fc25b94f1a6c4e9",
+  "revision": 1,
+  "title": "Dismiss details without changing either session",
+  "suite_id": "session-details-7ce9a7bd",
+  "obligation_ids": [
+    "obl_dd93ffde55f0b7aa700f01e26b13bcb0"
+  ],
+  "guarantee": "Using the details close icon or Escape, including Escape with focus in selectable text or an action control, does not close or alter the inspected session or an unrelated sentinel session.",
+  "basis": "Assigned obligation obl_dd93ffde55f0b7aa700f01e26b13bcb0 supplies the session-preservation expectation. lurker/crates/lurker-desktop/ui/session-details.slint:63 forwards Escape to dismiss; :75-76 identifies the Close session details control and forwards its click to dismiss. sessions.slint:156-158 exposes the Session details entry control and :280 forwards dismissal. Caller hiding, focus restoration and cancellation behavior are not established.",
+  "risk": "The application's dismiss binding accidentally invokes session closure. Clicking the details close icon then removes the inspected session or releases its native mount; the first post-dismissal inventory and native-state comparison exposes this before cleanup can conceal it.",
+  "failure_check": "icon-sessions-preserved",
+  "open_questions": [
+    "The exact supported fixture-provisioning and normal session-close routes must be supplied by the intended native environment; no command or menu sequence for those routes is present in the evidence."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Open an identified session's details and dismiss information through the close icon and Escape.",
+  "boundary": "Real desktop application, renderer, focus handling and application dismiss binding, with real disposable session resources. No callback substitute or private test hook.",
+  "real_components": [
+    "Desktop Session details control and details panel",
+    "Application dismiss binding",
+    "Session list and native mounts for the two disposable sessions"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No assertion that dismissal hides the panel, restores a particular focus target or cancels pending work",
+    "No outstanding-request cancellation scenario",
+    "No backend mutation, arbitrary device or shared session"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reserve approximately 10 minutes including fixture preparation and recovery, with about 3 minutes for the dismissal sequence. Use a unique operator-owned temporary directory containing subject.vault, sentinel.vault, subject-mount and sentinel-mount. Have the fixture provider prepare and open both synthetic vaults through a confirmed supported route, using runtime disposable credentials supplied by credential_profile viewer. Each mount contains a distinct non-secret marker file, subject-marker.txt or sentinel-marker.txt, with its filename as its text. Never record credentials. Keep both sessions idle and perform no other session actions during the sequence. Use a sufficiently wide desktop window to keep the session list visible alongside details, so panel visibility cannot prevent the inventory observations. Start this variant with a newly prepared fixture; do not reuse state from another test.",
+  "prerequisites": [
+    "An authorized Linux x86-64 native graphical environment with a compatible desktop build from the assigned source revision; the sandbox's missing display prevents execution there, not description",
+    "Two operator-provisioned disposable live file-vault sessions owned exclusively by this test, with distinct source files and mount points; provisioning must use a confirmed supported product route, whose invocation is not supplied",
+    "A details panel exposing selectable Source text and at least one enabled metadata action control; focus that control without activating it",
+    "The observer can read the current session list and the native mount table at /proc/self/mountinfo without elevation; record the mount entries corresponding to the fixture paths"
+  ],
+  "resources": [
+    "One isolated native desktop and two disposable file-vault sessions"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "default",
+      "inputs": {
+        "credential_profile": "viewer",
+        "sentinel_marker": "sentinel-marker.txt",
+        "sentinel_source_name": "sentinel.vault",
+        "subject_marker": "subject-marker.txt",
+        "subject_source_name": "subject.vault"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Freshly inspect the session list and identify subject.vault and sentinel.vault by their full disposable source paths and mount points. Record their displayed identity and state fields, the corresponding complete /proc/self/mountinfo entries, and the contents of both marker files using read-only viewers. Confirm both sessions are idle, mounted and distinguishable. Keep this baseline as evidence, not as an automated capture.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "subject_source_name",
+        "sentinel_source_name",
+        "subject_marker",
+        "sentinel_marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline-ready",
+          "observed": "Fixture ownership, distinct session identities, mounted native resources and readable marker files",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Observer name and timestamp, current session-list screenshot, native mount entries and both marker-file observations demonstrating two distinct owned mounted sessions.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "open-details",
+      "action": "In the subject.vault row, click the information icon labelled Session details. Confirm the panel Source refers to the subject fixture before proceeding; a wrong or unreachable panel is an unavailable prerequisite, not evidence of successful dismissal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "dismiss-icon",
+      "action": "Click the panel control labelled Close session details once. After the input event has been handled, record panel visibility separately without assigning a hide/show expectation. Freshly read both current session rows, read /proc/self/mountinfo again and inspect both marker files before any reopening or cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "icon-sessions-preserved",
+          "observed": "Both current session inventories and independently observed native resources after icon dismissal",
+          "comparison": "judgment",
+          "expected": "For both fixtures, session presence, identity, displayed state, source and mount point must equal the recorded baseline; native mount identity and access state and both marker-file contents must also remain unchanged.",
+          "evidence": "Timestamped baseline and post-click session-list screenshots, both sets of native mount entries and both sets of marker observations. Record panel visibility independently. Do not substitute a retained baseline screenshot for a fresh inventory observation.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "focus-detail-text",
+      "action": "If dismissal hid the panel, reopen subject.vault using its Session details icon; otherwise use the still-visible panel. Confirm its Source is the subject fixture, then click inside its selectable Source text to give that text focus. Do not edit or invoke a session action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "dismiss-escape-text",
+      "action": "Press Escape once while the selectable detail text has focus. After the input event has been handled, record panel visibility separately and freshly inspect both session rows, both native mount entries and both marker files before any next action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "text-escape-sessions-preserved",
+          "observed": "Both current session inventories and native resources after Escape from selectable text",
+          "comparison": "judgment",
+          "expected": "For both fixtures, session presence, identity, displayed state, source and mount point must equal the recorded baseline; native mount identity and access state and both marker-file contents must also remain unchanged.",
+          "evidence": "Evidence identifying focused selectable text before Escape, timestamped current session-list screenshot, freshly read mount entries and marker contents, together with the original baseline. Record panel visibility independently.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "focus-detail-action",
+      "action": "If necessary reopen subject.vault details using its Session details icon. Confirm the Source, then use keyboard navigation to focus an enabled metadata action control without activating it. Record its visible label and focus indicator. An absent or unreachable action control leaves this checkpoint unverified rather than demonstrating a refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "dismiss-escape-action",
+      "action": "Press Escape once with the metadata action control focused. After the input event has been handled, record panel visibility separately and freshly inspect both session rows, both native mount entries and both marker files before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "action-escape-sessions-preserved",
+          "observed": "Both current session inventories and native resources after Escape from an action control",
+          "comparison": "judgment",
+          "expected": "For both fixtures, session presence, identity, displayed state, source and mount point must equal the recorded baseline; native mount identity and access state and both marker-file contents must also remain unchanged.",
+          "evidence": "Evidence identifying the focused action control before Escape, timestamped current session-list screenshot, freshly read mount entries and marker contents, together with the original baseline. Record panel visibility independently.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-fixtures",
+      "action": "Only after retaining the last available session and native-resource observations, ask the fixture provider to close any remaining owned sessions through the confirmed supported product route. Independently verify that their native mounts have been released before deleting the disposable files and directory. Never close or remove another session or force-detach a resource. If normal release fails, preserve the fixture and evidence for authorized recovery and record incomplete cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply cleanup-owned-fixtures on success, failure or interruption. Before cleanup retain fresh observations of both sessions and native resources so teardown cannot conceal unintended closure or retained resources. Record which owned sessions remained, whether normal release completed and whether fixture removal was safe."
+}

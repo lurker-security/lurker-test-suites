@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "id": "case-2f1f9e96cbffba4c",
+  "revision": 1,
+  "title": "Return from details across width boundaries",
+  "suite_id": "session-details-7ce9a7bd",
+  "obligation_ids": [
+    "obl_c12312392e9418f488b39136e1959866"
+  ],
+  "guarantee": "At z=1, session layout uses strict less-than branches at available widths 420 and 658 and inspecting page width 780. Narrow inspection hides the list; acknowledging dismissal restores a reachable unchanged list.",
+  "basis": "Current source behavior: lurker/crates/lurker-desktop/ui/sessions.slint:176-183 defines computed available width and row layout; :260-281 defines inspection, single-pane visibility, panel width and dismissal forwarding. The supplied correction record identifies session-details.slint:73-76 as the public Close session details control.",
+  "risk": "An implementation may retain the single-pane hidden-list state after dismissal. Starting with a selected row, resizing below page width 780 and closing details would then leave no reachable list; the dismissal checkpoint detects this rather than merely verifying the close button exists.",
+  "failure_check": "dismissal",
+  "open_questions": [
+    "Which supported desktop host/backend provides the public draft-creation and dismissal bindings?",
+    "Which available native observation facility can establish exact computed logical dimensions without a private product hook?"
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Activate a synthetic row's Session details control, resize, inspect and activate Close session details.",
+  "boundary": "Real desktop SessionPage, controller dismissal binding, Slint renderer, focus and native sizing. Test strict available-width limits 420 and 658 and inspecting page-width limit 780 logical pixels at z=1, including equality and the adjacent pixel on either side. Available width is SessionList.width minus twice its gutter minus 20*z, not outer window width. Equality takes the non-less branch at every limit.",
+  "real_components": [
+    "Desktop session list and details panel",
+    "Actual parent controller",
+    "Native renderer, input and window sizing"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Backend session actions, mounts and live devices",
+    "Unsupported minimum-window claims and private callback observation"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": false,
+    "limit": 420,
+    "unit": "logical pixels at z=1"
+  },
+  "setup": "Use an isolated disposable application state with two nonlive directory drafts: source /tmp/lurker-width-A, point /tmp/lurker-width-A-view; source /tmp/lurker-width-B, point /tmp/lurker-width-B-view. These are synthetic names, not mount requests. Do not activate session operations. Through the confirmed public route, prepare both rows and record their identities, ordering and field values. Set z=1 using the visible percentage-reset control and start with details closed. Reset this state before each independent variant. Estimated total intended-desktop time: 720 seconds.",
+  "prerequisites": [
+    "An authorized isolated native desktop with the revision's desktop artifact; sandbox workers lack a display. Desktop support for the chosen host/backend must be confirmed rather than inferred from the catalog.",
+    "A supported public route to two disposable draft rows and a functioning details/dismissal controller. Their creation/navigation bindings are not supplied; document the actual route before execution. Do not substitute a component harness or injected callback.",
+    "A non-mutating native dimension-observation facility that identifies SessionPage.width and SessionList.width, distinguishes logical from physical pixels and permits the requested computed dimensions. If equality cannot be reached, leave that row unverified rather than substituting outer-window measurements."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "available-419",
+      "inputs": {
+        "axis": "SessionList.available",
+        "target": 419
+      },
+      "expected": {
+        "layout": "While inspecting in split-pane mode, the list is visible, compact and stacked: source and mount point occupy successive rows, with paths below the kind/actions line. Kind/Source/Mount Point column headings are absent. Details width equals clamp(0.40*SessionPage.width,440,600)."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "available-420",
+      "inputs": {
+        "axis": "SessionList.available",
+        "target": 420
+      },
+      "expected": {
+        "layout": "While inspecting in split-pane mode, the list is visible and compact but not stacked: source and mount point share a row below the kind/actions line. Column headings are absent. Details width equals clamp(0.40*SessionPage.width,440,600)."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "available-421",
+      "inputs": {
+        "axis": "SessionList.available",
+        "target": 421
+      },
+      "expected": {
+        "layout": "While inspecting in split-pane mode, the list is visible and compact but not stacked: source and mount point share a row below the kind/actions line. Column headings are absent. Details width equals clamp(0.40*SessionPage.width,440,600)."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "available-657",
+      "inputs": {
+        "axis": "SessionList.available",
+        "target": 657
+      },
+      "expected": {
+        "layout": "While inspecting in split-pane mode, the list is visible and compact but not stacked. Paths share a row below kind/actions; column headings are absent. Details width equals clamp(0.40*SessionPage.width,440,600)."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "available-658",
+      "inputs": {
+        "axis": "SessionList.available",
+        "target": 658
+      },
+      "expected": {
+        "layout": "While inspecting in split-pane mode, the list is visible, neither compact nor stacked. Kind, Source and Mount Point column headings are present and row fields use the noncompact horizontal arrangement. Details width equals clamp(0.40*SessionPage.width,440,600)."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "available-659",
+      "inputs": {
+        "axis": "SessionList.available",
+        "target": 659
+      },
+      "expected": {
+        "layout": "While inspecting in split-pane mode, the list is visible, neither compact nor stacked. Kind, Source and Mount Point column headings are present and row fields use the noncompact horizontal arrangement. Details width equals clamp(0.40*SessionPage.width,440,600)."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "page-779",
+      "inputs": {
+        "axis": "SessionPage.width",
+        "target": 779
+      },
+      "expected": {
+        "layout": "During inspection the list is hidden and details occupy all 779 logical pixels of page width. Close session details remains reachable."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "page-780",
+      "inputs": {
+        "axis": "SessionPage.width",
+        "target": 780
+      },
+      "expected": {
+        "layout": "During inspection the list is visible alongside details. Details width is 440 logical pixels; Close session details is reachable. The list may require vertical scrolling but its controls remain reachable."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "page-781",
+      "inputs": {
+        "axis": "SessionPage.width",
+        "target": 781
+      },
+      "expected": {
+        "layout": "During inspection the list is visible alongside details. Details width is 440 logical pixels; Close session details is reachable. The list may require vertical scrolling but its controls remain reachable."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open",
+      "action": "At a roomy initial width, activate row A's control labeled Session details. Record the row identity, details identity and pre-resize list as manual evidence. Wait for the selected details to render; do not invoke any session action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "resize",
+      "action": "Resize the real window until the named computed axis equals target at z=1. For available-width rows keep inspection in split-pane mode. Derive available from the independently measured list width using gutter=clamp((listWidth-630)*0.10,8,34), then available=listWidth-2*gutter-20. Record page width, list width, scale, gutter and resulting available width. Wait for rendering and dimensions to settle before observing.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "axis",
+        "target"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "dimension",
+          "observed": "Settled logical dimension on the variant's named axis",
+          "comparison": "eq",
+          "expected": {
+            "$input": "target"
+          },
+          "evidence": "Dimension report with scale and calculation; outer-window size alone is insufficient.",
+          "required": true,
+          "manual_by": "Native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "layout",
+          "observed": "Rendered panes, row arrangement, headings, details width and reachability",
+          "comparison": "judgment",
+          "evidence": "Settled screenshots and dimension report, plus demonstration that visible controls can be reached; compare with the variant's explicit branch rule.",
+          "required": true,
+          "manual_by": "Native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "identity",
+          "observed": "Selected details identity and synthetic source/mount facts after resizing",
+          "comparison": "judgment",
+          "expected": "The displayed source and mount point must remain /tmp/lurker-width-A and /tmp/lurker-width-A-view; no facts belonging to row B may replace them.",
+          "evidence": "Before-resize and after-resize identity screenshots, with any necessary scrolling.",
+          "required": true,
+          "manual_by": "Native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dismiss",
+      "action": "Activate Close session details with the native pointer. Observe the parent's acknowledgement through removal of the details panel and the rendered list, not through an assumed callback. Before any reset, inspect both rows and scroll if needed to demonstrate the list is reachable.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "dismissal",
+          "observed": "List visibility, reachability and row contents after dismissal acknowledgement",
+          "comparison": "judgment",
+          "expected": "Details are dismissed and the session list is visible and usable at the same window size. Both synthetic rows retain their recorded order and fields; neither acquires a changed session state. In particular, page width 779 must not leave the list hidden.",
+          "evidence": "Post-dismissal screenshot and pointer/scroll demonstration, compared with the initial list record. If acknowledgement never becomes visible within 10 seconds, record failure rather than treating the click as completion.",
+          "required": true,
+          "manual_by": "Native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "On success or failure, retain the final visibility and identity evidence first. Remove only this variant's disposable drafts through the confirmed public route, restore owned sizing/zoom changes and close the owned desktop window. If dismissal is broken, close the owned window using native window management and report any state that could not be removed safely.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve post-dismissal evidence before resetting. Dispose only of the owned draft state and temporary files; never close or remove a real session. Restore observer-owned desktop settings even after failure."
+}

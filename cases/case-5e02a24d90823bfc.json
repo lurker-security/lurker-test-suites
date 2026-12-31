@@ -1,0 +1,309 @@
+{
+  "schema_version": 1,
+  "id": "case-5e02a24d90823bfc",
+  "revision": 1,
+  "title": "Keep selected content readable across height and palette changes",
+  "suite_id": "session-details-7ce9a7bd",
+  "obligation_ids": [
+    "obl_4ac7aa212a2cf85a2fe6d628a28f76b1"
+  ],
+  "guarantee": "At z=1, the session-list header follows the height branches at 185 and 300 logical pixels without making selected content unreachable. Dark is the declared default; System follows native palette changes.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/sessions.slint:194 specifies header heights 54 below 185, 76 from 185 through below 300, and 108 at or above 300. Lines 200-205 change title size and subtitle presence at 185; :185-188 supplies list scrolling. Supplied answer Q9 cites theme.slint:6,10,12 for Dark default and System following native palette. No exact navigation-rail pixel palette is supplied.",
+  "risk": "A responsive header may consume the usable list viewport at the transition, leaving the selected row unreachable, even though header dimensions are correct. Scrolling to and reopening the selected synthetic row at every height detects this independently of palette observations.",
+  "failure_check": "readable",
+  "open_questions": [
+    "What supported public routes expose appearance and fresh default state on each desktop environment?",
+    "Which native observation facility can reach and measure each exact SessionList height?",
+    "Desktop-specific host/backend support remains unconfirmed; catalog host support alone is insufficient."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Resize a selected-session view and exercise Dark, Light and System appearance using supported public controls.",
+  "boundary": "Real SessionList height, native renderer, session selection, public appearance binding and native palette notification. Test strict height limits 185 and 300 logical pixels at z=1, including equality and the adjacent pixel on either side. Equality takes the non-less branch. The tested height is not the outer window height.",
+  "real_components": [
+    "Real session list and details controller",
+    "Public appearance settings",
+    "Native palette notifications, renderer and window management"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Pixel-exact palette and navigation-rail styling",
+    "Unsupported minimum sizes and private appearance setters",
+    "Session operations, mounted storage and real devices"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": false,
+    "limit": 185,
+    "unit": "logical pixels at z=1"
+  },
+  "setup": "Start each variant in fresh owned application state with native palette Light, z=1 and no saved appearance choice. Through the confirmed public route prepare two nonlive directory drafts with source/point pairs /tmp/lurker-height-A and /tmp/lurker-height-A-view, and /tmp/lurker-height-B and /tmp/lurker-height-B-view. Record both rows and select A through Session details after observing default appearance. Use a sufficiently wide page to retain a visible list beside details throughout the height test. No session action is invoked. Record initial native settings for restoration. Estimated total intended-desktop time: 900 seconds.",
+  "prerequisites": [
+    "An authorized isolated native desktop, supported desktop artifact and a public route to two disposable draft rows. Native display is unavailable in the sandbox.",
+    "Confirm actual public Dark, Light and System controls. Confirm a supported means to start with fresh default appearance state without editing undocumented configuration. Use the visible percentage-reset control for z=1.",
+    "A non-mutating dimension facility must identify SessionList.height and its header height independently of outer-window size. The native window manager must permit each target height. An unattainable boundary is unverified, not an inferred pass.",
+    "The observer must be able to change only their isolated native desktop's light/dark preference and restore it, without elevated operations or affecting another user's desktop."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "height-184",
+      "inputs": {
+        "palette_sequence": [
+          "Dark",
+          "Light",
+          "System"
+        ],
+        "target_height": 184
+      },
+      "expected": {
+        "header-height": 54,
+        "subtitle": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "height-185",
+      "inputs": {
+        "palette_sequence": [
+          "Dark",
+          "Light",
+          "System"
+        ],
+        "target_height": 185
+      },
+      "expected": {
+        "header-height": 76,
+        "subtitle": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "height-186",
+      "inputs": {
+        "palette_sequence": [
+          "Dark",
+          "Light",
+          "System"
+        ],
+        "target_height": 186
+      },
+      "expected": {
+        "header-height": 76,
+        "subtitle": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "height-299",
+      "inputs": {
+        "palette_sequence": [
+          "Dark",
+          "Light",
+          "System"
+        ],
+        "target_height": 299
+      },
+      "expected": {
+        "header-height": 76,
+        "subtitle": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "height-300",
+      "inputs": {
+        "palette_sequence": [
+          "Dark",
+          "Light",
+          "System"
+        ],
+        "target_height": 300
+      },
+      "expected": {
+        "header-height": 108,
+        "subtitle": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "height-301",
+      "inputs": {
+        "palette_sequence": [
+          "Dark",
+          "Light",
+          "System"
+        ],
+        "target_height": 301
+      },
+      "expected": {
+        "header-height": 108,
+        "subtitle": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "default",
+      "action": "Before making an appearance choice, inspect the fresh application's public appearance setting and rendered navigation rail while the native palette is Light. Record the initial default, then prepare/select row A as described in setup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "default-dark",
+          "observed": "Fresh application appearance selection",
+          "comparison": "eq",
+          "expected": "Dark",
+          "evidence": "Fresh-state provenance and public setting screenshot; a previously saved Dark choice is not evidence of the default.",
+          "required": true,
+          "manual_by": "Native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "resize",
+      "action": "Resize until measured SessionList.height equals target_height, keeping z=1 and the list visible beside selected details. Wait for dimensions and rendering to settle. Record scale, list height, header height and subtitle visibility. Scroll to the header when needed; do not infer its dimensions from window decorations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target_height"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "height",
+          "observed": "Settled SessionList.height in logical pixels",
+          "comparison": "eq",
+          "expected": {
+            "$input": "target_height"
+          },
+          "evidence": "Independent native dimension report identifying the list rectangle and logical scale.",
+          "required": true,
+          "manual_by": "Native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "header-height",
+          "observed": "Settled session-list header height in logical pixels",
+          "comparison": "eq",
+          "evidence": "Measured header rectangle with its boundary identified, not a stylistic screenshot estimate.",
+          "required": true,
+          "manual_by": "Native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "subtitle",
+          "observed": "Presence of the header subtitle when its header is scrolled into view",
+          "comparison": "eq",
+          "evidence": "Header screenshot; with these nonlive drafts the subtitle reports no active sessions, using the width-dependent wording from source.",
+          "required": true,
+          "manual_by": "Native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "palette",
+      "action": "At the target height, choose Dark and then Light through the confirmed public appearance controls. For each explicit mode, change the native palette Light to Dark and back to Light; return to the sessions page after any settings navigation. Then choose System and change native palette Light to Dark to Light while the application remains running. At every stage, wait for the rendered update, inspect navigation-rail appearance and perform the content step's observations before moving to the next stage. Record actual public controls and native preference states.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "palette_sequence"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "explicit-palette",
+          "observed": "Dark and Light application modes under both native palettes",
+          "comparison": "judgment",
+          "expected": "Explicit Dark renders dark presentation and explicit Light renders light presentation. Native preference changes must not make an explicitly chosen mode follow System. Navigation-rail content remains distinguishable; no exact RGB or styling oracle is asserted.",
+          "evidence": "Labeled screenshots for each explicit application mode under native Light and Dark, including the selected public setting.",
+          "required": true,
+          "manual_by": "Native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "system-palette",
+          "observed": "Rendered System-mode presentation after each native Light/Dark/Light change",
+          "comparison": "judgment",
+          "expected": "While the public setting remains System, the running application follows native Light, then Dark, then Light without restart. Navigation rail and selected-content surfaces remain legible at each stage.",
+          "evidence": "Ordered screenshots pairing native preference, unchanged System selection and resulting application appearance. A settings selection alone does not establish the rendered update.",
+          "required": true,
+          "manual_by": "Native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "content",
+      "action": "At the initial resized state and at every palette checkpoint, use ordinary scrolling to reach row A. Read its source and mount point, activate its Session details control, and scroll the details to read those same fields. Confirm selected identity remains A. Use Close session details and then reopen A before continuing to the next palette checkpoint, retaining the target list height. Assess this check against all recorded checkpoints.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "readable",
+          "observed": "Reachable selected row, details identity and navigation at each height/palette checkpoint",
+          "comparison": "judgment",
+          "expected": "The selected content remains readable through ordinary scrolling: source /tmp/lurker-height-A and mount point /tmp/lurker-height-A-view can be read in the row and details, not replaced with B's facts. Details can be closed and reopened without losing access to the list. A large header must not strand the row outside all reachable scrolling positions.",
+          "evidence": "Checkpoint-labeled screenshots and pointer/scroll observations of row identity, details identity and the list after dismissal; include failures before any resize or reset could conceal them.",
+          "required": true,
+          "manual_by": "Native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "Retain final content and palette evidence first. Close the owned details, remove only the owned drafts through the confirmed public route, and restore the observer's original native palette, window dimensions and appearance/zoom state before closing the owned window. Perform restoration on failure as well and record any incomplete recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Restore only settings owned by this isolated desktop test and dispose of its synthetic state. Preserve blocked-content evidence before enlarging the window or resetting appearance."
+}

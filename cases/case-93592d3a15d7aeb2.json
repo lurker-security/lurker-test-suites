@@ -1,0 +1,256 @@
+{
+  "schema_version": 1,
+  "id": "case-93592d3a15d7aeb2",
+  "revision": 1,
+  "title": "Reset details scroll when switching entries",
+  "suite_id": "session-details-7ce9a7bd",
+  "obligation_ids": [
+    "obl_35ee6fa56d048b31a8cb14d4cd69f009"
+  ],
+  "guarantee": "Replacing the inspected live entry A with draft B and its associated inputs resets the existing details scroll to the top and displays B's identity, Draft state, paths and associated facts.",
+  "basis": "lurker/crates/lurker-desktop/ui/session-details.slint:52-55 declares separate entry, metadata, slots and status inputs; :87-92 derives kind, method/draft, state and paths; :102 and :115 display associated facts; :120 resets viewport-y on entry change. sessions.slint:156-158 and :279 provide the real row-inspection interface and selected-row binding.",
+  "risk": "An implementation could update the selected entry and text but omit the entry-change scroll reset. Scrolling A below the top before selecting B makes reset-top fail even if B's text is otherwise correct.",
+  "failure_check": "reset-top",
+  "open_questions": [
+    "What public provisioning/navigation route provides these synthetic entries and synchronous parent-controlled associated-input replacement without recreating the panel?",
+    "Which supported native desktop and panel dimensions permit this scrolling and direct row-switch sequence?"
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Scroll A's details, then select B through its Session details control without dismissing the panel.",
+  "boundary": "Actual SessionDetails instance and real parent/controller selection with synchronous replacement of associated synthetic inputs; no delayed-result association claim.",
+  "real_components": [
+    "Real desktop SessionPage selection",
+    "Existing SessionDetails scroll view",
+    "Native renderer, scrolling and focus"
+  ],
+  "replacements": [
+    "Disposable synthetic entries and associated detail data only"
+  ],
+  "exclusions": [
+    "Asynchronous worker ordering or stale network/backend responses",
+    "Closing and reopening a panel as a substitute for changing its entry",
+    "Mounts and native storage lifecycle operations"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reserve about 300 seconds. In a fresh owned profile, provision only A and B from the variant through the approved route. Use a supported wide split layout so B's Session details control remains reachable while A is open. A's metadata consists of exactly 30 ordered pairs Review A line 01 through Review A line 30, each with value A-only line NN followed by 120 literal x characters, where NN is the two-digit line number. This content and A's status must make the panel scrollable at the chosen supported height; establish that precondition rather than assuming it. Record independent input inventories, build, backend, theme, z and dimensions. No real devices, mounts or credentials are used. Reset the profile and scroll state before any rerun.",
+  "prerequisites": [
+    "Supported native desktop display and artifact, absent from the sandbox.",
+    "Documented public navigation and authorized synthetic provisioning for A and B. Neither is supplied. Do not invent an exported setter, test-only flag or component harness.",
+    "The real parent must support switching directly between rows in a wide split layout, keeping the details panel present and synchronously replacing entry, metadata, slots and status. Confirm this binding behavior before execution; otherwise this synchronous case remains unverified.",
+    "A supported panel height at which A's supplied content requires vertical scrolling, with an observable scrollbar/top content position."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "entry-switch",
+      "inputs": {
+        "a_entry": {
+          "actions": [],
+          "keys": [],
+          "kind": "vault-file",
+          "live": true,
+          "metadata": [],
+          "method": "Synthetic method A",
+          "mounted": false,
+          "observations": [
+            {
+              "label": "Review identity",
+              "value": "scroll-A-only"
+            }
+          ],
+          "point": "/disposable/lurker-review/scroll-a-view",
+          "source": "/disposable/lurker-review/scroll-a.vault",
+          "state": "Synthetic ready A",
+          "suspended": false
+        },
+        "a_slots": [
+          {
+            "label": "Review slot",
+            "value": "A-slot-only"
+          }
+        ],
+        "a_status": "A-status-only",
+        "b_display": {
+          "kind_method": "DIRECTORY  /  DRAFT",
+          "metadata": [
+            [
+              "Review metadata",
+              "B-metadata-only"
+            ]
+          ],
+          "mount_point": "—",
+          "observations": [
+            [
+              "Review identity",
+              "draft-B-only"
+            ]
+          ],
+          "slots": [
+            [
+              "Review slot",
+              "B-slot-only"
+            ]
+          ],
+          "source": "/disposable/lurker-review/draft-b",
+          "state": "Draft",
+          "status": "B-status-only"
+        },
+        "b_entry": {
+          "actions": [],
+          "keys": [],
+          "kind": "directory",
+          "live": false,
+          "metadata": [],
+          "method": "Ignored draft method B",
+          "mounted": false,
+          "observations": [
+            {
+              "label": "Review identity",
+              "value": "draft-B-only"
+            }
+          ],
+          "point": "",
+          "source": "/disposable/lurker-review/draft-b",
+          "state": "Ignored draft state B",
+          "suspended": false
+        },
+        "b_metadata": [
+          {
+            "label": "Review metadata",
+            "value": "B-metadata-only"
+          }
+        ],
+        "b_slots": [
+          {
+            "label": "Review slot",
+            "value": "B-slot-only"
+          }
+        ],
+        "b_status": "B-status-only"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-a",
+      "action": "From the wide Sessions list, activate A's Session details control. Compare the panel with A's independent inventory and the 30 metadata pairs defined in setup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "a_entry",
+        "a_status",
+        "a_slots"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "a-populated",
+          "observed": "A identity and associated status, metadata and slot content",
+          "comparison": "judgment",
+          "expected": "The panel shows A's supplied identity and associated inputs, including all 30 ordered A-only metadata pairs; it is not B or an empty panel.",
+          "evidence": "Observer, timestamp, independent A inventory and panel screenshots including start and end of the metadata sequence.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "scroll-a",
+      "action": "Scroll down inside A's details until the first kind/method line and initial State fact are above the viewport. Record the visible lower content and scrollbar position before selecting B.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "a-scrolled",
+          "observed": "Details viewport is at the top before the entry switch",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Observer, timestamp and screenshot showing A's lower metadata and scrollbar displaced from its top position.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "switch-b",
+      "action": "Without dismissing details, activate B's Session details control in the still-visible list. On the first completed synchronous replacement, inspect the viewport before any scroll, resize, focus-navigation or other panel input. Record top position and visible B facts immediately; then read remaining B facts without modifying them.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "b_entry",
+        "b_metadata",
+        "b_slots",
+        "b_status",
+        "b_display"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reset-top",
+          "observed": "Details viewport is at its top immediately after replacing A with B",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Observer, timestamp and immediate screenshot showing the first DIRECTORY / DRAFT line, initial State fact and top scrollbar position. Preserve the preceding A-scrolled screenshot as well.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "b-facts",
+          "observed": "B kind/method, State, Source, Mount Point, observations, metadata, slots and status",
+          "comparison": "eq",
+          "expected": {
+            "$input": "b_display"
+          },
+          "evidence": "Observer, timestamp, independent B input inventory and screenshots of B's sections, with no A-only associated values remaining.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "Preserve the switch evidence, dismiss details with Close session details, close only the owned window, and dispose of its synthetic profile. On failure or interruption, preserve the last visible state before the same disposal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Close only the owned UI and remove only its disposable synthetic data after observations. No cleanup of mounts or devices is authorized or required."
+}

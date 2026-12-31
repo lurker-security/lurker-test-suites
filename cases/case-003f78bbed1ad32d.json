@@ -1,0 +1,210 @@
+{
+  "schema_version": 1,
+  "id": "case-003f78bbed1ad32d",
+  "revision": 1,
+  "title": "Read and select wrapped session facts",
+  "suite_id": "session-details-7ce9a7bd",
+  "obligation_ids": [
+    "obl_6bb329b7d178e81af10c620a31352a81"
+  ],
+  "guarantee": "Supplied metadata and key-slot text remain reachable and readable through wrapping and scrolling at reachable widths and zoom settings; selecting text does not edit the displayed facts.",
+  "basis": "Current behavior in lurker/crates/lurker-desktop/ui/session-details.slint:14-32: DetailText is read-only, multiline and wrapping; Fact uses selectable DetailText for labels and values. Lines 80-115 place facts, metadata and slots in a ScrollView. Lines 103-108 render exact Volume properties and Volume information labels as unlabeled DetailText blocks.",
+  "risk": "A renderer/layout change could clip long metadata horizontally with no way to read its tail, while short identity facts still look correct. Long unbroken synthetic lines, narrow-panel inspection and scrolling through their tail markers make that error observable.",
+  "failure_check": "readability",
+  "open_questions": [
+    "What supported public producer can supply these exact synthetic metadata and slot values to a disposable entry without privileged or device operations?",
+    "Which zoom settings and native desktop environments are publicly supported and reachable?"
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Open Session details, resize the panel, scroll, select metadata and slot text and attempt ordinary text editing.",
+  "boundary": "Actual desktop details route, real supplied metadata/slot bindings, native text selection, renderer and ScrollView. This does not validate a private component invocation.",
+  "real_components": [
+    "Desktop controller and details bindings",
+    "Native multiline read-only text controls",
+    "Native scrolling and selection"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Backend metadata correctness and key-management actions",
+    "Maximum supported text length, minimum window size and unsupported zoom values",
+    "Clipboard access to nonfixture data"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use one owned disposable directory entry with source /tmp/lurker-text-A and mount point /tmp/lurker-text-A-view, without mounting it. Record the exact supplied entry, status, observations, metadata and slot values. Build synthetic metadata using the variant's deterministic line rules; these strings are ordinary non-secret text, not credentials or key material. The confirmed public producer must supply these values unchanged. Ensure the text exceeds the visible panel height so scrolling is necessary. Reset the entry and application state before the variant. Estimated intended-desktop time: 600 seconds.",
+  "prerequisites": [
+    "Authorized isolated native desktop and supported artifact; no native display is available in the sandbox.",
+    "Confirm a supported public product route that supplies the specified synthetic metadata and slots to a disposable entry. The producer and creation route are absent from the supplied evidence. If these exact synthetic inputs cannot be supplied through the product's public workflow without privileged operations, mark the prerequisite unavailable; do not fabricate a test-only setter or use a real device.",
+    "Identify the actual public zoom controls and enumerate their offered settings before execution. If zoom is not publicly configurable, document that fact and use only the reachable default. Confirm a supported way to determine panel dimensions."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "readable-selectable-text",
+      "inputs": {
+        "fact_metadata": {
+          "label": "Synthetic detail",
+          "value": "FACT-START ordinary selectable metadata FACT-END"
+        },
+        "metadata_line_rule": "For n=01 through 40 inclusive, join lines with newline. Each line is META-n: followed by exactly 120 uppercase M characters followed by :META-END-n. Supply this entire value under label Volume properties.",
+        "metadata_lines": 40,
+        "metadata_substring": "META-END-40",
+        "slot_line_rule": "For n=01 through 12 inclusive, join lines with newline. Each line is SLOT-n: followed by exactly 80 uppercase S characters followed by :SLOT-END-n. Supply this value under slot label Synthetic slot.",
+        "slot_lines": 12,
+        "slot_substring": "SLOT-END-12",
+        "width_plan": "At each publicly reachable zoom setting, use a narrow reachable details panel that wraps the synthetic lines, then a wider reachable panel that changes their wrapping; record actual dimensions. Do not assert an unsupported minimum width.",
+        "zoom_plan": "Enumerate the public zoom settings; test the initial setting and each additional offered setting, restoring the initial setting at the end."
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open",
+      "action": "Using the confirmed public route, prepare the owned entry with the specified exact synthetic values. Open it using its Session details control. Record its identity and independently prepared text manifest. Confirm metadata and Synthetic slot are present; unavailable input provisioning is an unmet prerequisite, not a product refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "metadata_lines",
+        "metadata_line_rule",
+        "fact_metadata",
+        "slot_lines",
+        "slot_line_rule"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "read",
+      "action": "For each reachable zoom setting, follow width_plan from narrow to wide and back. After each resize settles, scroll from the start through the final metadata and slot lines. Compare every supplied line and the synthetic source/mount facts with the independent manifest. Record dimensions, zoom, wrapping and the scroll positions demonstrating access to beginning and end. Repeat the next selection and edit steps at each width/zoom checkpoint before moving on.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "width_plan",
+        "zoom_plan"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "readability",
+          "observed": "Reachability and readability of every supplied fact, metadata line and slot line at each width/zoom checkpoint",
+          "comparison": "judgment",
+          "expected": "All supplied text must be readable by ordinary scrolling; long lines wrap instead of losing their tails beyond an unreachable horizontal edge. META-01 through META-END-40 and SLOT-01 through SLOT-END-12 remain present and in order. Narrow and wide wrapping may differ, but text content must not. Resizing must not replace the entry identity.",
+          "evidence": "Input manifest and labeled screenshots covering start, wrapped interior and final markers for each checkpoint. Record any unreachable text explicitly rather than inferring success from its presence in input data.",
+          "required": true,
+          "manual_by": "Native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "select-metadata",
+      "action": "At the current checkpoint, scroll to the final metadata line and select exactly metadata_substring using native text selection. Also select the Synthetic detail metadata value. Record the highlighted ranges before clearing selection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "metadata_substring"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "metadata-selection",
+          "observed": "Native selection in the unlabeled metadata block and labeled metadata value",
+          "comparison": "judgment",
+          "expected": "META-END-40 and the Synthetic detail value can each be selected visibly as text, not merely focused as a surrounding panel.",
+          "evidence": "Screenshots of both highlighted text ranges, identifying width and zoom.",
+          "required": true,
+          "manual_by": "Native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "select-slot",
+      "action": "Scroll to the final Synthetic slot line and select exactly slot_substring using native text selection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "slot_substring"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "slot-selection",
+          "observed": "Native selection in the Synthetic slot value",
+          "comparison": "judgment",
+          "expected": "SLOT-END-12 can be highlighted as a text range without activating a key or session action.",
+          "evidence": "Screenshot showing the selected final slot substring and its surrounding line.",
+          "required": true,
+          "manual_by": "Native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-read-only",
+      "action": "With a fixture substring selected, type the ordinary text X, then press Backspace. Do not use action-button shortcuts. Clear selection, revisit the metadata and slots and compare their text and source/mount facts against the input manifest. Perform this check before leaving each width/zoom checkpoint.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unchanged",
+          "observed": "Displayed text and entry facts after selection and ordinary editing attempts",
+          "comparison": "judgment",
+          "expected": "No character is inserted, removed or replaced. All metadata and slot text must equal the independently prepared manifest; source remains /tmp/lurker-text-A and mount point remains /tmp/lurker-text-A-view.",
+          "evidence": "Before/after text evidence for the attempted edit and a final comparison record for the entire manifest at each checkpoint.",
+          "required": true,
+          "manual_by": "Native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "Retain final text/selection evidence before closing details with Close session details. Close the owned window, remove only the disposable fixture through the confirmed public route and restore observer-owned zoom/window changes, including on failure. If text changed unexpectedly, preserve that evidence before resetting it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Close the owned details window and dispose of only synthetic entry state and files. Restore owned display settings. No clipboard operations, mounts, devices, credentials or key operations are needed."
+}
