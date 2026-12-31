@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "id": "case-a215dd8f6624212e",
+  "revision": 1,
+  "title": "Preserve storage when repair is declined",
+  "suite_id": "repair-metadata-08c453d3",
+  "obligation_ids": [
+    "obl_36675f4120bb9fa7b5f4456f6309252f"
+  ],
+  "guarantee": "Declining terminal confirmation for public native LUKS metadataRepair refuses the operation while preserving header bytes, payload bytes and the original credential's access.",
+  "basis": "Assignment obl_36675f4120bb9fa7b5f4456f6309252f; actions/catalog.rs:74–75 identifies metadataRepair for luks1/luks2; actions/native.rs:5–9 and :35–40 require confirmed authorization before dispatch. Supplied Q4 states that cli.rs:97–117 accepts only the trimmed exact action name at a terminal. Successful repair semantics are not supplied and are not tested.",
+  "risk": "Repair is dispatched before checking the terminal answer, so an explicitly declined request can alter usable metadata. Immediate whole-source comparison catches writes before a later credential check could conceal them.",
+  "failure_check": "header-payload-preserved",
+  "open_questions": [],
+  "actor": "Assigned native-environment reviewer acting as the disposable volume owner",
+  "operation": "Invoke metadataRepair at a real terminal and decline by entering decline rather than metadataRepair.",
+  "boundary": "Public CLI, actual terminal confirmation and real native LUKS tools on isolated disposable regular-file storage. Native tools serve as independent readers and credential verifiers, not mocked dependencies.",
+  "real_components": [
+    "Native built Lurker CLI and terminal",
+    "Real LUKS adapter and native tools",
+    "Independent byte reader and credential verifier"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Successful repair and synthetic corruption recipes",
+    "Real devices, shared volumes and unrelated installations",
+    "Claims that a repair exit code establishes recovery"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Allow approximately 15 minutes for both variants including baselines, refusal, independent verification and disposal. Each variant starts with its own closed, detached, healthy synthetic source.luks and recovery.bin in a private directory. Keep independent read-only copies. Record source identity, size, header inspection and complete bytes, including encrypted payload, before the action. Independently verify that the original runtime credential works before testing refusal. Do not infer isolation from HOME alone.",
+  "prerequisites": [
+    "An assigned reviewer needs an isolated supported Linux native environment, required native tools and legitimate authority for disposable file-backed LUKS operations. These capabilities are not supplied by the sandbox.",
+    "Provide healthy, recoverable synthetic LUKS1 and LUKS2 copies with independent whole-source baselines and known original credentials supplied at runtime by credential_profile viewer. No secret values may enter the record or transcript.",
+    "Resolve the public metadataRepair invocation for the explicit method and one source operand. The confirmed entry is cli::run(args: &[OsString]); catalog.rs:74–75 supplies action and method names but not the complete command arrangement.",
+    "Provide an independent native credential-verification operation that tests the original credential without repairing, writing or attaching the source. Record its interface before binding the manual procedure."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "luks1-declined",
+      "inputs": {
+        "credentials": {
+          "credential_profile": "viewer"
+        },
+        "decline_text": "decline",
+        "method": "luks1",
+        "recovery": "recovery.bin",
+        "source": "source.luks"
+      },
+      "expected": {},
+      "setup": "Use only a fresh healthy LUKS1 copy with its original credential and independent baselines.",
+      "required": true
+    },
+    {
+      "id": "luks2-declined",
+      "inputs": {
+        "credentials": {
+          "credential_profile": "viewer"
+        },
+        "decline_text": "decline",
+        "method": "luks2",
+        "recovery": "recovery.bin",
+        "source": "source.luks"
+      },
+      "expected": {},
+      "setup": "Use only a fresh healthy LUKS2 copy with its original credential and independent baselines.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-before",
+      "action": "Record the independent baseline observations described in setup, including complete source and recovery bytes and successful native verification of the original runtime credential. Keep baseline and later evidence together, without recording the credential.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "source",
+        "recovery",
+        "credentials"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "decline",
+      "action": "At a real terminal invoke the resolved public metadataRepair operation for method and source. At its confirmation prompt type decline_text and press Enter. Record the actual prompt, entered non-secret answer, diagnostic and final exit status. An unavailable tool, authority or confirmation prompt is an unmet prerequisite, not a passed refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "source",
+        "decline_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "decline-refused",
+          "observed": "Final CLI exit status after the declined confirmation",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Terminal transcript and final process status, identified by observer and time.",
+          "required": true,
+          "manual_by": "Assigned native-environment reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "decline-diagnostic",
+          "observed": "CLI response to the declined terminal answer",
+          "comparison": "judgment",
+          "expected": "The request is refused because confirmation was not given; it is not reported as a completed repair.",
+          "evidence": "Prompt, answer and complete response in one terminal transcript.",
+          "required": true,
+          "manual_by": "Assigned native-environment reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-before-access",
+      "action": "Before credential verification or any cleanup, independently reopen and compare the complete source and recovery files with their baseline copies. Inspect the header and retain the byte comparison covering both header and payload.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "recovery"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "header-payload-preserved",
+          "observed": "Independent before/after source and recovery-file comparisons",
+          "comparison": "judgment",
+          "expected": "Every source byte, including header and encrypted payload, and every recovery-file byte equals its respective baseline; file lengths are unchanged.",
+          "evidence": "Both baseline and fresh reads, file identities and complete byte-comparison results collected before subsequent access verification.",
+          "required": true,
+          "manual_by": "Assigned native-environment reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-access",
+      "action": "Use the independent nonwriting native credential-verification operation on the declined source with the original credential supplied at runtime. Do not rotate credentials, repair metadata or mount the source.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "credentials"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "original-access-preserved",
+          "observed": "Original credential verification after refusal compared with the successful baseline verification",
+          "comparison": "judgment",
+          "expected": "The same original credential that verified successfully before the request still verifies successfully against the unchanged source after refusal.",
+          "evidence": "Successful pre-request and post-refusal native verification results with source identity; redact all secret input.",
+          "required": true,
+          "manual_by": "Assigned native-environment reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "Retain evidence, confirm that the verifier has exited and that no attachment was created, then remove only this variant's source, recovery file and independent copies. If unexpected resources exist, document them before releasing only resources owned by this test.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "The reviewer records disposal completion on success or failure. Preserve refusal and pre-cleanup state evidence first; stop only owned processes and release only owned resources."
+}

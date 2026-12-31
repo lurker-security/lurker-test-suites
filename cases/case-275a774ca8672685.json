@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "id": "case-275a774ca8672685",
+  "revision": 1,
+  "title": "Reject piped repair confirmation",
+  "suite_id": "repair-metadata-08c453d3",
+  "obligation_ids": [
+    "obl_0d100642682601b8dfc63046e1dbdc1c"
+  ],
+  "guarantee": "Public native metadataRepair refuses nonterminal stdin even when it supplies the exact action name, without changing disposable source or recovery material.",
+  "basis": "Assignment obl_0d100642682601b8dfc63046e1dbdc1c; actions/catalog.rs:74–75 names metadataRepair for luks1/luks2; actions/native.rs:5–9 requires confirmation and :35–40 rejects unconfirmed requests. Supplied Q4 identifies cli.rs:97–117 as requiring terminal stdin. CLI main.rs:12–15 passes OS arguments to cli::run and reports errors through a nonzero exit.",
+  "risk": "The CLI accepts an exact action name from a pipe as confirmation and proceeds to repair. Supplying metadataRepair followed by a newline exercises that mistaken acceptance rather than merely testing an incorrect answer.",
+  "failure_check": "terminal-required",
+  "open_questions": [],
+  "actor": "Vault owner represented by an isolated unprivileged CLI process",
+  "operation": "Submit the public metadataRepair action with an explicit LUKS method, one disposable source operand and piped confirmation.",
+  "boundary": "Real /product/lurker process, public CLI parsing and native repair confirmation dispatch. Do not call Request::run_native directly or replace backend command output.",
+  "real_components": [
+    "Built CLI and its real parser, routing and confirmation code",
+    "Regular-file source and recovery material",
+    "Independent filesystem reads"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Successful repair, damaged-state repairability and rollback guarantees",
+    "Elevation, native mounts, devices and simulated backend success"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Budget approximately 120 seconds for both rows once prerequisites exist. For each row allocate a separate private directory containing source.luks and recovery.bin. Keep immutable independent copies outside the action's operand paths. Confirm all files are detached, regular files owned by the test. No sibling variant may reuse modified material. Supply no credentials through arguments, environment or logs.",
+  "prerequisites": [
+    "Provide valid, detached disposable regular-file LUKS1 and LUKS2 material and matching recovery files without elevated setup, system mounts or access to other installations. The supplied evidence contains no construction recipe or ready material.",
+    "Resolve the exact public metadataRepair argument arrangement using the known action name, method values luks1/luks2 and one source operand. cli::run(args: &[OsString]) is the confirmed process entry point; the full dispatch is not supplied.",
+    "Establish that this public invocation reaches CLI confirmation as an unprivileged operation before any native execution. Parser, authorization or missing-tool rejection cannot satisfy this test.",
+    "Resolve the actual terminal-required diagnostic at the public boundary so the writer can assert its meaning without inventing an error string.",
+    "Use a disposable account or environment that isolates actual account-home runtime state; changing HOME alone is not sufficient under ARCHITECTURE.md:268–273."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "luks1-piped",
+      "inputs": {
+        "method": "luks1",
+        "recovery": "recovery.bin",
+        "source": "source.luks",
+        "stdin_text": "metadataRepair\n"
+      },
+      "expected": {},
+      "setup": "Populate a fresh private directory with valid disposable LUKS1 material and its recovery file.",
+      "required": true
+    },
+    {
+      "id": "luks2-piped",
+      "inputs": {
+        "method": "luks2",
+        "recovery": "recovery.bin",
+        "source": "source.luks",
+        "stdin_text": "metadataRepair\n"
+      },
+      "expected": {},
+      "setup": "Populate a fresh private directory with valid disposable LUKS2 material and its recovery file.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Independently read the complete source and recovery files from this variant's directory. Capture their bytes before submitting the request; retain file identities and a directory listing as evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "recovery"
+      ],
+      "captures": [
+        "source_bytes",
+        "recovery_bytes"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit-piped",
+      "action": "Invoke /product/lurker through the resolved public metadataRepair route with the explicit method and source operand. Connect stdin to a pipe, not a terminal or PTY; write stdin_text and close the pipe. Do not pass the recovery file as an invented repair option. Await process completion; a 30000 ms harness watchdog is not a product timing guarantee.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "source",
+        "stdin_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "repair-refused",
+          "observed": "Process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Exit status and complete stdout/stderr after process completion; watchdog termination is not refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "terminal-required",
+          "observed": "The diagnostic explicitly identifies terminal-required confirmation as the refusal reason",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Complete stdout/stderr matched to the resolved terminal-confirmation diagnostic. Parse, backend, tool and authority errors do not qualify.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread",
+      "action": "After process completion and before cleanup, independently reopen and read every byte of the source and recovery files. Do not reuse cached buffers from the action or baseline read.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "recovery"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Fresh complete source bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.source_bytes"
+          },
+          "evidence": "Independent post-refusal read compared byte-for-byte with the retained baseline.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "recovery-unchanged",
+          "observed": "Fresh complete recovery-file bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.recovery_bytes"
+          },
+          "evidence": "Independent post-refusal recovery-file read compared byte-for-byte with the retained baseline.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "After retaining refusal and byte-comparison evidence, stop only any still-running owned test process and remove this variant's disposable directory and baseline copies. If the action unexpectedly accepted confirmation, retain failure evidence before disposal and do not retry with elevated authority.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or timeout, retain the completed observations before removing disposable material. Stop only owned children; never perform global storage cleanup."
+}
