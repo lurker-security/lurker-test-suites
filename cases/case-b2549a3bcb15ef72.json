@@ -1,0 +1,234 @@
+{
+  "schema_version": 1,
+  "id": "case-b2549a3bcb15ef72",
+  "revision": 1,
+  "title": "Route generated keyfile results to the selected row",
+  "suite_id": "desktop-generate-dc5ef814",
+  "obligation_ids": [
+    "obl_17c6cb06bc3d6a821d0e1dedd8a27f21"
+  ],
+  "guarantee": "For a generation-enabled file alternative, success sets the requested row to the selected returned path, cancellation leaves it unchanged, and errors are displayed; another credential row is not changed.",
+  "basis": "lurker/crates/lurker-desktop/ui/app-window.slint:425-434 routes a ChoiceField generation action with its row index. lurker/crates/lurker-desktop/src/choices.rs:267-300 checks generation eligibility, invokes the save picker and generation request, then updates that row on Ok(Some(path)), leaves it unchanged on Ok(None), and displays Err. choices.rs:305-310 binds generate-into. The assigned obligation supplies independent success, cancellation and error rows.",
+  "risk": "Completion could update another credential row instead of the requested row. Distinct initial paths and a third success destination make a misrouted update observable immediately after completion.",
+  "failure_check": "requested-row",
+  "open_questions": [
+    "The complete public form-entry sequence and native generation affordance label are not supplied.",
+    "A picker-accepted, publicly reproducible generation-error fixture and any safe recovery procedure for unfinished generation must be identified before that row can run."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Invoke the requested credential row's generation affordance and observe success, cancellation or error",
+  "boundary": "Real native generation-enabled ChoiceField affordance, save picker, product generation request and rendered result handling. No direct callback invocation or substituted generator.",
+  "real_components": [
+    "Native generation-enabled credential ChoiceField",
+    "Native save picker",
+    "Product Request generation path and result handler"
+  ],
+  "replacements": [
+    "Only destinations and form data are synthetic and disposable; picker, generation and UI linkage remain real."
+  ],
+  "exclusions": [
+    "Secret/passphrase generation is not covered by this path-returning decision table.",
+    "A populated path or accepted callback is not proof that the generated file is a usable credential.",
+    "No assertion about unspecified generated-file contents, format, randomness, or cancellation artifact ownership."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "outcome"
+    ],
+    "rows": [
+      {
+        "outcome": "success"
+      },
+      {
+        "outcome": "cancel"
+      },
+      {
+        "outcome": "error"
+      }
+    ]
+  },
+  "setup": "Budget approximately 900 seconds for all three independent rows per intended native configuration, excluding installation and unresolved fixture qualification. Record observer, host, display backend, revision and public entry sequence. For each variant, start with a fresh form and exclusively owned temporary root. Populate the requested new-keyfile row and the other current-credential row with their distinct literal input paths; these are synthetic path strings, not stored credentials. Confirm the selected new-row file alternative offers generation and the application is idle. Record both baseline values. Do not carry form or artifact state between variants.",
+  "prerequisites": [
+    "An assigned observer and isolated supported native desktop at the authorized revision; native display is unavailable in the sandbox.",
+    "Document the actual public navigation sequence to a form with distinguishable current and new credential rows, and select a generation-enabled file alternative on the new row. The supplied material establishes callback wiring but not the complete form entry or the affordance's visible label.",
+    "Identify the row's real native generation affordance by its visible control and record that identification; do not invoke generate-into directly.",
+    "For the error row, document a reproducible public save/generation failure confined to the owned destination, including picker acceptance and the resulting generation error. An example candidate is a destination whose owned parent denies creation, but it is not a runnable fixture until the native picker and product behavior are confirmed. No helper spoofing or private error injection.",
+    "Repeat independently on Arch, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86-64 with X11 and Wayland; Apple-silicon macOS; and x86-64 FreeBSD, OpenBSD, NetBSD and DragonFly BSD after desktop/picker prerequisites are identified.",
+    "All listed temporary roots must be absent and exclusively created for this run. If a root already exists, stop fixture setup rather than deleting or reusing unknown data."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "generation-success",
+      "inputs": {
+        "destination": "/tmp/lurker-generation-success/generated.key",
+        "other_before": "/tmp/lurker-generation-success/current-before.key",
+        "outcome": "success",
+        "requested_before": "/tmp/lurker-generation-success/new-before.key"
+      },
+      "expected": {
+        "generation-status": "After the save picker accepts the exact destination and generation completes, the application returns from busy state without a generation error.",
+        "requested-row": "/tmp/lurker-generation-success/generated.key"
+      },
+      "setup": "Exclusively create /tmp/lurker-generation-success with ordinary writable local-file permissions. The destination must not already exist.",
+      "required": true
+    },
+    {
+      "id": "generation-cancel",
+      "inputs": {
+        "destination": "/tmp/lurker-generation-cancel/generated.key",
+        "other_before": "/tmp/lurker-generation-cancel/current-before.key",
+        "outcome": "cancel",
+        "requested_before": "/tmp/lurker-generation-cancel/new-before.key"
+      },
+      "expected": {
+        "generation-status": "After picker cancellation completes, the application returns from busy state without displaying a generation error.",
+        "requested-row": "/tmp/lurker-generation-cancel/new-before.key"
+      },
+      "setup": "Exclusively create /tmp/lurker-generation-cancel. Cancel the native save picker without confirming a destination.",
+      "required": true
+    },
+    {
+      "id": "generation-error",
+      "inputs": {
+        "destination": "/tmp/lurker-generation-error/denied/generated.key",
+        "other_before": "/tmp/lurker-generation-error/current-before.key",
+        "outcome": "error",
+        "requested_before": "/tmp/lurker-generation-error/new-before.key"
+      },
+      "expected": {
+        "generation-status": "After the accepted save attempt produces a generation error, the application leaves busy state and displays a visible error for that attempt.",
+        "requested-row": "/tmp/lurker-generation-error/new-before.key"
+      },
+      "setup": "Exclusively create /tmp/lurker-generation-error. Use the prerequisite documented public failure fixture under its owned denied directory. If the picker will not accept this destination, that is an unavailable error-generation prerequisite, not coverage of the product result-handler error row.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-row-baselines",
+      "action": "Open the identified form through the documented public controls. Set the requested generation-enabled new-keyfile row to requested_before and the separate current row to other_before. Record both displayed paths, row labels, selected alternatives and idle state. Do not include secrets in evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "requested_before",
+        "other_before"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-generation",
+      "action": "Activate only the requested new-keyfile row's identified native generation affordance. Record which row initiated the action and the opening save picker. Picker appearance establishes request initiation only, not completed generation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "resolve-picker",
+      "action": "For success, choose the exact destination and confirm saving. For cancel, activate the native picker's Cancel control without confirming. For error, use the documented accepted destination and public failure fixture to produce the generation error. Record picker acceptance, cancellation or refusal separately; a picker refusal does not establish the generation-error row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "outcome",
+        "destination"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "observe-result",
+      "action": "Wait for the save-picker action to resolve and the application to leave its generation busy state. For the error row, preserve the displayed error before dismissing it. Inspect both credential rows immediately after the result; dismiss only a result overlay if needed to see them, without editing either row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "requested-row",
+          "observed": "Requested new-keyfile row displayed path after completed result handling",
+          "comparison": "eq",
+          "evidence": "Before/after row observations plus the selected save destination or picker cancellation/error evidence. Expected path is supplied independently by the variant, not copied from the result.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "other-row",
+          "observed": "Other current-credential row displayed path after completed result handling",
+          "comparison": "eq",
+          "expected": {
+            "$input": "other_before"
+          },
+          "evidence": "Both row baselines and the final current-row observation, identified by row label and selected alternative.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "generation-status",
+          "observed": "Visible completion state and generation error presentation",
+          "comparison": "judgment",
+          "evidence": "Timestamped picker outcome and subsequent native result/busy-state observations. Completion requires result handling and busy clearing, not picker acceptance. A timeout is recorded as incomplete observation, not cancellation.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-owned-artifacts",
+      "action": "Before cleanup, inspect only the owned destination through the local file interface. Record whether an artifact exists, its path and any visible partial artifact or still-running owned generation work. Do not inspect generated bytes or assert credential usability. If a public successful creation path has not been established, leave artifact creation unverified rather than inferring it from the field.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "recover-and-remove",
+      "action": "On every exit, record outstanding owned work and artifacts before closing the form. Allow generation to finish or follow its documented safe recovery procedure; restore only permissions changed on the owned failure fixture. Once no owned generation work remains, close the disposable form/profile and remove only the exclusively owned variant root and its artifacts. Record completion or pending recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Each variant starts independently. Preserve row, status and artifact observations before removing anything. Do not terminate the application or delete an in-use artifact to conceal unfinished generation. Restore owned fixture permissions where applicable and remove only run-owned state after work has finished."
+}
