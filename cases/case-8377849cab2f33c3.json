@@ -1,0 +1,146 @@
+{
+  "schema_version": 1,
+  "id": "case-8377849cab2f33c3",
+  "revision": 1,
+  "title": "Refuse unprivileged device creation without modification",
+  "suite_id": "vault-lifecycle-9d668419",
+  "obligation_ids": [
+    "obl_27c335d3cbc776390614fc1c6fd76a55"
+  ],
+  "guarantee": "An explicitly unprivileged creation request targeting a device is refused without modifying its contents or identity or silently switching to privileged execution.",
+  "basis": "Assignment obl_27c335d3cbc776390614fc1c6fd76a55 and supplied answer Q4 cite lurker/crates/lurker-core/src/userspace.rs:136 for device refusal. userspace.rs:114-125 establishes validation before dispatch. api.rs:47-61 identifies CreateCommand fields. actions/route.rs:236-238 additionally refuses explicit --mode on non-regular-file vaults; a public refusal may therefore occur before the userspace device guard.",
+  "risk": "The product treats a device target as an ordinary file and begins creating a container before returning an error. The post-refusal full-content and identity comparison exposes this even if the refusal message is correct.",
+  "failure_check": "device-unchanged",
+  "open_questions": [],
+  "actor": "Non-root login user with a separately assigned disposable-host observer",
+  "operation": "Request public vault creation with explicitly unprivileged authority and an inert device target.",
+  "boundary": "Public creation request and its actual target/authority handling. Observe the real isolated device fixture; a regular file or mocked executable cannot establish device refusal.",
+  "real_components": [
+    "Actual public creation parser and dispatch",
+    "Actual device classification and refusal path",
+    "Independent disposable-device content, identity and native-resource observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Real hardware, arbitrary device nodes, shared devices and all sandbox device access",
+    "Formatting or successful device creation",
+    "Direct invocation of private userspace functions to bypass the public route",
+    "Assertions that a particular internal guard ran when the public route refused earlier"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reset to an isolated Linux disposable environment. The host operator supplies one inert device fixture with a small fully inspectable test-owned backing extent containing a known nonuniform synthetic byte pattern, not all zeros. Record its absolute path, native device identity, extent size, backing association and complete bytes before the request. Record current mounts, sessions and relevant owned resources. Verify no active session uses this target. Bind the confirmed public creation interface to the variant values; inspect the resolved request selection before submission without granting elevation.",
+  "prerequisites": [
+    "A separately authorized disposable host and observer must supply an inert, test-owned device fixture, with no connection to real or shared storage. No such device access is authorized in the sandbox.",
+    "The fixture must genuinely satisfy the product's device classification and permit independent complete backing-content and identity inspection. Mere device-shaped filenames or regular files do not qualify.",
+    "Confirm public creation syntax or visible controls and their explicit unprivileged selection before binding. The supplied CreateCommand fields describe the operation but do not establish CLI spelling for every value. Do not invent a flag or invoke a private module.",
+    "Provide native observations sufficient to identify writes, formatting attempts, authority fallback and any created per-request resources. A missing observer is an unavailable prerequisite, not a passed refusal.",
+    "Use a non-root login user with matching IDs and no effective/permitted capabilities. Supply disposable credentials at runtime using credential_profile viewer. Allow approximately 180 seconds after provisioning."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "unprivileged-device",
+      "inputs": {
+        "credential_profile": "viewer",
+        "force": false,
+        "provider": "LUKS2",
+        "requested_mode": "unprivileged",
+        "size_gb": "1",
+        "source_kind": "device"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "request-device-create",
+      "action": "Using the confirmed public creation interface, submit creation of the setup device target with requested_mode unprivileged, provider LUKS2, size 1 GB, force false and runtime credentials from credential_profile viewer. Leave unspecified profile options omitted; no default profile outcome is being asserted. Do not accept an authorization prompt or retry through another route. Wait for the request's terminal result and record all output, redacting secrets.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "requested_mode",
+        "source_kind",
+        "provider",
+        "size_gb",
+        "force",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "The public creation request has returned its terminal result, or an unexpected authorization prompt has been recorded and declined.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "creation-refused",
+          "observed": "Public creation result",
+          "comparison": "judgment",
+          "expected": "The explicitly unprivileged device request is refused, not reported as accepted or successfully created. The public regular-file-only mode refusal also satisfies refusal; a missing dependency or unavailable fixture does not demonstrate this behavior.",
+          "evidence": "Observer, time, exact submitted non-secret values, device target identity and complete terminal result.",
+          "required": true,
+          "manual_by": "Assigned disposable-device observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-refused-target",
+      "action": "Before any cleanup or fixture reset, independently inspect the device's entire backing extent and native identity against the baseline. Inspect fresh sessions, mounts, authority-route evidence and request-owned resources for unintended creation or privileged fallback.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "device-unchanged",
+          "observed": "Device contents, size, identity and backing association after refusal",
+          "comparison": "judgment",
+          "expected": "Every byte, the extent size, device identity and backing association equal the values recorded before submission; no target replacement, formatting or write occurred.",
+          "evidence": "Both complete before/after byte observations and identity/size/backing records, collected before fixture teardown.",
+          "required": true,
+          "manual_by": "Assigned disposable-device observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-privileged-fallback",
+          "observed": "Authority route and native session/mount/resource differences",
+          "comparison": "judgment",
+          "expected": "No privileged creation route ran, no target-derived session or mount was created and no formatting or writing was attempted. An unexpected elevation prompt is not approved and is recorded as a route deviation, not successful refusal coverage.",
+          "evidence": "Before/after native inventory, available route/authorization observations and request output; unanswered observations remain unverified.",
+          "required": true,
+          "manual_by": "Assigned disposable-device observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-device-fixture",
+      "action": "After all refusal and unchanged-state evidence is recorded, have the assigned host operator release only the verified inert test fixture and remove its disposable backing state. If unexpected resources remain, preserve their identities and recover only those resources before removing backing storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit record target and surviving-resource state before reset. Never format the fixture as recovery and never act on another device. The assigned disposable-host operator releases only the test-owned fixture after proving it is not mounted or in use. Record cleanup completion; retain evidence and report unresolved resources if release cannot be established."
+}

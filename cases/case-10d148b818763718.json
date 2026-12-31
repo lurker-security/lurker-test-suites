@@ -1,0 +1,409 @@
+{
+  "schema_version": 1,
+  "id": "case-10d148b818763718",
+  "revision": 1,
+  "title": "Check exact size-converter arithmetic boundaries",
+  "suite_id": "vault-lifecycle-9d668419",
+  "obligation_ids": [
+    "obl_f3b07b2ff93646c736e7e060f197e09d"
+  ],
+  "guarantee": "size_gb_to_mib accepts its evidenced ASCII decimal grammar, computes truncated binary MiB using checked arithmetic, and refuses zero and overflow without wrapping or rounding upward.",
+  "basis": "size.rs:3 declares pub fn size_gb_to_mib(raw: &str) -> AppResult<u64>. size.rs:19-32 validates syntax; :42-58 performs checked multiplication and truncated fractional conversion; :63-67 refuses zero and enforces u64 output according to supplied Q2/Q3. linux.rs:144 re-exports the converter internally, but lib.rs:18-19 and :38 declare linux and size as private modules; external crate accessibility is not established.",
+  "risk": "A converter rounds instead of truncating, accepts forbidden syntax, wraps an intermediate, or narrows an overflowing result. In particular, rounding .0009765624 upward would incorrectly return 1 MiB instead of refusal.",
+  "failure_check": "return-status",
+  "open_questions": [],
+  "actor": "Direct native test harness representing a create-size caller",
+  "operation": "Call size_gb_to_mib(&str) and inspect AppResult<u64>",
+  "boundary": "The actual converter only, with no CLI parser, filesystem formatter or cryptographic adapter.",
+  "real_components": [
+    "Actual size_gb_to_mib implementation and AppResult return"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No public CLI size-limit, desktop input-path or usable container-minimum claim.",
+    "No creation, mounting, privilege, interoperability or cryptanalysis."
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 1,
+    "unit": "MiB minimum converted result"
+  },
+  "setup": "Pure-function tests; no files, credentials or process-global state. Each variant independently constructs raw as prefix followed by exactly zero_count ASCII zero characters followed by suffix. This construction makes the long decimal lengths auditable. The independent reference validates grammar and checks u128 intermediates, including denominator 10^fraction_length and fraction_value*1024, before truncation and u64 range validation. The minimum accepted converted value is 1 MiB; denominator lengths 37/38/39 and final-result u64 edges are additional boundaries within this family.",
+  "prerequisites": [
+    "An authorized native direct-call harness with access to the actual converter is required. The supplied public re-export is inside a private linux module; an external importable path is not confirmed. Resolve an existing supported callable or authorized native in-crate harness before binding. Do not invent an export or substitute the action-size converter, which rejects fractional MiB.",
+    "Use arbitrary-precision integer/rational arithmetic in the test oracle, independently of the product implementation. Estimated bounded-family execution is 60 seconds once the harness is available."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "half-gb",
+      "inputs": {
+        "prefix": ".5",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": 512,
+        "return-status": "ok"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mib-below",
+      "inputs": {
+        "prefix": ".0009765624",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": null,
+        "return-status": "error"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mib-at",
+      "inputs": {
+        "prefix": ".0009765625",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": 1,
+        "return-status": "ok"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mib-above",
+      "inputs": {
+        "prefix": ".0009765626",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": 1,
+        "return-status": "ok"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty",
+      "inputs": {
+        "prefix": "",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": null,
+        "return-status": "error"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "zero",
+      "inputs": {
+        "prefix": "0",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": null,
+        "return-status": "error"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "positive-sign",
+      "inputs": {
+        "prefix": "+1",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": null,
+        "return-status": "error"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "negative-sign",
+      "inputs": {
+        "prefix": "-1",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": null,
+        "return-status": "error"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "leading-space",
+      "inputs": {
+        "prefix": " 1",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": null,
+        "return-status": "error"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "trailing-space",
+      "inputs": {
+        "prefix": "1 ",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": null,
+        "return-status": "error"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "exponent",
+      "inputs": {
+        "prefix": "1e0",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": null,
+        "return-status": "error"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "trailing-dot",
+      "inputs": {
+        "prefix": "1.",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": null,
+        "return-status": "error"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bare-dot",
+      "inputs": {
+        "prefix": ".",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": null,
+        "return-status": "error"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "multiple-dots",
+      "inputs": {
+        "prefix": "1.0.0",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": null,
+        "return-status": "error"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "non-ascii-digit",
+      "inputs": {
+        "prefix": "１",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": null,
+        "return-status": "error"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "denominator-37",
+      "inputs": {
+        "prefix": "1.",
+        "suffix": "",
+        "zero_count": 37
+      },
+      "expected": {
+        "return-mib": 1024,
+        "return-status": "ok"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "denominator-38",
+      "inputs": {
+        "prefix": "1.",
+        "suffix": "",
+        "zero_count": 38
+      },
+      "expected": {
+        "return-mib": 1024,
+        "return-status": "ok"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "denominator-39",
+      "inputs": {
+        "prefix": "1.",
+        "suffix": "",
+        "zero_count": 39
+      },
+      "expected": {
+        "return-mib": null,
+        "return-status": "error"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fraction-product-overflow",
+      "inputs": {
+        "prefix": "1.5",
+        "suffix": "",
+        "zero_count": 37
+      },
+      "expected": {
+        "return-mib": null,
+        "return-status": "error"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "u64-below",
+      "inputs": {
+        "prefix": "18014398509481983.998046875",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": 18446744073709551614,
+        "return-status": "ok"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "u64-at",
+      "inputs": {
+        "prefix": "18014398509481983.9990234375",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": 18446744073709551615,
+        "return-status": "ok"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "u64-above",
+      "inputs": {
+        "prefix": "18014398509481984",
+        "suffix": "",
+        "zero_count": 0
+      },
+      "expected": {
+        "return-mib": null,
+        "return-status": "error"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "construct-input",
+      "action": "Construct the exact raw string using the setup concatenation rule. Record raw and its fractional length. Independently evaluate syntax, checked-u128 intermediate capacity and final-u64 range. Preserve the distinct oracle reasons: denominator-39 exceeds denominator capacity with a zero numerator and small whole part; u64-above has no fractional denominator and produces 2^64 MiB; fraction-product-overflow has a representable denominator but an overflowing numerator multiplication.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "prefix",
+        "zero_count",
+        "suffix"
+      ],
+      "captures": [
+        "raw"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "convert",
+      "action": "Call the actual size_gb_to_mib with construct-input.raw once. Record the complete native return, including error details. For comparisons expose status as ok or error and mib as the returned integer on Ok or null on Err. A panic is a failure, not an error return. Do not infer different public error messages merely from independently distinguished arithmetic causes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "return-status",
+          "observed": "AppResult discriminant normalized to ok or error",
+          "comparison": "eq",
+          "evidence": "Exact raw input, native result/error and independently evaluated boundary reason.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "return-mib",
+          "observed": "Returned u64, or null when the converter returns Err",
+          "comparison": "eq",
+          "evidence": "Lossless integer return representation and exact-rational oracle calculation. Preserve u64 values without floating-point conversion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "Pure function: no cleanup is required."
+}

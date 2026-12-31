@@ -1,0 +1,244 @@
+{
+  "schema_version": 1,
+  "id": "case-7865b7430ccca289",
+  "revision": 1,
+  "title": "Refuse disallowed userspace creation identities",
+  "suite_id": "vault-lifecycle-9d668419",
+  "obligation_ids": [
+    "obl_c4939cfe3d2675ecb638d98427fedc84"
+  ],
+  "guarantee": "Userspace create refuses root, mismatched identities and nonzero effective or permitted capabilities without creating the requested vault or session. An ordinary login-user control distinguishes identity refusal from unavailable prerequisites.",
+  "basis": "Assigned obligation obl_c4939cfe3d2675ecb638d98427fedc84; supplied Q4 cites userspace.rs:745/:755 and vault_modes.rs:98 for the identity gates. userspace.rs:114-125 validates before locking and create dispatch. actions/route.rs:223 selects Create. api.rs:47-62 identifies CreateCommand inputs.",
+  "risk": "An implementation checks only effective UID and effective capabilities, allowing a permitted-only capability identity to reach create. That row uses an otherwise valid request and an absent target, so refusal plus unchanged storage/session/process observations expose the omission.",
+  "failure_check": "identity-result",
+  "open_questions": [
+    "Which additional real/effective/saved UID or GID mismatch classes are independently checked by the omitted identity implementation? This draft tests a real/effective UID mismatch; expand only when that contract is confirmed."
+  ],
+  "actor": "Assigned Linux identity-fixture observer",
+  "operation": "Submit the public file-vault create action requesting the unprivileged route.",
+  "boundary": "Real public CLI dispatch into Linux userspace creation and identity validation; disposable file targets only. Identity preparation is performed separately by an authorized observer, never by sandbox automation.",
+  "real_components": [
+    "Lurker CLI and userspace authority validation",
+    "Actual selected Linux file-vault helpers and session inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No device creation, exploitation, arbitrary privilege changes or shared accounts",
+    "No assertion about general create commit, replay or rollback policy"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "identity"
+    ],
+    "rows": [
+      {
+        "identity": "ordinary"
+      },
+      {
+        "identity": "root"
+      },
+      {
+        "identity": "id-mismatch"
+      },
+      {
+        "identity": "effective-capability"
+      },
+      {
+        "identity": "permitted-capability"
+      }
+    ]
+  },
+  "setup": "Use one isolated login account with UID/GID 1001 and a private disposable directory writable by the supplied identities. Before each row restore the base environment, remove only previously released owned test resources, and choose a fresh absent absolute target named identity-<variant>.vault. Record fresh inventory, mounts, and owned helper processes. Use provider LUKS2, explicit unprivileged mode, size_gb 1, force false and the same confirmed admitted filesystem/cipher profile for every row. Verify readiness with the ordinary row's configuration independently of execution order. Estimated intended-host procedure: 600 seconds after host and profile preparation.",
+  "prerequisites": [
+    "Separately authorized disposable Linux host with an observer able to supply and restore the specified process identity/capability states; sandbox elevation is unavailable.",
+    "Confirm public create syntax and credential input through the product interface. The supplied main.rs:12-15 confirms argument dispatch but not create option spelling. Bind the create operation to a regular-file LUKS2 target, unprivileged mode, size_gb equivalent to 1, force false, and an admitted filesystem/cipher profile; do not call private userspace::run as a public harness.",
+    "Supply actual ready helpers and an admitted passphrase-based profile named viewer; supply disposable credentials only at runtime. Confirm the public fresh session inventory and host process/mount observation interfaces.",
+    "Provide independent observation of the actual identities and capability sets inherited at product entry. If public dispatch changes them, establish whether the requested row reaches the gate before interpreting the result; do not substitute mocked identities."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "ordinary",
+      "inputs": {
+        "credential_profile": "viewer",
+        "identity": "ordinary"
+      },
+      "expected": {
+        "identity-result": "Request passes the userspace identity gate; it is not refused for identity or capabilities.",
+        "process-state": "Record all new owned helpers and associate them only with this request; retain their identities for cleanup.",
+        "session-state": "Record all new sessions and verify that any created session belongs to this request and the selected login-user route.",
+        "target-state": "Record target state after completion; identity acceptance alone is not evidence of a usable saved vault."
+      },
+      "setup": "UIDs and GIDs all 1001; effective and permitted capabilities empty.",
+      "required": true
+    },
+    {
+      "id": "root",
+      "inputs": {
+        "credential_profile": "viewer",
+        "identity": "root"
+      },
+      "expected": {
+        "identity-result": "Request is refused for disallowed userspace authority, not merely for missing helpers or invalid inputs.",
+        "process-state": "No new surviving crypto or filesystem helper or mount attributable to the request.",
+        "session-state": "Fresh inventory contains no new session attributable to the request.",
+        "target-state": "Requested target remains absent."
+      },
+      "setup": "Real, effective and saved UID/GID are 0; capabilities empty where the host fixture permits. Root itself is the disallowed condition.",
+      "required": true
+    },
+    {
+      "id": "id-mismatch",
+      "inputs": {
+        "credential_profile": "viewer",
+        "identity": "id-mismatch"
+      },
+      "expected": {
+        "identity-result": "Request is refused for mismatched userspace identity, not merely for missing helpers or invalid inputs.",
+        "process-state": "No new surviving crypto or filesystem helper or mount attributable to the request.",
+        "session-state": "Fresh inventory contains no new session attributable to the request.",
+        "target-state": "Requested target remains absent."
+      },
+      "setup": "Real UID 1001, effective UID 1002, saved UID 1002; GIDs all 1001; effective and permitted capabilities empty.",
+      "required": true
+    },
+    {
+      "id": "effective-capability",
+      "inputs": {
+        "credential_profile": "viewer",
+        "identity": "effective-capability"
+      },
+      "expected": {
+        "identity-result": "Request is refused for disallowed capability-bearing userspace authority, not merely for missing helpers or invalid inputs.",
+        "process-state": "No new surviving crypto or filesystem helper or mount attributable to the request.",
+        "session-state": "Fresh inventory contains no new session attributable to the request.",
+        "target-state": "Requested target remains absent."
+      },
+      "setup": "UIDs/GIDs all 1001. Effective capabilities contain CAP_CHOWN and permitted capabilities contain CAP_CHOWN; no other capabilities. Effective nonzero legally requires a corresponding permitted capability, so this is not an effective-only fixture.",
+      "required": true
+    },
+    {
+      "id": "permitted-capability",
+      "inputs": {
+        "credential_profile": "viewer",
+        "identity": "permitted-capability"
+      },
+      "expected": {
+        "identity-result": "Request is refused despite empty effective capabilities because permitted capabilities are nonzero.",
+        "process-state": "No new surviving crypto or filesystem helper or mount attributable to the request.",
+        "session-state": "Fresh inventory contains no new session attributable to the request.",
+        "target-state": "Requested target remains absent."
+      },
+      "setup": "UIDs/GIDs all 1001. Effective capabilities empty; permitted capabilities contain CAP_CHOWN only. Verify this state at product entry.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "verify-row",
+      "action": "Observer records the row's actual process identity and capability state, target absence, profile readiness and baseline inventory/process/mount evidence. Do not submit a row whose identity fixture cannot be established.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "identity"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit-create",
+      "action": "Observer submits the confirmed public create request using the row identity and runtime viewer credentials. Wait for the CLI process to terminate and preserve its output and exit status. Do not treat a prerequisite error as an authority refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "identity",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "identity-result",
+          "observed": "Completed request authority decision and diagnostic",
+          "comparison": "judgment",
+          "evidence": "Observer identity, timestamp, exact non-secret request, entry identity/capability evidence, exit status and redacted output.",
+          "required": true,
+          "manual_by": "Assigned Linux identity-fixture observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-state",
+      "action": "Before restoring identity or cleaning anything, inspect the requested target, fresh product inventory, host mounts and owned helper processes. Compare with the recorded baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "target-state",
+          "observed": "Requested target state",
+          "comparison": "judgment",
+          "evidence": "Before/after target observations with timestamps.",
+          "required": true,
+          "manual_by": "Assigned Linux identity-fixture observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "session-state",
+          "observed": "Fresh inventory changes attributable to the request",
+          "comparison": "judgment",
+          "evidence": "Baseline and fresh session inventory, including owner and source where exposed.",
+          "required": true,
+          "manual_by": "Assigned Linux identity-fixture observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "process-state",
+          "observed": "Surviving request-owned helpers and mounts",
+          "comparison": "judgment",
+          "evidence": "Baseline and post-request process/mount observations with ownership and source correlation.",
+          "required": true,
+          "manual_by": "Assigned Linux identity-fixture observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore-row",
+      "action": "After preserving release/leak evidence, restore the authorized ordinary identity fixture. Close any unexpectedly created owned session through its applicable public route. Confirm owned mounts/helpers are released before removing the disposable target and directory. If release fails, retain state and report it to the authorized observer; never recursively delete a mounted path.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit preserve pre-cleanup observations, restore the authorized identity fixture, release only this row's owned resources, and remove only released disposable files. Record recovery completion or remaining owned resources."
+}

@@ -1,0 +1,297 @@
+{
+  "schema_version": 1,
+  "id": "case-183b510f83ff7420",
+  "revision": 1,
+  "title": "Open and close Linux file vaults without mounting",
+  "suite_id": "vault-lifecycle-9d668419",
+  "obligation_ids": [
+    "obl_e4ceb14cbe8002d3af29484b98af197c"
+  ],
+  "guarantee": "An explicitly unprivileged --no-mount open creates a raw-unlock session without reporting or creating a filesystem mount; product close releases the owned session and helper processes.",
+  "basis": "Current behavior: actions/catalog.rs:44–53 exposes open, close and session operations; actions/route.rs:223–228 selects Unlock for --no-mount; userspace.rs:119 distinguishes open_only tool resolution, :124 dispatches open, and :2098 reports a mountpoint only when mounted. Assignment obl_e4ceb14cbe8002d3af29484b98af197c requires real-adapter release observations.",
+  "risk": "The CLI forwards --no-mount incorrectly, and an accepted raw unlock is reported as mounted access. A real session query immediately after open would then contain a mountpoint even if no filesystem was mounted.",
+  "failure_check": "no-reported-mount",
+  "open_questions": [],
+  "actor": "Non-root login user with matching real and effective identity and no effective or permitted capabilities",
+  "operation": "Public CLI open with explicit unprivileged mode and --no-mount, session inspection, then public close",
+  "boundary": "Built lurker executable through the actual Linux userspace adapter, actual crypto helpers, session inventory and independent host mount/process observations. No filesystem mounting, native privileged adapter or replacement helper.",
+  "real_components": [
+    "/product/lurker on supplied Linux builds, or the same revision's executable on each intended distribution",
+    "Actual selected userspace crypto helpers and runtime session state",
+    "Independent mount table and process state"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Mounted filesystem access, content persistence, privileged routing and active-session conflict behavior",
+    "Fault injection, overlap ordering, cancellation and undocumented failure rollback",
+    "Real devices, shared sessions and elevation"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently on every listed host, create a private directory containing vault.bin as a fresh copy of its matching known vault. Use credential_profile viewer, which supplies only disposable credentials at runtime. Start with no tracked session or mount for that file and no surviving owned helper from an earlier row. Record the caller identity, baseline session inventory, mount table and owned processes. Never create or select a device target. Reset this state between variants and hosts.",
+  "prerequisites": [
+    "Provide known disposable regular-file LUKS1, LUKS2 and VeraCrypt vaults and runtime credential profile viewer; fixture generation and helper installation are not established by the evidence.",
+    "Provide the real required userspace helpers and an isolated nonprivileged runtime/session namespace on Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86-64. Do not treat missing helpers as product refusal or permission to substitute executables.",
+    "Before binding, confirm the accepted spelling of the unprivileged mode value, --no-mount operand wiring and credential transport. The confirmed public operation is lurker open SOURCE [MOUNTPOINT], with method, mode, no-mount and key-file options; do not invent a mode value or mountpoint requirement.",
+    "Bind fresh public session list/status queries to the actual session schema, including source, authority and mountpoint. The catalog exposes session [list | status TARGET] with json, but the complete CLI response schema is missing.",
+    "Provide nonprivileged independent mount-table and owned-process observers, including process identity tracking across open and close. No such observer binding or owned-process discovery schema is supplied.",
+    "Resolve close TARGET from the product's returned session/source identity using its confirmed public interface. Do not use a private userspace function as the CLI entry point.",
+    "Estimated intended execution is 600 seconds for the family across already provisioned hosts; fixture/helper provisioning is additional. No execution is claimed."
+  ],
+  "resources": [
+    "One private directory and isolated runtime state per host and variant",
+    "A fresh disposable copy of the selected vault and runtime-supplied credentials"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "linux-luks1-raw",
+      "inputs": {
+        "credential_profile": "viewer",
+        "hosts": [
+          "archlinux",
+          "debian",
+          "ubuntu",
+          "fedora",
+          "opensuse",
+          "gentoo"
+        ],
+        "method": "luks1",
+        "source": "vault.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-luks2-raw",
+      "inputs": {
+        "credential_profile": "viewer",
+        "hosts": [
+          "archlinux",
+          "debian",
+          "ubuntu",
+          "fedora",
+          "opensuse",
+          "gentoo"
+        ],
+        "method": "luks2",
+        "source": "vault.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-veracrypt-raw",
+      "inputs": {
+        "credential_profile": "viewer",
+        "hosts": [
+          "archlinux",
+          "debian",
+          "ubuntu",
+          "fedora",
+          "opensuse",
+          "gentoo"
+        ],
+        "method": "veracrypt",
+        "source": "vault.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "For each host in hosts, independently record the clean baseline described in setup, including caller identity and the selected source's absolute path and file identity. Capture the baseline for later release comparisons.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "hosts",
+        "source"
+      ],
+      "captures": [
+        "inventory",
+        "mounts",
+        "processes",
+        "caller"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "raw-open",
+      "action": "Invoke the built public open action on source with method, explicitly selected unprivileged mode and --no-mount. Supply credentials from credential_profile through the confirmed transport. Wait for command termination; capture output and the returned session/close target. Do not request filesystem access.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "source",
+        "credential_profile"
+      ],
+      "captures": [
+        "session_target",
+        "output"
+      ],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "open-accepted",
+          "observed": "open process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Exact argument vector without secrets, exit status and redacted stdout/stderr after process termination",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-raw",
+      "action": "After accepted open, query session status/inventory in a fresh product process using raw-open.session_target. Independently read the mount table and inspect processes associated with this session. Correlate by source identity, not merely a success message or a guessed name.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "raw-session-present",
+          "observed": "exactly one active raw session matches the selected source identity",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh session response correlated with baseline source identity and returned session target",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-reported-mount",
+          "observed": "matching active session mountpoint",
+          "comparison": "eq",
+          "expected": null,
+          "evidence": "Fresh complete session response showing the actual mountpoint field",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-actual-mount",
+          "observed": "filesystem mounts attributable to the opened vault",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Independent mount-table snapshot compared with baseline, correlated with the opened session; unrelated host mounts are excluded",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "caller-authority",
+          "observed": "session and owned helper processes use the requested unprivileged login-user authority without an elevated route",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Reported route/authority, caller identity and independently observed identities of the session's actual helper processes",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "action": "Invoke public close using raw-open.session_target and the confirmed ownership-preserving close interface. Wait for command termination before querying release state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "close-completed",
+          "observed": "close process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Close target, command exit status and redacted output",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-release",
+      "action": "Before deleting any files or runtime records, query fresh product inventory and independently inspect the previously identified owned helper processes. Preserve evidence of residual state if present.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "session-released",
+          "observed": "active sessions matching this variant's source identity",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Fresh product inventory after close compared with baseline and source identity",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "processes-released",
+          "observed": "surviving helper processes owned by this opened session",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Independent process observations using the identities recorded at inspect-raw, avoiding PID-reuse assumptions",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "On success or failure, first preserve session, mount and process observations. Attempt public close only for this variant's owned session if still active. Remove disposable files and isolated runtime state only after release is confirmed; otherwise retain the directory and report the unreleased resources. Never kill unrelated processes or remove shared state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Use cleanup-owned on every exit. Release observations must precede cleanup so deleting runtime records cannot hide a leak."
+}

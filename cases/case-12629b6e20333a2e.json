@@ -1,0 +1,169 @@
+{
+  "schema_version": 1,
+  "id": "case-12629b6e20333a2e",
+  "revision": 1,
+  "title": "Refuse the removed readonly option without opening a vault",
+  "suite_id": "vault-lifecycle-9d668419",
+  "obligation_ids": [
+    "obl_c78a03c58c5455bdef6d233dda73c862"
+  ],
+  "guarantee": "A public open request containing --readonly is refused with the removed-option diagnostic, without changing the disposable vault or opening a session.",
+  "basis": "actions/mod.rs:178-185 parses long options and explicitly returns Option --readonly was removed. Mount access follows filesystem and driver capabilities. CLI main.rs:12-15 passes arguments to cli::run and prints errors with a nonzero error exit. Assigned obligation requires file and fresh-session comparisons after refusal.",
+  "risk": "The parser silently ignores the obsolete flag or interprets it as a supported access-control setting. A nonzero adapter failure alone could conceal this mistake; the exact removed-option diagnostic must be checked together with untouched state.",
+  "failure_check": "removed-option-message",
+  "open_questions": [],
+  "actor": "Unprivileged vault owner",
+  "operation": "Public open request containing the removed --readonly option",
+  "boundary": "Built /product/lurker executable, public argument parser and public fresh session inventory; no direct parser substitute or synthetic native adapter.",
+  "real_components": [
+    "Built Lurker CLI and actual argument parser",
+    "Actual public session-inventory interface"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No elevated execution, mounting, network, arbitrary devices or real credentials.",
+    "No inference that another flag supplies readonly behavior.",
+    "Adapter availability is not itself the refusal under test."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh private temporary directory and isolated supported product state locations. Copy the known synthetic closed vault to vault.bin; verify that no session is active for it. No root, native mounts or helper replacement is needed. Do not put passwords, tokens or keys in arguments, logs or the case. If the selected profile requires runtime credentials, use credential_profile viewer through the confirmed supported credential channel; parser refusal must occur without initiating unlock. Reset the disposable environment for each run.",
+  "prerequisites": [
+    "Provide a known valid, closed, disposable file-vault artifact containing only synthetic data. None is included in the authorized inputs. Do not substitute arbitrary bytes and then count an invalid-vault failure as the required refusal.",
+    "Confirm the public open invocation and required non-secret options using the evidenced lurker help and lurker help ACTION interface. Bind a syntactically valid open request for the supplied vault with --readonly as an option before any -- separator. The complete open grammar is not supplied.",
+    "Confirm the public fresh session-inventory command/interface and its relevant fields. Core tracking exports alone do not establish CLI syntax. An independent fresh read is required; a guessed sessions subcommand is not acceptable.",
+    "Resolve the supported isolated environment/data locations so both invocations read only disposable test-owned session state. Do not inspect or change other installations.",
+    "Use the Linux x86-64 built executable on an isolated unprivileged worker. Estimated complete procedure is 90 seconds after the artifact and public-interface bindings are supplied."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "removed-readonly",
+      "inputs": {
+        "removed_option": "--readonly",
+        "vault_name": "vault.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Before the request, capture the complete bytes of the disposable vault and a fresh public session inventory. Capture stable session identity/source/mount fields in a deterministic representation without discarding any session relevant to this vault. Record the exact bound public open argument vector with secrets absent.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "vault_name"
+      ],
+      "captures": [
+        "vault_bytes",
+        "session_inventory"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-open",
+      "action": "Invoke /product/lurker using the confirmed public open syntax for the disposable vault and the literal removed option --readonly. Place it where it is parsed as an option, not a filename after --. Capture stdout, stderr and process exit. Use a 10000 ms process-completion timeout; a timeout is failure, not refusal. Do not retry without the flag.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "vault_name",
+        "removed_option"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused-exit",
+          "observed": "Completed process exit code",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Exact non-secret argument vector, stdout, stderr and exit code.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "removed-option-message",
+          "observed": "Captured command diagnostic output",
+          "comparison": "contains",
+          "expected": "Option --readonly was removed. Mount access follows filesystem and driver capabilities.",
+          "evidence": "Complete stdout/stderr from this invocation, distinguishing parser refusal from missing tools, credentials or unsupported vault errors.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-state",
+      "action": "After the request process completes and before any cleanup, read the entire vault file again and obtain a fresh public session inventory through a separate invocation. Compare the same stable inventory fields used at baseline. File absence, read failure or inventory failure is not equality.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "vault-unchanged",
+          "observed": "Fresh complete vault bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.vault_bytes"
+          },
+          "evidence": "Before/after byte snapshots and exact comparison result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sessions-unchanged",
+          "observed": "Fresh normalized public session inventory",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.session_inventory"
+          },
+          "evidence": "Both independent inventory results and their stable-field comparison; any new test-vault session fails the check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "Preserve before/after evidence first. If an unexpected test-owned session exists, record it before attempting the confirmed public close operation. Do not escalate or attempt unavailable mounts. Remove only owned unmounted disposable files after verifying release; report unresolved owned resources rather than concealing them.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Stop only owned request/inventory children. Preserve unexpected session evidence before recovery. Remove disposable data on success or failure only when no owned mount/session still uses it; never change shared runtime state."
+}

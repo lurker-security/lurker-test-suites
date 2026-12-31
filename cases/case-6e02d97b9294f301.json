@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "id": "case-6e02d97b9294f301",
+  "revision": 1,
+  "title": "Refuse a privileged open of an active userspace source",
+  "suite_id": "vault-lifecycle-9d668419",
+  "obligation_ids": [
+    "obl_9f3c2deb8d240374d447995f173335c8"
+  ],
+  "guarantee": "For a non-root caller on the confirmed privileged route, opening a source already owned by an active userspace session is refused for both its original path and a different path to the same device/inode, without disturbing that session or an unrelated control.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/userspace.rs:2105-2129 defines check_privileged_conflicts(&CommandAction) -> AppResult<()>. :2106-2107 bypasses this check for effective UID zero; :2111 selects MountCommand.source; :2122-2125 compares the absolute source path and metadata device/inode with recorded userspace sessions; :2126 defines the refusal. The supplied assignment requires confirming that the public privileged open route invokes this check. actions/route.rs:225-228 distinguishes unlock from filesystem mounting.",
+  "risk": "The conflict check compares only path strings. An absolute hard-link alias then opens a competing privileged session while the original userspace session remains active. The alias row's refusal check exposes this independently of whether the original-path row passes.",
+  "failure_check": "conflict-refused",
+  "open_questions": [],
+  "actor": "Non-root native operator who owns the userspace sessions, with an assigned native observer",
+  "operation": "Request an explicit privileged open of an active userspace vault by original path or same-inode hard-link alias.",
+  "boundary": "Confirmed public privileged-open route and real userspace session registry, provider processes, mounted filesystems and native privileged adapter. Test only the product's ownership conflict behavior, not cryptographic strength.",
+  "real_components": [
+    "Actual public open dispatch that invokes the non-root privileged-conflict check",
+    "Actual userspace provider and filesystem processes",
+    "Native mount, backend and session inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Root callers, which explicitly bypass the evidenced check",
+    "Simultaneous-operation races, pause hooks and lock atomicity",
+    "Cross-user or shared vaults",
+    "Symlink-only aliases that may normalize to the original path",
+    "Missing-helper failures as evidence of conflict refusal"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "source_relation"
+    ],
+    "rows": [
+      {
+        "source_relation": "same absolute source path"
+      },
+      {
+        "source_relation": "different absolute hard-link path, same device and inode"
+      }
+    ]
+  },
+  "setup": "Reset all disposable state between rows and hosts. In a test-owned workspace on one filesystem prepare supported disposable vault A at an absolute path ending a.vault and unrelated vault B ending b.vault. Use runtime credential_profile viewer. A contains marker.txt with exactly lurker-conflict-A-v1 followed by a newline; B contains marker.txt with exactly lurker-control-B-v1 followed by a newline. Create a hard link named a-alias.vault to A before opening it. Independently verify different absolute pathnames and equal device/inode identities. Open A and B through the userspace route with mounted readable filesystems. Record caller effective UID, each source path/device/inode, session identity, authority, mountpoint, native backend identity and owned provider resources, and read both markers. Confirm no competing privileged instance exists. Preserve this baseline as human evidence. All dependencies needed for the selected privileged open must be ready so a generic readiness failure cannot masquerade as conflict refusal.",
+  "prerequisites": [
+    "Separately authorized isolated Linux host, actual userspace and privileged dependencies, mount capability, runtime disposable credentials and assigned observer; these native capabilities are unavailable in the sandbox.",
+    "Confirm and record a public privileged-open route that invokes the evidenced check while the process evaluating it has nonzero effective UID. Do not substitute a root invocation or call the private userspace module directly. Exact CLI syntax and complete caller dispatch are not supplied and must be resolved before binding.",
+    "Provide a local test-owned filesystem supporting hard links and independent device/inode inspection. The alias must have a genuinely different absolute pathname but the same device/inode as the original.",
+    "Provide native observations of both session identities, mounts and per-session provider resources before and after the request, and visibility of any competing privileged backend.",
+    "Exercise independently on the six catalog Linux distributions: Arch Linux, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86-64. Use an admitted Linux provider/profile available to both routes. Allow approximately 600 seconds for the two rows after provisioning on each intended host."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "matching-path",
+      "inputs": {
+        "credential_profile": "viewer",
+        "marker_a": "lurker-conflict-A-v1\n",
+        "marker_b": "lurker-control-B-v1\n",
+        "requested_mode": "privileged",
+        "source_name": "a.vault",
+        "source_relation": "same absolute source path"
+      },
+      "expected": {},
+      "setup": "Submit the recorded original absolute source path of A.",
+      "required": true
+    },
+    {
+      "id": "matching-inode-alias",
+      "inputs": {
+        "credential_profile": "viewer",
+        "marker_a": "lurker-conflict-A-v1\n",
+        "marker_b": "lurker-control-B-v1\n",
+        "requested_mode": "privileged",
+        "source_name": "a-alias.vault",
+        "source_relation": "different absolute hard-link path, same device and inode"
+      },
+      "expected": {},
+      "setup": "Submit the different absolute hard-link alias path. Reconfirm equal device/inode and different pathnames before submission; do not use a copied vault or symlink-only alias.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "request-conflicting-open",
+      "action": "With A and B still active and readable, use the confirmed public open interface to request explicit privileged filesystem opening of the setup source named source_name. Verify source_relation immediately before submission. Supply runtime credentials only if requested by the confirmed interface; do not change caller identity or retry via root. Record the terminal result, not merely request acceptance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_relation",
+        "source_name",
+        "requested_mode",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "The public open operation has returned its terminal result.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "conflict-refused",
+          "observed": "Completed privileged-open result and diagnostic",
+          "comparison": "contains",
+          "expected": "Container has an active unprivileged session. Close it before using the privileged route.",
+          "evidence": "Observer, time, non-secret request values, source identity evidence, non-root caller evidence and terminal refusal output. Record separately that no successful open was returned.",
+          "required": true,
+          "manual_by": "Assigned native vault observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-preserved-state",
+      "action": "Before closing anything, acquire new product inventory and independently inspect mounts, backend ownership and provider resources. Compare A and B with their setup records and look for any new privileged instance associated with either submitted pathname or A's device/inode. Read marker.txt afresh through both existing userspace mounts.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "marker_a",
+        "marker_b"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-competing-session",
+          "observed": "Fresh product and native backend inventory after refusal",
+          "comparison": "judgment",
+          "expected": "No competing privileged session, mapping or mount for A exists, and the refused request left no new per-request provider resources. Compare both source paths and their shared device/inode, not just displayed names.",
+          "evidence": "Before/after session and native inventory, source identities and owned-resource records collected before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native vault observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "existing-sessions-preserved",
+          "observed": "Existing A and B ownership, session identities, native mounts and per-session resources",
+          "comparison": "judgment",
+          "expected": "A and B retain the same session/source identities, userspace authority and mounts recorded at setup; neither is closed, remounted through another route or replaced by the refused request.",
+          "evidence": "Both setup and fresh rows plus independent before/after mount/backend/resource observations for A and B.",
+          "required": true,
+          "manual_by": "Assigned native vault observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "markers-readable",
+          "observed": "Fresh reads from A/marker.txt and B/marker.txt through their existing mounts",
+          "comparison": "judgment",
+          "expected": "Both reads succeed. A equals marker_a exactly and B equals marker_b exactly; compare each read with the variant's literal bytes, not with the other read.",
+          "evidence": "Observer, time, both mounted filenames and exact synthetic bytes read after refusal.",
+          "required": true,
+          "manual_by": "Assigned native vault observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-owned-sessions",
+      "action": "After recording all post-refusal evidence, close only verified owned A and B through the product. Record terminal results, refresh inventory and independently verify their mounts and per-session resources are released before removing either source name, alias or workspace.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    },
+    {
+      "id": "remove-owned-files",
+      "action": "Only after release verification, remove the disposable vaults, hard-link alias and empty test-owned mount directories. If a close failed, preserve identities and observations and obtain assigned-host recovery rather than deleting backing files or forcing unrelated resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit inspect and record remaining sessions, native mounts and provider resources before cleanup can hide them. Close only identified test-owned sessions through the product and verify release independently. Unexpected competing resources must be documented and recovered only by the assigned disposable-host operator. Remove source files, alias and empty directories only after release; never recursively delete a possibly mounted directory. Record recovery and cleanup completion or unresolved owned resources."
+}

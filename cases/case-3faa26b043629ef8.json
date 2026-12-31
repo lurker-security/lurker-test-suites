@@ -1,0 +1,482 @@
+{
+  "schema_version": 1,
+  "id": "case-3faa26b043629ef8",
+  "revision": 1,
+  "title": "Select default and normalized file-vault modes",
+  "suite_id": "vault-lifecycle-9d668419",
+  "obligation_ids": [
+    "obl_cdb51a6582a1c94ddcf44fa8818a9783"
+  ],
+  "guarantee": "For file creation, omitted Linux mode selects unprivileged VeraCrypt only when ready and otherwise privileged mode. Single-provider configurations normalize either requested mode to their provider. Missing helpers affect readiness rather than supported modes.",
+  "basis": "Current behavior from supplied answer Q9: actions/route.rs:236–259 governs defaults and normalization; vault_modes.rs:117, :122–125, :134 and :329 distinguishes mode admission and readiness. The supplied table admits unprivileged macOS VeraCrypt, privileged FreeBSD/OpenBSD VeraCrypt, and privileged DragonFly VeraCrypt/LUKS1. actions/catalog.rs:42–43 exposes create SOURCE with method, mode, size, filesystem, cipher and key-file options.",
+  "risk": "A generic Linux default is reused on every platform, or missing Linux userspace helpers are treated as removing unprivileged mode support. This yields an incorrect selected mode or misleading support even before creation.",
+  "failure_check": "selected-mode",
+  "open_questions": [],
+  "actor": "Assigned host-storage reviewer acting as vault owner; authorized native operator only for admitted privileged execution",
+  "operation": "Public file-create selection/preflight and observation of its actual selected adapter",
+  "boundary": "Real public consumer selection and preflight on the intended hosts, followed by admitted file-only create dispatch to the actual adapter. Native observations are manual and are not sandbox execution.",
+  "real_components": [
+    "Public create consumer and its actual mode/readiness selection",
+    "Real host-specific file-vault adapters and prerequisites"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "NetBSD admission: absence from the supplied file-mode table is not overall nonsupport",
+    "Mount, reopen, persistence, cryptographic profile validation and create rollback guarantees",
+    "Installation transitions, device creation and synthetic executable substitutes"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "hosts",
+      "method",
+      "requested_mode",
+      "userspace_readiness"
+    ],
+    "rows": [
+      {
+        "hosts": [
+          "archlinux",
+          "debian",
+          "ubuntu",
+          "fedora",
+          "opensuse",
+          "gentoo"
+        ],
+        "method": "veracrypt",
+        "requested_mode": "omitted",
+        "userspace_readiness": "ready"
+      },
+      {
+        "hosts": [
+          "archlinux",
+          "debian",
+          "ubuntu",
+          "fedora",
+          "opensuse",
+          "gentoo"
+        ],
+        "method": "veracrypt",
+        "requested_mode": "omitted",
+        "userspace_readiness": "missing"
+      },
+      {
+        "hosts": [
+          "macos"
+        ],
+        "method": "veracrypt",
+        "requested_mode": "unprivileged",
+        "userspace_readiness": "ready"
+      },
+      {
+        "hosts": [
+          "macos"
+        ],
+        "method": "veracrypt",
+        "requested_mode": "privileged",
+        "userspace_readiness": "ready"
+      },
+      {
+        "hosts": [
+          "freebsd"
+        ],
+        "method": "veracrypt",
+        "requested_mode": "unprivileged",
+        "userspace_readiness": "not-applicable"
+      },
+      {
+        "hosts": [
+          "freebsd"
+        ],
+        "method": "veracrypt",
+        "requested_mode": "privileged",
+        "userspace_readiness": "not-applicable"
+      },
+      {
+        "hosts": [
+          "openbsd"
+        ],
+        "method": "veracrypt",
+        "requested_mode": "unprivileged",
+        "userspace_readiness": "not-applicable"
+      },
+      {
+        "hosts": [
+          "openbsd"
+        ],
+        "method": "veracrypt",
+        "requested_mode": "privileged",
+        "userspace_readiness": "not-applicable"
+      },
+      {
+        "hosts": [
+          "dragonflybsd"
+        ],
+        "method": "veracrypt",
+        "requested_mode": "unprivileged",
+        "userspace_readiness": "not-applicable"
+      },
+      {
+        "hosts": [
+          "dragonflybsd"
+        ],
+        "method": "veracrypt",
+        "requested_mode": "privileged",
+        "userspace_readiness": "not-applicable"
+      },
+      {
+        "hosts": [
+          "dragonflybsd"
+        ],
+        "method": "luks1",
+        "requested_mode": "unprivileged",
+        "userspace_readiness": "not-applicable"
+      },
+      {
+        "hosts": [
+          "dragonflybsd"
+        ],
+        "method": "luks1",
+        "requested_mode": "privileged",
+        "userspace_readiness": "not-applicable"
+      }
+    ]
+  },
+  "setup": "Assign the host-storage reviewer and record host/build, product revision and actual installed prerequisite inventory. Use a fresh private directory and new target vault.bin for every row and every host. Supply only runtime disposable credentials. Resolve one admitted explicit create profile per host/provider and record it in the execution evidence. Establish the stated readiness condition without changing shared installations. The Linux ready and missing rows have otherwise equivalent admitted native profiles; both must be independently runnable. Start with no sessions for the target.",
+  "prerequisites": [
+    "An assigned observer needs separately authorized disposable intended hosts: the six catalog Linux distributions on x86-64, Apple-silicon macOS, and x86-64 FreeBSD, OpenBSD and DragonFly. Elevated execution and native desktop observations cannot run in the supplied sandbox.",
+    "Provide a real public selection/preflight interface exposing supported choices, readiness and selected mode for a create request. The CLI catalog confirms create options, but the public selection observer and complete CLI wiring are missing. Bind these observations before execution rather than inventing a control or private hook.",
+    "The helper exposes vault-plan with a serialized Preflight payload, but its complete payload and connection to omitted-mode public create selection are not supplied. Do not substitute a guessed helper query for the consumer action.",
+    "Resolve public spelling of mode values and an admitted explicit filesystem, size and cipher for each provider/host before binding. Keep that same valid profile within the ready/missing comparison. No defaults or complete admitted profile table are supplied.",
+    "Provide runtime credential_profile viewer. All targets must be disposable regular files within a private directory, never devices or existing user containers.",
+    "Provide actual selected-adapter prerequisites and legitimate authorization where needed. For Linux missing rows use a separately provisioned disposable host image missing the selected userspace prerequisite, with native prerequisites intact; never rename installed tools or alter shared installations.",
+    "Provide a public route result or independent adapter/process observation sufficient to identify the actual create route; its precise observer is not supplied. A preflight label alone cannot establish actual dispatch.",
+    "Estimated intended execution is 1800 seconds for the complete table on already provisioned disposable hosts. Provisioning, authorization and manual interface binding are additional."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "linux-default-ready",
+      "inputs": {
+        "expected_mode": "unprivileged",
+        "hosts": [
+          "archlinux",
+          "debian",
+          "ubuntu",
+          "fedora",
+          "opensuse",
+          "gentoo"
+        ],
+        "method": "veracrypt",
+        "readiness_rule": "Real userspace prerequisites are ready; omitted mode prefers the unprivileged provider.",
+        "requested_mode": "omitted",
+        "support_rule": "Both Linux VeraCrypt modes remain supported.",
+        "userspace_readiness": "ready"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "linux-default-missing",
+      "inputs": {
+        "expected_mode": "privileged",
+        "hosts": [
+          "archlinux",
+          "debian",
+          "ubuntu",
+          "fedora",
+          "opensuse",
+          "gentoo"
+        ],
+        "method": "veracrypt",
+        "readiness_rule": "The userspace choice reports missing prerequisites rather than unsupported; omitted mode selects privileged. Native readiness is assessed independently.",
+        "requested_mode": "omitted",
+        "support_rule": "Both Linux VeraCrypt modes remain supported despite missing userspace prerequisites.",
+        "userspace_readiness": "missing"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-vc-request-unprivileged",
+      "inputs": {
+        "expected_mode": "unprivileged",
+        "hosts": [
+          "macos"
+        ],
+        "method": "veracrypt",
+        "readiness_rule": "Readiness reflects installed prerequisites of the normalized unprivileged provider, not the requested spelling.",
+        "requested_mode": "unprivileged",
+        "support_rule": "The single file-mode provider is unprivileged VeraCrypt.",
+        "userspace_readiness": "ready"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos-vc-request-privileged",
+      "inputs": {
+        "expected_mode": "unprivileged",
+        "hosts": [
+          "macos"
+        ],
+        "method": "veracrypt",
+        "readiness_rule": "Readiness reflects installed prerequisites of the normalized unprivileged provider, not the requested spelling.",
+        "requested_mode": "privileged",
+        "support_rule": "The single file-mode provider is unprivileged VeraCrypt.",
+        "userspace_readiness": "ready"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-vc-request-unprivileged",
+      "inputs": {
+        "expected_mode": "privileged",
+        "hosts": [
+          "freebsd"
+        ],
+        "method": "veracrypt",
+        "readiness_rule": "Assess the normalized native provider's prerequisites and authorization separately from support.",
+        "requested_mode": "unprivileged",
+        "support_rule": "The single file-mode provider is privileged VeraCrypt.",
+        "userspace_readiness": "not-applicable"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd-vc-request-privileged",
+      "inputs": {
+        "expected_mode": "privileged",
+        "hosts": [
+          "freebsd"
+        ],
+        "method": "veracrypt",
+        "readiness_rule": "Assess the normalized native provider's prerequisites and authorization separately from support.",
+        "requested_mode": "privileged",
+        "support_rule": "The single file-mode provider is privileged VeraCrypt.",
+        "userspace_readiness": "not-applicable"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-vc-request-unprivileged",
+      "inputs": {
+        "expected_mode": "privileged",
+        "hosts": [
+          "openbsd"
+        ],
+        "method": "veracrypt",
+        "readiness_rule": "Assess the normalized native provider's prerequisites and authorization separately from support.",
+        "requested_mode": "unprivileged",
+        "support_rule": "The single file-mode provider is privileged VeraCrypt.",
+        "userspace_readiness": "not-applicable"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd-vc-request-privileged",
+      "inputs": {
+        "expected_mode": "privileged",
+        "hosts": [
+          "openbsd"
+        ],
+        "method": "veracrypt",
+        "readiness_rule": "Assess the normalized native provider's prerequisites and authorization separately from support.",
+        "requested_mode": "privileged",
+        "support_rule": "The single file-mode provider is privileged VeraCrypt.",
+        "userspace_readiness": "not-applicable"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-vc-request-unprivileged",
+      "inputs": {
+        "expected_mode": "privileged",
+        "hosts": [
+          "dragonflybsd"
+        ],
+        "method": "veracrypt",
+        "readiness_rule": "Assess the normalized native provider's prerequisites and authorization separately from support.",
+        "requested_mode": "unprivileged",
+        "support_rule": "The single file-mode provider is privileged VeraCrypt.",
+        "userspace_readiness": "not-applicable"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-vc-request-privileged",
+      "inputs": {
+        "expected_mode": "privileged",
+        "hosts": [
+          "dragonflybsd"
+        ],
+        "method": "veracrypt",
+        "readiness_rule": "Assess the normalized native provider's prerequisites and authorization separately from support.",
+        "requested_mode": "privileged",
+        "support_rule": "The single file-mode provider is privileged VeraCrypt.",
+        "userspace_readiness": "not-applicable"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-luks1-request-unprivileged",
+      "inputs": {
+        "expected_mode": "privileged",
+        "hosts": [
+          "dragonflybsd"
+        ],
+        "method": "luks1",
+        "readiness_rule": "Assess the normalized native provider's prerequisites and authorization separately from support.",
+        "requested_mode": "unprivileged",
+        "support_rule": "The single file-mode provider is privileged LUKS1.",
+        "userspace_readiness": "not-applicable"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-luks1-request-privileged",
+      "inputs": {
+        "expected_mode": "privileged",
+        "hosts": [
+          "dragonflybsd"
+        ],
+        "method": "luks1",
+        "readiness_rule": "Assess the normalized native provider's prerequisites and authorization separately from support.",
+        "requested_mode": "privileged",
+        "support_rule": "The single file-mode provider is privileged LUKS1.",
+        "userspace_readiness": "not-applicable"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "select-create",
+      "action": "On every host in hosts independently, enter the public file-create request for the new regular-file target with method and the resolved explicit valid profile. Omit mode completely for requested_mode omitted; otherwise request that mode using the confirmed public spelling. Record the selection/preflight output before any create dispatch.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "hosts",
+        "method",
+        "requested_mode",
+        "userspace_readiness",
+        "expected_mode",
+        "support_rule",
+        "readiness_rule"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-mode",
+          "observed": "selected normalized create mode",
+          "comparison": "eq",
+          "expected": {
+            "$input": "expected_mode"
+          },
+          "evidence": "Observer identity/time, host/build, exact non-secret request including mode omission or value, and visible selected mode",
+          "required": true,
+          "manual_by": "host-storage reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "support-separate",
+          "observed": "reported supported file-mode choices",
+          "comparison": "judgment",
+          "expected": {
+            "$input": "support_rule"
+          },
+          "evidence": "Complete support report at selection, host/provider identity and prerequisite inventory. Judge against support_rule, independently of readiness.",
+          "required": true,
+          "manual_by": "host-storage reviewer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "readiness-separate",
+          "observed": "provider readiness and reason versus installed prerequisites",
+          "comparison": "judgment",
+          "expected": {
+            "$input": "readiness_rule"
+          },
+          "evidence": "Complete readiness/reason output and independent real prerequisite inventory. Judge against readiness_rule; authorization-required must not be mislabeled unsupported.",
+          "required": true,
+          "manual_by": "host-storage reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispatch-create",
+      "action": "Where execution is admitted with real prerequisites and required authorization, submit the same selected file-create request and observe its actual route. Wait for its terminal result and inspect any resulting target/session. If a prerequisite is unavailable, preserve the selection observations and leave the route check unverified; do not call the row a product refusal or silently substitute an adapter.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "expected_mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "actual-route",
+          "observed": "actual adapter authority used for admitted create",
+          "comparison": "judgment",
+          "expected": "The actual adapter must use expected_mode from this row and the selected provider. No silent authority substitution is permitted; a selection label alone is insufficient evidence.",
+          "evidence": "Observer/time, submitted request, terminal result, reported route and independent actual adapter/process observations correlated with this disposable target",
+          "required": true,
+          "manual_by": "host-storage reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-and-clean",
+      "action": "Record partial target, fresh inventory, mount and owned-process state before recovery. Close only this row's owned session through the product, then confirm release before deleting the disposable target/directory. If release fails, preserve evidence and retain the target for authorized recovery; never remove shared state or unrelated mounts.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run inspect-and-clean after success or failure. Restore or discard only owned disposable host state; never alter another installation."
+}
