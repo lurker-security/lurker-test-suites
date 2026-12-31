@@ -1,0 +1,465 @@
+{
+  "schema_version": 1,
+  "id": "case-ad70c3bc2780f8f5",
+  "revision": 1,
+  "title": "Replace file recipients without retaining old access",
+  "suite_id": "recipient-change-5c3c6cff",
+  "obligation_ids": [
+    "obl_2d1ecaa295c211ad01aaaa4c31cdb389"
+  ],
+  "guarantee": "Successful recipient replacement preserves the exact payload, enables the requested new recipient, removes the exercised old-only credential routes, preserves the original ciphertext, and releases owned temporary plaintext before cleanup.",
+  "basis": "Current behavior: actions/catalog.rs:78–79 defines recipientSet INPUT OUTPUT, supported methods and credential options; lurker-cli/src/cli.rs:74 distinguishes replacement from --add. file_crypto/operations.rs:133–170 requires recipients, decrypts to a temporary payload, re-encrypts and closes the temporary directory; :93–104 shows credential projection. Supplied Q1/Q2 explicitly require suppression of old password/shared-key credentials during replacement. DIRECTIVES/SPECS/CATALOGS/FILES.md:13–24,43–68 establishes provider and credential profiles, and :81–84 describes staged publication.",
+  "risk": "Re-encryption reuses the old decryption credentials as additional recipients. A new-recipient round trip would pass, while the original password, shared key or old private identity would still recover the replacement. Each exercised old route must first recover the original so its later refusal is meaningful.",
+  "failure_check": "old-access-denied",
+  "open_questions": [
+    "The fixture supplier must identify the supported temporary-workspace configuration and actual temporary_fixture path before the resource observation is runnable.",
+    "The complete age recipient policy and a compatible independent consumer must be supplied for the age rows; legacy-recipient decryption support alone does not establish admission for new encryption."
+  ],
+  "actor": "File owner through an isolated CLI runner",
+  "operation": "Encrypt synthetic content, replace recipients, and freshly consume the replacement",
+  "boundary": "Public lurker encrypt, recipientSet and decrypt commands, real embedded age or installed GnuPG/CMS providers, and a compatible independent consumer. No cryptographic attacks, mocks, mounts, helper or elevation.",
+  "real_components": [
+    "Built public CLI",
+    "Embedded age implementation",
+    "Installed GnuPG",
+    "OpenSSL CLI and matching libcrypto",
+    "Independent compatible decryption consumer"
+  ],
+  "replacements": [
+    "Only payload, recipient identities, keyrings, passwords, shared keys and filesystem locations are synthetic."
+  ],
+  "exclusions": [],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant and host use a new owned working directory and isolated HOME/configuration. Resolve the selected executable explicitly. Create payload.bin with the exact UTF-8 bytes of Lurker recipient replacement fixture followed by one LF. Materialize only the variant's runtime credentials. Use absent original.ct and replacement.ct destinations, distinct inodes and no force option. Establish an empty, product-owned temporary workspace through the verified supported configuration. Record names and metadata, not secrets. Fixture profile is {credential_profile: recipient-change}. Budget approximately 10–20 minutes per prepared host for the complete replacement workflow set, plus fixture provisioning; collect individual variant durations rather than claiming an executed estimate.",
+  "prerequisites": [
+    "Use /product/lurker on the supplied Linux workers. On other catalog hosts provide an executable built from the same authorized revision and a process runner; resolve the lurker command below to that explicit executable.",
+    "Repeat each admitted variant on Arch, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86-64; Apple-silicon macOS; and FreeBSD, OpenBSD, NetBSD and DragonFly BSD x86-64. Missing installations or runners are unavailable prerequisites, not product refusals.",
+    "Runtime fixture credential_profile recipient-change supplies disposable distinct A and B identities, public recipient files and any password/shared-key files. It must contain no production credentials. A cannot possess B's private identity. The B consumer cannot possess A's private identity or old shared credentials.",
+    "For age, the fixture supplier must provide recipients admitted by this revision's new-encryption recipient policy and an independent age consumer supporting their format. The supplied excerpts do not specify the complete age recipient policy; do not substitute an arbitrary legacy recipient.",
+    "GnuPG requires real installed gpg and isolated A.home, B.home and Empty.home keyrings/agents. A.home contains only A's private identity; B.home contains only B's; Empty.home contains neither. Public recipient files require no import. Disable network access in the intended isolated environment.",
+    "CMS requires OpenSSL 3 or newer and matching libcrypto, compatible disposable A/B certificate/private-key pairs, and a runtime old.shared file containing 32 bytes.",
+    "Before resource checks are runnable, the fixture supplier must identify the actual temporary_fixture location and a supported way to isolate its owned workspace. No private test-only flag or assumed TMPDIR behavior may be invented. Record the verified location and ownership boundaries.",
+    "For password routes, supply runtime secrets through the CLI terminal prompt, never arguments, environment variables or captured logs. Encrypt prompts include confirmation. Establish the independent consumer's usable local invocation before collecting results."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "age-private",
+      "inputs": {
+        "encrypt_options": [
+          "--recipient",
+          "A.recipient"
+        ],
+        "environment": "isolated default",
+        "independent_consumer": "age --decrypt --identity B.identity --output recovered.bin replacement.ct",
+        "method": "age",
+        "old_routes": [
+          {
+            "environment": "isolated default",
+            "name": "A-identity",
+            "options": [
+              "--private-key",
+              "A.identity"
+            ]
+          }
+        ],
+        "replace_options": [
+          "--private-key",
+          "A.identity",
+          "--recipient",
+          "B.recipient"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-password",
+      "inputs": {
+        "encrypt_options": [
+          "--passphrase"
+        ],
+        "environment": "isolated default",
+        "independent_consumer": "age --decrypt --identity B.identity --output recovered.bin replacement.ct",
+        "method": "age",
+        "old_routes": [
+          {
+            "environment": "isolated default",
+            "name": "old-password",
+            "options": [
+              "--passphrase"
+            ]
+          }
+        ],
+        "replace_options": [
+          "--passphrase",
+          "--recipient",
+          "B.recipient"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-mixed",
+      "inputs": {
+        "encrypt_options": [
+          "--recipient",
+          "A.pub",
+          "--passphrase-file",
+          "old.pass"
+        ],
+        "environment": "GNUPGHOME=Empty.home; original encryption uses recipient file and old.pass; replacement decrypts through old.pass",
+        "independent_consumer": "gpg --homedir B.home --batch --no-auto-key-retrieve --output recovered.bin --decrypt replacement.ct",
+        "method": "gnupg",
+        "old_routes": [
+          {
+            "environment": "GNUPGHOME=A.home; no old password supplied",
+            "name": "A-private-only",
+            "options": []
+          },
+          {
+            "environment": "GNUPGHOME=Empty.home; no private identities",
+            "name": "old-password-only",
+            "options": [
+              "--passphrase-file",
+              "old.pass"
+            ]
+          }
+        ],
+        "replace_options": [
+          "--passphrase-file",
+          "old.pass",
+          "--recipient",
+          "B.pub"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-private",
+      "inputs": {
+        "encrypt_options": [
+          "--recipient",
+          "A.crt"
+        ],
+        "environment": "isolated default",
+        "independent_consumer": "openssl cms -decrypt -inform DER -in replacement.ct -inkey B.key -recip B.crt -out recovered.bin",
+        "method": "openssl",
+        "old_routes": [
+          {
+            "environment": "isolated default",
+            "name": "A-private-only",
+            "options": [
+              "--private-key",
+              "A.key",
+              "--certificate",
+              "A.crt"
+            ]
+          }
+        ],
+        "replace_options": [
+          "--private-key",
+          "A.key",
+          "--certificate",
+          "A.crt",
+          "--recipient",
+          "B.crt"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-password",
+      "inputs": {
+        "encrypt_options": [
+          "--recipient",
+          "A.crt",
+          "--passphrase"
+        ],
+        "environment": "isolated default",
+        "independent_consumer": "openssl cms -decrypt -inform DER -in replacement.ct -inkey B.key -recip B.crt -out recovered.bin",
+        "method": "openssl",
+        "old_routes": [
+          {
+            "environment": "isolated default; no password supplied",
+            "name": "A-private-only",
+            "options": [
+              "--private-key",
+              "A.key",
+              "--certificate",
+              "A.crt"
+            ]
+          },
+          {
+            "environment": "isolated default; no private identity supplied",
+            "name": "old-password-only",
+            "options": [
+              "--passphrase"
+            ]
+          }
+        ],
+        "replace_options": [
+          "--passphrase",
+          "--recipient",
+          "B.crt"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-shared-key",
+      "inputs": {
+        "encrypt_options": [
+          "--recipient",
+          "A.crt",
+          "--key-file",
+          "old.shared"
+        ],
+        "environment": "isolated default",
+        "independent_consumer": "openssl cms -decrypt -inform DER -in replacement.ct -inkey B.key -recip B.crt -out recovered.bin",
+        "method": "openssl",
+        "old_routes": [
+          {
+            "environment": "isolated default; no shared key supplied",
+            "name": "A-private-only",
+            "options": [
+              "--private-key",
+              "A.key",
+              "--certificate",
+              "A.crt"
+            ]
+          },
+          {
+            "environment": "isolated default; no private identity supplied",
+            "name": "old-shared-key-only",
+            "options": [
+              "--key-file",
+              "old.shared"
+            ]
+          }
+        ],
+        "replace_options": [
+          "--key-file",
+          "old.shared",
+          "--recipient",
+          "B.crt"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "create-original",
+      "action": "Invoke lurker encrypt --method METHOD OPTIONS payload.bin original.ct, substituting method and the exact ordered encrypt_options tokens under the declared environment. For --passphrase, respond from the runtime fixture through the terminal and confirm. Wait for process exit. Read original.ct as bytes and retain the original_bytes capture without later updating it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "encrypt_options",
+        "environment"
+      ],
+      "captures": [
+        "original_bytes"
+      ],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-created",
+          "observed": "Encryption process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Exact executable, non-secret argv, host/provider versions, exit status and original ciphertext metadata.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "prove-old-routes",
+      "action": "For every old_routes entry, start a fresh lurker decrypt --method METHOD OPTIONS original.ct baseline-N.bin process in that route's isolated environment. Use a separate absent output per route and supply a runtime password only when requested by that route. Read each output after process completion. Do not proceed on an invalid baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "old_routes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline-readable",
+          "observed": "Every declared old route exits zero and its fresh output equals the known fixture payload bytes",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Per-route argv, credential-route name, exit status and byte comparison against the literal fixture payload, without recording credentials.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "replace-recipients",
+      "action": "Invoke lurker recipientSet --method METHOD OPTIONS original.ct replacement.ct with the exact replace_options tokens and declared environment. Do not use --add. Supply the runtime old password only through the prompt when applicable. Wait for exit; a message printed before exit is not completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "replace_options",
+        "environment"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "replacement-completed",
+          "observed": "recipientSet process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Exact executable, non-secret argv, final exit status and replacement ciphertext metadata.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-as-new-recipient",
+      "action": "In a fresh process execute the declared independent_consumer invocation with only B's intended private credential available. Wait for exit and freshly read recovered.bin. Do not use lurker to establish this interoperability observation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "independent_consumer"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "new-recipient-readable",
+          "observed": "Independent consumer exits zero and recovered.bin equals the exact known fixture payload bytes",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Consumer version, non-secret invocation, exit status and exact byte-comparison result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reject-old-routes",
+      "action": "Repeat each proven old route in a fresh process against replacement.ct using lurker decrypt --method METHOD OPTIONS replacement.ct rejected-N.bin. Use absent output paths and the same route-specific environment and old credentials as the baseline, with no B private credential or fallback agent. Wait for each process to exit. Inspect every attempted output.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "old_routes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "old-access-denied",
+          "observed": "Every previously proven old route exits nonzero and publishes no plaintext output",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "For each route, baseline evidence, rejection exit status, sanitized diagnostics and fresh destination existence check. A missing dependency or malformed fixture is not evidence of recipient removal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-source-and-release",
+      "action": "Before deleting any artifact or temporary directory, freshly read original.ct and compare it with the original_bytes capture. Inspect the verified product-owned temporary workspace and destination staging area for remaining product-owned temporary files or directories. Exclude only explicitly inventoried fixture files and known test outputs, not unexplained new entries. Record the listing before cleanup can conceal a leftover.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Fresh original.ct bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "create-original.original_bytes"
+          },
+          "evidence": "Fresh read compared byte-for-byte with the pre-replacement ciphertext capture.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "temporary-plaintext-released",
+          "observed": "Remaining product-owned temporary entries after completed operations",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Verified workspace configuration, ownership inventory and pre-cleanup listing of temporary and staging locations. Do not claim coverage of an unidentified temporary location.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-owned-state",
+      "action": "After release evidence has been recorded, terminate only fixture-owned consumer or GnuPG agent processes through their supported lifecycle controls. Remove the owned temporary workspace, keyrings, runtime credentials, payload and all test outputs. Perform the same cleanup after failure, retaining only sanitized evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Each variant owns all of its filesystem and process state. Inspect normal-completion release before cleanup. On any failure retain sanitized evidence, stop only owned children/agents, and remove only disposable state. Never reuse keys, directories, agent state or outputs between variants."
+}
