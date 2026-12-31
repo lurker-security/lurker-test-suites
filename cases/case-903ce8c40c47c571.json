@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "id": "case-903ce8c40c47c571",
+  "revision": 1,
+  "title": "Generate into the intended form field",
+  "suite_id": "field-generation-0b4d7383",
+  "obligation_ids": [
+    "obl_4987cedff58f8cfb9613612741e5ca05"
+  ],
+  "guarantee": "A single pointer, Space or Return activation of the offered Generate control updates the intended field through the real handler, without replacing neighboring field values.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/choice-field.slint:131 emits root.generate() for the active generating alternative. GeneratePill pointer activation at :54 and Space/Return activation at :49-50 emit clicked. app-window.slint:425-433 connects the actual ChoiceField to root.generate-into(i). The handler and configured form are omitted; generated value content and asynchronous completion policy are not established. Assignment obl_4987cedff58f8cfb9613612741e5ca05 defines intended-field targeting.",
+  "risk": "An index mismatch in generate-into(i) overwrites an adjacent field. Distinct recorded neighboring values and an initially empty intended field distinguish wrong-field replacement from a successful targeted update.",
+  "failure_check": "neighbors-preserved",
+  "open_questions": [
+    "The supplied source does not establish generated-value content, public completion/failure presentation or pending-work cancellation semantics. Confirm those handler details before interpreting completion; this case does not prescribe an exact generated string, latency or cancellation guarantee."
+  ],
+  "actor": "Assigned native desktop observer",
+  "operation": "Activate the Generate control for one confirmed generate-enabled field and inspect field identity at activation and completion",
+  "boundary": "Reachable real desktop form and real generate-into handler, using only public pointer and keyboard input",
+  "real_components": [
+    "Built lurker-desktop application",
+    "Real ChoiceField configuration, indexed generate-into binding and generation handler",
+    "Native display, pointer and keyboard focus stack"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No private callback invocation or synthetic component-only form",
+    "No storage operation is submitted",
+    "No claims about entropy, value format, repeated-key job counts or stale asynchronous result policy",
+    "No assertion that generation must be synchronous"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each activation variant independently, open a fresh unsaved form with the confirmed generating alternative. Keep the intended field empty. Put neighbor-left-731 and neighbor-right-942 into the identified adjacent fields and record all three labels, positions and exact values. Verify the offered Generate belongs to the empty intended field. Do not submit the form or edit it while generation is pending. Estimated complete workflow for all three independently reset variants including observations and cleanup: about 600 seconds on a prepared native host.",
+  "prerequisites": [
+    "A supported native desktop host with an isolated disposable profile and real display/input; the supplied sandbox lacks a native display.",
+    "Identify the exact public navigation, form label, active alternative label and Generate control for a real generate-enabled field. Confirm the live form uses the evidenced ChoiceField binding and has an actual generation handler; the omitted handler is not assumed callable.",
+    "Confirm that successful generation for the selected alternative produces an observable nonempty field value from an empty input, and identify its public completion or terminal failure indication. The excerpt establishes routing, not the resulting value. If this confirmation changes the observable success contract, resolve it before binding the test.",
+    "Identify at least two editable neighboring fields accepting the literal synthetic markers and permitting exact visible readback. Record their labels and positions so a shifted index is observable.",
+    "Confirm public keyboard focus navigation to Generate without a preliminary pointer activation, and safe readback of any masked field without exposing real credentials."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "pointer",
+      "inputs": {
+        "activation": "single pointer click",
+        "left_value": "neighbor-left-731",
+        "right_value": "neighbor-right-942",
+        "target_initial": ""
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "keyboard-space",
+      "inputs": {
+        "activation": "focus Generate by normal keyboard navigation, then press and release Space once",
+        "left_value": "neighbor-left-731",
+        "right_value": "neighbor-right-942",
+        "target_initial": ""
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "keyboard-return",
+      "inputs": {
+        "activation": "focus Generate by normal keyboard navigation, then press and release Return once",
+        "left_value": "neighbor-left-731",
+        "right_value": "neighbor-right-942",
+        "target_initial": ""
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-fields",
+      "action": "Reset to the fresh unsaved form and confirmed alternative. Set the intended field and neighbors to the supplied values. Record baseline values, labels, ordering and the target's offered Generate control. Establish the keyboard focus route without triggering generation for keyboard variants.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target_initial",
+        "left_value",
+        "right_value"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "activate-generate",
+      "action": "Perform exactly the variant's single activation on the intended field's Generate control. Immediately record which field visibly changes, any pending indication and all neighboring values. For keyboard variants release the key promptly; do not hold it or perform a preliminary pointer activation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "activation"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "observe-completion",
+      "action": "Wait for the confirmed public completion or terminal failure indication. Record the indication and timestamp; request acceptance or a focus highlight is not completion. Inspect the intended field and freshly read all neighboring values. Include the immediate activation observations when assessing whether another field was replaced. If no supported completion observation is available, leave completion-dependent checks unverified rather than inventing a delay or private probe.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "intended-field-updated",
+          "observed": "Intended field after successful generation completion",
+          "comparison": "judgment",
+          "expected": "The labeled intended field, recorded empty before activation, must contain the completed generated value and therefore be nonempty. Do not impose an unevidenced format or exact value.",
+          "evidence": "Labeled empty baseline, activation record, public completion indication and final intended-field readback; masked glyphs alone do not establish the exact neighboring comparisons",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "neighbors-preserved",
+          "observed": "All recorded neighboring values immediately after activation and after completion",
+          "comparison": "judgment",
+          "expected": "Each neighboring field must equal its own baseline at both observations: neighbor-left-731 and neighbor-right-942 respectively. No neighboring field may be replaced while the target is being generated. Require baseline, immediate and completed observations.",
+          "evidence": "Labeled baseline and immediate/final neighboring-value readbacks or a continuous recording that establishes both observation points",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "discard-generated-form",
+      "action": "After completion or a recorded terminal failure, cancel the unsaved form without submitting a storage action, discard all synthetic values and remove only the disposable profile after application exit. If work remains pending, use the confirmed public cancellation/close behavior and record release before removing state; do not reuse the form for another variant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Discard the form and disposable profile independently after every variant, on success or failure. Record unresolved pending work rather than assuming closing the window proves cancellation."
+}

@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "id": "case-18efa73d3a924a15",
+  "revision": 1,
+  "title": "Hide generation for a nongenerating field alternative",
+  "suite_id": "field-generation-0b4d7383",
+  "obligation_ids": [
+    "obl_b0a0e04e2e62bc9d8c0784f00f9f79d4"
+  ],
+  "guarantee": "An active alternative configured with generate false offers no Generate action by pointer, keyboard focus or accessibility navigation; inspecting it and ordinary navigation leave neighboring values unchanged.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/choice-field.slint:71-72 instantiates the active alternative and :131 conditionally instantiates GeneratePill only when option.generate is true. GeneratePill has accessible label Generate at :40 and default action at :41. app-window.slint:425-433 binds the real ChoiceField and forwards generation by field index. Assignment obl_b0a0e04e2e62bc9d8c0784f00f9f79d4 supplies the neighboring-state expectation.",
+  "risk": "GeneratePill is rendered unconditionally or retained from another alternative, exposing generation for an unsupported field. Looking only at neighboring values would miss this mistake; the absence checks directly inspect the public affordance.",
+  "failure_check": "generate-not-rendered",
+  "open_questions": [],
+  "actor": "Assigned native desktop observer",
+  "operation": "Select and inspect a nongenerating alternative in a real reachable form",
+  "boundary": "Real lurker-desktop form, active alternative configuration, rendering, focus navigation and native accessibility exposure; no direct component or callback invocation",
+  "real_components": [
+    "Built lurker-desktop application",
+    "Real configured ChoiceField and native display/input/accessibility stack"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No storage task is submitted and no real credentials or user data are entered",
+    "No private component harness or injected generate callback",
+    "No assertion about generated value format, randomness, callback counts or asynchronous replacement"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Open a fresh unsaved form through the confirmed public route. Select the confirmed nongenerating alternative, then enter distinct disposable neighboring values such as neighbor-left-731 and neighbor-right-942 where the actual field types accept them. Record each neighbor's label and exact value after alternative selection, so selection-side effects are not misattributed to inspection. Do not submit the form. Estimated complete workflow including baseline, inspection, comparison and cleanup: 180 seconds on a prepared native host.",
+  "prerequisites": [
+    "A supported native desktop target with the product build and an isolated disposable application profile; native display is unavailable in the supplied sandbox.",
+    "Identify the exact public navigation, form label and alternative label for a reachable editable ChoiceField whose real product configuration has generate false. Confirm it is not a locked source PathPreview or another control. The supplied excerpts do not identify that configured form.",
+    "A native accessibility inspection/navigation facility and a supported keyboard-focus route for the form. Record the platform-specific route; do not invent an export or control.",
+    "The neighboring fields must accept distinguishable synthetic values and permit a fresh visible read, including safe reveal if any field is masked."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "generation-unavailable",
+      "inputs": {
+        "generate_enabled": false,
+        "left_value": "neighbor-left-731",
+        "right_value": "neighbor-right-942"
+      },
+      "expected": {},
+      "setup": "Use the real product alternative confirmed to have generate false. If the actual neighboring field types cannot accept these literal values, identify a different reachable form accepting them before binding this case; do not silently normalize expectations.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-form",
+      "action": "Navigate to the confirmed form, select the nongenerating alternative, populate the two identified neighboring fields with the supplied values, and record their labels and values. Record product configuration evidence that this active alternative has generate false.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "generate_enabled",
+        "left_value",
+        "right_value"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-pointer",
+      "action": "Inspect the active field's entire rendered row with the pointer, including ordinary hover states. Do not click Clear, Browse, submit or any unrelated generation control.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "generate-not-rendered",
+          "observed": "Generate affordance offered for the active nongenerating field in rendered pointer interaction",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Screenshot of the labeled active field and pointer inspection notes; scope the observation to this field, not other Generate controls elsewhere",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-keyboard",
+      "action": "Traverse the form's normal keyboard focus order through the target field and its adjacent controls without editing values. Inspect whether a Generate action for this field receives focus; do not activate unrelated controls.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "generate-not-focusable",
+          "observed": "Generate action for the active nongenerating field appears in keyboard navigation",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Recorded focus traversal identifying the controls immediately before and after the target field's control group",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-accessibility",
+      "action": "Use native accessibility navigation to inspect the active field's control group for an offered Generate action, including a default action associated with the field.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "generate-not-accessible",
+          "observed": "Generate action exposed for the active nongenerating field through accessibility navigation",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Accessibility inspection or navigation record showing the labeled field and its available actions",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "compare-neighbors",
+      "action": "Freshly inspect both neighboring field values after pointer, keyboard and accessibility inspection, using safe reveal only if required. Compare with the recorded post-selection baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "neighbors-unchanged",
+          "observed": "Both neighboring field values after ordinary navigation",
+          "comparison": "judgment",
+          "expected": "Each neighboring field must exactly equal its own recorded post-selection baseline: neighbor-left-731 and neighbor-right-942 respectively. Require evidence of both baseline and final values.",
+          "evidence": "Labeled baseline and final field observations, not merely masked glyph counts",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "discard-form",
+      "action": "Cancel or close the unsaved form without submitting a storage operation, discard the synthetic values, and remove only disposable profile state after the application exits. Record completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Discard the unsaved form and disposable profile after success or failure; do not submit the form to clean it up."
+}
