@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "id": "case-cd1816c8c056a623",
+  "revision": 1,
+  "title": "Reject invalid destruction drops and preserve cancelled files",
+  "suite_id": "desktop-shred-70b38bee",
+  "obligation_ids": [
+    "obl_ccfa039449f9e54d1fd96c1d4e699c21"
+  ],
+  "guarantee": "Exactly one displayable regular file can become the held destruction target. Multiple-file, directory and symbolic-link drops do not produce a valid target or initiate destruction. Cancelling a valid Shred confirmation leaves the owned fixture unchanged.",
+  "basis": "Supplied Desktop workflows Q2 cites logic.rs:755 for exactly-one, displayable regular-file drop validation. lurker/crates/lurker-desktop/src/shredder.rs:19–35 clears previous selection before opening a target; :39–58 displays the held path and size and requests confirmation; :60–75 gates and consumes a confirmed held target. Assignment obl_ccfa039449f9e54d1fd96c1d4e699c21 requires fresh-state drop and cancellation rows. No deletion, overwrite or physical-erasure contract is asserted.",
+  "risk": "The drop handler accepts an invalid entry or starts destructive work before confirmation. With a fresh empty selection, each invalid drop must remain non-actionable; a valid single drop followed only by cancellation must preserve the original bytes and identities.",
+  "failure_check": "files-preserved",
+  "open_questions": [],
+  "actor": "Assigned desktop observer",
+  "operation": "Drop owned synthetic entries onto the Shredder selection area; cancel confirmation for the valid single-file row.",
+  "boundary": "Real native desktop Shredder selection and confirmation UI, real desktop event bindings and local filesystem. No direct calls to shredder::select, mock callbacks, helper substitutes or private automation interfaces.",
+  "real_components": [
+    "Revision-matched lurker-desktop native UI",
+    "Native file-manager drag and drop",
+    "Owned local regular files, directory and symbolic link"
+  ],
+  "replacements": [
+    "Only user data is replaced with synthetic disposable entries."
+  ],
+  "exclusions": [
+    "Confirmed destruction execution and exact dispatch counts",
+    "Physical erasure, deletion and overwrite guarantees",
+    "Privileged operations, devices, mounts, networks and shared files"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "drop_kind",
+      "confirmation"
+    ],
+    "rows": [
+      {
+        "confirmation": "cancel",
+        "drop_kind": "single-regular"
+      },
+      {
+        "confirmation": "not-requested",
+        "drop_kind": "multiple-regular"
+      },
+      {
+        "confirmation": "not-requested",
+        "drop_kind": "directory"
+      },
+      {
+        "confirmation": "not-requested",
+        "drop_kind": "symbolic-link"
+      }
+    ]
+  },
+  "setup": "For every variant, create a new private temporary directory and record its absolute path. Create a.txt containing exactly 17 ASCII A bytes, b.txt containing exactly 43 ASCII B bytes, sentinel.txt containing KEEP followed by LF, and folder/marker.txt containing DIR-MARKER followed by LF. Create link.txt as a symbolic link to a.txt. Record each entry's native identity, type, size and contents, plus the link destination and directory listing, using a native file inspector or byte viewer. Launch a fresh desktop instance and select Utilities, then Shredder and its Shred action through the visible controls. Ensure no target is selected, no confirmation is open and the UI is idle. Do not select Scramble. Keep all unrelated paths outside the drop selection. Plan approximately 600 seconds for all four rows including setup, observation and teardown in the intended native setup.",
+  "prerequisites": [
+    "An authorized native desktop on a confirmed supported host, with an observer and a native file manager capable of dragging multiple entries and the symbolic-link entry itself.",
+    "Launch the revision-matched installed lurker-desktop through its normal native launcher; on an intended Linux desktop with the supplied build, the executable is /product/lurker-desktop. Native display is unavailable in the sandbox.",
+    "A private local temporary directory writable by the observer, with symbolic-link creation supported. An unavailable desktop or inability to drag a link itself is an unavailable prerequisite, not a product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "single-cancel",
+      "inputs": {
+        "confirmation": "cancel",
+        "drop_entries": [
+          "a.txt"
+        ],
+        "drop_kind": "single-regular"
+      },
+      "expected": {
+        "confirmation-state": "Requesting Shred presents a confirmation. The observer cancels or dismisses it without accepting; the confirmation closes without execution being accepted.",
+        "files-preserved": "All fixture entries retain the recorded identities, types and contents; sizes, link destination and directory listing match setup. No owned entry is removed, replaced or newly created.",
+        "selection-validity": "The displayed held target identifies the setup absolute path of a.txt and reports 17 bytes; no other fixture entry is selected."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "multiple-refused",
+      "inputs": {
+        "confirmation": "not-requested",
+        "drop_entries": [
+          "a.txt",
+          "b.txt"
+        ],
+        "drop_kind": "multiple-regular"
+      },
+      "expected": {
+        "confirmation-state": "No actionable destruction confirmation is opened by the drop and no execution is accepted. Do not confirm any unexpected dialog.",
+        "files-preserved": "All fixture entries retain the recorded identities, types and contents; sizes, link destination and directory listing match setup. No owned entry is removed, replaced or newly created.",
+        "selection-validity": "The multiple-file drop is refused and the held-target display remains empty; neither dropped file becomes an actionable destruction target."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-refused",
+      "inputs": {
+        "confirmation": "not-requested",
+        "drop_entries": [
+          "folder"
+        ],
+        "drop_kind": "directory"
+      },
+      "expected": {
+        "confirmation-state": "No actionable destruction confirmation is opened by the drop and no execution is accepted. Do not confirm any unexpected dialog.",
+        "files-preserved": "All fixture entries retain the recorded identities, types and contents; sizes, link destination and directory listing match setup. No owned entry is removed, replaced or newly created.",
+        "selection-validity": "The directory drop is refused and the held-target display remains empty; folder does not become an actionable destruction target."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "link-refused",
+      "inputs": {
+        "confirmation": "not-requested",
+        "drop_entries": [
+          "link.txt"
+        ],
+        "drop_kind": "symbolic-link"
+      },
+      "expected": {
+        "confirmation-state": "No actionable destruction confirmation is opened by the drop and no execution is accepted. Do not confirm any unexpected dialog.",
+        "files-preserved": "All fixture entries retain the recorded identities, types and contents; sizes, link destination and directory listing match setup. No owned entry is removed, replaced or newly created.",
+        "selection-validity": "The symbolic-link drop is refused and the held-target display remains empty; neither link.txt nor its referent becomes an actionable destruction target."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "drop",
+      "action": "Using the native file manager, drag exactly drop_entries from this variant's private directory onto the visible Shredder drop area. For the symbolic-link row drag the link entry itself, not an opened or resolved referent. For the multiple-file row use one drop containing both files. Wait until selection processing finishes and the UI is no longer busy; record any refusal message without requiring unspecified wording. Record the selected-target display and whether Shred is actionable. Preserve a screenshot and the observer's timestamped notes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "drop_kind",
+        "drop_entries"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selection-validity",
+          "observed": "Held-target path, byte size and actionable selection after drop processing completes",
+          "comparison": "judgment",
+          "evidence": "Observer, timestamp, dragged entry names, screenshot of the completed selection/refusal state, and setup path/size record. Compare with the variant's independent rule; an unfinished busy state after 10000 ms is not a refusal.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cancel-or-observe-refusal",
+      "action": "For confirmation=cancel, activate the visible Shred action, record the confirmation, and promptly use its visible cancellation or dismissal control without accepting, while the confirmation remains active. Record the resulting dialog state. For confirmation=not-requested, inspect the state after the invalid drop without requesting or accepting destruction. If any unexpected confirmation appears, record it as a failure and dismiss it without accepting. Do not infer execution from a result banner alone.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "confirmation"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "confirmation-state",
+          "observed": "Confirmation presentation, cancellation action and resulting acceptance/dialog state",
+          "comparison": "judgment",
+          "evidence": "Timestamped observer record and screenshots before and after cancellation, or the post-refusal screen for invalid rows. No acceptance action may appear in the action record.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-owned-state",
+      "action": "Before resetting selection, closing the desktop or removing any fixture, independently inspect all owned entries through the native file inspector or byte viewer. Compare bytes, native identities, types, sizes, link destination and directory listing with the setup record. Include a.txt, b.txt, sentinel.txt, link.txt and folder/marker.txt even when not dropped. Record unexpected result messages or continued busy state separately. This fresh filesystem inspection, not the desktop's message, determines preservation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "files-preserved",
+          "observed": "Fresh filesystem state of every fixture entry after refusal or cancellation",
+          "comparison": "judgment",
+          "evidence": "Both setup and final identity/type/size/content records, directory listings, link-destination observations and timestamped observer comparison. Every fixture entry must match its setup record.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "After preserving the final observations, dismiss remaining dialogs without accepting, use visible Reset if available, and close the desktop normally. Record whether it becomes idle and closes; do not claim this proves internal handle release. Remove only this variant's private temporary directory, unlinking link.txt itself rather than traversing it. On failure preserve evidence first and avoid touching any path outside the owned fixture.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, collect final owned-state and UI observations before cleanup can conceal changes. Never accept a destructive confirmation during recovery. Close the desktop and remove only the variant's disposable directory and entries. Recreate all state independently for the next variant; variants may run alone and in any order."
+}
