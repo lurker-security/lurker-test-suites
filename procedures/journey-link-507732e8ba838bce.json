@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "id": "journey-link-507732e8ba838bce",
+  "revision": 1,
+  "title": "Preserve a concurrently published key file when generation is retried",
+  "interface": "Public generateKeyFile CLI and independent local filesystem readers",
+  "outcome": "Competing requests produce one successful publication and one refusal. A subsequent generation request refuses the occupied destination without changing its complete 32-byte contents; no owned staging entries remain.",
+  "replacements": [],
+  "setup": "Use one fresh private scratch root on an authorized Linux x86_64 target with the matching /product/lurker executable. Provide an empty output directory and separate owned HOME, XDG config/data/cache and temporary directories. Set the output directory as cwd, LC_ALL=C, and the isolated environment described by both source cases; exclude inherited credential settings and close command stdin. Confirm key.bin is absent with lstat. Both publishers and the later retry must use this same directory, environment and destination without resetting or recreating the file. Keep credential bytes only in runtime memory. Allow approximately 75 seconds including cleanup.",
+  "cleanup": "After retaining non-secret completion, comparison and directory evidence, terminate and reap only surviving owned children and close readers. Discard the runtime credential baseline and remove only the shared scratch root. Perform cleanup after success, failure or timeout; never remove files while an owned publisher can still write.",
+  "steps": [
+    {
+      "case_id": "case-9c58832a711dfb8b",
+      "revision": 1,
+      "variant_id": "ordinary-concurrency",
+      "step_id": "launch-publishers",
+      "before": "The isolated output directory is empty, key.bin is absent, and no publisher has started.",
+      "after": "Both owned publishers have been launched against the same key.bin before either is awaited; their handles and independent output streams are available.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-9c58832a711dfb8b",
+      "revision": 1,
+      "variant_id": "ordinary-concurrency",
+      "step_id": "collect-completions",
+      "before": "Both owned publishers have been launched against the same key.bin before either is awaited; their handles and independent output streams are available.",
+      "after": "Both publishers have exited; exactly one succeeded and the other reported an occupied-destination or publication refusal. Their completion evidence is retained, and the published key.bin remains in place.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-bc45a83fb35ad4b2",
+      "revision": 1,
+      "variant_id": "new-name-and-replay",
+      "step_id": "read-first-publication",
+      "before": "Both publishers have exited; exactly one succeeded and the other reported an occupied-destination or publication refusal. Their completion evidence is retained, and the published key.bin remains in place.",
+      "after": "A fresh reader has confirmed that the published key.bin is a regular file containing exactly 32 bytes; its complete bytes are retained privately as the runtime baseline, and the reader is closed.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-bc45a83fb35ad4b2",
+      "revision": 1,
+      "variant_id": "new-name-and-replay",
+      "step_id": "repeat-generation",
+      "before": "A fresh reader has confirmed that the published key.bin is a regular file containing exactly 32 bytes; its complete bytes are retained privately as the runtime baseline, and the reader is closed.",
+      "after": "The subsequent generation request against the unchanged destination has exited unsuccessfully with the occupied-name diagnostic; the runtime baseline and all completion evidence remain available.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-bc45a83fb35ad4b2",
+      "revision": 1,
+      "variant_id": "new-name-and-replay",
+      "step_id": "reread-saved-file",
+      "before": "The subsequent generation request against the unchanged destination has exited unsuccessfully with the occupied-name diagnostic; the runtime baseline and all completion evidence remain available.",
+      "after": "A fresh post-refusal read has matched every byte of key.bin against the runtime baseline; only equality and read lengths are retained as evidence, and the shared directory remains untouched by cleanup.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-9c58832a711dfb8b",
+      "revision": 1,
+      "variant_id": "ordinary-concurrency",
+      "step_id": "inspect-publication",
+      "before": "A fresh post-refusal read has matched every byte of key.bin against the runtime baseline; only equality and read lengths are retained as evidence, and the shared directory remains untouched by cleanup.",
+      "after": "The final independent inspection confirms a regular 32-byte key.bin and no .lurker-key- staging entries in the output directory. All owned commands have completed, and pre-cleanup evidence is available.",
+      "bindings": {}
+    }
+  ]
+}

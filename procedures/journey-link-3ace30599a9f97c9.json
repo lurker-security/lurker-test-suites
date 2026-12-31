@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "journey-link-3ace30599a9f97c9",
+  "revision": 1,
+  "title": "Confirm an age passphrase before observing published output",
+  "interface": "Public CLI in an owned PTY, followed by fresh filesystem reads",
+  "outcome": "Encryption publishes nothing while confirmation is pending. Matching confirmation completes successfully, and the next observer sees a nonempty output with the original input unchanged. This establishes publication, not decryption interoperability.",
+  "replacements": [],
+  "setup": "Use one private directory and isolated HOME/config/temp state throughout. Create input.bin containing exactly [0,76,117,114,107,101,114,255,10]; leave output.bin absent. Use embedded age, no force, no recipients, and one disposable valid runtime passphrase from credential_profile viewer. Keep credentials out of arguments, environment and retained transcripts. Provide an owned PTY with secret-safe observation and the assigned native executable: /product/lurker on supplied Linux workers, or the matching native build on other supported hosts. Missing native builds or PTY facilities block execution. Estimated duration: 180 seconds per prepared host. Do not recreate either file between steps.",
+  "cleanup": "After recording all observations, reap owned children, close PTY and file handles, discard runtime credentials, and remove only the private directory and isolated state. Apply this cleanup on failure and timeout as well.",
+  "steps": [
+    {
+      "case_id": "case-a0494a8d394da3f1",
+      "revision": 1,
+      "variant_id": "confirmation-matches",
+      "step_id": "start-and-check-unconfirmed-state",
+      "before": "The private input contains the specified bytes, output.bin is absent, and the owned terminal and runtime passphrase are ready.",
+      "after": "The age encryption process is paused at its confirmation prompt after the first valid secret entry; no confirmation response has been sent, output.bin is absent, and input.bin retains the specified bytes.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-a0494a8d394da3f1",
+      "revision": 1,
+      "variant_id": "confirmation-matches",
+      "step_id": "complete-and-inspect",
+      "before": "The age encryption process is paused at its confirmation prompt after the first valid secret entry; no confirmation response has been sent, output.bin is absent, and input.bin retains the specified bytes.",
+      "after": "Matching confirmation has been submitted, encryption has exited successfully, output.bin is a nonempty regular file, input.bin retains the specified bytes, and public product diagnostics disclose no complete runtime secret. The same files remain available before cleanup.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-ecc386cf01f1bfd5",
+      "revision": 1,
+      "variant_id": "age-password-only",
+      "step_id": "fresh-read-files",
+      "before": "Matching confirmation has been submitted, encryption has exited successfully, output.bin is a nonempty regular file, input.bin retains the specified bytes, and public product diagnostics disclose no complete runtime secret. The same files remain available before cleanup.",
+      "after": "Fresh filesystem observations classify the existing output.bin as nonempty-new and independently confirm input.bin contains exactly [0,76,117,114,107,101,114,255,10]. No new encryption invocation or fixture recreation has occurred.",
+      "bindings": {}
+    }
+  ]
+}
