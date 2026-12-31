@@ -1,0 +1,450 @@
+{
+  "schema_version": 1,
+  "id": "case-a207b17a2fffcfd5",
+  "revision": 1,
+  "title": "Build desktop target branches and reject broken UI",
+  "suite_id": "desktop-delivery-9d509fa6",
+  "obligation_ids": [
+    "obl_536a4e51b3cb3b136a21d1315663f52f"
+  ],
+  "guarantee": "Native registered-package builds select the documented icon and NetBSD linker-output branches, compile the material-configured UI, and fail rather than deliver an executable when the consumed Slint source has a syntax error.",
+  "basis": "lurker/crates/lurker-desktop/build.rs:31-38 requires 128-by-128 RGBA output outside macOS; :43-45 emits NetBSD runtime paths; :48-51 compiles ui/app-window.slint with material styling. Cargo registration is at lurker/crates/lurker-desktop/Cargo.toml:2,6. Platform coverage comes from the supplied catalog answers and target inventory.",
+  "risk": "A refactor could run icon validation unconditionally on macOS, making a valid macOS UI build fail merely because otherwise unused icon inputs are absent.",
+  "failure_check": "icon_branch_status",
+  "open_questions": [
+    "The supplied material-style setting is explicit, but no stable generated-code marker or rendered reference is supplied for a separate visual material-style assertion. These checks establish compilation and failure propagation through that configured source, not runtime appearance.",
+    "No cross-compilation policy is supplied; native coverage does not establish correct host-versus-target behavior when they differ."
+  ],
+  "actor": "Desktop package builder",
+  "operation": "Build the desktop package on each catalog platform, then rebuild independent controlled icon-input and Slint-error phases.",
+  "boundary": "Real Cargo package, target-native toolchain, build-script output and generated files. CARGO_CFG_TARGET_OS is supplied by Cargo, never manually overridden.",
+  "real_components": [
+    "Registered desktop package and Cargo build script",
+    "Native compiler/linker and offline dependencies",
+    "Slint material-style compilation"
+  ],
+  "replacements": [
+    "Disposable source copies with controlled missing branding files or one Slint syntax error"
+  ],
+  "exclusions": [
+    "Runtime loader success or native window appearance",
+    "Cross-compilation qualification",
+    "Pixel-level material-style rendering verification",
+    "Installed package correctness"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "host",
+      "architecture",
+      "target_os"
+    ],
+    "rows": [
+      {
+        "architecture": "x86_64",
+        "host": "archlinux",
+        "target_os": "linux"
+      },
+      {
+        "architecture": "x86_64",
+        "host": "debian",
+        "target_os": "linux"
+      },
+      {
+        "architecture": "x86_64",
+        "host": "ubuntu",
+        "target_os": "linux"
+      },
+      {
+        "architecture": "x86_64",
+        "host": "fedora",
+        "target_os": "linux"
+      },
+      {
+        "architecture": "x86_64",
+        "host": "opensuse",
+        "target_os": "linux"
+      },
+      {
+        "architecture": "x86_64",
+        "host": "gentoo",
+        "target_os": "linux"
+      },
+      {
+        "architecture": "arm64",
+        "host": "macos",
+        "target_os": "macos"
+      },
+      {
+        "architecture": "x86_64",
+        "host": "netbsd",
+        "target_os": "netbsd"
+      },
+      {
+        "architecture": "x86_64",
+        "host": "freebsd",
+        "target_os": "freebsd"
+      },
+      {
+        "architecture": "x86_64",
+        "host": "openbsd",
+        "target_os": "openbsd"
+      },
+      {
+        "architecture": "x86_64",
+        "host": "dragonflybsd",
+        "target_os": "dragonfly"
+      }
+    ]
+  },
+  "setup": "For each row independently create an owned disposable project root preserving the assets/branding and lurker workspace layout. Use an isolated HOME/Cargo configuration with offline dependencies. Allocate three separate initially empty target directories named baseline, missing-icons and broken-ui. Prefer native builds because no cross-build support policy is supplied. No graphical display, elevated action or system mount is required. Budget approximately 14400 seconds for the target family in configured environments; do not count missing toolchains as product failures.",
+  "prerequisites": [
+    "Each selected native target requires its own offline Rust toolchain, dependencies and development libraries. Missing workers or prerequisites are unavailable coverage, not refusals.",
+    "Complete authorized source, branding assets and ui/app-window.slint must be available.",
+    "Use the supplied target builds for the corresponding host rows; record exact OS, architecture and rustc host triple."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "archlinux",
+      "inputs": {
+        "architecture": "x86_64",
+        "host": "archlinux",
+        "target_os": "linux"
+      },
+      "expected": {
+        "icon_branch_status": false,
+        "icon_output": {
+          "byte_length": 65536,
+          "exists": true
+        },
+        "runtime_paths": []
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "debian",
+      "inputs": {
+        "architecture": "x86_64",
+        "host": "debian",
+        "target_os": "linux"
+      },
+      "expected": {
+        "icon_branch_status": false,
+        "icon_output": {
+          "byte_length": 65536,
+          "exists": true
+        },
+        "runtime_paths": []
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ubuntu",
+      "inputs": {
+        "architecture": "x86_64",
+        "host": "ubuntu",
+        "target_os": "linux"
+      },
+      "expected": {
+        "icon_branch_status": false,
+        "icon_output": {
+          "byte_length": 65536,
+          "exists": true
+        },
+        "runtime_paths": []
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fedora",
+      "inputs": {
+        "architecture": "x86_64",
+        "host": "fedora",
+        "target_os": "linux"
+      },
+      "expected": {
+        "icon_branch_status": false,
+        "icon_output": {
+          "byte_length": 65536,
+          "exists": true
+        },
+        "runtime_paths": []
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "opensuse",
+      "inputs": {
+        "architecture": "x86_64",
+        "host": "opensuse",
+        "target_os": "linux"
+      },
+      "expected": {
+        "icon_branch_status": false,
+        "icon_output": {
+          "byte_length": 65536,
+          "exists": true
+        },
+        "runtime_paths": []
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gentoo",
+      "inputs": {
+        "architecture": "x86_64",
+        "host": "gentoo",
+        "target_os": "linux"
+      },
+      "expected": {
+        "icon_branch_status": false,
+        "icon_output": {
+          "byte_length": 65536,
+          "exists": true
+        },
+        "runtime_paths": []
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macos",
+      "inputs": {
+        "architecture": "arm64",
+        "host": "macos",
+        "target_os": "macos"
+      },
+      "expected": {
+        "icon_branch_status": true,
+        "icon_output": {
+          "exists": false
+        },
+        "runtime_paths": []
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd",
+      "inputs": {
+        "architecture": "x86_64",
+        "host": "netbsd",
+        "target_os": "netbsd"
+      },
+      "expected": {
+        "icon_branch_status": false,
+        "icon_output": {
+          "byte_length": 65536,
+          "exists": true
+        },
+        "runtime_paths": [
+          "/usr/pkg/lib",
+          "/usr/X11R7/lib"
+        ]
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "freebsd",
+      "inputs": {
+        "architecture": "x86_64",
+        "host": "freebsd",
+        "target_os": "freebsd"
+      },
+      "expected": {
+        "icon_branch_status": false,
+        "icon_output": {
+          "byte_length": 65536,
+          "exists": true
+        },
+        "runtime_paths": []
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "openbsd",
+      "inputs": {
+        "architecture": "x86_64",
+        "host": "openbsd",
+        "target_os": "openbsd"
+      },
+      "expected": {
+        "icon_branch_status": false,
+        "icon_output": {
+          "byte_length": 65536,
+          "exists": true
+        },
+        "runtime_paths": []
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonflybsd",
+      "inputs": {
+        "architecture": "x86_64",
+        "host": "dragonflybsd",
+        "target_os": "dragonfly"
+      },
+      "expected": {
+        "icon_branch_status": false,
+        "icon_output": {
+          "byte_length": 65536,
+          "exists": true
+        },
+        "runtime_paths": []
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Confirm the selected native host and architecture, recording rustc -vV. From the disposable lurker workspace run cargo build --offline -p lurker-desktop --message-format=json-render-diagnostics -vv with CARGO_TARGET_DIR pointing at baseline. Do not set CARGO_CFG_TARGET_OS. Wait for completion. Locate this invocation's desktop build-script output through Cargo build-script-executed records and its out_dir; inspect window-icon.rgba there. Read the desktop build-script stdout and extract only emitted rustc-link-arg runtime paths /usr/pkg/lib and /usr/X11R7/lib in emission order. Retain verbose compiler/linker commands as supporting evidence. This is a build of the supplied material-configured source, not a rendered-style assertion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "host",
+        "architecture",
+        "target_os"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 14400000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline_ok",
+          "observed": "baseline Cargo exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Command, native target identity, process status and successful desktop compiler-artifact record.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "icon_output",
+          "observed": "window-icon.rgba report: exists, and byte_length only when present",
+          "comparison": "eq",
+          "evidence": "Exact current build-script out_dir and independent file existence/length inspection after completion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "runtime_paths",
+          "observed": "ordered list of the two specified runtime paths emitted by the desktop build script",
+          "comparison": "eq",
+          "evidence": "Fresh desktop build-script stdout and verbose rustc/linker invocation; exclude dependency build scripts.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "missing_icon_inputs",
+      "action": "In the disposable source only, remove assets/branding/generated/manifest.json, assets/branding/lurker.svg and assets/branding/generated/lurker-128.png. Leave the UI and fonts unchanged. Run the same Cargo command using the empty missing-icons target directory and wait for termination. Record whether its exit status is zero. For non-macOS failures retain diagnostics showing the required-asset read failure; unrelated compiler failures do not establish the branch. On macOS require a completed successful desktop build despite these missing icon inputs.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 14400000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "icon_branch_status",
+          "observed": "missing-icon-input Cargo process exited successfully",
+          "comparison": "eq",
+          "evidence": "Process status, desktop build-script output and compiler-artifact records for this phase.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "broken_ui",
+      "action": "Restore all branding inputs byte-for-byte from the valid baseline. Append a bare unmatched closing brace to crates/lurker-desktop/ui/app-window.slint, leaving the material configuration unchanged. Record the source diff. Run the same Cargo command using the empty broken-ui target directory and wait for termination. Inspect the Slint compiler diagnostic and the fresh directory for a produced desktop executable. Non-macOS icon generation may already have completed before the UI failure; do not mistake that file for a successful build.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 14400000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "slint_refused",
+          "observed": "broken-UI Cargo exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Terminated Cargo status and full build output.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "slint_diagnostic",
+          "observed": "combined rendered stdout and stderr",
+          "comparison": "contains",
+          "expected": "failed to compile Slint UI",
+          "evidence": "Build-script failure message together with the syntax diagnostic identifying app-window.slint and the introduced source location.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no_ui_deliverable",
+          "observed": "desktop executable emitted or reported as a successful desktop binary artifact in broken-ui output",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Cargo compiler-artifact records and independent fresh-directory inspection before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup_owned",
+      "action": "After retaining all phase evidence, stop any owned Cargo/compiler children and remove only this row's disposable source, HOME and three target directories. Apply this cleanup after success, failure or timeout.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Retain build-script output, target identity, generated-file observations and all phase statuses before deleting owned state. Do not remove shared toolchains or modify native desktop configuration."
+}

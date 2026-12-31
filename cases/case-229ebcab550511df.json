@@ -1,0 +1,313 @@
+{
+  "schema_version": 1,
+  "id": "case-229ebcab550511df",
+  "revision": 1,
+  "title": "Revalidate branding during incremental Cargo builds",
+  "suite_id": "desktop-delivery-9d509fa6",
+  "obligation_ids": [
+    "obl_2af2042ada94e03b31880512516af367"
+  ],
+  "guarantee": "Without cleaning the owned target directory, an independently changed consumed source, PNG or manifest is revalidated. Stale source or PNG digests and an invalid manifest source refuse the build. Correcting metadata permits a successful rebuild whose freshly read RGBA bytes match the retained icon fixture.",
+  "basis": "lurker/crates/lurker-desktop/Cargo.toml:2,6 registers the Cargo package and build script. build.rs:4-7 emits rerun-if-changed for each read asset; :14-25 checks the manifest source and digests; :28-33 writes decoded RGBA; :37 selects the non-macOS path; :50-51 compiles the UI. Assigned obligation obl_2af2042ada94e03b31880512516af367 requires source, PNG and manifest incremental rows.",
+  "risk": "Cargo change notifications omit a consumed asset. Following the baseline build, an asset-only edit then incorrectly reuses cached success; for a PNG change, stale baseline pixels may also survive metadata correction.",
+  "failure_check": "stale-refused",
+  "open_questions": [
+    "Whether a rebuilt executable consumes the new generated pixels is not established by these file-level observations; this case does not claim runtime icon verification."
+  ],
+  "actor": "Desktop package builder using a process-controlled test wrapper",
+  "operation": "Perform a baseline build, a single-file asset invalidation, and a metadata repair build through the same registered Cargo interface and owned target directory.",
+  "boundary": "Real Cargo incremental scheduling, registered build script, validation and generated file output. Preserve the target directory and build environment across all three builds within a variant.",
+  "real_components": [
+    "Cargo incremental build scheduling",
+    "Registered desktop build script and Slint compiler",
+    "Filesystem asset reads and generated RGBA output"
+  ],
+  "replacements": [
+    "Controlled PNG fixture in the disposable source copy",
+    "A copied SVG comment or copied manifest field, depending on the variant"
+  ],
+  "exclusions": [
+    "Final executable runtime icon consumption and packaged assets",
+    "macOS, where this icon path is skipped",
+    "Direct build-script invocation, private hooks, shared build caches and network access"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Each variant starts alone in a new owned disposable repository copy and empty target directory. Preserve the master SVG and original manifest structure. Install baseline PNG A: 128 by 128 RGBA8, every pixel [24,64,96,128]. Set manifest source exactly to assets/branding/lurker.svg and set both consumed digests to the independently calculated values. Prepare replacement PNG B separately: 128 by 128 RGBA8, every pixel [168,40,16,64]. Keep B outside all Cargo-consumed source paths until the PNG-change action. Use the same explicit environment, native target, command and target directory throughout a variant. Do not clean, alter Rust/UI inputs, change build flags or manually invoke the build script. Estimated total is 1800 seconds for the three complete variant workflows in a prepared environment.",
+  "prerequisites": [
+    "Complete authorized repository copy with original relative layout and actual manifest/UI files.",
+    "Configured native non-macOS Rust toolchain, offline dependencies and normal build/link prerequisites. Missing prerequisites must not be scored as a stale-asset refusal.",
+    "Independent PNG encoder/decoder and SHA-256 utility for fixture consistency, not cryptanalysis.",
+    "A filesystem where an asset edit can have a modification timestamp strictly later than the baseline build-script execution. Wait for timestamp resolution rather than touching unrelated inputs."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "source-change",
+      "inputs": {
+        "final_pixel": [
+          24,
+          64,
+          96,
+          128
+        ],
+        "mutation": "source"
+      },
+      "expected": {
+        "stale-reason": "source SHA-256 mismatch"
+      },
+      "setup": "The sole invalidating edit appends a newline and the valid XML comment <!-- incremental-source-fixture --> to the copied master SVG. The PNG remains A. Repair changes only source_sha256; retain the appended comment.",
+      "required": true
+    },
+    {
+      "id": "png-change",
+      "inputs": {
+        "final_pixel": [
+          168,
+          40,
+          16,
+          64
+        ],
+        "mutation": "png"
+      },
+      "expected": {
+        "stale-reason": "PNG SHA-256 mismatch"
+      },
+      "setup": "The sole invalidating edit replaces the consumed PNG A with B. Leave manifest digests unchanged. Repair changes only the PNG digest in the manifest; retain PNG B through the final observation.",
+      "required": true
+    },
+    {
+      "id": "manifest-change",
+      "inputs": {
+        "final_pixel": [
+          24,
+          64,
+          96,
+          128
+        ],
+        "mutation": "manifest"
+      },
+      "expected": {
+        "stale-reason": "manifest source assertion mismatch"
+      },
+      "setup": "The sole invalidating edit changes manifest source to assets/branding/not-the-master.svg while keeping valid JSON, both real assets and both digest entries unchanged. Repair restores source to assets/branding/lurker.svg. PNG remains A.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Independently confirm baseline dimensions, PNG A pixels, exact manifest source and both actual digests. From the disposable repository root invoke cargo build --offline --manifest-path lurker/Cargo.toml -p lurker-desktop --target-dir <owned-target-directory> -vv. Wait for completion, save status and output, and identify the desktop build-script OUT_DIR from the verbose invocation. If the baseline is unavailable because of environment setup, stop and report the prerequisite separately.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "icon_out_dir"
+      ],
+      "after": "",
+      "timeout_ms": 1800000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline-build",
+          "observed": "Baseline Cargo process exited with status zero",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fixture validation, exact invocation, target OS, environment identity, exit status and build transcript.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "baseline-read",
+      "action": "Freshly read window-icon.rgba in baseline.icon_out_dir. Check its full contents against 16,384 repetitions of [24,64,96,128], requiring exactly 65,536 bytes. Record the baseline file observation before any invalidating edit.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline-rgba",
+          "observed": "Baseline generated output has exactly the independently specified PNG A RGBA bytes and length",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Resolved owned output path, byte count and full-byte comparison report for PNG A.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "invalidate-one-file",
+      "action": "Apply only the edit specified by mutation and the variant setup. Wait as necessary to give that edited file a modification timestamp later than the baseline build-script execution. Independently compare all consumed files against the baseline: exactly the designated file must have changed. Verify source and PNG rows have precisely their intended stale digest; the manifest row has only the wrong source field. Do not clean or touch any other build input.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mutation"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mutation-isolated",
+          "observed": "Only the designated consumed file changed, with the specified isolated invalidity and a sufficiently new modification timestamp",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Before/after consumed-file digest inventory, manifest field diff, timestamps and PNG dimensions where relevant.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "rebuild-stale",
+      "action": "Repeat exactly the baseline Cargo command in the same working directory and environment with the same target directory, without cleaning. Wait for process exit. Capture the build-script diagnostic. Distinguish a source digest mismatch, PNG digest mismatch or manifest source assertion from unrelated build failures. Generated output left over from the successful baseline is not evidence of successful new work.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 1800000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "stale-refused",
+          "observed": "Incremental Cargo process exited with a nonzero status",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Second invocation and complete transcript, including whether the registered desktop build script ran.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "stale-reason",
+          "observed": "Validation failure classified using the intended changed input, assertion diagnostic and independently verified fixture state",
+          "comparison": "eq",
+          "evidence": "Failure diagnostic together with the isolated file diff and digest report. A dependency, linker or UI failure cannot satisfy this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "repair-metadata",
+      "action": "For mutation source, update only manifest source_sha256 to the actual modified SVG digest and keep the appended comment. For mutation png, update only icons['assets/branding/generated/lurker-128.png'] to B's actual digest and keep B. For mutation manifest, restore only source to assets/branding/lurker.svg. Preserve the same target directory. Independently verify exact dimensions, source field, both digests and retained variant-specific asset state. Wait for the metadata edit to be observable by Cargo's timestamp tracking.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mutation"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "repair-preserves-edit",
+          "observed": "Metadata is consistent and the required source comment or replacement PNG remains present; the manifest-only row restores exactly its source field",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh manifest and file consistency report; for the PNG row include B's decoded channels, proving repair did not revert to A.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "rebuild-corrected",
+      "action": "Repeat the unchanged baseline Cargo command a third time without cleaning. Wait for complete process exit, retaining the same target directory. Record the current desktop build-script OUT_DIR from this invocation rather than choosing an arbitrary file found in a cache.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "corrected_icon_out_dir"
+      ],
+      "after": "",
+      "timeout_ms": 1800000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "corrected-build",
+          "observed": "Corrected incremental Cargo process exited with status zero",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Third invocation, exit status and full build transcript identifying the current desktop output directory.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-corrected",
+      "action": "As a separate post-completion filesystem read, inspect window-icon.rgba in rebuild-corrected.corrected_icon_out_dir. Require exactly 65,536 bytes equal to 16,384 repetitions of final_pixel. For the PNG row explicitly retain the observation that B, not baseline A, survives this final read. Independently recheck the consumed PNG still decodes to final_pixel.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "final_pixel"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "corrected-rgba",
+          "observed": "Fresh generated output has exactly the independent final_pixel sequence and required length, and the retained PNG has those same specified pixels",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Current owned output path, fresh byte count, full-byte comparison and independent final PNG decode. For PNG change, include the baseline A and final B comparison reports.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "On every exit, stop and reap only this variant's owned Cargo children, record their release, retain transcripts and file-comparison evidence, then remove the owned source copy and entire owned target directory. Never clean another build's cache.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Use owner-scoped final cleanup for success, failure and timeout. Preserve the target directory until all incremental observations are complete, observe child release before deletion, and retain evidence outside the deleted directory. Reset completely before another variant."
+}

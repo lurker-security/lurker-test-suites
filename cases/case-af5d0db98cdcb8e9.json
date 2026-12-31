@@ -1,0 +1,396 @@
+{
+  "schema_version": 1,
+  "id": "case-af5d0db98cdcb8e9",
+  "revision": 1,
+  "title": "Refuse invalid required desktop branding inputs",
+  "suite_id": "desktop-delivery-9d509fa6",
+  "obligation_ids": [
+    "obl_57308a436bf576c43420c78f9a7ef18e"
+  ],
+  "guarantee": "On the non-macOS Cargo path, each listed invalid required-input condition fails the desktop build with relevant diagnostics and produces no desktop executable in its fresh output directory.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/build.rs:4-7 reads required files; :13-24 parses and validates the manifest and digests; :28-29 decodes PNG data; :36-38 selects the non-macOS path. The registered package and build script are declared at lurker/crates/lurker-desktop/Cargo.toml:2,6.",
+  "risk": "An implementation could ignore required-asset validation failures and continue compiling with a fallback icon, incorrectly producing a deliverable from invalid inputs.",
+  "failure_check": "refused",
+  "open_questions": [],
+  "actor": "Desktop package builder using an unprivileged process",
+  "operation": "Build the registered desktop Cargo package after one controlled required-input fault.",
+  "boundary": "Real Cargo invocation, desktop build script, filesystem reads and Slint compilation; no direct calls to window_icon and no replacement of the build script.",
+  "real_components": [
+    "Cargo and the configured native Linux toolchain",
+    "Desktop build script, branding assets and Slint compiler"
+  ],
+  "replacements": [
+    "Only disposable copies of consumed asset inputs are altered."
+  ],
+  "exclusions": [
+    "Native launch, installed branding and package contents",
+    "Deletion of old artifacts after a failed build",
+    "Cryptographic strength testing"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "mutation",
+      "asset"
+    ],
+    "rows": [
+      {
+        "asset": "manifest",
+        "mutation": "remove"
+      },
+      {
+        "asset": "master",
+        "mutation": "remove"
+      },
+      {
+        "asset": "png",
+        "mutation": "remove"
+      },
+      {
+        "asset": "manifest",
+        "mutation": "deny_read"
+      },
+      {
+        "asset": "master",
+        "mutation": "deny_read"
+      },
+      {
+        "asset": "png",
+        "mutation": "deny_read"
+      },
+      {
+        "asset": "manifest",
+        "mutation": "invalid_json"
+      },
+      {
+        "asset": "manifest",
+        "mutation": "nonexact_source"
+      },
+      {
+        "asset": "manifest",
+        "mutation": "missing_source_digest"
+      },
+      {
+        "asset": "manifest",
+        "mutation": "nonstring_source_digest"
+      },
+      {
+        "asset": "manifest",
+        "mutation": "missing_icon_digest"
+      },
+      {
+        "asset": "manifest",
+        "mutation": "nonstring_icon_digest"
+      },
+      {
+        "asset": "manifest",
+        "mutation": "source_digest_mismatch"
+      },
+      {
+        "asset": "manifest",
+        "mutation": "icon_digest_mismatch"
+      },
+      {
+        "asset": "png",
+        "mutation": "invalid_png"
+      }
+    ]
+  },
+  "setup": "For each variant independently, create an owned temporary project root containing assets/branding and the lurker workspace in their original relative layout. Do not flatten the directories: build.rs resolves ../../../assets from the desktop crate. Use a disposable HOME and Cargo configuration with offline dependencies available. Keep baseline and invalid-build target directories separate and initially empty. Do not modify /source or shared Cargo configuration. Use a native non-macOS Linux target. Budget approximately 2400 seconds for the family with dependencies already available; record prerequisite shortages separately.",
+  "prerequisites": [
+    "An offline dependency cache and the required native development libraries/toolchain must be available.",
+    "The valid authorized branding files and UI sources must be available; excerpts alone do not supply their bytes.",
+    "Run as an unprivileged owner whose reads actually fail for mode-000 files; otherwise mark unreadability rows unavailable, not passed."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "missing_manifest",
+      "inputs": {
+        "asset": "manifest",
+        "mutation": "remove"
+      },
+      "expected": {
+        "failure_output": "Cannot read .*manifest\\.json"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "missing_master",
+      "inputs": {
+        "asset": "master",
+        "mutation": "remove"
+      },
+      "expected": {
+        "failure_output": "Cannot read .*lurker\\.svg"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "missing_png",
+      "inputs": {
+        "asset": "png",
+        "mutation": "remove"
+      },
+      "expected": {
+        "failure_output": "Cannot read .*lurker-128\\.png"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unreadable_manifest",
+      "inputs": {
+        "asset": "manifest",
+        "mutation": "deny_read"
+      },
+      "expected": {
+        "failure_output": "Cannot read .*manifest\\.json"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unreadable_master",
+      "inputs": {
+        "asset": "master",
+        "mutation": "deny_read"
+      },
+      "expected": {
+        "failure_output": "Cannot read .*lurker\\.svg"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unreadable_png",
+      "inputs": {
+        "asset": "png",
+        "mutation": "deny_read"
+      },
+      "expected": {
+        "failure_output": "Cannot read .*lurker-128\\.png"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "invalid_json",
+      "inputs": {
+        "asset": "manifest",
+        "mutation": "invalid_json"
+      },
+      "expected": {
+        "failure_output": "(?s)(unwrap|JSON|json).*"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonexact_source",
+      "inputs": {
+        "asset": "manifest",
+        "mutation": "nonexact_source"
+      },
+      "expected": {
+        "failure_output": "(?s)assertion.*failed"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "missing_source_digest",
+      "inputs": {
+        "asset": "manifest",
+        "mutation": "missing_source_digest"
+      },
+      "expected": {
+        "failure_output": "(?s)Option::unwrap.*None"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonstring_source_digest",
+      "inputs": {
+        "asset": "manifest",
+        "mutation": "nonstring_source_digest"
+      },
+      "expected": {
+        "failure_output": "(?s)Option::unwrap.*None"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "missing_icon_digest",
+      "inputs": {
+        "asset": "manifest",
+        "mutation": "missing_icon_digest"
+      },
+      "expected": {
+        "failure_output": "(?s)Option::unwrap.*None"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nonstring_icon_digest",
+      "inputs": {
+        "asset": "manifest",
+        "mutation": "nonstring_icon_digest"
+      },
+      "expected": {
+        "failure_output": "(?s)Option::unwrap.*None"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "source_digest_mismatch",
+      "inputs": {
+        "asset": "manifest",
+        "mutation": "source_digest_mismatch"
+      },
+      "expected": {
+        "failure_output": "Stale application icon"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "icon_digest_mismatch",
+      "inputs": {
+        "asset": "manifest",
+        "mutation": "icon_digest_mismatch"
+      },
+      "expected": {
+        "failure_output": "Stale application icon"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "invalid_png",
+      "inputs": {
+        "asset": "png",
+        "mutation": "invalid_png"
+      },
+      "expected": {
+        "failure_output": "invalid window icon"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "From the disposable lurker workspace run cargo build --offline -p lurker-desktop --message-format=json-render-diagnostics -vv, with CARGO_TARGET_DIR set to the empty baseline target directory. Use the native target without forging CARGO_CFG_TARGET_OS. Wait for termination and retain command, environment, exit status and output. If this unchanged baseline fails, report an unavailable prerequisite and do not interpret later failures as asset refusals.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 2400000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline_ok",
+          "observed": "baseline Cargo exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Full command, native target identity, process status and Cargo output.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "mutate",
+      "action": "Map manifest to assets/branding/generated/manifest.json, master to assets/branding/lurker.svg and png to assets/branding/generated/lurker-128.png, relative to the disposable project root. Starting from the valid baseline, remove the selected file for remove, or set only its mode to 000 for deny_read and verify that the unprivileged reader receives permission denied. For invalid_json replace the manifest with the single byte {. For nonexact_source set source to assets/branding/./lurker.svg. For missing_source_digest remove source_sha256; for nonstring_source_digest set it to integer 7. For missing_icon_digest remove icons[assets/branding/generated/lurker-128.png]; for nonstring_icon_digest set that entry to integer 7. For either digest_mismatch set only the corresponding digest string to a deliberately different 64-character lowercase hexadecimal string, confirming it differs from the actual digest. For invalid_png replace the PNG bytes with UTF-8 text not a png followed by a newline, and update only its manifest digest to the exact SHA-256 of those bytes so validation reaches decoding. This digest maintenance is not a second invalid condition. Preserve all other inputs and record the exact mutation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mutation",
+        "asset"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invalid_build",
+      "action": "Run the same Cargo command from baseline with CARGO_TARGET_DIR set to the separate initially empty invalid-build directory. Wait for process completion. Inspect Cargo build-script diagnostics, process status and any desktop compiler-artifact records. Independently inspect this output directory for a produced lurker-desktop executable; do not count the baseline executable. Preserve failure evidence before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 2400000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "invalid-build Cargo exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Terminated Cargo process status and full build output, including failed custom-build diagnostics.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "failure_output",
+          "observed": "combined rendered Cargo stdout and stderr for the desktop build-script failure",
+          "comparison": "matches",
+          "evidence": "Raw and rendered diagnostics linking the failure to the altered branding input, rather than an unrelated dependency failure.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no_deliverable",
+          "observed": "desktop executable emitted or reported as a successful desktop binary artifact in the fresh invalid-build directory",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Cargo compiler-artifact records and independent directory listing after process termination.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup_owned",
+      "action": "After retaining evidence, terminate any still-owned Cargo/compiler children, restore read permissions on mode-000 fixture files and remove only this variant's temporary project, HOME and target directories. Apply the same recovery on failure or timeout.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve diagnostics and executable observations before deleting owned temporary state. Restore unreadable-file permissions before removal; never delete shared dependencies or source files."
+}

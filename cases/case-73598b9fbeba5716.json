@@ -1,0 +1,241 @@
+{
+  "schema_version": 1,
+  "id": "case-73598b9fbeba5716",
+  "revision": 1,
+  "title": "Enforce the decoded desktop icon dimensions",
+  "suite_id": "desktop-delivery-9d509fa6",
+  "obligation_ids": [
+    "obl_3427c0d1ff50147bc19d3eb4946344a3"
+  ],
+  "guarantee": "On the non-macOS Cargo icon path, width and height must each equal 128 pixels. Of the five neighboring dimension rows, only 128 by 128 completes successfully and emits 65,536 bytes of straight RGBA8 data. The limit is equality-only, not an upper-bound allowance.",
+  "basis": "lurker/crates/lurker-desktop/Cargo.toml:2,6 registers the desktop package and build script. build.rs:14-25 validates source and PNG digests; :28-33 decodes PNG, converts to RGBA8, asserts dimensions (128,128), and writes OUT_DIR/window-icon.rgba. :37 excludes macOS; :50-51 compiles the UI. Assigned obligation obl_3427c0d1ff50147bc19d3eb4946344a3 supplies the five dimension rows.",
+  "risk": "An implementation checks only one dimension or permits dimensions up to 128. With valid PNGs and matching digests, an adjacent-size row would then complete instead of refusing.",
+  "failure_check": "build-result",
+  "open_questions": [],
+  "actor": "Desktop package builder using a process-controlled test wrapper",
+  "operation": "Build the registered lurker-desktop Cargo package with each independently prepared icon fixture.",
+  "boundary": "Real Cargo invocation, registered build script, image decoder, Slint compilation and generated output in an owned disposable source copy. No direct call to window_icon and no replacement build script.",
+  "real_components": [
+    "Cargo and the configured non-macOS Rust toolchain",
+    "lurker-desktop build.rs and its registered build dependencies",
+    "Slint UI compilation"
+  ],
+  "replacements": [
+    "Only the copied branding PNG and its manifest digest are replaced with controlled synthetic fixture data."
+  ],
+  "exclusions": [
+    "macOS icon generation, which this build script skips",
+    "Runtime window identity, packaging and other generated icon sizes",
+    "Privileged operations, networks and shared build caches"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 128,
+    "unit": "pixels"
+  },
+  "setup": "For each variant independently create a disposable repository copy and a fresh, empty owned Cargo target directory. Preserve the actual master SVG. Create a valid RGBA8 PNG at assets/branding/generated/lurker-128.png using the variant width and height; every pixel is [24,64,96,128], stored as straight, unpremultiplied channels. Preserve the supplied manifest structure, set source to assets/branding/lurker.svg, and set source_sha256 and icons['assets/branding/generated/lurker-128.png'] to independently computed lowercase SHA-256 hex digests of the copied files. Do not change UI inputs. Use an explicit non-secret build environment and offline dependencies. Never reuse another variant's target directory. Estimated total is 1200 seconds for all five rows in a prepared environment.",
+  "prerequisites": [
+    "A complete authorized source snapshot retaining the repository layout, including root assets/branding and lurker/Cargo.toml; the excerpts alone are not a build fixture.",
+    "A configured native non-macOS Rust toolchain, locally available dependencies and ordinary build/link prerequisites. An unavailable dependency is a prerequisite failure, not a dimension refusal.",
+    "A fixture utility able to encode PNGs and independently decode them, and to compute SHA-256 as a functional consistency check.",
+    "A known-good build configuration using the unmodified UI. No desktop display is needed."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "width-below",
+      "inputs": {
+        "height": 128,
+        "width": 127
+      },
+      "expected": {
+        "build-result": false,
+        "dimension-gate": "dimension assertion refusal",
+        "rgba-content": null,
+        "rgba-length": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "exact",
+      "inputs": {
+        "height": 128,
+        "width": 128
+      },
+      "expected": {
+        "build-result": true,
+        "dimension-gate": "completed build",
+        "rgba-content": true,
+        "rgba-length": 65536
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "width-above",
+      "inputs": {
+        "height": 128,
+        "width": 129
+      },
+      "expected": {
+        "build-result": false,
+        "dimension-gate": "dimension assertion refusal",
+        "rgba-content": null,
+        "rgba-length": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "height-below",
+      "inputs": {
+        "height": 127,
+        "width": 128
+      },
+      "expected": {
+        "build-result": false,
+        "dimension-gate": "dimension assertion refusal",
+        "rgba-content": null,
+        "rgba-length": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "height-above",
+      "inputs": {
+        "height": 129,
+        "width": 128
+      },
+      "expected": {
+        "build-result": false,
+        "dimension-gate": "dimension assertion refusal",
+        "rgba-content": null,
+        "rgba-length": null
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "verify-fixture",
+      "action": "Before invoking Cargo, independently decode the fixture PNG and verify its dimensions equal width and height, every pixel equals [24,64,96,128], the manifest source is exact, and both recorded digests match the actual copied files. Verify the owned target directory is empty. Stop as a fixture error if these conditions are not met.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "width",
+        "height"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "fixture-consistent",
+          "observed": "Independent fixture validation: dimensions, pixel values, source field, both digests and empty target directory all match the setup",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fixture validation report with decoded dimensions and both independently calculated digests; no product build result is used as the fixture oracle.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "build",
+      "action": "From the disposable repository root invoke cargo build --offline --manifest-path lurker/Cargo.toml -p lurker-desktop --target-dir <owned-target-directory> -vv. Capture exit status and complete stdout/stderr. Use the configured native non-macOS target; do not spoof CARGO_CFG_TARGET_OS. Wait for process completion. Classify a negative row as a dimension refusal only when the build-script diagnostic identifies the decoded-dimensions assertion after digest validation. Dependency, compiler, linker and UI errors are not dimension refusals. Record the desktop build-script OUT_DIR from Cargo's verbose invocation for the subsequent file inspection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "icon_out_dir"
+      ],
+      "after": "",
+      "timeout_ms": 1200000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "build-result",
+          "observed": "Cargo process exited with status zero",
+          "comparison": "eq",
+          "evidence": "Command, target OS, exit status, stdout and stderr for this variant.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "dimension-gate",
+          "observed": "Completed process classification: completed build or dimension assertion refusal; report any other outcome distinctly",
+          "comparison": "eq",
+          "evidence": "Build-script diagnostics showing assertion dimensions for refused rows, or the successful Cargo completion transcript for the exact row.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-output",
+      "action": "After Cargo exits, freshly inspect window-icon.rgba in the desktop build-script directory named by build.icon_out_dir, restricted to this variant's owned target directory. For the accepted row read its length and compare every byte with 16,384 repetitions of [24,64,96,128]. For rejected rows require that no generated window-icon.rgba exists in this fresh target; record null for both observations only when absent. If an unexpected file exists, record its actual length and content comparison rather than null.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "rgba-length",
+          "observed": "Fresh generated file byte count, or null when absent",
+          "comparison": "eq",
+          "evidence": "Resolved owned output path, presence observation and fresh file length after process completion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "rgba-content",
+          "observed": "Fresh file equals the independent expected straight-RGBA byte sequence, or null when absent",
+          "comparison": "eq",
+          "evidence": "Independent full-byte comparison against repeated fixture channels, including alpha; retain a mismatch offset if different.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "On success, failure or timeout, stop and reap only children started for this variant, record that none remain, preserve diagnostic evidence outside the disposable directory, then remove this variant's source copy and target directory. Do not touch shared Cargo caches.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "A finally-style owner cleanup stops and reaps owned Cargo descendants on every exit. Observe and record release before removing the disposable source and target directories; retain transcripts and fixture/output comparison reports. No shared source, dependencies or caches are modified."
+}
