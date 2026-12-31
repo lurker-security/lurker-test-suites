@@ -1,0 +1,283 @@
+{
+  "schema_version": 1,
+  "id": "case-30e2c01163b02e15",
+  "revision": 1,
+  "title": "Keep reveal and undo local to a typed editor",
+  "suite_id": "typed-fields-be960685",
+  "obligation_ids": [
+    "obl_9aaee9561989969ca30eefdf3cbf430a"
+  ],
+  "guarantee": "Synthetic secret text is masked until explicitly revealed; switching alternatives does not transfer reveal or editor undo history, and a parent-observed empty value resets reveal before new secret text is entered.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/choice-field.slint:70–81 creates an editor only for the active alternative, declares local reveal/content state and resets reveal on an empty parent value. Lines 120–135 bind content, choose password input and expose Show passphrase/Hide passphrase. Lines 141–143 expose Clear <option label>, which forwards an empty string; app-window.slint:425–432 writes that callback into f.value.",
+  "risk": "The implementation reuses one revealed editor across alternative switches and retains its reveal/undo state. Returning to the secret alternative without another Show action would expose its text; the returned-masked checkpoint observes this before Clear can conceal the mistake.",
+  "failure_check": "returned-masked",
+  "open_questions": [
+    "Type-change retention/replacement and label-to-type conversion are not defined by the excerpts. Record activation baselines and judge history isolation without asserting that a value must survive or be cleared by selection."
+  ],
+  "actor": "Assigned native desktop observer",
+  "operation": "Use the real form's type selector, editable field, Show passphrase/Hide passphrase controls, native editor Undo and Clear <option label>.",
+  "boundary": "Real first-party native desktop ChoiceField editors and parent field updates. Only synthetic text; no storage action, credentials, submission, or memory-erasure claim.",
+  "real_components": [
+    "Delivered native desktop form",
+    "ChoiceField selector and native TextInput",
+    "Real parent f.value edit callback"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No claim about secret memory erasure, credential lifecycle or normalization.",
+    "No application submission, folder mounting or destination-state behavior is tested."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Start a fresh disposable desktop session and open a real reachable form with an unlocked multi-alternative ChoiceField. Identify secret alternative A and another editable alternative B; B may be secret or plain text. Record the form route, field label, exact A/B labels, B kind, host and display backend in evidence. Begin with an empty field and no existing undo history. Use only synthetic strings from the variant. Do not submit the form or invoke storage operations. Record the visible value immediately after each switch as an activation baseline; parent retention/replacement across type changes is not specified and is not itself an assertion. Nominal complete workflow is 240 seconds on a prepared native desktop, excluding unresolved form discovery and installation.",
+  "prerequisites": [
+    "A native graphical display and assigned observer are unavailable in the supplied sandbox.",
+    "Confirm a delivered real form route containing an unlocked secret alternative and another editable alternative. Complete registrations and menu navigation are not supplied; the writer must document the actual route and labels before binding these steps. Do not substitute a private component harness.",
+    "Confirm the platform's normal editor Undo invocation and how completed individual edit operations are separated. No product-specific shortcut is invented.",
+    "Clear <option label> must be bound to the evidenced parent edit callback in the selected form, allowing the empty value to reach the active editor before new typing."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "secret-isolation",
+      "inputs": {
+        "a0": "Synthetic-A-seed-41",
+        "a1": "Synthetic-A-final-73",
+        "after_clear": "Synthetic-A-reset-64",
+        "b0": "Synthetic-B-seed-26",
+        "b1": "Synthetic-B-final-85",
+        "return_edit": "Synthetic-A-return-92"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "enter-a",
+      "action": "Select secret alternative A. Enter a0, finish that edit, then replace it with a1 as a separate completed edit. Do not activate Show. Inspect after editing and after focus leaves the field.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "a0",
+        "a1"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "initially-masked",
+          "observed": "Secret rendering before any reveal action",
+          "comparison": "judgment",
+          "expected": "The field contains masked characters, not readable a0 or a1, both while focused and after focus leaves.",
+          "evidence": "Observer, host/backend, time, selected label and screenshots of both focus states using synthetic data only.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reveal-a",
+      "action": "Activate the visible Show passphrase control and inspect the active text before switching alternatives.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "a1"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "explicit-reveal",
+          "observed": "Readable active secret text after Show passphrase",
+          "comparison": "eq",
+          "expected": {
+            "$input": "a1"
+          },
+          "evidence": "Screenshot showing the synthetic text and Hide passphrase control after the deliberate reveal action.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "switch-b",
+      "action": "Select B and record its activation baseline before editing. If B is secret, inspect masking before any Show action, then explicitly reveal only to inspect synthetic undo results. Replace B's content with b0 and finish the edit; replace it with b1 and finish the edit. Invoke Undo one completed edit at a time until no further change, recording every result. The B activation baseline is allowed even if it equals a1; A's earlier a0 edit is not B history.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "a0",
+        "a1",
+        "b0",
+        "b1"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "b-undo-local",
+          "observed": "B reveal state on activation and complete B undo sequence",
+          "comparison": "judgment",
+          "expected": "Secret B starts masked without inheriting A's reveal. Undo reverses only edits made in B back toward B's recorded activation baseline; it never traverses A's a0-to-a1 edit history. A parent-supplied activation baseline is not a history leak.",
+          "evidence": "B kind and activation baseline, masking screenshot if secret, and ordered before/after evidence for every Undo including the terminal unchanged result.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "return-a",
+      "action": "Switch back to A without activating Show. Record its activation baseline and inspect the input immediately, before any Clear action or further typing.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "returned-masked",
+          "observed": "Secret A reveal state after returning from B",
+          "comparison": "judgment",
+          "expected": "A is in masked mode; if the activation baseline is nonempty, none of it is readable. Show passphrase is offered, rather than inherited Hide passphrase.",
+          "evidence": "Immediate screenshot of A's input and reveal control after selection, plus the recorded activation baseline when later inspected explicitly.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "undo-return-a",
+      "action": "Explicitly reveal A to record its activation baseline, then replace it with return_edit and finish that edit. Invoke Undo through all available completed edits, recording each result until unchanged. Do not infer a required value-retention policy from the switch.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "return_edit"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "a-undo-local",
+          "observed": "Undo sequence in newly active A editor",
+          "comparison": "judgment",
+          "expected": "Undo may restore A's recorded activation baseline but does not traverse edits performed in B. Equality to a B value is allowed only when that value was the recorded parent-supplied activation baseline, not as a separate B history entry.",
+          "evidence": "Activation baseline and the full ordered sequence of Undo results, including the terminal unchanged result; both observations are required for comparison.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "clear-parent",
+      "action": "Replace active A content with a1. Ensure it is explicitly revealed and Hide passphrase is visible. Activate Clear <A label>, not keyboard deletion. Wait for the field to visibly become empty and Show passphrase to be offered before entering anything else. This uses the public Clear callback to update the parent value.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "a1"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "clear-empty",
+          "observed": "Field and reveal control after parent-bound Clear",
+          "comparison": "judgment",
+          "expected": "The active field is empty with no stale synthetic text and the reveal control has reset to Show passphrase.",
+          "evidence": "Before-Clear screenshot with readable a1 and Hide passphrase, followed by completed empty-field screenshot with Show passphrase.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reenter-secret",
+      "action": "Type after_clear into the now-empty A editor without selecting Show. Inspect its rendering, then explicitly activate Show passphrase to inspect the exact retained text.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "after_clear"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reset-masked",
+          "observed": "New secret rendering before the next explicit Show action",
+          "comparison": "judgment",
+          "expected": "New secret characters are masked; the pre-Clear revealed state has not returned.",
+          "evidence": "Screenshot after entering the new synthetic secret and before selecting Show.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "reset-content",
+          "observed": "Readable content after deliberate final Show action",
+          "comparison": "eq",
+          "expected": {
+            "$input": "after_clear"
+          },
+          "evidence": "Screenshot after the explicit Show action, proving masking was not merely hiding stale content.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-form",
+      "action": "Clear synthetic text from each reachable alternative, cancel the form without submission and close the disposable application session. Preserve evidence before closing. Record cleanup completion or any blocked cleanup for the environment owner.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve transition evidence, clear reachable synthetic content, cancel without submitting and close the disposable session. Do not touch real credentials, user data or storage. Clearing is cleanup only and does not establish memory erasure."
+}

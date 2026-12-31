@@ -1,0 +1,289 @@
+{
+  "schema_version": 1,
+  "id": "case-df1e947019f7827b",
+  "revision": 1,
+  "title": "Forward typed-field edits and Clear",
+  "suite_id": "typed-fields-be960685",
+  "obligation_ids": [
+    "obl_87c9a250abbe80c3e28a449a4f566aa8"
+  ],
+  "guarantee": "A reachable ChoiceField exposes only its active alternative's editor. Entered text reaches the next safe public consumer unchanged, and Clear replaces the submitted value with the empty string. Kind-specific presentation remains consistent with the active alternative.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/choice-field.slint:64-89 defines single/multiple alternatives, stacking, active-row creation and type selection; :98-128 defines none hints, editor visibility, preview and edit(string) forwarding; :132-143 defines secret/browse controls and Clear forwarding edit(\"\"). lurker/crates/lurker-desktop/ui/app-window.slint:425-434 binds ChoiceField edits to f.value and routes type selection and browsing. Complete public form registrations and submission consumers are absent from the supplied excerpts.",
+  "risk": "Clear could empty only the local displayed editor while leaving the parent field's preceding nonempty value intact. After a verified nonempty edit, the display would appear cleared but the next consumer would still receive that value; cleared-submitted exposes this mistake.",
+  "failure_check": "cleared-submitted",
+  "open_questions": [],
+  "actor": "Desktop user, observed by an assigned desktop tester",
+  "operation": "Open an actual native typed-field form, choose its active alternative, enter a synthetic value, invoke its next safe public consumer, then refill, clear and invoke that consumer again.",
+  "boundary": "Real lurker-desktop public forms, their visible ChoiceField controls and their next safe public consumer. Do not instantiate an isolated Slint component or invoke callbacks as a substitute for the public workflow.",
+  "real_components": [
+    "Native lurker-desktop window and registered forms",
+    "ChoiceField and its parent field binding",
+    "The selected form's real safe public consumer"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No privileged operation, system mount, real device selection, shared storage, real credentials or network access.",
+    "No assertion about value retention across alternative changes, label conversion, application validation or normalization; overwrite the chosen alternative explicitly before comparison.",
+    "Secret undo isolation, credential memory erasure, plain Editor upgrade/destination behavior, and actual browser selection are outside this assignment."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh disposable application profile for each variant, with no credentials, configured sessions or real device targets. In a dedicated temporary working directory create airstrike-typed/Folder beta as an empty directory. The device-row string is deliberately a synthetic name, not a device path. Launch the actual desktop application with that working directory using the host's established launch method; no extra flags are prescribed. Resolve the public routes and consumer prerequisites before attempting the checks. Record the initial form, active alternative and visible controls. Set an ordinary inline layout for inline variants; for the stacked variant resize until the alternative selector is visibly above its editor. Do not assume a particular window width guarantees stacking. Budget approximately 480 seconds per host/backend for the four variants after public routes and observers have been identified; environment provisioning is additional.",
+  "prerequisites": [
+    "An assigned tester needs an isolated native graphical desktop and a build of the authorized revision. The supplied sandbox lacks a native graphical display.",
+    "Before binding the test, identify and document actual public navigation, form/action names, field labels, alternative labels, the visible submission control and completion signal for each variant. The excerpts establish MainWindow's ChoiceField binding but omit the complete registrations; no form name or navigation sequence is confirmed.",
+    "Identify a safe public consumer for every editable row that independently exposes the exact received string, including an empty string and synthetic secret content, before any consumer normalization. It must run without devices, elevation, mounts or network access. Such an observer is not supplied. A component callback probe, private hook, editor reread or generic success/failure message is not a substitute. If no such public observation exists, leave the forwarding checks unverified.",
+    "Identify a reachable none-kind alternative for the stacked-folder presentation checkpoint. It may be in a separate disposable form; do not assume a particular combination of alternatives is registered.",
+    "Confirm that the intended native host can run these public forms. Repeat on the declared supported Linux distributions, Apple-silicon macOS and x86-64 FreeBSD, OpenBSD, NetBSD and DragonFly BSD in their intended native environments; exercise both X11 and Wayland where supported. Worker availability does not establish desktop support."
+  ],
+  "resources": [
+    "Disposable desktop profile and temporary working directory containing only synthetic test data",
+    "Assigned desktop tester and screenshots/action log with host, backend, revision and timestamps"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "single-text",
+      "inputs": {
+        "alternatives": "single",
+        "edit_value": "Airstrike text B Ω 27",
+        "kind": "text",
+        "layout": "inline",
+        "none_checkpoint": false
+      },
+      "expected": {},
+      "setup": "Choose an unlocked registered ChoiceField with one text alternative. Do not substitute the separate plain Editor used when alternatives are absent.",
+      "required": true
+    },
+    {
+      "id": "multiple-secret",
+      "inputs": {
+        "alternatives": "multiple",
+        "edit_value": "Airstrike synthetic secret B 27!",
+        "kind": "secret",
+        "layout": "inline",
+        "none_checkpoint": false
+      },
+      "expected": {},
+      "setup": "Choose an unlocked registered ChoiceField with multiple alternatives and an active secret alternative. Use only the supplied synthetic string, never a real passphrase.",
+      "required": true
+    },
+    {
+      "id": "stacked-folder",
+      "inputs": {
+        "alternatives": "multiple",
+        "edit_value": "airstrike-typed/Folder beta",
+        "kind": "folder",
+        "layout": "stacked",
+        "none_checkpoint": true
+      },
+      "expected": {},
+      "setup": "Choose an unlocked registered folder alternative with multiple alternatives and a stacked selector. Also identify a reachable none alternative, in this form or another disposable form, for the presentation checkpoint.",
+      "required": true
+    },
+    {
+      "id": "multiple-device",
+      "inputs": {
+        "alternatives": "multiple",
+        "edit_value": "airstrike-synthetic-device-B-27",
+        "kind": "device",
+        "layout": "inline",
+        "none_checkpoint": false
+      },
+      "expected": {},
+      "setup": "Choose an unlocked registered device alternative with multiple alternatives. Do not open a device picker or select any physical or system device; the consumer must safely expose this synthetic string without device access.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-and-inspect",
+      "action": "Navigate through the documented actual public route. For multiple alternatives, select the intended alternative by its actual visible label. Record the field and alternative labels. Verify presentation against the variant: a single alternative has no type selector; multiple alternatives have a selector; stacked places it above the editor. Only the active alternative exposes an editor. A secret alternative has its visibility control but no browse control; text has no browse control; folder and device have a Choose control. When none_checkpoint is true, first visit the identified none alternative, record its hint and absence of editor, Clear and browse controls, then return to the target folder form and select its folder alternative. Make no assertion about values retained during selection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "kind",
+        "alternatives",
+        "layout",
+        "none_checkpoint"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "presentation",
+          "observed": "Visible active editor, selector layout, kind-specific controls and, when requested, none-kind presentation",
+          "comparison": "judgment",
+          "expected": "Presentation follows the explicit variant configuration: only the active alternative has an editor; selector presence and stacking match inputs; browse controls occur for folder/device but not text/secret; the requested none checkpoint shows its hint without an editor, Clear or browse control.",
+          "evidence": "Tester records the public route and labeled screenshots of the target field, plus the none alternative for stacked-folder.",
+          "required": true,
+          "manual_by": "Assigned desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "enter-value",
+      "action": "Focus the active editor, select all existing text and type edit_value exactly. For a secret field, use Show passphrase solely to compare the synthetic text, then hide it again. For nonsecret fields, compare focused editor text rather than a possibly abbreviated PathPreview. Move focus away and record the nonempty nonsecret preview, if shown, as supporting evidence; do not infer its submitted value from display abbreviation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "kind",
+        "edit_value"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "edited-visible",
+          "observed": "Full active editor text after replacement",
+          "comparison": "eq",
+          "expected": {
+            "$input": "edit_value"
+          },
+          "evidence": "Focused full-text observation; for secret, a screenshot while explicitly revealed using synthetic content only.",
+          "required": true,
+          "manual_by": "Assigned desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "consume-edited",
+      "action": "Invoke the documented next safe public consumer once. Record acceptance separately from completion. At the previously identified completion signal inspect its independent exact received-value observation. Do not treat the editor text or a generic completion message as that observation. Do not continue into device access, elevation or destructive confirmation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "edit_value"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "edited-submitted",
+          "observed": "Exact string received by the completed safe public consumer",
+          "comparison": "eq",
+          "expected": {
+            "$input": "edit_value"
+          },
+          "evidence": "Consumer-specific completed-result evidence showing the received string and its relationship to this invocation, with the completion signal recorded.",
+          "required": true,
+          "manual_by": "Assigned desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "refill-before-clear",
+      "action": "Return to the same public field configuration. If the preceding consumer closed or reset the form, reopen it through the documented route and reselect the intended alternative. Replace its full value with edit_value again. Verify this nonempty value immediately before Clear so an already-empty form cannot make the clearing test pass. For secret text reveal only long enough to compare, then hide.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "kind",
+        "alternatives",
+        "layout",
+        "edit_value"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "preclear-value",
+          "observed": "Full active editor text immediately before Clear",
+          "comparison": "eq",
+          "expected": {
+            "$input": "edit_value"
+          },
+          "evidence": "Labeled observation of the nonempty active field immediately preceding the Clear action.",
+          "required": true,
+          "manual_by": "Assigned desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "clear-value",
+      "action": "Activate the visible Clear control whose accessible label is Clear followed by the actual active alternative label. Inspect the active editor with focus, then move focus away. Distinguish a hint from content. For a nonsecret field, verify that the preceding nonempty preview no longer remains visible.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "cleared-visible",
+          "observed": "Active editor content and any preceding nonempty preview after Clear",
+          "comparison": "judgment",
+          "expected": "The editor contains the empty string, not the previous value; a hint may appear, and the preceding nonempty preview is absent.",
+          "evidence": "After-Clear focused and unfocused observations, alongside the preclear-value evidence.",
+          "required": true,
+          "manual_by": "Assigned desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "consume-cleared",
+      "action": "Without typing, selecting another type, resetting or reopening the form, invoke the same safe public consumer again. At its documented completion signal inspect its independent received-value observation. Record rejection separately if empty input is refused; refusal alone does not prove that Clear forwarded an empty string. If the public interface blocks submission before any independently observable consumer receives the value, leave this check unverified rather than substituting an internal probe.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "cleared-submitted",
+          "observed": "Exact string received by the safe public consumer after Clear",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Completed consumer evidence distinguishing the empty string from null, absent input and the preceding edit_value; include the uninterrupted action sequence from preclear-value through this invocation.",
+          "required": true,
+          "manual_by": "Assigned desktop tester",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore-disposable-state",
+      "action": "After recording all available consumer and rendered evidence, dismiss results, cancel any pending operation, and close the disposable application instance. Remove only the temporary directory, synthetic outputs and disposable profile belonging to this variant. Record cleanup completion or remaining disposable artifacts. Perform this recovery on both success and failure; never follow a system-device or privileged confirmation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, preserve observations before cleanup, cancel pending public operations, close the disposable desktop instance, and remove only this variant's temporary directory, synthetic outputs and disposable application profile. Do not touch shared data or devices. Reset the profile and synthetic files before another variant."
+}
