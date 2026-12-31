@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "id": "case-205391056ba4bbd2",
+  "revision": 1,
+  "title": "Convert exact MiB sizes without allocating storage",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_50faa6c81e1f082e2f39a0cae6a35b7f"
+  ],
+  "guarantee": "Conversion accepts only positive whole MiB counts whose byte count fits u64, returns their exact decimal GiB representation, and refuses zero, fractional MiB and overflow without allocating represented storage.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/actions/mod.rs:66–99 identifies pub fn size_gib(value: &str) -> AppResult<String>, accepted binary-unit suffixes and the whole-MiB gate; lines 100–109 establish positivity, the inclusive u64 byte ceiling and exact decimal GiB formatting. The supplied excerpt resolves the earlier uncertainty about MiB spelling and return representation.",
+  "risk": "An implementation that removes the whole-MiB rejection and truncates the quotient would accept 1.5MiB as 1MiB. The fractional-mib variant passes the lexical checks and must then return an error, so the conversion check detects this mistake.",
+  "failure_check": "conversion",
+  "open_questions": [],
+  "actor": "Command consumer through a native Rust test runner",
+  "operation": "Call the existing size_gib conversion function only",
+  "boundary": "Direct call to the public size_gib function in lurker-core's actions module; input &str, output AppResult<String>. No request routing, filesystem creation or native storage adapter is involved.",
+  "real_components": [
+    "The existing actions::size_gib implementation from source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Backend capacity minima, provider availability and native storage operations",
+    "Allocation of any file representing the requested size"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 17592186044415,
+    "unit": "MiB"
+  },
+  "setup": "Use fresh local argument and result values for each independent variant. The maximum whole MiB count is floor((2^64-1)/1048576)=17592186044415. The lower bound is strictly positive. No files, credentials, environment changes or shared mutable fixtures are needed. Proposed execution budget: 30 seconds for the complete six-row family, excluding build preparation.",
+  "prerequisites": [
+    "An importable authorized workspace build and native Rust runner able to address the existing actions::size_gib function. Confirm module visibility in that build before implementation; do not introduce a private test hook.",
+    "Use integer or exact rational arithmetic in the observation adapter; never use floating-point conversion."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "zero",
+      "inputs": {
+        "size": "0MiB"
+      },
+      "expected": {
+        "conversion": {
+          "accepted": false
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "one-mib",
+      "inputs": {
+        "size": "1MiB"
+      },
+      "expected": {
+        "conversion": {
+          "accepted": true,
+          "bytes": 1048576,
+          "gib": "0.0009765625"
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "maximum-minus-one",
+      "inputs": {
+        "size": "17592186044414MiB"
+      },
+      "expected": {
+        "conversion": {
+          "accepted": true,
+          "bytes": 18446744073707454464,
+          "gib": "17179869183.998046875"
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "maximum",
+      "inputs": {
+        "size": "17592186044415MiB"
+      },
+      "expected": {
+        "conversion": {
+          "accepted": true,
+          "bytes": 18446744073708503040,
+          "gib": "17179869183.9990234375"
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "maximum-plus-one",
+      "inputs": {
+        "size": "17592186044416MiB"
+      },
+      "expected": {
+        "conversion": {
+          "accepted": false
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fractional-mib",
+      "inputs": {
+        "size": "1.5MiB"
+      },
+      "expected": {
+        "conversion": {
+          "accepted": false
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "convert",
+      "action": "In the native Rust runner, call the existing actions::size_gib(value: &str) -> AppResult<String> with size. Observe the synchronous return. Normalize Err to {accepted:false}, preserving the actual error separately as evidence. Normalize Ok(s) to {accepted:true,gib:s,bytes:b}, where b is obtained by parsing s as an exact decimal rational and multiplying by 1073741824 using sufficiently wide integer arithmetic. A nonintegral byte result or parse failure fails the check rather than being rounded. Do not allocate storage or invoke a backend.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "size"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "conversion",
+          "observed": "Normalized conversion return, including exact GiB text and integer bytes on acceptance",
+          "comparison": "eq",
+          "evidence": "Record the input spelling, raw Ok string or Err, and exact rational-to-byte calculation. Compare with the independent per-variant literal expectation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "No cleanup is required for this pure function. Discard local argument, result and observation values between variants."
+}

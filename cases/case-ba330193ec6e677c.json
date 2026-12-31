@@ -1,0 +1,260 @@
+{
+  "schema_version": 1,
+  "id": "case-ba330193ec6e677c",
+  "revision": 1,
+  "title": "Validate creation filesystem admission",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_cafb8570600b72c23e59ade161a7bafd"
+  ],
+  "guarantee": "The filesystem validator accepts omission, admits evidenced supported routes, rejects explicit filesystems outside stable-host or route admission, and does not mutate the command.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/api.rs:45–75 exposes CreateCommand and validate_filesystem(&self, os: &str); lines 66–69 establish omission and stable-host ordering, and lines 70–75 establish privileged Linux LUKS block admission. The assigned obligation establishes the subsequent file-container versus native-device gate. api.rs:128 gives DragonFly's stable list, excluding exFAT. DIRECTIVES/SPECS/ARCHITECTURE.md:214,218 establishes Linux LUKS file creation with Btrfs.",
+  "risk": "A validator that checks filesystem membership but omits the route gate accepts an unprivileged block request. The unprivileged-block-refused row holds Linux, LUKS and Btrfs constant relative to the admitted privileged block row, so its return check detects that error without activating storage.",
+  "failure_check": "admission-result",
+  "open_questions": [
+    "Additional stable-host and native-route rows require the complete admission implementation and membership tables; this sample does not infer them."
+  ],
+  "actor": "Storage user represented by a direct-call test",
+  "operation": "Call lurker_core::CreateCommand::validate_filesystem with an explicit OS string.",
+  "boundary": "Exported core validator only; no CLI, adapter execution, filesystem initialization, authorization or native-device access.",
+  "real_components": [
+    "CreateCommand and its public validate_filesystem method",
+    "Real stable-host and route validation used by that method"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Acceptance does not establish authority, installed tools, native interoperability or successful creation.",
+    "Coverage is a sample of evidenced rows, not an exhaustive host/filesystem/route matrix."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "os",
+      "source_kind",
+      "privilege_mode",
+      "volume_type",
+      "filesystem"
+    ],
+    "rows": [
+      {
+        "filesystem": null,
+        "os": "linux",
+        "privilege_mode": "Privileged",
+        "source_kind": "File",
+        "volume_type": "Luks"
+      },
+      {
+        "filesystem": "Btrfs",
+        "os": "linux",
+        "privilege_mode": "Privileged",
+        "source_kind": "File",
+        "volume_type": "Luks"
+      },
+      {
+        "filesystem": "Btrfs",
+        "os": "linux",
+        "privilege_mode": "Privileged",
+        "source_kind": "Block",
+        "volume_type": "Luks"
+      },
+      {
+        "filesystem": "Btrfs",
+        "os": "linux",
+        "privilege_mode": "Unprivileged",
+        "source_kind": "Block",
+        "volume_type": "Luks"
+      },
+      {
+        "filesystem": "Btrfs",
+        "os": "linux",
+        "privilege_mode": "Privileged",
+        "source_kind": "Directory",
+        "volume_type": "Luks"
+      },
+      {
+        "filesystem": "Exfat",
+        "os": "dragonfly",
+        "privilege_mode": "Privileged",
+        "source_kind": "File",
+        "volume_type": "Veracrypt"
+      }
+    ]
+  },
+  "setup": "For each variant construct a fresh CreateCommand. Common fields are target=PathBuf::from(\"airstrike-synthetic-target\"), size_gb=Some(String::from(\"1\")), force=false, cipher=CreateCipher::Aes, passphrase=None and keyfile=None. Set privilege_mode, source_kind, volume_type and filesystem to the explicitly named public enum values in the row. Pass os as &str. The target is only a path value: create no file, mount or device. Clone the complete command before the call. Rows intentionally vary route classifications and are not requests to execute those routes. Estimated execution budget: 60 seconds after the importable build is available.",
+  "prerequisites": [
+    "An importable build of the authorized Rust workspace and a native Rust test runner. No product test hook is required.",
+    "Use the public exported CreateCommand, CreateCipher, CreateFilesystem, PrivilegeMode, SourceKind and VolumeType types. Build an external direct-call harness rather than changing product visibility."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "filesystem-omitted",
+      "inputs": {
+        "filesystem": null,
+        "os": "linux",
+        "privilege_mode": "Privileged",
+        "source_kind": "File",
+        "volume_type": "Luks"
+      },
+      "expected": {
+        "admission-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "file-admitted",
+      "inputs": {
+        "filesystem": "Btrfs",
+        "os": "linux",
+        "privilege_mode": "Privileged",
+        "source_kind": "File",
+        "volume_type": "Luks"
+      },
+      "expected": {
+        "admission-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-block-admitted",
+      "inputs": {
+        "filesystem": "Btrfs",
+        "os": "linux",
+        "privilege_mode": "Privileged",
+        "source_kind": "Block",
+        "volume_type": "Luks"
+      },
+      "expected": {
+        "admission-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unprivileged-block-refused",
+      "inputs": {
+        "filesystem": "Btrfs",
+        "os": "linux",
+        "privilege_mode": "Unprivileged",
+        "source_kind": "Block",
+        "volume_type": "Luks"
+      },
+      "expected": {
+        "admission-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-refused",
+      "inputs": {
+        "filesystem": "Btrfs",
+        "os": "linux",
+        "privilege_mode": "Privileged",
+        "source_kind": "Directory",
+        "volume_type": "Luks"
+      },
+      "expected": {
+        "admission-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unstable-host-refused",
+      "inputs": {
+        "filesystem": "Exfat",
+        "os": "dragonfly",
+        "privilege_mode": "Privileged",
+        "source_kind": "File",
+        "volume_type": "Veracrypt"
+      },
+      "expected": {
+        "admission-result": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "construct",
+      "action": "Construct the fresh command using the common fields and row enum values. Clone it before validation and capture the clone as before. Map filesystem=null to None and named filesystems to Some of that public enum variant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_kind",
+        "privilege_mode",
+        "volume_type",
+        "filesystem"
+      ],
+      "captures": [
+        "before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "validate",
+      "action": "Call command.validate_filesystem(os.as_str()) exactly once; retain the returned Result, including any error, without dispatching a storage operation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "os"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "admission-result",
+          "observed": "returned Result.is_ok()",
+          "comparison": "eq",
+          "evidence": "Record the row, explicit command fields, supplied OS, success boolean and error text for a refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "compare-command",
+      "action": "Compare every command field with the earlier construct.before clone. Compare fields directly; do not require CreateCommand to implement PartialEq.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "command-unchanged",
+          "observed": "all command fields equal their corresponding fields in construct.before",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record field-by-field comparison results for target, size_gb, force, source_kind, volume_type, privilege_mode, cipher, filesystem, passphrase and keyfile.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "No external state is created by this pure validation call. Drop command values and the retained Result between variants; no external cleanup is required."
+}

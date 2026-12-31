@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "id": "case-5f9e185cbad711fd",
+  "revision": 1,
+  "title": "Enforce the NetBSD CGD creation cipher",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_d8b5494da0465338eda431951060e98d"
+  ],
+  "guarantee": "A valid AES control reaches successful CGD creation; an otherwise-equivalent recognized Serpent request reports the CGD AES-only restriction without publishing storage or changing unrelated disposable state.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/bsd/netbsd.rs:62–71 rejects every non-AES CreateCipher with 'CGD creation supports AES-XTS only.' before backing-device validation and metadata generation. DIRECTIVES/SPECS/ARCHITECTURE.md:216 lists aes, serpent and twofish as supported create cipher spellings; lurker/crates/lurker-cli/src/cli.rs:51,53,67 supplies cipher, size and create syntax. actions/catalog.rs:42–43 registers cgd creation. CATALOGS/PLATFORMS.md:111–118 describes publication after initialization and close.",
+  "risk": "The public route could discard the selected Serpent cipher and substitute AES. That would create a target and omit the required CGD cipher refusal; the Serpent row's cipher-refusal check detects this even if the resulting AES storage is usable.",
+  "failure_check": "cipher-refusal",
+  "open_questions": [
+    "The complete CGD recovery-companion naming and publication contract is not supplied. This case inventories all entries after refusal but does not claim a separate successful companion-publication qualification."
+  ],
+  "actor": "Assigned NetBSD native qualification observer",
+  "operation": "Invoke the public lurker create command with explicit cgd and cipher options.",
+  "boundary": "Native CLI through the real NetBSD CGD adapter, native tools and disposable file-backed state. No physical device and no sandbox elevation.",
+  "real_components": [
+    "Native lurker CLI and core dispatch",
+    "NetBSD CGD and vnode tools",
+    "Actual disposable filesystem, mapping inventory and session interface"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No physical targets, unknown cipher spellings, privileged sandbox actions or cryptographic strength assessment.",
+    "A parser error, occupied-target refusal or missing-tool error does not satisfy the CGD cipher-refusal check."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "cipher"
+    ],
+    "rows": [
+      {
+        "cipher": "aes"
+      },
+      {
+        "cipher": "serpent"
+      }
+    ]
+  },
+  "setup": "Estimate 15 minutes for both independent rows in the intended native environment. Run each variant independently in a newly allocated private scratch directory. SOURCE is the initially absent scratch/cipher-control.img; place two synthetic marker files alongside it, named target-parent-sentinel.txt and sibling-sentinel.txt, containing respectively CGD-PARENT-KEEP and CGD-SIBLING-KEEP. Record exact directory entries, marker bytes and file metadata. Record baseline native mappings, mounts and sessions. Never reuse an occupied target or add --force. Keep all evidence outside the operation's scratch directory. Reset to a fresh scratch directory and released native state before each row.",
+  "prerequisites": [
+    "A separately authorized disposable NetBSD x86-64 environment with the revision's native CLI, working CGD file-creation route, native tools and independently granted required authority.",
+    "An assigned observer able to inspect native vnode/CGD mappings, mounts and product sessions. Establish the native inventory commands in that environment before beginning.",
+    "Confirm sufficient disposable capacity and an admitted 1GiB CGD file profile before qualification. If unavailable, mark the prerequisite unavailable rather than recording a cipher refusal.",
+    "Use non-secret credential_profile=viewer to obtain a disposable password at runtime for the product prompt. Do not record credentials."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "netbsd-cgd-aes",
+      "inputs": {
+        "cipher": "aes",
+        "source_name": "cipher-control.img"
+      },
+      "expected": {
+        "cipher-refusal": false,
+        "create-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "netbsd-cgd-serpent",
+      "inputs": {
+        "cipher": "serpent",
+        "source_name": "cipher-control.img"
+      },
+      "expected": {
+        "cipher-refusal": true,
+        "create-result": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "In the variant's fresh scratch directory, confirm source_name is absent and record both sentinels, the complete directory inventory, native mappings, mounts and sessions. Preserve this evidence for later manual comparisons.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "create",
+      "action": "From that scratch directory run the native public command: lurker create --method cgd --size 1GiB --cipher CIPHER cipher-control.img, replacing CIPHER with the row's cipher. Supply the disposable password only through the product's credential interaction. Wait for command termination and retain exit status and complete non-secret output. If it has not completed within five minutes, preserve state for investigation; a timeout is not the specified cipher refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "cipher"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 300000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "create-result",
+          "observed": "command exit status equals zero",
+          "comparison": "eq",
+          "evidence": "Observer records invocation, build, start/end time, exit status and non-secret output after process completion.",
+          "required": true,
+          "manual_by": "NetBSD native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "cipher-refusal",
+          "observed": "completed command reports 'CGD creation supports AES-XTS only.' as its failure reason",
+          "comparison": "eq",
+          "evidence": "Retain the actual diagnostic and exit status. Distinguish adapter restriction from parser, authority, occupied-target and missing-tool errors.",
+          "required": true,
+          "manual_by": "NetBSD native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-destination",
+      "action": "Before any cleanup, independently reread the scratch directory and both sentinel files. Apply the row-specific rule: for aes, cipher-control.img must be published as a regular file and both sentinels must be unchanged; for serpent, the target must remain absent, directory entries must equal the baseline, and both sentinel bytes and metadata must be unchanged. The Serpent inventory comparison includes any attempted recovery companion or staging files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "cipher",
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "destination-effects",
+          "observed": "fresh destination observations satisfy the stated row-specific rule",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Provide both baseline and post-command directory inventories, marker bytes and metadata, plus target file-type evidence. The observer identifies every added entry rather than ignoring hidden files.",
+          "required": true,
+          "manual_by": "NetBSD native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-release",
+      "action": "Before removing files, refresh native mappings and mounts and run lurker session list --json. Compare them with the recorded baseline. A refused Serpent request must leave no new mapping, mount or session. A completed successful file creation must also have released its creation mappings and mounts. Retain any unexpected state as failure evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release-state",
+          "observed": "no operation-owned native mapping, mount or open session remains beyond baseline",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Include before/after native inventories and fresh public session output, with observer attribution and timestamps. Session output alone is not sufficient.",
+          "required": true,
+          "manual_by": "NetBSD native qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-disposable-state",
+      "action": "After recording release evidence, close any positively identified operation-owned retained session through lurker close --method cgd using its source. Reinspect release. Delete only this variant's scratch directory once no live mapping or mount refers to it. If release cannot be established, retain backing files and escalate to the environment owner; do not force-detach arbitrary devices.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve evidence first, release only positively identified operation-owned resources through public close, verify release independently, then remove scratch files. Restore the disposable environment before another row."
+}

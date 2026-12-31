@@ -1,0 +1,281 @@
+{
+  "schema_version": 1,
+  "id": "case-92d66758f9b75573",
+  "revision": 1,
+  "title": "Decode creation request compatibility rows",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_edd2a7f5c96533e1e720169116a982ad"
+  ],
+  "guarantee": "CreateCommand rejects an unknown serialized field, accepts omission of defaulted fields and filesystem, and accepts luks_cipher in place of cipher with the same decoded cipher as the canonical control. No unspecified default enum value is asserted.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/api.rs:45–62 derives Serialize/Deserialize, denies unknown fields, defaults privilege_mode and cipher, declares luks_cipher as an alias, and defaults filesystem and keyfile. The assigned obligation identifies lib.rs:47 as the public CreateCommand export. Only deserialization compatibility is covered; validate_filesystem and storage execution are outside this case.",
+  "risk": "Removing deny_unknown_fields would let a client believe an unrecognized creation option was honored. The baseline must first decode successfully; adding only airstrike_unknown must then change acceptance to rejection. A permissive decoder would fail decode-accepted in the unknown-field row.",
+  "failure_check": "decode-accepted",
+  "open_questions": [],
+  "actor": "Command consumer using an external Rust test harness",
+  "operation": "Deserialize a synthetic creation request without executing it",
+  "boundary": "Public lurker_core::CreateCommand deserialization through serde_json::from_value::<lurker_core::CreateCommand>(value: serde_json::Value).",
+  "real_components": [
+    "Authorized lurker_core::CreateCommand and its production serde implementation",
+    "Production model enums and serde_json decoding"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No filesystem validation, helper negotiation, storage command execution, authorization, mounting or cryptographic operation.",
+    "No assertion about default privilege_mode or cipher enum values, serialization spelling, or canonical output serialization."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "request_edit"
+    ],
+    "rows": [
+      {
+        "request_edit": {
+          "add": {},
+          "remove": [],
+          "rename": {}
+        }
+      },
+      {
+        "request_edit": {
+          "add": {
+            "airstrike_unknown": true
+          },
+          "remove": [],
+          "rename": {}
+        }
+      },
+      {
+        "request_edit": {
+          "add": {},
+          "remove": [
+            "privilege_mode",
+            "cipher",
+            "keyfile"
+          ],
+          "rename": {}
+        }
+      },
+      {
+        "request_edit": {
+          "add": {},
+          "remove": [
+            "filesystem"
+          ],
+          "rename": {}
+        }
+      },
+      {
+        "request_edit": {
+          "add": {},
+          "remove": [],
+          "rename": {
+            "cipher": "luks_cipher"
+          }
+        }
+      }
+    ]
+  },
+  "setup": "For each variant independently, construct a typed CreateCommand with privilege_mode PrivilegeMode::Privileged, target PathBuf::from(\"/tmp/lurker-create-contract/vault.img\"), size_gb Some(String::from(\"1\")), force false, source_kind SourceKind::File, volume_type VolumeType::Luks, cipher CreateCipher::Aes, filesystem Some(CreateFilesystem::Ext4), passphrase None and keyfile None. These are values only: do not create or inspect the path and do not request authority. Serialize this typed value to a JSON object solely to obtain an otherwise-valid baseline without guessing enum encodings. Use a fresh clone per row. No credentials are needed.",
+  "prerequisites": [
+    "Importable authorized Rust build and an external native test harness with serde_json available. Resolve the public model-type exports needed to construct the typed baseline; do not invent serialized enum spellings or private entry points. An unavailable importable build is a prerequisite failure, not a product refusal."
+  ],
+  "resources": [
+    "Fresh in-memory Rust values only; estimated complete family execution budget is 30 seconds after the importable build is available."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "baseline",
+      "inputs": {
+        "request_edit": {
+          "add": {},
+          "remove": [],
+          "rename": {}
+        }
+      },
+      "expected": {
+        "decode-accepted": true,
+        "explicit-fields-preserved": true,
+        "filesystem-present": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unknown-field",
+      "inputs": {
+        "request_edit": {
+          "add": {
+            "airstrike_unknown": true
+          },
+          "remove": [],
+          "rename": {}
+        }
+      },
+      "expected": {
+        "decode-accepted": false,
+        "explicit-fields-preserved": null,
+        "filesystem-present": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "omitted-defaults",
+      "inputs": {
+        "request_edit": {
+          "add": {},
+          "remove": [
+            "privilege_mode",
+            "cipher",
+            "keyfile"
+          ],
+          "rename": {}
+        }
+      },
+      "expected": {
+        "decode-accepted": true,
+        "explicit-fields-preserved": true,
+        "filesystem-present": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "omitted-filesystem",
+      "inputs": {
+        "request_edit": {
+          "add": {},
+          "remove": [
+            "filesystem"
+          ],
+          "rename": {}
+        }
+      },
+      "expected": {
+        "decode-accepted": true,
+        "explicit-fields-preserved": true,
+        "filesystem-present": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "legacy-alias",
+      "inputs": {
+        "request_edit": {
+          "add": {},
+          "remove": [],
+          "rename": {
+            "cipher": "luks_cipher"
+          }
+        }
+      },
+      "expected": {
+        "decode-accepted": true,
+        "explicit-fields-preserved": true,
+        "filesystem-present": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "canonical-control",
+      "action": "Construct and serialize the typed baseline described in setup, then deserialize a clone with serde_json::from_value::<lurker_core::CreateCommand>. Capture the baseline JSON object and successful decoded canonical command. Record serialization failure separately as a setup failure; do not continue with an invalid baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "baseline_json",
+        "canonical_command"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "canonical-valid",
+          "observed": "Canonical control deserialization Result::is_ok()",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record the baseline JSON without credentials and either the decoded field values or the deserialization error.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "edit-request",
+      "action": "Clone canonical-control.baseline_json. Apply the row's remove list, add map and rename map. For the alias row move the existing cipher JSON value to luks_cipher and remove cipher; do not keep both keys. Capture the resulting request JSON. Do not execute the request.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "request_edit"
+      ],
+      "captures": [
+        "request_json"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "decode-request",
+      "action": "Deserialize edit-request.request_json with serde_json::from_value::<lurker_core::CreateCommand>. Record acceptance or the error. For an accepted request, compare every explicitly supplied recognized field with canonical-control.canonical_command, treating luks_cipher as cipher. Exclude fields deliberately omitted by the row from that comparison; do not infer their defaults. Also inspect filesystem.is_some(). For a rejected request record null for the two decoded-state observations because no command exists.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "decode-accepted",
+          "observed": "Edited request deserialization Result::is_ok()",
+          "comparison": "eq",
+          "evidence": "Record the exact edited synthetic JSON and the decoder result or error. The unknown-field row differs from the valid control only by airstrike_unknown.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "explicit-fields-preserved",
+          "observed": "Whether all explicitly supplied recognized fields equal their canonical-control decoded values, or null on rejection",
+          "comparison": "eq",
+          "evidence": "Record supplied field names and both compared values. In the legacy-alias row record the canonical control cipher and decoded alias cipher together; omitted defaults are not compared.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "filesystem-present",
+          "observed": "Decoded filesystem.is_some(), or null on rejection",
+          "comparison": "eq",
+          "evidence": "Record the decoded filesystem Option. For rows retaining filesystem, explicit-fields-preserved also requires its value to equal the Ext4 control.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    }
+  ],
+  "cleanup": "Pure in-memory deserialization requires no external cleanup. Drop all values and release harness state on success or failure before another variant. Never invoke storage creation or remove anything at the synthetic target path."
+}

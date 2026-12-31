@@ -1,0 +1,207 @@
+{
+  "schema_version": 1,
+  "id": "case-9ea724b90c741d5c",
+  "revision": 1,
+  "title": "Keep an unavailable Apple filesystem unusable",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_06e5a177ee587310711d0f55d6d1294c"
+  ],
+  "guarantee": "For a macOS Apple regular-file creation target, Btrfs is not offered as usable in the actual filesystem chooser, and an explicit public creation attempt refuses without changing the destination.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/api.rs:135–147 filters Btrfs and Xfs from macOS Apple file choices. DIRECTIVES/SPECS/ARCHITECTURE.md:218 describes alternate inner filesystems only where the native adapter supports them. CATALOGS/PLATFORMS.md:153–154 requires unsupported combinations to remain unavailable. lurker/crates/lurker-cli/src/cli.rs:51,53,67 and actions/catalog.rs:42–43 provide the explicit public create interface. The assigned obligation requires refusal and destination preservation for documented unavailable combinations.",
+  "risk": "The desktop could expose a generic stable-filesystem list without Apple route filtering, presenting Btrfs as usable. The observer configures an Apple regular-file target before inspecting the actual control, so the chooser-unavailable check detects that mistake independently of later CLI refusal.",
+  "failure_check": "chooser-unavailable",
+  "open_questions": [
+    "A complete unavailable-combination table and controlled missing-tool/capability profiles are not supplied; additional decision rows need that evidence.",
+    "No supported observer for adapter call counts is established. This case checks public refusal and fresh state, not internal call counts."
+  ],
+  "actor": "Assigned macOS desktop qualification observer",
+  "operation": "Inspect the native desktop filesystem chooser, then attempt the same unavailable combination through the public CLI.",
+  "boundary": "Actual lurker-desktop storage creation filesystem control and native lurker CLI creation request. The desktop uses its real helper path; it must not be replaced by an installed-CLI imitation.",
+  "real_components": [
+    "Native desktop filesystem control and helper capability negotiation",
+    "Public native CLI and actual Apple creation route",
+    "Native filesystem, image/mount inventory and process observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No physical-device selection, system mounts, package modification or real user data.",
+    "Coverage is a sample: this row does not cover every unavailable combination or missing-tool configuration.",
+    "Private adapter call counts are not observable through an established supported interface and are not inferred from visible refusal."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "os",
+      "method",
+      "source_kind",
+      "filesystem"
+    ],
+    "rows": [
+      {
+        "filesystem": "btrfs",
+        "method": "apple",
+        "os": "macos",
+        "source_kind": "File"
+      }
+    ]
+  },
+  "setup": "Estimate up to 30 minutes in the intended native environment. Allocate a fresh private scratch directory containing only sentinel.txt with the synthetic bytes APPLE-BTRFS-KEEP. The target unavailable-apple.dmg must not exist. Record directory entries, sentinel bytes and metadata, public sessions, native mounts and attached images, and relevant product/native worker processes. Store evidence elsewhere. Use a regular-file destination throughout; never select a physical disk. The desktop chooser phase is inspection only: do not submit a supported fallback creation. Start each run from fresh scratch state and the recorded native baseline.",
+  "prerequisites": [
+    "A separately authorized disposable Apple-silicon macOS environment with the revision's native desktop, helper, CLI and a graphical login session.",
+    "An assigned observer with access to the desktop storage creation view and its filesystem control, plus native mount/image and process inventories. Record the actual navigation and visible labels used in that build; do not substitute a core for_vault call for the desktop observation.",
+    "Use non-secret credential_profile=viewer to obtain a disposable password at runtime if requested. No credentials are retained in evidence."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "apple-file-btrfs-unavailable",
+      "inputs": {
+        "filesystem": "btrfs",
+        "method": "apple",
+        "os": "macos",
+        "source_kind": "File",
+        "source_name": "unavailable-apple.dmg"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Confirm the regular-file target source_name is absent and record the complete scratch directory and sentinel state, sessions, native attached images, mounts and relevant process identities.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-chooser",
+      "action": "Launch the native lurker-desktop application. In its storage creation view select Apple Encryption and the synthetic regular-file destination unavailable-apple.dmg. Open or inspect the filesystem control, including any disabled entries and explanations. Do not press the creation action. Btrfs may be absent or explicitly disabled, but must not be a usable selection. Capture the method, destination kind and control together, then cancel the form.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "chooser-unavailable",
+          "observed": "Btrfs is not selectable as a usable filesystem for the configured Apple regular-file request",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Observer records navigation, visible control labels, full choice list, disabled states and any explanation, with screenshots showing Apple Encryption and the file-target context. If the control cannot be reached, leave this check unverified rather than inferring its state from the core API.",
+          "required": true,
+          "manual_by": "macOS desktop qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attempt-public-create",
+      "action": "From the scratch directory run the native public command: lurker create --method apple --size 1GiB --cipher aes --filesystem btrfs unavailable-apple.dmg. Supply the disposable credential through the product interaction only if requested. Wait for termination and retain exit status and non-secret output. Require a refusal for the unsupported Apple/Btrfs combination, not an unrelated parser, authority, missing-tool or occupied-target failure. If completion exceeds five minutes, preserve state and leave the specified refusal unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 300000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "creation-refused",
+          "observed": "completed request fails with a diagnostic identifying the unavailable Apple/Btrfs creation combination",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Record the exact invocation, completion time, nonzero exit status and diagnostic. A success message, silent filesystem substitution or unrelated failure does not satisfy this check.",
+          "required": true,
+          "manual_by": "macOS desktop qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-refused-target",
+      "action": "Before cleanup, independently reread the target, complete directory inventory and sentinel. Require the target still absent, directory entries equal to baseline, and sentinel bytes and metadata unchanged. Include hidden staging or companion entries in the comparison.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "destination-unchanged",
+          "observed": "post-refusal destination state equals the recorded baseline under the stated rule",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Provide both inventories, sentinel bytes and metadata, and fresh evidence that unavailable-apple.dmg does not exist.",
+          "required": true,
+          "manual_by": "macOS desktop qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-release",
+      "action": "Before deleting any files, refresh native image attachments, mounts and relevant process identities, and run lurker session list --json. Compare with baseline and identify any resource attributable to the attempted request. Ordinary desktop processes already present at baseline are not creation leaks.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-retained-resources",
+          "observed": "no operation-owned image attachment, mount, worker or open storage session remains beyond baseline",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Retain timestamped before/after native inventories, relevant process identities and fresh session output. Do not infer native release solely from optional session records.",
+          "required": true,
+          "manual_by": "macOS desktop qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-scratch",
+      "action": "Cancel any remaining creation form. Preserve failure evidence. If an operation-owned session was unexpectedly retained, use public close for its positively identified source and independently verify release. Remove only the variant's scratch directory after release is established; retain live backing files for the environment owner if release is uncertain.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve refusal and release observations before cleanup. Cancel the desktop form, close only positively identified operation-owned sessions, verify native release and remove private scratch data on success or failure."
+}

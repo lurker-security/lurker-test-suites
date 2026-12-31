@@ -1,0 +1,360 @@
+{
+  "schema_version": 1,
+  "id": "case-ca2b515629251510",
+  "revision": 1,
+  "title": "Create defaults and reopen normally closed content",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_8f4d025a6c1fcf7317baf7c6f05deaa6"
+  ],
+  "guarantee": "Documented file-container defaults produce the actual promised format and inner filesystem. The evidenced FreeBSD PEFS directory route retains its required metadata. Normally closed synthetic writes survive a fresh reopen, and successful close releases owned resources without changing a sibling sentinel.",
+  "basis": "DIRECTIVES/SPECS/ARCHITECTURE.md:214-218 supplies Linux LUKS2/Btrfs, macOS Apple/APFS and macOS VeraCrypt/exFAT defaults and explicit directory selection without size or generic cipher. DIRECTIVES/SPECS/CATALOGS/VAULTS.md:265-277 describes Apple image creation and VeraCrypt defaults. DIRECTIVES/SPECS/CATALOGS/FOLDERS.md:3-8,18-23,120-123 describes directory operation, PEFS metadata and compatible backing. DIRECTIVES/SPECS/CATALOGS/PLATFORMS.md:111-128 describes publication and owned-resource close. Public commands and operands are in lurker/crates/lurker-core/src/actions/catalog.rs:42-47 and lurker/crates/lurker-cli/src/cli.rs:67-70. Assignment observation requires actual-format inspection and fresh reopen rather than selected labels.",
+  "risk": "Default forwarding silently substitutes another inner filesystem: for example, Linux creates ext4 despite the omitted filesystem option. Creation and marker persistence could still succeed, but independent inspection after opening would expose the wrong filesystem.",
+  "failure_check": "actual-filesystem",
+  "open_questions": [
+    "Additional admitted directory-method/host rows are a coverage gap: the supplied fragments do not provide the complete admission matrix. This draft exercises the evidenced FreeBSD PEFS route, not an invented complete directory matrix. Supply the admitted host, method and backing-filesystem rows before adding further directory variants."
+  ],
+  "actor": "Assigned native storage observer acting as the disposable vault owner",
+  "operation": "Public CLI create, open, close and fresh reopen, followed by native filesystem and resource inspection",
+  "boundary": "Target-native Lurker CLI calling the real storage adapter, credential prompt, native tools, mounted filesystem and owned-resource lifecycle. Native inspection is an independent observer, not a replacement adapter.",
+  "real_components": [
+    "Target-native Lurker build at the authorized source revision",
+    "Actual storage providers, filesystem drivers and credential prompts",
+    "Native mount, attachment and worker observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Physical devices and unrelated installations or storage",
+    "Crash, power-loss and lost-reply recovery",
+    "Cryptographic security or cryptanalysis",
+    "Desktop/helper parity",
+    "Unspecified directory-admission combinations"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Each variant starts independently in a new private disposable directory assigned to ROOT. Use an absent $ROOT/vault for file variants. For PEFS, use an empty owned $ROOT/vault directory on UFS2 and an empty compatible UFS2 $ROOT/plain mountpoint. For all variants create the empty mountpoint and a sibling $ROOT/sentinel containing exactly LURKER-SENTINEL-v1 followed by a newline. Record the source-parent entries, sentinel bytes and identity, baseline mount and attachment inventories, and relevant worker identities before creation. Do not reuse state between variants. Run the Linux row on the declared Linux distributions where the route is admitted, not merely wherever a worker exists. Allow approximately 7200 seconds for the selected native family with shared preparation; unavailable hosts or authority are prerequisites, not refusal outcomes. For every check record observer, target, time, command or native observation and evidence, with credential material excluded.",
+  "prerequisites": [
+    "An assigned observer with an authorized isolated native environment; no sandbox execution is proposed.",
+    "Linux x86-64 with the actual default LUKS2/Btrfs route available; Apple-silicon macOS with native Apple image support and, separately, the actual VeraCrypt provider; FreeBSD x86-64 with PEFS and compatible disposable UFS2 backing and mountpoint.",
+    "Use the target-native executable from the authorized revision, available as lurker on the observer's PATH. Required provider tools and explicitly granted authority must already be available.",
+    "A runtime fixture supplies disposable password credentials using credential_profile vault-owner; do not record credentials in commands or evidence.",
+    "Native tooling must expose the actual container/provider format, mounted filesystem type, mount identity, backing attachments and owned workers. If an observation cannot be obtained, leave it unverified rather than substituting a UI label."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "linux-default",
+      "inputs": {
+        "close_command": "lurker close -- \"$ROOT/vault\"",
+        "create_command": "lurker create --size 512MiB -- \"$ROOT/vault\"",
+        "expected_filesystem": "btrfs",
+        "expected_format": "LUKS2",
+        "open_command": "lurker open -- \"$ROOT/vault\" \"$ROOT/plain\""
+      },
+      "expected": {},
+      "setup": "Omit method, filesystem, cipher and mode to exercise the documented Linux defaults.",
+      "required": true
+    },
+    {
+      "id": "macos-apple-default",
+      "inputs": {
+        "close_command": "lurker close -- \"$ROOT/vault\"",
+        "create_command": "lurker create --size 512MiB -- \"$ROOT/vault\"",
+        "expected_filesystem": "apfs",
+        "expected_format": "Apple AES-256 encrypted disk image",
+        "open_command": "lurker open -- \"$ROOT/vault\" \"$ROOT/plain\""
+      },
+      "expected": {},
+      "setup": "Omit method, filesystem and cipher. Use a regular-file image, never an Apple device route.",
+      "required": true
+    },
+    {
+      "id": "macos-veracrypt-default",
+      "inputs": {
+        "close_command": "lurker close --method veracrypt -- \"$ROOT/vault\"",
+        "create_command": "lurker create --method veracrypt --size 512MiB -- \"$ROOT/vault\"",
+        "expected_filesystem": "exfat",
+        "expected_format": "VeraCrypt",
+        "open_command": "lurker open --method veracrypt -- \"$ROOT/vault\" \"$ROOT/plain\""
+      },
+      "expected": {},
+      "setup": "Select only the method; omit filesystem and cipher. Use runtime password credentials without a keyfile.",
+      "required": true
+    },
+    {
+      "id": "freebsd-pefs-directory",
+      "inputs": {
+        "close_command": "lurker close --method pefs -- \"$ROOT/vault\"",
+        "create_command": "lurker create --method pefs -- \"$ROOT/vault\"",
+        "expected_filesystem": null,
+        "expected_format": "PEFS",
+        "open_command": "lurker open --method pefs -- \"$ROOT/vault\" \"$ROOT/plain\""
+      },
+      "expected": {},
+      "setup": "Explicit directory method on compatible UFS2 backing. Omit size, cipher, filesystem and force. Null denotes that this directory format has no newly created inner filesystem; do not interpret the backing UFS2 filesystem as an inner filesystem.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "create",
+      "action": "Observer to invoke create_command in the disposable environment, supplying credentials only through the normal private prompt. Wait for process completion. Inspect the created source and native provider information. For PEFS, independently inspect that .pefs.db and .pefs.conf exist and retain them throughout this workflow; do not copy their contents into evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "create_command"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "create-completed",
+          "observed": "create process exit status after completion",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Command with omitted options, completed exit status and redacted output; acceptance alone is insufficient.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "metadata-retained",
+          "observed": "PEFS required metadata presence immediately after creation; other variants have no sidecar assertion",
+          "comparison": "judgment",
+          "expected": "For the PEFS row, both .pefs.db and .pefs.conf must exist in the created directory. No additional sidecar requirement is asserted for the file-container rows.",
+          "evidence": "Timestamped source listing for PEFS showing both named entries, without credential-bearing contents.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "open",
+      "action": "Observer to invoke open_command and wait for completion. Independently inspect the actual opened provider and mounted filesystem, not the requested label. On Linux use native LUKS header inspection and the mount/filesystem inventory; on macOS inspect the attached image/provider and diskutil filesystem information; on FreeBSD inspect the PEFS mount and its retained metadata. Record source-to-mount identity. Normalize native filesystem naming only to the expected filesystem names; for PEFS record null because no inner filesystem was created.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "open_command"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "open-completed",
+          "observed": "open process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Completed exit status and redacted output together with the resulting mount.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "actual-format",
+          "observed": "independently identified opened storage format",
+          "comparison": "eq",
+          "expected": {
+            "$input": "expected_format"
+          },
+          "evidence": "Native provider/header or image information and successful normal authentication; PEFS mount information and metadata listing for the directory row. Do not infer format from a filename or requested method.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "actual-filesystem",
+          "observed": "independently identified actual inner filesystem, or null for the directory route",
+          "comparison": "eq",
+          "expected": {
+            "$input": "expected_filesystem"
+          },
+          "evidence": "Native filesystem information linked to the actual plaintext mount. For PEFS, record that this is a directory mount without a newly formatted inner filesystem.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "write-marker",
+      "action": "Observer to create $ROOT/plain/marker.txt containing exactly LURKER-PERSISTENCE-v1 followed by a newline. Close the writing application and independently read the file before closing storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "marker-written",
+          "observed": "marker bytes read from the mounted plaintext path",
+          "comparison": "eq",
+          "expected": "LURKER-PERSISTENCE-v1\n",
+          "evidence": "Byte-exact read from marker.txt after the writer has closed it.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "action": "Observer to invoke close_command and wait for completion. Before any cleanup or reopen, compare native mounts, backing attachments and owned workers with the baseline and the identities recorded at open. Inspect PEFS metadata presence without deleting or relocating it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "close_command"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "close-completed",
+          "observed": "close process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Completed close status and redacted output.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "resources-released",
+          "observed": "native resource inventory after normal close and before reopening",
+          "comparison": "judgment",
+          "expected": "The plaintext mount and every attachment or worker owned by this open are released; unrelated baseline resources remain unchanged. PEFS .pefs.db and .pefs.conf remain present.",
+          "evidence": "Before/open/after native inventories with source, mount, attachment and worker identities; PEFS source listing where applicable. A missing optional session row alone is not proof of release.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-reopen",
+      "action": "Observer to start a fresh CLI process using open_command and the same runtime credential profile. After completion, use a newly started reader to read $ROOT/plain/marker.txt. Do not recreate or repair metadata between close and reopen.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "open_command"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reopen-completed",
+          "observed": "fresh open process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "New process invocation, completed status and resulting native mount identity.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "marker-persisted",
+          "observed": "marker bytes freshly read after reopening",
+          "comparison": "eq",
+          "expected": "LURKER-PERSISTENCE-v1\n",
+          "evidence": "Byte-exact read by a fresh reader after successful reopen, not a cached observation from write-marker.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "final-close",
+      "action": "Observer to invoke close_command again. Before cleanup, inspect owned-resource release and independently reread the sibling sentinel and compare its identity with the baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "close_command"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-close-completed",
+          "observed": "final close process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Completed final close status and redacted output.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "final-resources-released",
+          "observed": "native resources after final close and before cleanup",
+          "comparison": "judgment",
+          "expected": "No plaintext mount, backing attachment or worker owned by either open remains; unrelated baseline resources remain unchanged.",
+          "evidence": "Native mount, attachment and worker inventory compared with baseline and both open observations.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-preserved",
+          "observed": "sibling sentinel bytes and identity",
+          "comparison": "judgment",
+          "expected": "Bytes must remain exactly LURKER-SENTINEL-v1 followed by a newline, and identity must equal the identity recorded before creation.",
+          "evidence": "Both baseline and final identity observations plus a fresh byte-exact sentinel read.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "Observer to apply the cleanup instructions on success or failure, preserving release observations before removing disposable state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, record native mounts, owned attachments and workers before cleanup can conceal a leak. If a session remains, attempt the normal public close only for this disposable source and record its result. Do not force or lazily unmount, kill unrelated processes, or delete a mounted source. If release remains uncertain, retain the isolated environment for the authorized native operator and mark cleanup incomplete. After independently confirmed release, remove only ROOT and its disposable credentials through the fixture's normal disposal process. Record cleanup completion."
+}

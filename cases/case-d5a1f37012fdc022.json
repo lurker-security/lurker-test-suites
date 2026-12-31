@@ -1,0 +1,244 @@
+{
+  "schema_version": 1,
+  "id": "case-d5a1f37012fdc022",
+  "revision": 1,
+  "title": "Create and reopen macOS Btrfs and XFS vaults",
+  "suite_id": "storage-create-b043300a",
+  "obligation_ids": [
+    "obl_a967404fe5ef5c2a965bb795348c8a8b"
+  ],
+  "guarantee": "Catalogued macOS VeraCrypt regular-file Btrfs and XFS creation produces usable storage, preserves both cumulative synthetic writes across normal close and independent reopen, and leaves unrelated storage unchanged.",
+  "basis": "Assigned obligation obl_a967404fe5ef5c2a965bb795348c8a8b establishes both required filesystem rows. DIRECTIVES/SPECS/CATALOGS/VAULTS.md:277 identifies the native guardian regular-file route and excludes Apple, mapped, physical and read-only providers and the legacy VM transport. lurker/crates/lurker-cli/src/cli.rs:67 and lurker/crates/lurker-core/src/actions/catalog.rs:42-47 establish create/open/close syntax. DIRECTIVES/SPECS/CATALOGS/PLATFORMS.md:111-128 establishes publication and normal release behavior.",
+  "risk": "Creation reports success but loses the first file when a later write is committed. Writing A, then B, then updating only B leaves A independently observable after the last update; comparing both files after reopening exposes that implementation.",
+  "failure_check": "reopened-content",
+  "open_questions": [],
+  "actor": "Assigned Apple-silicon macOS vault owner and independent resource observer",
+  "operation": "Public CLI creation, mounted writes, normal close and fresh public reopen",
+  "boundary": "Use the installed native macOS lurker CLI, actual VeraCrypt/native guardian adapter, filesystem driver, storage and native mount/process state. No adapter replacement, private launcher, VM transport or internal control assertion substitutes for this boundary.",
+  "real_components": [
+    "macOS lurker CLI and core",
+    "VeraCrypt regular-file native guardian route",
+    "Actual Btrfs or XFS adapter and mounted filesystem",
+    "Native resource inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Physical devices, Apple image routes, mapped providers, read-only providers and legacy VM transport",
+    "Crash durability, cancellation and forced closure"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant independently create a fresh private disposable directory containing an empty mountpoint and a sibling sentinel file with exact bytes 'unrelated-storage-v1\\n'. The vault path must not exist. Record absolute paths, parent directory identity, sentinel identity and bytes, and baseline native mounts/workers. Use a new directory for every run; never reuse a previous vault. Assign an independent resource observer. Credentials are supplied at runtime by credential_profile owner.",
+  "prerequisites": [
+    "Separately authorized disposable Apple-silicon macOS environment with the revision under review and the admitted native guardian prerequisites for both filesystems. Record actual installed component identities; their installation recipe and exact versions are not supplied here.",
+    "Observer must be able to identify the created filesystem and operation-owned mounts and workers using native observations, including distinguishing them from the baseline.",
+    "Provide a disposable runtime credential fixture with profile owner through the supported interactive credential mechanism; do not put credentials in command arguments, logs or this record.",
+    "Confirm adequate disposable space for a 4GiB source and the documented native route before starting. An unavailable prerequisite is blocked, not a product refusal or pass."
+  ],
+  "resources": [
+    "Intended manual setup estimate: 2400 seconds total for both variants, including setup and cleanup; sandbox execution is not proposed."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "btrfs",
+      "inputs": {
+        "a": "first-write-A-v1\n",
+        "b_final": "last-write-B-v2\n",
+        "b_initial": "first-write-B-v1\n",
+        "credential_profile": "owner",
+        "filesystem": "btrfs",
+        "size": "4GiB"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "xfs",
+      "inputs": {
+        "a": "first-write-A-v1\n",
+        "b_final": "last-write-B-v2\n",
+        "b_initial": "first-write-B-v1\n",
+        "credential_profile": "owner",
+        "filesystem": "xfs",
+        "size": "4GiB"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "create",
+      "action": "Resolve SOURCE to the fresh absent vault path. Invoke the installed CLI as `lurker create --method veracrypt --filesystem FILESYSTEM --size SIZE SOURCE`, substituting the variant values, and supply the disposable credential through the supported prompt. Wait for completed creation, not route selection or worker acceptance. Record the full non-secret invocation, result, source identity and any reported adapter identity.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "filesystem",
+        "size",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "creation-completed",
+          "observed": "Completed public creation result",
+          "comparison": "eq",
+          "expected": "success",
+          "evidence": "Observer, time, non-secret command, final exit/result and identity of the newly published regular file. An unfinished worker is not success.",
+          "required": true,
+          "manual_by": "Assigned macOS vault owner",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "open-write",
+      "action": "Invoke `lurker open --method veracrypt SOURCE MOUNTPOINT` with the recorded source and empty mountpoint. Supply the runtime credential and wait for completed mounting. Independently inspect the actual mounted filesystem type and its source binding. Create A.txt containing a, then B.txt containing b_initial; sync both writes. Replace only B.txt with b_final and sync it and the containing directory using normal native file operations. Record completion of each operation and exact expected bytes; do not rewrite A after updating B.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "filesystem",
+        "credential_profile",
+        "a",
+        "b_initial",
+        "b_final"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-filesystem",
+          "observed": "Actual mounted filesystem type",
+          "comparison": "eq",
+          "expected": {
+            "$input": "filesystem"
+          },
+          "evidence": "Independent native filesystem observation tied to the created source and mountpoint, rather than the requested label.",
+          "required": true,
+          "manual_by": "Independent resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close",
+      "action": "Finish application writes and release their handles. Invoke `lurker close SOURCE` and wait for its final result. Before cleanup or another open, inspect the owned mount, decrypted attachment and worker identities against the setup and open observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-release",
+          "observed": "Completed normal close and independent resource observations",
+          "comparison": "judgment",
+          "expected": "Close reports success; the operation-owned mount and decrypted attachment are absent and its workers have exited; baseline unrelated resources remain present and unchanged.",
+          "evidence": "Final close result and timestamped native mount/attachment/process evidence, including the earlier identities used for comparison.",
+          "required": true,
+          "manual_by": "Independent resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-read",
+      "action": "Start a fresh public open using `lurker open --method veracrypt SOURCE MOUNTPOINT`; do not reuse the old attachment or a retained file handle. Supply the runtime credential. Read A.txt and B.txt from this newly mounted filesystem, comparing exact bytes with the variant literals. Independently reread the sibling sentinel and inspect its identity.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "a",
+        "b_final"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reopened-content",
+          "observed": "Freshly reopened A.txt and B.txt bytes",
+          "comparison": "judgment",
+          "expected": "A.txt equals input a byte for byte, and B.txt equals input b_final byte for byte. Both comparisons must pass.",
+          "evidence": "Expected literal bytes and fresh read evidence for both files, fresh open completion and its source/mount identity. Missing A cannot be hidden by a correct B.",
+          "required": true,
+          "manual_by": "Assigned macOS vault owner",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-preserved",
+          "observed": "Sibling sentinel identity and bytes after creation and reopening",
+          "comparison": "judgment",
+          "expected": "Identity equals the setup identity and bytes remain exactly 'unrelated-storage-v1\\n'.",
+          "evidence": "Both setup and fresh sentinel observations, including identities and exact bytes.",
+          "required": true,
+          "manual_by": "Independent resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "final-close",
+      "action": "Release read handles and invoke `lurker close SOURCE`. Wait for completed closure and inspect owned mounts, attachments and workers before deleting any files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-release",
+          "observed": "Final normal close and resource inventory",
+          "comparison": "judgment",
+          "expected": "Close succeeds and no operation-owned mount, decrypted attachment or worker remains; unrelated baseline resources are unchanged.",
+          "evidence": "Final close result and independent native inventory tied to recorded owned identities, obtained before cleanup.",
+          "required": true,
+          "manual_by": "Independent resource observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After recording release observations, remove only this variant's disposable files and directory. On any earlier failure, first record remaining resources and the final public result; use normal public close on the identified owned source. If release is busy or uncertain, preserve the disposable source and recovery state for authorized recovery rather than deleting backing storage or forcing unmount. Record cleanup completion or the retained recovery disposition.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Applies on every exit. Observe release before removal; close only positively identified test-owned resources through normal interfaces, then remove only the private disposable directory. Preserve unresolved live storage and recovery state, and record observer, time and disposition."
+}
