@@ -1,0 +1,240 @@
+{
+  "schema_version": 1,
+  "id": "case-962727cb6297ce86",
+  "revision": 1,
+  "title": "Use the latest plain-editor target",
+  "suite_id": "typed-fields-be960685",
+  "obligation_ids": [
+    "obl_6215476c6c5fd5444c4002a86d5d5a8f"
+  ],
+  "guarantee": "Changes made through the visible plain Editor reach the corresponding destination or upgrade-state consumer, without changing a neighboring field's state.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/app-window.slint:442-450 assigns f.value, sets upgrade from upgrade-kdf nonemptiness, and calls destination-edited for @source, filesystem, cipher and tag. Lines 395-397 hide $new while upgrade is true. Assignment obl_6215476c6c5fd5444c4002a86d5d5a8f requires observation through the real consumer, not displayed text alone.",
+  "risk": "The editor displays B but the destination consumer still uses A, or upgrade state is computed only on the first edit. Editing A and observing its effect before replacing it with B makes the stale-state failure observable.",
+  "failure_check": "consumer-b",
+  "open_questions": [
+    "Complete registrations and consumer contracts are absent, so accepted values and whether a safe consumer exposes raw or normalized destination values remain unresolved. Do not infer an unchanged-forwarding contract for downstream normalization."
+  ],
+  "actor": "Desktop user; assigned native-desktop observer",
+  "operation": "Edit an unlocked plain Editor field and inspect its real destination or upgrade-state consumer.",
+  "boundary": "MainWindow's visible Editor branch with f.alternatives.length == 0, followed by the real public consumer. ChoiceField, locked previews and the directory-close RowPath are not substitutes.",
+  "real_components": [
+    "Revision-matched lurker-desktop",
+    "MainWindow plain Editor integration",
+    "Real destination-state consumer and dependent $new rendering"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No execution of storage creation, mounting, device operations or privileged upgrades.",
+    "No claim about accepted filesystem, cipher or KDF names, normalization, validation or backend completion."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh disposable desktop profile and isolated local working directory for each variant. Provide distinguishable disposable names target-A.img and target-B.img within that directory where a path is needed. Identify the selected field's plain-editor branch and a visible neighboring field with a distinguishable unchanged value. Record the neighbor and its independently observable consumer state before edits. For upgrade rows ensure the $new dependency is otherwise satisfied. Estimate 420 seconds for the proposed family in a prepared intended setup; missing interface discovery is prerequisite work, not a passing execution.",
+  "prerequisites": [
+    "A native graphical session and a revision-matched desktop build on the selected declared host are required; the supplied sandbox has no native display.",
+    "Resolve the actual public navigation, field labels and registrations for unlocked plain-editor instances of @source, filesystem, cipher, tag and upgrade-kdf. The supplied registrations are incomplete.",
+    "For each destination key, identify a safe existing public consumer that independently exposes the current target or selected value, including the proposed synthetic A and B values. No such consumer or invocation is supplied. A displayed editor, private callback probe or hypothetical preflight is not sufficient.",
+    "If the existing consumer rejects these synthetic values before exposing their selection, the writer must resolve admissible distinct disposable values and document the equivalent A-to-B sequence before binding; do not interpret rejection alone as successful propagation.",
+    "For upgrade rows, identify a reachable plain upgrade-kdf field and a dependent $new field that would otherwise be visible. Record public navigation and completion signals before execution.",
+    "All consumer actions must remain nonprivileged and confined to disposable local state. If no safe public observation exists for a key, leave its consumer checks unverified."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "source",
+      "inputs": {
+        "a": "target-A.img",
+        "b": "target-B.img",
+        "key": "@source"
+      },
+      "expected": {
+        "consumer-a": "Independent public consumer identifies target-A.img in the disposable directory.",
+        "consumer-b": "Independent public consumer identifies target-B.img, not target-A.img, in the disposable directory."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "filesystem",
+      "inputs": {
+        "a": "synthetic-fs-A",
+        "b": "synthetic-fs-B",
+        "key": "filesystem"
+      },
+      "expected": {
+        "consumer-a": "Independent public destination consumer identifies synthetic-fs-A as the current filesystem input.",
+        "consumer-b": "Independent public destination consumer identifies synthetic-fs-B, not synthetic-fs-A, as the current filesystem input."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cipher",
+      "inputs": {
+        "a": "synthetic-cipher-A",
+        "b": "synthetic-cipher-B",
+        "key": "cipher"
+      },
+      "expected": {
+        "consumer-a": "Independent public destination consumer identifies synthetic-cipher-A as the current cipher input.",
+        "consumer-b": "Independent public destination consumer identifies synthetic-cipher-B, not synthetic-cipher-A, as the current cipher input."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "tag",
+      "inputs": {
+        "a": "synthetic-tag-A",
+        "b": "synthetic-tag-B",
+        "key": "tag"
+      },
+      "expected": {
+        "consumer-a": "Independent public destination consumer identifies synthetic-tag-A as the current tag input.",
+        "consumer-b": "Independent public destination consumer identifies synthetic-tag-B, not synthetic-tag-A, as the current tag input."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "upgrade-enable",
+      "inputs": {
+        "a": "",
+        "b": "synthetic-kdf-B",
+        "key": "upgrade-kdf"
+      },
+      "expected": {
+        "consumer-a": "The otherwise-visible $new field is visible: empty upgrade-kdf means upgrade is false.",
+        "consumer-b": "The otherwise-visible $new field is hidden: nonempty upgrade-kdf means upgrade is true."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "upgrade-disable",
+      "inputs": {
+        "a": "synthetic-kdf-A",
+        "b": "",
+        "key": "upgrade-kdf"
+      },
+      "expected": {
+        "consumer-a": "The otherwise-visible $new field is hidden: nonempty upgrade-kdf means upgrade is true.",
+        "consumer-b": "The otherwise-visible $new field is visible: empty upgrade-kdf means upgrade is false."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "edit-a",
+      "action": "Navigate through the resolved public route to key's unlocked plain Editor. Replace its entire value with a, including deletion when a is empty. Inspect the real consumer using the prerequisite-bound safe action; for upgrade rows inspect the dependent $new field. Retain evidence before the next edit. Do not accept editor text as destination-consumer evidence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "key",
+        "a"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "consumer-a",
+          "observed": "Independent public consumer after the first edit",
+          "comparison": "judgment",
+          "evidence": "Observer, host, time, actual navigation and consumer action, edited value and independent consumer result; for upgrade record dependent-field rendering.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "edit-b",
+      "action": "Return to the same form without resetting its field state. Replace a with b through the same visible Editor. Record the displayed text before invoking the next action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "b"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "display-b",
+          "observed": "Focused plain Editor text after replacement",
+          "comparison": "eq",
+          "expected": {
+            "$input": "b"
+          },
+          "evidence": "Focused editor rendering or observer transcription, including an explicitly empty value when applicable.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "consume-b",
+      "action": "Invoke the same prerequisite-bound safe public consumer again after the B edit. For upgrade rows inspect the dependent $new field again. Record the consumer result before any reset. Inspect the neighboring field and its consumer state against the setup evidence. Use the consumer's documented completion signal; if it is unavailable, leave the check unverified rather than treating acceptance as completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "consumer-b",
+          "observed": "Independent public consumer after the final edit",
+          "comparison": "judgment",
+          "evidence": "Evidence of the B edit and fresh consumer result, distinguished from the earlier A result and from request acceptance.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "neighbor-state",
+          "observed": "Neighboring field and its consumer state after the edited field's consumer completes",
+          "comparison": "judgment",
+          "expected": "The neighboring field's value and consumer selection equal their setup observations. Require evidence of both observations.",
+          "evidence": "Paired setup and final observations of the neighbor's value and independent consumer state.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After preserving consumer and neighbor evidence, cancel any pending safe action, reset or close the form, close the disposable desktop instance and remove only its disposable profile and local files. Record cleanup completion or any remaining state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve the last consumer observation before Reset or closing can conceal stale state. Cancel pending actions, close the disposable instance and remove only owned local state. Each variant starts independently."
+}
