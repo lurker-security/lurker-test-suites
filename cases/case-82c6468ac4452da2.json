@@ -1,0 +1,298 @@
+{
+  "schema_version": 1,
+  "id": "case-82c6468ac4452da2",
+  "revision": 1,
+  "title": "Save and reopen each explicit appearance choice",
+  "suite_id": "appearance-0b028224",
+  "obligation_ids": [
+    "obl_d7a9e63f9b0a31c1f33146b0b538461f"
+  ],
+  "guarantee": "Dark, Light and System each save their exact newline-terminated preference and reload as the same explicit choice in a new desktop process using the same HOME.",
+  "basis": "lurker/crates/lurker-desktop/src/appearance.rs:23-25 defines loaded choices; :29-39 writes dark, light or system followed by a newline; :43-48 installs startup loading and saving. lurker/crates/lurker-desktop/ui/app-window.slint:546-549 identifies the real appearance switch and selection forwarding.",
+  "risk": "A save callback could update only the current window and leave the previous preference unchanged. Each variant starts from a different stored choice, so an independent file read and a new process expose the omitted save even when the current window looks correct.",
+  "failure_check": "saved-text",
+  "open_questions": [
+    "What is the concrete preference-directory path for this build?",
+    "Which native desktop builds and display backends are supported?",
+    "What are the exact appearance-control gestures and current-choice indicators?"
+  ],
+  "actor": "Authorized native-desktop observer",
+  "operation": "Select one explicit appearance through the real control, inspect saved text and restart with the same disposable HOME.",
+  "boundary": "Public AppearanceSwitch, actual preference file, owned process termination and startup loading by a fresh native desktop process.",
+  "real_components": [
+    "Revision-matched native desktop executable",
+    "AppearanceSwitch and installed appearance persistence callbacks",
+    "Local preference storage and native window system"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Power-loss durability",
+    "System host-theme tracking or its visual integration",
+    "Upgrade or preference migration behavior",
+    "Other settings and backend storage operations"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reserve approximately 540 seconds for all three independent variants and cleanup in the intended native environment. Before each variant create a new unique writable disposable HOME and an owned evidence directory, with no application process sharing that HOME. Resolve the product preference directory, create its appearance file containing initial_text and record ownership and permissions. On a native host providing the supplied executable, propose HOME=\"$DISPOSABLE_HOME\" /product/lurker-desktop 2>\"$DISPOSABLE_LOG\"; otherwise use the identified revision-matched native executable without invented flags. Record executable identity, target, HOME and process identity. Never reuse modified state from another variant.",
+  "prerequisites": [
+    "Provide an identified supported native desktop build and display configuration; the graphical sandbox prerequisite is unavailable.",
+    "Resolve the actual lurker_core::preferences_directory path for the disposable HOME and record how it was established. The concrete directory implementation is not supplied, so no path may be guessed.",
+    "Confirm and document how the real navigation-header AppearanceSwitch exposes Dark, Light and System and indicates its current choice. The component's gestures and labels are absent from the excerpts.",
+    "The observer must be able to launch an independent process with an explicit disposable HOME, inspect the preference and establish owned process exit. No private property observer or direct save callback is an acceptable substitute."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "dark",
+      "inputs": {
+        "choice": "Dark",
+        "initial_choice": "Light",
+        "initial_text": "light\n",
+        "saved_text": "dark\n"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "light",
+      "inputs": {
+        "choice": "Light",
+        "initial_choice": "Dark",
+        "initial_text": "dark\n",
+        "saved_text": "light\n"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "system",
+      "inputs": {
+        "choice": "System",
+        "initial_choice": "Light",
+        "initial_text": "light\n",
+        "saved_text": "system\n"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "observe-initial",
+      "action": "Independently open the seeded preference file and inspect the loaded appearance choice once the owned desktop window and its appearance control are ready. Record both observations before selecting the new choice.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "initial_choice",
+        "initial_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "initial-text",
+          "observed": "Freshly read seed preference text",
+          "comparison": "eq",
+          "expected": {
+            "$input": "initial_text"
+          },
+          "evidence": "Timestamped escaped file text, resolved path and ownership.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "initial-choice",
+          "observed": "Appearance choice indicated by the initial desktop process",
+          "comparison": "eq",
+          "expected": {
+            "$input": "initial_choice"
+          },
+          "evidence": "Ready-window screenshot identifying the real control and its selected choice; a palette alone is not sufficient for System identification.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "select-choice",
+      "action": "Use the actual enabled AppearanceSwitch in the navigation header to choose choice. Record the gesture and visible selection. Allow the UI selection handler to finish and return to an interactive state. This action alone proves neither saved text nor restart persistence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "choice"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "read-saved",
+      "action": "After the selection handler has completed, independently reopen the actual preference file and read all of its text. Do not read an in-memory model or invoke save directly.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "saved_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "saved-text",
+          "observed": "Independent preference text after public selection",
+          "comparison": "eq",
+          "expected": {
+            "$input": "saved_text"
+          },
+          "evidence": "Timestamped fresh file read showing exact case-sensitive bytes and one terminal newline. Use a 10000 ms observation budget after selection; absence of the expected file is not success.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-first",
+      "action": "Close the owned desktop with its native window close control. Establish exit of the identified process before launching the fresh consumer; retain the preference and evidence unchanged.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-exit",
+          "observed": "First owned process exit",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Record the original process identity and evidence of its exit. A disappearing window or accepted close request alone does not establish exit.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen",
+      "action": "Launch a new owned desktop process with the exact same HOME and a new stderr log, without editing the preference. Record its different process identity. Once its real appearance control is ready, inspect the loaded explicit choice.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "choice"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reloaded-choice",
+          "observed": "Appearance choice indicated by the new desktop process",
+          "comparison": "eq",
+          "expected": {
+            "$input": "choice"
+          },
+          "evidence": "Evidence of both process identities, same HOME and the fresh window's indicated choice. For System, verify the stored/loaded System selection without claiming host-theme tracking from the palette.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-reopened",
+      "action": "Without selecting another appearance in the restarted process, independently reopen the preference again and inspect its full text.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "saved_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reloaded-text",
+          "observed": "Preference text after fresh startup",
+          "comparison": "eq",
+          "expected": {
+            "$input": "saved_text"
+          },
+          "evidence": "Timestamped fresh file read from the same resolved path; compare with the variant's literal expected text, not with the observation under test.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "Close the second owned desktop and inspect its process state before removing any fixture. Record ownership of remaining settings and evidence paths.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release",
+          "observed": "Final process exit and fixture ownership judgment",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Require evidence that the identified second process has exited and remaining disposable paths belong to this variant. Leave unavailable observations unverified.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-fixture",
+      "action": "On every exit, preserve evidence, close surviving owned windows and establish owned process exit. Remove only positively identified variant-owned disposable settings and logs after retaining required evidence. If process identity or fixture ownership is uncertain, retain the resources and report the incomplete cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Each variant owns its complete setup and cleanup and may run alone or in any order. Never modify normal user settings. Record release before deletion could conceal a live process or ownership problem; retain required screenshots, file-read evidence and process observations outside the disposable HOME."
+}

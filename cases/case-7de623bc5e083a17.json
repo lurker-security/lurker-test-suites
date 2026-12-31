@@ -1,0 +1,284 @@
+{
+  "schema_version": 1,
+  "id": "case-7de623bc5e083a17",
+  "revision": 1,
+  "title": "Select and dismiss appearance on the native desktop",
+  "suite_id": "appearance-0b028224",
+  "obligation_ids": [
+    "obl_edb242d4e80e46388020c395655852ff"
+  ],
+  "guarantee": "Pointer and arrows/Enter select exactly the intended appearance item and checkmark; explicit Light and Dark render differently; Escape and outside-click dismissal preserve the previous selection and rendering.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/appearance-switch.slint:6-7 maps System, Light and Dark; :16-22 initializes the menu cursor and forwards selection; :62 opens by pointer; :68 closes on outside click; :75-79 handles arrows, Enter and Escape; :93-100 renders the selected checkmark and handles item clicks. app-window.slint:549 updates appearance.",
+  "risk": "Popup cursor movement is incorrectly committed as a selection on dismissal. Starting with Dark, moving the cursor to Light and pressing Escape would then incorrectly select Light; the escape checkpoint detects that change before any subsequent selection can hide it.",
+  "failure_check": "escape-unchanged",
+  "open_questions": [
+    "Native desktop runtime/display and documented rendering setup must be supplied for each intended supported configuration. Unavailable configurations remain unverified; Linux worker availability is not evidence of desktop support."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Pointer selection, keyboard selection and nonselecting popup dismissal",
+  "boundary": "Real lurker-desktop appearance control, native pointer and keyboard events, popup checkmarks and application rendering on supported native host/display configurations.",
+  "real_components": [
+    "Native desktop window and popup",
+    "Real pointer and keyboard input",
+    "Application selection and rendering"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Persistence or save-failure guarantees",
+    "System-theme resolution and live OS-theme changes",
+    "Private callback observations",
+    "Accessibility activation and disabled gates, covered by separate cases"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Start a fresh owned disposable desktop profile/session. Record the original OS theme and keep it fixed during the journey. Launch Lurker idle. Record initial appearance selection and rendering. Use a window large enough to expose the navigation rail. Keep the pointer outside menu item bounds during keyboard steps so hover cannot alter the cursor. Each run starts independently; do not inherit state from another case.",
+  "prerequisites": [
+    "Authorized native display, assigned observer and matching-revision desktop runtime on a confirmed supported host/display combination.",
+    "Use an owned disposable profile/session. On an authorized Linux desktop launch /product/lurker-desktop normally; elsewhere use the supplied matching-revision native installation. No undocumented profile or renderer flags.",
+    "Record host, display protocol, renderer and revision. Keep the application idle with no message or device list, and expose the navigation rail."
+  ],
+  "resources": [
+    "Estimate 1800 seconds per intended native host/display configuration including evidence and recovery. Collect each configuration separately under this case revision and variant."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "native-display",
+      "inputs": {},
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "pointer-system",
+      "action": "Click the Choose appearance chevron, then click System. Observe closure, reopen the menu and inspect the checkmark.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pointer-system",
+          "observed": "Pointer selection of System",
+          "comparison": "judgment",
+          "expected": "Selection closes the popup and System alone has the checkmark after reopening.",
+          "evidence": "Timestamped pointer-action record and reopened menu screenshot.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "pointer-light",
+      "action": "Click Light in the open menu. Observe closure and save a screenshot of the application rendering. Reopen the menu and inspect its checkmark.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pointer-light",
+          "observed": "Pointer selection of Light",
+          "comparison": "judgment",
+          "expected": "Selection closes the popup, Light alone is checked on reopening, and the application renders in explicit Light appearance.",
+          "evidence": "Light application and reopened-menu screenshots with action record.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "pointer-dark",
+      "action": "Click Dark in the open menu. Observe closure and save an application screenshot comparable to the preceding Light screenshot. Reopen and inspect the checkmark.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pointer-dark",
+          "observed": "Pointer selection of Dark",
+          "comparison": "judgment",
+          "expected": "Selection closes the popup, Dark alone is checked on reopening, and the application renders in explicit Dark appearance.",
+          "evidence": "Dark application and reopened-menu screenshots with action record.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "explicit-rendering-differs",
+          "observed": "Explicit Light versus Dark application rendering",
+          "comparison": "judgment",
+          "expected": "The recorded Light and Dark application surfaces and text visibly use opposite light/dark palettes; changing only the menu checkmark is insufficient.",
+          "evidence": "Paired Light and Dark screenshots of the same application content, evaluated by the observer.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "keyboard-system",
+      "action": "Move the pointer away from the popup. With Dark selected and its menu open, press Up twice and Enter. Observe closure, reopen using the chevron without hovering an item, and inspect the checkmark.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "keyboard-system",
+          "observed": "Selection after Up, Up, Enter from Dark",
+          "comparison": "judgment",
+          "expected": "Keyboard selection closes the popup and System alone is checked on reopening.",
+          "evidence": "Key sequence record and reopened-menu screenshot.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "keyboard-light",
+      "action": "With System selected and the freshly opened menu's pointer away from its items, press Down once and Enter. Observe closure, reopen using the chevron and inspect the checkmark.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "keyboard-light",
+          "observed": "Selection after Down, Enter from System",
+          "comparison": "judgment",
+          "expected": "Keyboard selection closes the popup, Light alone is checked on reopening and explicit Light rendering is applied.",
+          "evidence": "Key sequence, application screenshot and reopened-menu screenshot.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "keyboard-dark",
+      "action": "With Light selected and the freshly opened menu's pointer away from its items, press Down once and Enter. Observe closure, reopen using the chevron and inspect the checkmark.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "keyboard-dark",
+          "observed": "Selection after Down, Enter from Light",
+          "comparison": "judgment",
+          "expected": "Keyboard selection closes the popup, Dark alone is checked on reopening and explicit Dark rendering is applied.",
+          "evidence": "Key sequence, application screenshot and reopened-menu screenshot.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dismiss-escape",
+      "action": "Record Dark as the sole selected item. With the pointer away, press Up once to highlight Light without selecting it, then Escape. Observe closure and rendering. Reopen the menu and inspect the selected item before any further selection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "escape-unchanged",
+          "observed": "Selection and rendering after Escape with a different highlighted item",
+          "comparison": "judgment",
+          "expected": "Escape closes the popup. Dark remains the sole checked selection after reopening and application rendering remains the recorded Dark appearance; highlighting Light does not select it.",
+          "evidence": "Before screenshot showing Dark selected, highlighted-Light screenshot, key record, closed-popup rendering and reopened-menu screenshot.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dismiss-outside",
+      "action": "With Dark still selected and the menu reopened, move the pointer over Light to highlight it without clicking. Click an inert application background area outside the popup, avoiding any button or field. Observe closure and rendering; reopen the menu and inspect selection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "outside-unchanged",
+          "observed": "Selection and rendering after outside-click dismissal",
+          "comparison": "judgment",
+          "expected": "The outside click closes the popup. Dark remains the sole checked selection and the recorded Dark rendering is unchanged; hovering Light does not select it.",
+          "evidence": "Dark-selected and Light-highlighted evidence, outside click location, closed-popup application screenshot and reopened-menu screenshot.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "After preserving evidence, dismiss the popup, close only the owned Lurker instance, restore the original OS theme if changed and remove only the owned disposable profile. Record recovery completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve the last observable selection and rendering before recovery; then close the owned application, restore the OS theme and remove only owned disposable state. Leave unrelated desktop state untouched."
+}

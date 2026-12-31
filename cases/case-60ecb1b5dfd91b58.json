@@ -1,0 +1,315 @@
+{
+  "schema_version": 1,
+  "id": "case-60ecb1b5dfd91b58",
+  "revision": 1,
+  "title": "Toggle effective appearance and respect independent gates",
+  "suite_id": "appearance-0b028224",
+  "obligation_ids": [
+    "obl_cbee3d1798ced0278c1be26ca86a4714"
+  ],
+  "guarantee": "An idle direct toggle selects the opposite effective explicit light/dark appearance, including when the preference is System. Busy, message and nonempty device-list states independently prevent selection changes.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/appearance-switch.slint:41,50 derives the direct-toggle label and result from Style.light, not the preference enum. app-window.slint:548 independently gates activation on busy, message and device-names; :549 applies chosen values. Supplied Q2 leaves System resolution unspecified.",
+  "risk": "The direct toggle branches on the System preference enum instead of the current effective appearance and always selects Dark for System. In the system-dark row, activating the light-mode toggle must select Light; selecting Dark fails the decisive check.",
+  "failure_check": "selection-after-toggle",
+  "open_questions": [
+    "Supply exact safe public actions, disposable inputs, independent-gate evidence and recovery steps for busy-only, message-only and devices-only; the source excerpts expose predicates but not runnable public workflows.",
+    "System appearance resolution is outside the excerpts. The two System rows require independently confirmed effective initial states, without asserting an unsupported mapping rule."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Direct pointer activation of the appearance toggle in idle and independently gated states",
+  "boundary": "Real desktop control and application state reached through public user actions; no private property injection or test-only hook.",
+  "real_components": [
+    "Desktop toggle",
+    "Appearance selection and rendering",
+    "Public workflows producing gates when supplied"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Durable preference persistence",
+    "System resolution policy",
+    "Live OS-theme changes",
+    "Popup behavior when an already-open menu becomes disabled"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "initial_selection",
+      "os_theme",
+      "initial_effective",
+      "gate"
+    ],
+    "rows": [
+      {
+        "gate": "none",
+        "initial_effective": "Light",
+        "initial_selection": "System",
+        "os_theme": "Light"
+      },
+      {
+        "gate": "none",
+        "initial_effective": "Dark",
+        "initial_selection": "System",
+        "os_theme": "Dark"
+      },
+      {
+        "gate": "none",
+        "initial_effective": "Light",
+        "initial_selection": "Light",
+        "os_theme": "Light"
+      },
+      {
+        "gate": "none",
+        "initial_effective": "Light",
+        "initial_selection": "Light",
+        "os_theme": "Dark"
+      },
+      {
+        "gate": "none",
+        "initial_effective": "Dark",
+        "initial_selection": "Dark",
+        "os_theme": "Light"
+      },
+      {
+        "gate": "none",
+        "initial_effective": "Dark",
+        "initial_selection": "Dark",
+        "os_theme": "Dark"
+      },
+      {
+        "gate": "busy-only",
+        "initial_effective": "Light",
+        "initial_selection": "Light",
+        "os_theme": "Light"
+      },
+      {
+        "gate": "message-only",
+        "initial_effective": "Light",
+        "initial_selection": "Light",
+        "os_theme": "Light"
+      },
+      {
+        "gate": "devices-only",
+        "initial_effective": "Light",
+        "initial_selection": "Light",
+        "os_theme": "Light"
+      }
+    ]
+  },
+  "setup": "Reset to a fresh owned profile/session before every row. Record the original OS theme; set os_theme using native settings before launching the application. Select initial_selection through the appearance menu and record its sole checkmark. Establish initial_effective from visible application rendering and direct-toggle label, without inferring it solely from the OS setting. Close the menu. For an idle row verify there is no operation, message or device list. For a gated row use only its supplied public workflow and record independent-gate evidence before proceeding. Keep all test state disposable.",
+  "prerequisites": [
+    "Authorized supported native desktop, assigned observer and matching-revision desktop runtime with an owned disposable profile/session. Launch /product/lurker-desktop on an authorized Linux desktop; elsewhere use the matching-revision native installation.",
+    "For each System row, the named effective initial theme must be independently established from rendered application appearance and toggle label. OS setting alone is not proof of application System resolution. If that initial state cannot be established, mark that row unavailable rather than invent a resolution rule.",
+    "Only gated variants require supplied reproducible public user workflows that independently produce and release busy, message, or a nonempty device list. These workflows must identify controls, disposable inputs, completion/release signals and evidence that the other two gates are absent. They are missing from the supplied evidence. Until supplied, mark those variants unavailable, not passed or refused.",
+    "Gate workflows must require no access to real devices, credentials, user data, privileged services, other installations or networks. Do not inject private properties or invent a public command."
+  ],
+  "resources": [
+    "Estimate 1800 seconds per intended native configuration for the complete table once safe gate workflows are supplied; missing gate prerequisites do not block independent idle rows."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "system-light",
+      "inputs": {
+        "expected_effective": "Dark",
+        "expected_selection": "Dark",
+        "gate": "none",
+        "initial_effective": "Light",
+        "initial_selection": "System",
+        "os_theme": "Light"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "system-dark",
+      "inputs": {
+        "expected_effective": "Light",
+        "expected_selection": "Light",
+        "gate": "none",
+        "initial_effective": "Dark",
+        "initial_selection": "System",
+        "os_theme": "Dark"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "light-os-light",
+      "inputs": {
+        "expected_effective": "Dark",
+        "expected_selection": "Dark",
+        "gate": "none",
+        "initial_effective": "Light",
+        "initial_selection": "Light",
+        "os_theme": "Light"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "light-os-dark",
+      "inputs": {
+        "expected_effective": "Dark",
+        "expected_selection": "Dark",
+        "gate": "none",
+        "initial_effective": "Light",
+        "initial_selection": "Light",
+        "os_theme": "Dark"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dark-os-light",
+      "inputs": {
+        "expected_effective": "Light",
+        "expected_selection": "Light",
+        "gate": "none",
+        "initial_effective": "Dark",
+        "initial_selection": "Dark",
+        "os_theme": "Light"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dark-os-dark",
+      "inputs": {
+        "expected_effective": "Light",
+        "expected_selection": "Light",
+        "gate": "none",
+        "initial_effective": "Dark",
+        "initial_selection": "Dark",
+        "os_theme": "Dark"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "busy-only",
+      "inputs": {
+        "expected_effective": "Light",
+        "expected_selection": "Light",
+        "gate": "busy-only",
+        "initial_effective": "Light",
+        "initial_selection": "Light",
+        "os_theme": "Light"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "message-only",
+      "inputs": {
+        "expected_effective": "Light",
+        "expected_selection": "Light",
+        "gate": "message-only",
+        "initial_effective": "Light",
+        "initial_selection": "Light",
+        "os_theme": "Light"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "devices-only",
+      "inputs": {
+        "expected_effective": "Light",
+        "expected_selection": "Light",
+        "gate": "devices-only",
+        "initial_effective": "Light",
+        "initial_selection": "Light",
+        "os_theme": "Light"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "activate-direct-toggle",
+      "action": "With the row's verified state active and menu closed, click once at the direct-toggle half of the appearance control, not the Choose appearance chevron. For gated rows, record the gate still active at the attempted click. Inspect rendering immediately, before releasing any gate. Wait only for native event processing and repaint, not an unrelated operation's completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "gate",
+        "expected_effective"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "rendering-after-toggle",
+          "observed": "Effective appearance immediately after the attempted direct activation",
+          "comparison": "judgment",
+          "expected": "Application rendering matches expected_effective. Idle rows visibly change to the opposite explicit theme; gated rows retain the recorded Light rendering while the gate remains active.",
+          "evidence": "Timestamped baseline, click location, gate evidence where applicable and post-click screenshots before gate release.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-selection",
+      "action": "For idle rows open Choose appearance immediately. For gated rows first record the post-click rendering and active gate, then release the gate using its supplied public workflow without touching appearance; do not dismiss or cancel in any way that could write an appearance preference. Once idle, open Choose appearance and inspect the selection checkmark. Record release actions so they cannot conceal a preference change.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "gate",
+        "expected_selection"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selection-after-toggle",
+          "observed": "Sole checked appearance item after the direct activation attempt",
+          "comparison": "eq",
+          "expected": {
+            "$input": "expected_selection"
+          },
+          "evidence": "Initial selection screenshot, activation evidence, complete gate-release record if applicable, and freshly opened menu screenshot. A refused gated activation must preserve Light; an unavailable gate setup is not a refusal result.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "Preserve evidence, release any remaining gate by its supplied safe public recovery workflow, close only the owned application, restore the original OS theme and remove the owned disposable profile. Record incomplete recovery rather than applying destructive fallback actions.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit, record active state and observations before recovery. Use only the gate's supplied safe recovery, close the owned instance, restore the original OS theme and remove only owned disposable state. Never act on arbitrary devices or unrelated operations."
+}

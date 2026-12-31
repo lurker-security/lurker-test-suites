@@ -1,0 +1,315 @@
+{
+  "schema_version": 1,
+  "id": "case-4d59a615d66cdeb3",
+  "revision": 1,
+  "title": "Preserve appearance after a refused public save",
+  "suite_id": "appearance-0b028224",
+  "obligation_ids": [
+    "obl_56f905d07c7fa386298cc8e5d26fd570"
+  ],
+  "guarantee": "A pre-replacement save refusal reports a stderr diagnostic, preserves the prior preference, and leaves that prior choice loadable by a fresh desktop process.",
+  "basis": "lurker/crates/lurker-desktop/src/appearance.rs:29-39 stages a newline-terminated choice before replacement; :43-50 installs startup loading and stderr save-error reporting. lurker/crates/lurker-desktop/ui/app-window.slint:546-549 identifies the public AppearanceSwitch in the navigation header and its save forwarding. The assigned obligation requires preservation and a fresh-process observation.",
+  "risk": "An implementation could remove the old preference before attempting staging. With Light stored and an attempted Dark save, refusal would then leave no preference and restart would fall back to Dark. A transient Dark window would conceal the loss.",
+  "failure_check": "prior-preserved",
+  "open_questions": [
+    "What is the concrete preference-directory path and validation behavior for this build?",
+    "Which native desktop builds and display backends are supported?",
+    "What are the exact public switch gestures and choice labels?"
+  ],
+  "actor": "Authorized native-desktop observer using an owned nonprivileged account",
+  "operation": "Choose Dark through the actual appearance control while staging in the owned preference directory is unavailable; inspect refusal, preserved state and restart.",
+  "boundary": "Real desktop appearance control, actual preference storage, stderr and a new desktop process. No direct callback invocation or private failure-injection interface.",
+  "real_components": [
+    "Native desktop executable built from the assigned source revision",
+    "MainWindow AppearanceSwitch and appearance persistence implementation",
+    "Owned local filesystem and native window system"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Power-loss durability",
+    "Host-theme tracking",
+    "Privileged execution, shared settings and unrelated processes",
+    "Post-replacement failures and other appearance-load configurations"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reserve approximately 300 seconds in the intended native setup. Create a unique disposable HOME and a separate owned evidence directory. Record their ownership and all application process identifiers. With no application running, use the resolved product preference directory and create appearance containing exactly light followed by one newline. Keep all ancestor directories searchable. Record original permission modes. Launch the owned native executable with this HOME and stderr collected in the evidence directory; on a native host providing the supplied executable, the proposed invocation is HOME=\"$DISPOSABLE_HOME\" /product/lurker-desktop 2>\"$DISPOSABLE_LOG\". On another confirmed native target, use its identified revision-matched executable without inventing flags. No product instance may share this HOME.",
+  "prerequisites": [
+    "An identified native desktop build and supported display configuration are required. Availability of CLI workers does not establish desktop support.",
+    "Resolve and document the actual directory returned by lurker_core::preferences_directory for the disposable HOME. Its implementation and concrete path are absent from the supplied evidence; do not guess a conventional settings path.",
+    "Confirm that the public AppearanceSwitch in the Lurker navigation header offers Light and Dark, and document the actual gesture and labels. The switch component implementation is not supplied.",
+    "The observer must be able to launch a separate owned process with the disposable HOME, collect its stderr and establish its exit without using another installation or account.",
+    "Use an owned local directory whose write permission can be removed without privilege while retaining read and search access. The application must have no privilege or ACL that bypasses that restriction. If this cannot make staging unavailable, report an unavailable prerequisite, not a demonstrated save refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "public-save-refusal",
+      "inputs": {
+        "attempted_choice": "Dark",
+        "diagnostic_prefix": "Could not save Lurker appearance (",
+        "prior_choice": "Light",
+        "prior_text": "light\n"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Before inducing refusal, independently open the owned appearance file as text and inspect the startup choice in the native window. Record file bytes, file ownership, resolved directory, current directory permissions and the owned process identity. Do not infer the loaded choice solely from a dark-looking or light-looking screenshot.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "prior_choice",
+        "prior_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "baseline-file",
+          "observed": "Independently read appearance file text",
+          "comparison": "eq",
+          "expected": {
+            "$input": "prior_text"
+          },
+          "evidence": "Observer, timestamp, resolved file path and escaped text or byte representation.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "baseline-choice",
+          "observed": "Choice indicated by the ready desktop appearance control",
+          "comparison": "eq",
+          "expected": {
+            "$input": "prior_choice"
+          },
+          "evidence": "Screenshot showing the identified control and its loaded Light choice after the window is ready.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "block-staging",
+      "action": "Record the owned preference directory and change only its permissions to read/search without write, for example owner mode 0500 where supported. Preserve the readable existing appearance file. Using the same nonprivileged identity, attempt creation of a uniquely named disposable probe in that directory to establish that creation is refused. If creation succeeds, remove only that probe and stop as unavailable setup; do not proceed as though a product refusal was reached.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "staging-blocked",
+          "observed": "Same-identity creation probe outcome in the actual owned staging directory",
+          "comparison": "eq",
+          "expected": "permission denied",
+          "evidence": "Directory ownership, permission modes, execution identity and the operating-system permission-denied result; accept platform-specific wording identifying that error.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "choose-refused",
+      "action": "Through the actual enabled AppearanceSwitch in the navigation header, select attempted_choice. Do not call save directly. Inspect stderr after the selection has been processed; a temporary visible Dark theme is not evidence of persistence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "attempted_choice",
+        "diagnostic_prefix"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "save-diagnostic",
+          "observed": "New stderr output from this selection",
+          "comparison": "contains",
+          "expected": {
+            "$input": "diagnostic_prefix"
+          },
+          "evidence": "Timestamped selection evidence and the corresponding stderr diagnostic including its error suffix; wait up to 10000 ms for the diagnostic.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-preserved",
+      "action": "While staging remains blocked, independently reopen the existing preference file and record its complete text. Do not use an in-memory theme value as the observation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "prior_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "prior-preserved",
+          "observed": "Freshly reopened preference text after the refused save",
+          "comparison": "eq",
+          "expected": {
+            "$input": "prior_text"
+          },
+          "evidence": "Fresh file-read evidence with timestamp and resolved path; missing or unreadable content does not satisfy the expected text.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-first",
+      "action": "Close only the owned desktop using its native window close control. Before restoring permissions, establish that this owned process has exited and record ownership of the remaining fixture directory and evidence files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-exit",
+          "observed": "Exit and ownership judgment",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Require evidence that the identified first process has exited within the observation budget and that remaining fixture paths belong to this run. A close request alone is insufficient.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restart",
+      "action": "Restore only the directory permissions recorded before block-staging. Do not rewrite the preference. Launch a new owned desktop process using the same HOME and a separate stderr log. Once its appearance control is ready, inspect the loaded choice.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "prior_choice"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "restart-prior",
+          "observed": "Appearance choice loaded by the new process",
+          "comparison": "eq",
+          "expected": {
+            "$input": "prior_choice"
+          },
+          "evidence": "Both process identities, launch HOME, ready-window screenshot and the Light selection. A fresh process, not reopening a panel in the first process, is required.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "final-read",
+      "action": "Independently reopen the preference after restart without selecting any appearance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "prior_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-preserved",
+          "observed": "Preference text after the fresh startup",
+          "comparison": "eq",
+          "expected": {
+            "$input": "prior_text"
+          },
+          "evidence": "Timestamped fresh read showing exactly light followed by one newline.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "Close the restarted owned desktop and inspect its process state and fixture ownership before any fixture removal could conceal a release failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "release",
+          "observed": "Final owned-process release judgment",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Require evidence that the identified restarted process has exited and that remaining paths are owned run fixtures. Leave unobserved release unverified.",
+          "required": true,
+          "manual_by": "Authorized native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-fixture",
+      "action": "On success or failure, preserve evidence first, close any surviving owned window, and restore recorded permissions on only this run's directory. Remove only positively identified run-owned probe files and disposable settings after owned process exit is established. If ownership or exit cannot be established, retain and report the fixture rather than deleting it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Apply cleanup-fixture on every exit, including setup refusal. Never delete guessed temporary names or another process's staging files. Record cleanup completion or retained resources; do not let cleanup substitute for the required release observations."
+}

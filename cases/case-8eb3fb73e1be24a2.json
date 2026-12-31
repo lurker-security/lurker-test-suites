@@ -1,0 +1,214 @@
+{
+  "schema_version": 1,
+  "id": "case-8eb3fb73e1be24a2",
+  "revision": 1,
+  "title": "Choose appearance through native accessibility",
+  "suite_id": "appearance-0b028224",
+  "obligation_ids": [
+    "obl_b349dc9cb4d77227c39caac83486e25b"
+  ],
+  "guarantee": "Native accessibility default actions toggle the effective explicit appearance, open the appearance menu, and select exactly System, Light or Dark.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/appearance-switch.slint:40-57 declares accessible toggle and opener actions; :84-95 declares named item actions and selection checkmarks; :50 chooses the opposite effective light state. app-window.slint:548-549 enables the idle control and applies its selection.",
+  "risk": "The toggle is exposed as an accessible button but its native default action does nothing, although pointer activation works. Starting with a known explicit appearance makes the unchanged checkmark expose this error.",
+  "failure_check": "toggle-selected",
+  "open_questions": [
+    "Native accessibility clients and desktop/runtime setup for each supported host must be supplied before that configuration can be observed; unavailable configurations remain unverified."
+  ],
+  "actor": "Assigned native-desktop accessibility observer",
+  "operation": "Activate appearance buttons and menu items through the native accessibility client",
+  "boundary": "Real lurker-desktop window, native accessibility bridge, popup, selection checkmark and rendered application. Do not substitute pointer clicks for accessibility actions under test.",
+  "real_components": [
+    "Desktop appearance control and popup",
+    "Native accessibility bridge",
+    "Application rendering"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Durable preference writes and restart behavior",
+    "System-theme resolution and live OS-theme changes",
+    "Disabled-state accessibility behavior"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant, start a fresh owned desktop profile/session. Record the original OS theme and set a stable known theme through native OS settings. Launch Lurker and expose its navigation rail. Establish initial_selection through the appearance menu using a pointer solely for setup; verify its checkmark and explicit rendering. Keep the pointer away from the appearance popup during accessibility operations. Save timestamped baseline screenshots and accessibility-tree evidence. Do not continue an action if its prerequisite state is unavailable.",
+  "prerequisites": [
+    "Separately authorized supported native host/display configuration, matching revision desktop runtime, assigned observer and native accessibility client capable of invoking a button's default action.",
+    "Use an owned disposable OS user/profile; no undocumented application profile flag. On an authorized Linux desktop, launch /product/lurker-desktop normally. On other supported hosts, use the supplied matching-revision desktop installation.",
+    "Record host, display protocol, renderer, runtime revision, accessibility client and OS theme. Keep the application idle, with no message or device-selection list. Do not use real storage operations."
+  ],
+  "resources": [
+    "Allow approximately 1200 seconds per intended native configuration for both independent variants and recovery; collect results by case revision, variant and configuration."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "light-to-dark",
+      "inputs": {
+        "initial_selection": "Light",
+        "target_selection": "Dark",
+        "toggle_label": "Switch to dark mode"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dark-to-light",
+      "inputs": {
+        "initial_selection": "Dark",
+        "target_selection": "Light",
+        "toggle_label": "Switch to light mode"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "activate-toggle",
+      "action": "In the native accessibility client, locate the button named toggle_label and invoke its default action once. Observe the application rendering. Then invoke the default action of the button named Choose appearance to inspect the selected checkmark; do not select an item.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "toggle_label",
+        "target_selection"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "toggle-selected",
+          "observed": "Sole checked appearance item after native toggle activation",
+          "comparison": "eq",
+          "expected": {
+            "$input": "target_selection"
+          },
+          "evidence": "Timestamped accessibility action record and screenshot showing the reopened menu and its checkmark.",
+          "required": true,
+          "manual_by": "Assigned accessibility observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "toggle-rendered",
+          "observed": "Rendered application after the toggle",
+          "comparison": "judgment",
+          "expected": "Rendering changes from the recorded initial explicit theme to the opposite explicit light/dark theme named by target_selection.",
+          "evidence": "Baseline and post-action application screenshots, with observer explanation of the light/dark change.",
+          "required": true,
+          "manual_by": "Assigned accessibility observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "menu-open",
+          "observed": "Popup opened by native default action on Choose appearance",
+          "comparison": "judgment",
+          "expected": "The popup visibly offers System, Light and Dark, and all three are exposed as named buttons to the native accessibility client.",
+          "evidence": "Accessibility tree, invoked opener action and popup screenshot.",
+          "required": true,
+          "manual_by": "Assigned accessibility observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "select-system",
+      "action": "In the open popup invoke the native default action on the button named System. Observe popup closure. Reopen using the native default action on Choose appearance and inspect the checkmark.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "system-selected",
+          "observed": "Result of accessibility activation of System",
+          "comparison": "judgment",
+          "expected": "Selection closes the popup; after reopening, System alone has the selection checkmark.",
+          "evidence": "Native item-action record and before/after popup screenshots. Do not infer System selection from colors.",
+          "required": true,
+          "manual_by": "Assigned accessibility observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "select-light",
+      "action": "Invoke the native default action on Light in the open popup. Observe the resulting rendering and popup closure. Reopen using the accessible Choose appearance button.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "light-selected",
+          "observed": "Result of accessibility activation of Light",
+          "comparison": "judgment",
+          "expected": "Selection closes the popup; Light alone is checked after reopening and the application uses the explicit light appearance.",
+          "evidence": "Native item-action record, light application screenshot and reopened-menu screenshot.",
+          "required": true,
+          "manual_by": "Assigned accessibility observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "select-dark",
+      "action": "Invoke the native default action on Dark. Observe rendering and popup closure. Reopen through Choose appearance to inspect the checkmark.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "dark-selected",
+          "observed": "Result of accessibility activation of Dark",
+          "comparison": "judgment",
+          "expected": "Selection closes the popup; Dark alone is checked after reopening and the application uses the explicit dark appearance, visibly different from the preceding Light rendering.",
+          "evidence": "Native item-action record, Light and Dark screenshots and reopened-menu screenshot.",
+          "required": true,
+          "manual_by": "Assigned accessibility observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "After recording all observations, dismiss the popup, close only the owned Lurker instance, restore the original OS theme and remove only the owned disposable profile. Record recovery completion even after failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or unavailable prerequisite, preserve evidence first, close only the owned application, restore the recorded OS theme, and remove the owned profile. Leave unrelated applications and profiles untouched."
+}
