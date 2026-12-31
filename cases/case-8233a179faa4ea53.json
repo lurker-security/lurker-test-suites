@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "id": "case-8233a179faa4ea53",
+  "revision": 1,
+  "title": "Read native provider mount defaults",
+  "suite_id": "folder-access-34e69bc2",
+  "obligation_ids": [
+    "obl_83e5a01dc03ceeb3364a26a86b10636e"
+  ],
+  "guarantee": "Each provider returns its exact declared default flags, including the calling login identity, and leaves the independently observed mount inventory unchanged. Reported defaults do not establish effective mount behavior.",
+  "basis": "Current behavior: lurker/native/folder/cryptomator/freebsd/FreeBsdFuseMountProvider.java:49-53 returns the FreeBSD flags; lurker/native/folder/cryptomator/dragonfly/DragonFlyFuseMountProvider.java:33-37 returns the DragonFly flags. Both public methods take no arguments and return String. Assigned obligation obl_83e5a01dc03ceeb3364a26a86b10636e requires independent absence of a new mount.",
+  "risk": "A shared defaults implementation could copy DragonFly's direct_io and umask flags into FreeBSD. On the FreeBSD row, the returned string would then differ from the independently constructed expected string, even though no mounting was attempted.",
+  "failure_check": "reported-defaults",
+  "open_questions": [
+    "Which delivered artifact, module/classpath and native-access launch settings expose these public provider APIs on each native host?"
+  ],
+  "actor": "Folder API consumer through a nonprivileged Java test harness",
+  "operation": "Instantiate the selected public provider and call getDefaultMountFlags().",
+  "boundary": "Delivered Java provider API on actual native FreeBSD amd64 or DragonFlyBSD amd64. Keep native identity queries real; do not substitute the provider or native identity layer.",
+  "real_components": [
+    "org.cryptomator.frontend.fuse.mount.FreeBsdFuseMountProvider on FreeBSD",
+    "org.cryptomator.frontend.fuse.mount.DragonFlyFuseMountProvider on DragonFlyBSD",
+    "Actual native caller identity queries"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Availability, capabilities, fuseVersion, custom/default flag merging and effective mounted behavior",
+    "Mount creation, native library mutation, elevated operations and unsupported host/engine combinations"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each row independently, use a fresh owned nonprivileged harness process on the row's native host. Keep the host mount inventory stable for the observation interval. Supply no vault, password or mountpoint. The prepared-host family estimate is 90 seconds; missing runtime prerequisites are not a product refusal.",
+  "prerequisites": [
+    "Prepared isolated native hosts with a non-root login identity whose real and effective UID/GID match, trusted separately installed provider libraries, and no user data or unrelated mount activity.",
+    "The delivered Java artifact, module/classpath configuration and required native-access runtime settings must expose the named public provider classes to the harness. Those packaging coordinates are not supplied; report their absence as an unavailable prerequisite rather than inventing a private hook.",
+    "A read-only host mount-inventory observer and an independent real UID/GID observer available to the harness. Neither observer may call the provider under test."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd-defaults",
+      "inputs": {
+        "flag_template": "-s -odefault_permissions -ouid={uid} -ogid={gid} -oattr_timeout=0 -oentry_timeout=0 -onegative_timeout=0",
+        "provider_class": "org.cryptomator.frontend.fuse.mount.FreeBsdFuseMountProvider"
+      },
+      "expected": {},
+      "setup": "Actual FreeBSD amd64 login process; trusted host FUSE3 prerequisite already provisioned.",
+      "required": true
+    },
+    {
+      "id": "dragonfly-defaults",
+      "inputs": {
+        "flag_template": "-s -odirect_io -odefault_permissions -oumask=077 -ouid={uid} -ogid={gid} -oattr_timeout=0 -oentry_timeout=0 -onegative_timeout=0",
+        "provider_class": "org.cryptomator.frontend.fuse.mount.DragonFlyFuseMountProvider"
+      },
+      "expected": {},
+      "setup": "Actual DragonFlyBSD amd64 login process; trusted host FUSE2 prerequisite already provisioned.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Independently obtain the harness process's real and effective UID/GID and confirm the prerequisite identity. Substitute the real UID and GID, rendered as unsigned decimal integers, into flag_template and capture expected_flags. Read the host mount inventory and capture mount_inventory as a canonical sorted collection including mount identities, sources and targets. Preserve raw identity and inventory evidence. Do not query provider defaults during expectation construction.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "flag_template"
+      ],
+      "captures": [
+        "expected_flags",
+        "mount_inventory"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "query",
+      "action": "On the appropriate native host, instantiate the public no-argument provider constructor named by provider_class and synchronously call its public getDefaultMountFlags(): String with no arguments. Record the returned string or exception without calling any mount builder.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "provider_class"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reported-defaults",
+          "observed": "getDefaultMountFlags() return value",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.expected_flags"
+          },
+          "evidence": "Raw returned string, independent numeric caller identity, constructed expected string, provider class and native host identity. An exception does not satisfy the required string comparison.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-mounts",
+      "action": "Immediately after the query, use the same independent read-only host observer to obtain a fresh canonical mount inventory. Compare it before terminating the harness or performing any recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mount-inventory-unchanged",
+          "observed": "Fresh canonical host mount inventory",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.mount_inventory"
+          },
+          "evidence": "Timestamped before and after native mount inventories, collected independently of provider output.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-harness",
+      "action": "After preserving query and mount-inventory evidence, release harness references and stop only the owned harness process. Remove its disposable output directory. If an unexpected mount or uncertain native owner appears, preserve evidence and refer recovery to the authorized native observer; do not unmount an unidentified resource.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "The defaults query requires no product-state cleanup. On success or failure, retain release observations before removing disposable harness output and terminating the owned process. Do not alter host libraries or mounts."
+}

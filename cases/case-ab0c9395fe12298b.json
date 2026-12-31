@@ -1,0 +1,186 @@
+{
+  "schema_version": 1,
+  "id": "case-ab0c9395fe12298b",
+  "revision": 1,
+  "title": "Missing private backend does not fall back to PATH",
+  "suite_id": "folder-access-34e69bc2",
+  "obligation_ids": [
+    "obl_17adc18d9f26dea1607d2f8a942da66e"
+  ],
+  "guarantee": "The actual macOS launcher fails when its fixed Resources backend is absent, without executing a same-named PATH decoy or creating a replacement backend.",
+  "basis": "lurker/native/macos/cryptomator-launcher.c:20 resolves the executable; :33 constructs ../Resources/backends/cryptomator/lurker-cryptomator; :44–46 forward arguments through execv; :47–49 report failed execution and return 1. Assigned obligation obl_17adc18d9f26dea1607d2f8a942da66e supplies the missing-backend scenario.",
+  "risk": "A launcher changed to PATH lookup executes an unrelated lurker-cryptomator when its private backend is missing. The decoy is executable, first in PATH and returns success, so invoking the actual launcher with --version would leave its marker if this wrong fallback occurred.",
+  "failure_check": "decoy-not-run",
+  "open_questions": [],
+  "actor": "macOS backend caller",
+  "operation": "Invoke the actual native launcher by absolute path from outside its package-layout directory.",
+  "boundary": "Actual macOS launcher process in an owned disposable Helpers-to-Resources layout; public process result and filesystem effects are observed externally.",
+  "real_components": [
+    "Native Apple-silicon macOS launcher built from the assigned revision",
+    "macOS executable-path resolution and execv failure behavior"
+  ],
+  "replacements": [
+    "An owned harmless executable named lurker-cryptomator in a disposable PATH directory serves only as a fallback detector. It records invocation in an owned marker and exits 0; it does not emulate the private backend."
+  ],
+  "exclusions": [
+    "Java runtime and FUSE interoperability",
+    "Installation, relocation, signing-policy or upgrade qualification",
+    "Real credentials and native mounts"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create a fresh owned temporary root containing Package/Helpers, Package/Resources/backends/cryptomator, decoy-bin, unrelated-cwd and evidence directories. Copy the actual launcher artifact to Package/Helpers/lurker-cryptomator and verify its bytes against the supplied artifact. Leave Package/Resources/backends/cryptomator/lurker-cryptomator absent. Put the harmless same-named executable decoy in decoy-bin; its sole invocation effect is to create evidence/decoy-invoked. Confirm that marker is initially absent and the decoy is executable. Use an explicit environment with decoy-bin as PATH, isolated HOME and closed stdin. Do not change the real installation. Estimate 180 seconds including preparation and cleanup on the intended native host.",
+  "prerequisites": [
+    "Authorized Apple-silicon macOS environment capable of running the actual launcher artifact from this revision",
+    "Artifact provenance and its executable identity must be recorded. A platform loader or signing refusal before launcher main executes is an unavailable prerequisite, not evidence of the expected backend failure.",
+    "Ability to prepare a disposable executable decoy fixture and observe owned process completion without elevation"
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "macos-private-backend-missing",
+      "inputs": {
+        "arguments": [
+          "--version"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-layout",
+      "action": "Before invocation record an observer-produced manifest of Package, including relative entry names, file types, executable permissions and regular-file bytes or digests. Confirm the fixed private backend is absent and the decoy marker is absent. Save the manifest as layout_before. Keep logs and marker outside Package.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "layout_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-launcher",
+      "action": "With unrelated-cwd as working directory, invoke the absolute path to Package/Helpers/lurker-cryptomator with arguments exactly as supplied. Use the explicit environment from setup. Wait for completion and record stdout, stderr, exit status and process identity. A timeout is not the expected failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "arguments"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "launcher-failed",
+          "observed": "Launcher exit status",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Actual launcher invocation, native process identity, completion time and exit status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "private-backend-diagnostic",
+          "observed": "Launcher stderr",
+          "comparison": "contains",
+          "expected": "Start Lurker private Java backend",
+          "evidence": "Complete stderr; the operating-system error suffix may vary with locale.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-effects",
+      "action": "After launcher completion independently inspect the marker, fixed backend path and Package tree. Produce a fresh manifest using the same observer rules as record-layout. Inspect the process observer for surviving children owned by this invocation before cleanup can hide them.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "decoy-not-run",
+          "observed": "Existence of evidence/decoy-invoked",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Fresh marker-path inspection after launcher completion, together with setup evidence that the executable decoy and initially absent marker were correctly prepared.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "private-backend-absent",
+          "observed": "Existence of Package/Resources/backends/cryptomator/lurker-cryptomator",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Fresh filesystem inspection of the exact fixed backend path.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "layout-preserved",
+          "observed": "Fresh Package manifest",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-layout.layout_before"
+          },
+          "evidence": "Both independent manifests, including launcher identity and Resources entries.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "owners-released",
+          "observed": "Number of surviving owned descendants of the completed invocation",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Process observation before any cleanup termination or directory removal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-copy",
+      "action": "Retain output, both manifests, marker inspection and release observations. If necessary stop only descendants belonging to this invocation, recording that intervention separately. Remove the owned temporary root only after release is established; never alter the installed package or an unrelated process.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit preserve evidence before stopping owned children or deleting disposable files. Report incomplete release and retain the owned copy if safe removal cannot be established."
+}
