@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "id": "case-5c30b1077095e8bb",
+  "revision": 1,
+  "title": "Abandon session-dialog edits",
+  "suite_id": "session-dialog-6f45e8f9",
+  "obligation_ids": [
+    "obl_d64932513a43f30b2efe67c35d000c8b"
+  ],
+  "guarantee": "Cancelling an idle session dialog does not submit its edited operation or change the existing session.",
+  "basis": "Assigned obligation obl_d64932513a43f30b2efe67c35d000c8b supplies the no-submit and unchanged-session expectation. lurker/crates/lurker-desktop/ui/app-window.slint:509-512 labels the control Cancel in a session dialog, enables it only when idle, and dispatches cancel-dialog rather than reset.",
+  "risk": "The Cancel handler could partially apply an edited value before abandoning the dialog. A fresh independent session read after cancellation would then differ from the recorded baseline.",
+  "failure_check": "session-unchanged",
+  "open_questions": [
+    "The supplied material does not identify the public session-dialog entry, editable operation, or independent session-read sequence; these must be documented before execution.",
+    "The excerpt does not expose a public request trace that would prove absence of all internal submissions. Visible execution indications and fresh session state are checked; internal callback counts remain outside this manual boundary."
+  ],
+  "actor": "Assigned native-desktop observer acting as the owner of a disposable session",
+  "operation": "Edit a synthetic session-dialog value and activate Cancel",
+  "boundary": "Real native desktop Cancel control, its product handler, and a fresh public read of the same owned session. No direct invocation of Slint callbacks.",
+  "real_components": [
+    "Native desktop session dialog and Cancel control",
+    "Product session handler and public session-state reader"
+  ],
+  "replacements": [
+    "Only user data is replaced with synthetic files, names and disposable runtime credentials."
+  ],
+  "exclusions": [
+    "No callback-count assertion or private callback invocation.",
+    "No assertion about which drafts survive cancellation or which fields Reset clears.",
+    "No restart-persistence or unsupported backend-release guarantee."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Budget approximately 600 seconds per intended native configuration, excluding installation and fixture provisioning. Record observer, host, display backend, revision and times. Establish the exclusively owned session through its documented public interface. Independently read and record its identity, state and the value affected by the planned edit. Open its session dialog and confirm the application is idle. Keep that baseline available as manual evidence; do not record credentials. Reset by provisioning a fresh owned fixture for each run.",
+  "prerequisites": [
+    "An assigned observer and an isolated supported native desktop with the product installed at the authorized revision; the sandbox has no native display.",
+    "Supply and record the actual public navigation/control sequence that opens an editable dialog for the owned session. The supplied excerpt declares callbacks but does not identify that entry sequence.",
+    "Supply and record a public fresh session-read or close/reopen-details procedure that exposes the session identity and the state affected by the chosen edit, independently of retained form drafts.",
+    "Select a synthetic editable value whose application would observably change that fresh read. If no such public edit/read combination is available, leave the session-state check unverified rather than substituting a private hook.",
+    "Provide an exclusively owned disposable file-backed session and its documented public release procedure; no arbitrary devices, shared sessions, or real credentials.",
+    "Repeat independently on supported native configurations: Arch, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86-64 under both X11 and Wayland; Apple-silicon macOS; and x86-64 FreeBSD, OpenBSD, NetBSD and DragonFly BSD where desktop prerequisites are established. Record unavailable prerequisites separately."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "native-session-cancel",
+      "inputs": {
+        "edit_value": "cancel-only-draft-47"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Using the prerequisite public fresh-read procedure, record the owned session identity and affected state. Open its session dialog through the recorded public entry sequence; record its initial fields and idle appearance. Confirm the selected edit value differs from the persisted baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "edit-dialog",
+      "action": "Enter edit_value into the identified synthetic editable field. Do not activate Submit, Reset, or another operation. Record the changed draft and the still-idle dialog.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "edit_value"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cancel-dialog",
+      "action": "Activate the footer control labelled Cancel once. Record the action and returning interface continuously through the return to an idle page, without submitting anything else.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "cancel-visible",
+          "observed": "Visible session-dialog abandonment after Cancel",
+          "comparison": "judgment",
+          "expected": "The edited session dialog is abandoned through Cancel, not merely reset in place.",
+          "evidence": "Timestamped before/action/after observations identifying the dialog and Cancel control; completion is return from the dialog.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-visible-submission",
+          "observed": "Public execution indications between Cancel and return to idle",
+          "comparison": "judgment",
+          "expected": "No visible execution, completion, or operation-error indication for the edited operation is produced by cancelling.",
+          "evidence": "Continuous observation from the edited idle dialog through Cancel and the returning idle page. This is visible evidence, not a callback-count measurement.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-session",
+      "action": "Use the prerequisite public fresh-read procedure, not the retained draft, to inspect the same session again. Record its identity and all state that applying the edit would change. Reopen the dialog if useful and record field retention descriptively, without treating retention as persisted session state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "session-unchanged",
+          "observed": "Fresh session identity and affected state after cancellation",
+          "comparison": "judgment",
+          "expected": "The identity and affected session state in the fresh read must equal the independently recorded pre-edit baseline; the draft edit must not be applied.",
+          "evidence": "Both timestamped independent reads, the edited draft, and the documented refresh/reopen action. Completion is the fresh read finishing, not the Cancel click.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-owned-session",
+      "action": "After recording the fresh-read result, use the documented public release action for this owned session only. Before removing files or terminating the application, record the public inventory and any authorized independent resource observation needed to confirm its release. If release cannot be established, retain evidence and report unresolved ownership rather than deleting evidence or touching unrelated resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    },
+    {
+      "id": "remove-owned-fixture",
+      "action": "After release has been observed, remove only the disposable fixture files and temporary application profile owned by this run. Record cleanup completion or the reason recovery remains pending.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or early exit, retain observations first, then release only the owned fixture through its documented public interface and observe release before file removal. Never use cleanup to make the unchanged-session check pass. Record unavailable release observations explicitly."
+}

@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "id": "case-9977eaae7d2a0d55",
+  "revision": 1,
+  "title": "Disable session Cancel while busy",
+  "suite_id": "session-dialog-6f45e8f9",
+  "obligation_ids": [
+    "obl_8051a4c32ab9e9444a129b3710effe1b"
+  ],
+  "guarantee": "The session-dialog Cancel control is visibly disabled while the application is busy and cannot be activated through ordinary pointer or keyboard interaction during that interval.",
+  "basis": "lurker/crates/lurker-desktop/ui/app-window.slint:509-512 gives the session control its Cancel label and enabled: !root.busy condition. The assigned obligation requires public native busy-state observation, not callback counts.",
+  "risk": "The control could remain enabled during an owned operation, allowing the observer to abandon its dialog while work is active. Inspection and attempted activation must occur before that operation completes.",
+  "failure_check": "busy-disabled",
+  "open_questions": [
+    "The public session-dialog entry and a reproducible harmless operation with a sufficiently long visible busy interval are not supplied.",
+    "The chosen operation's normal completion bound and safe recovery/release sequence must be documented before execution."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Inspect and attempt ordinary activation of Cancel during a harmless owned busy operation",
+  "boundary": "Rendered native session-dialog Cancel control and ordinary input handling during real product busy state; no injected busy property or private callback.",
+  "real_components": [
+    "Native Cancel control",
+    "Real public operation producing busy state",
+    "Ordinary pointer and keyboard input routing"
+  ],
+  "replacements": [
+    "Synthetic data and disposable runtime credentials replace user data only."
+  ],
+  "exclusions": [
+    "No private busy-state injection, callback instrumentation or callback-count claim.",
+    "No assertion about draft retention or backend busy-close behavior."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Budget approximately 600 seconds per intended native configuration after provisioning. Record observer, revision, host, display backend and the documented public entry, busy-operation and release procedures. Provision an exclusively owned fixture, open its session dialog, and record the idle control before starting the harmless operation. Use fresh disposable state for each run.",
+  "prerequisites": [
+    "An assigned observer and isolated supported native desktop with the authorized build; no display is available in the sandbox.",
+    "Supply the actual public control sequence for entering the disposable session dialog.",
+    "Supply a documented harmless public operation that keeps this dialog visible and busy long enough for both input attempts. Record its busy indication and normal completion signal. Neither such an operation nor a controllable public delay is identified in the supplied excerpt.",
+    "A busy interval that ends before inspection or either activation attempt is an unavailable timing prerequisite, not a passing or failing gating observation.",
+    "Repeat independently on supported native configurations: Arch, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86-64 under X11 and Wayland; Apple-silicon macOS; and x86-64 FreeBSD, OpenBSD, NetBSD and DragonFly BSD after their desktop prerequisites are identified.",
+    "Use only an owned disposable file-backed fixture and documented release procedure, with no shared sessions, real devices or real credentials."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "native-busy-gate",
+      "inputs": {
+        "keyboard_action": "Ordinary keyboard focus traversal and activation of Cancel if focus can reach it",
+        "pointer_action": "Ordinary primary-button click on the visible Cancel location"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-idle-dialog",
+      "action": "Reach the session dialog using the documented public entry sequence. Record the Cancel control and idle state; do not infer busy state from a disabled control.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "establish-busy",
+      "action": "Start the prerequisite harmless owned operation through its public control. Record its independent visible busy indication, such as the supplied Working… submit label, and begin continuous observation. Do not inject a delay or change internal properties.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-busy-cancel",
+      "action": "While the operation is visibly busy, inspect the Cancel control before busy clears. Record the busy indication and Cancel together.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "busy-disabled",
+          "observed": "Cancel rendered enabled/disabled state during the observed busy interval",
+          "comparison": "judgment",
+          "expected": "Cancel is visibly disabled while the independent busy indication remains present.",
+          "evidence": "Timestamped image or recording showing both the real busy indication and Cancel during the same interval. If the interval has ended, leave this check unverified.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attempt-busy-activation",
+      "action": "During the same sustained busy interval, attempt pointer_action and keyboard_action without submitting other work or changing the fixture. Record each attempt and whether the dialog remains present. A disabled control being skipped by keyboard traversal is acceptable; do not force focus through a hook.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "pointer_action",
+        "keyboard_action"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "busy-activation-blocked",
+          "observed": "Public dialog response to ordinary pointer and keyboard attempts while busy",
+          "comparison": "judgment",
+          "expected": "Neither attempt activates Cancel or abandons the dialog while the busy indication remains present; keyboard traversal may skip the disabled control.",
+          "evidence": "Continuous observation identifying both input attempts and busy state before, during and after each. If either occurs after busy clears, leave the corresponding result unverified and repeat only with fresh owned state.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-operation-finish",
+      "action": "Allow the harmless owned operation to finish through its documented completion path. Record its result and return to idle before attempting further dialog actions. Use the operation-specific documented completion bound; if it is unavailable, report that prerequisite rather than declaring timeout to mean completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "release-owned-task",
+      "action": "On any exit, follow the documented safe completion or recovery procedure for the owned task. Release only owned sessions through the public interface. Record surviving owned resources before any file removal or application termination can conceal them.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    },
+    {
+      "id": "remove-owned-fixture",
+      "action": "After observed release, remove only this run's disposable files and profile. Record cleanup completion; if the task remains active, retain the fixture and record recovery as pending.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Finish or recover the owned operation before releasing its session. Observe release before removing disposable data. Do not force-close unrelated tasks or treat an unobserved busy interval as a refusal."
+}
