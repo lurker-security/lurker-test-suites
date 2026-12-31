@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "id": "case-9fd9799c7deab663",
+  "revision": 1,
+  "title": "Navigation closes cleanly and resets visible task state",
+  "suite_id": "desktop-navigation-c1fc03e0",
+  "obligation_ids": [
+    "obl_f98022043e9f24dc92919ce697165990"
+  ],
+  "guarantee": "Action selection closes the drawer and resets form scrolling and method hover/expansion. Tab changes reset navigation scrolling. Escape closes the drawer. Once closed, the drawer overlay does not intercept the next visible control.",
+  "basis": "app-window.slint:203 resets nav.viewport-y when tab changes; :204 resets form.viewport-y, hovered-method and methods-expanded when action changes; :217-224 provides Open navigation; :528-531 focuses an opened drawer and closes it on Escape; :566 closes the drawer on entry selection. Assigned obligation obl_f98022043e9f24dc92919ce697165990 requires independently reseeded public observations. Its scope explicitly treats backdrop closure as an outcome to record, not a required closing policy, despite the related :522 fragment.",
+  "risk": "Drawer rendering disappears but its input interception survives, preventing the next visible task control from working; stale scroll and expanded-method state can also obstruct the newly selected task.",
+  "failure_check": "next-control-works",
+  "open_questions": [
+    "For this assignment, backdrop closure remains observational only. Confirm the intended backdrop-closing policy before interpreting an open drawer after backdrop click as a product failure."
+  ],
+  "actor": "Authorized native desktop observer",
+  "operation": "From independently reseeded visible state, select another action, change a tab, press Escape or click the backdrop, then inspect resets and use the next visible control.",
+  "boundary": "Real public navigation, scroll, method expansion and hover controls, followed by a harmless visible task interaction. No private state host or injected property setter.",
+  "real_components": [
+    "Real desktop drawer and overlay",
+    "Real navigation and form scrolling",
+    "Real method presentation and harmless text editing"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Internal viewport offsets and private hovered-method values",
+    "A required backdrop-closing policy",
+    "Backend work or task submission"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh disposable profile, no sessions, no active work, no session dialog and bulk mode inactive. Establish a reachable narrow layout with Open navigation. Identify real tasks with overflowing form content and visible method expansion/hover behavior, and workspace tabs with overflowing navigation. Prepare independent expectations for their topmost content, collapsed method presentation and selected-method notice. Record initial task and tab. Each variant starts alone from newly reseeded state; do not carry reset state between variants. Intended total observation time: approximately 420 seconds once prerequisites are supplied.",
+  "prerequisites": [
+    "An authorized observer and native graphical display are required and unavailable in the sandbox.",
+    "Identify actual public scrolling, method expansion and hover routes and real actions exposing them; those control details and form contents are omitted. Establish all state through public interactions rather than a private synthetic host.",
+    "For action-selection, identify two different real actions such that the target visibly exposes the relevant top-of-form and collapsed-method state. For tab-change, identify two real tabs whose navigation top is independently identifiable.",
+    "The chosen layout must permit nonzero navigation and form scrolling. If window constraints or available content prevent this, mark the relevant observation unverified; do not force hidden state.",
+    "Identify a harmless editable non-secret text field on each resulting task, reachable at a coordinate previously covered by the drawer or backdrop. It must accept the marker NAV-CHECK without submitting work. Its exact label is not supplied."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "action-selection",
+      "inputs": {
+        "marker": "NAV-CHECK",
+        "trigger": "Select a different real action from the open drawer"
+      },
+      "expected": {
+        "reset-observed": "The different action is active; the drawer and overlay are closed; the new form is at its independently identified top; method expansion is collapsed and no notice from the previously hovered method remains."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "tab-change",
+      "inputs": {
+        "marker": "NAV-CHECK",
+        "trigger": "Change to a different real workspace tab through its visible header control"
+      },
+      "expected": {
+        "reset-observed": "The different tab is active and its navigation list is at its independently identified top. If the drawer remains open, close it with Escape after recording the scrolling reset; it must then be closed before the next-control check."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "escape",
+      "inputs": {
+        "marker": "NAV-CHECK",
+        "trigger": "Press Escape while the open drawer has focus"
+      },
+      "expected": {
+        "reset-observed": "The drawer and overlay close without selecting another task. The task identity equals the independently recorded pre-trigger task."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "backdrop",
+      "inputs": {
+        "marker": "NAV-CHECK",
+        "trigger": "Click a visible backdrop point outside the drawer and record whether the drawer closes"
+      },
+      "expected": {
+        "reset-observed": "Record backdrop closure or non-closure without assigning a policy verdict. If it remains open, press Escape and identify that fallback explicitly in evidence. The drawer must be closed after this fallback before evaluating the next-control check; fallback success is not evidence that backdrop click closed it."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "reseed-visible-state",
+      "action": "For this variant alone, establish the identified task and tab, scroll navigation and form away from their tops through public controls, expand the method presentation and hover a nonselected method with distinguishable notice. Record the nonzero scrolling, expanded presentation and hover notice before opening the drawer. Open it using Open navigation. Record the starting task, tab and drawer focus. If opening or hovering necessarily changes another seeded state, document the actual public sequence; require the state relevant to this variant to be visibly established immediately before its trigger. Do not treat inability to seed a state as a product failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "perform-trigger",
+      "action": "Perform the variant's trigger once. Record immediate drawer, overlay, task and tab outcomes before any recovery. Inspect the required reset at this original checkpoint: reopen navigation only after recording closure if inspection requires it, and close again with Escape afterward. For backdrop, record the raw outcome without asserting closure, then use the documented Escape fallback only if still open. Move the pointer away from method controls before checking for a stale hover notice.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "trigger"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reset-observed",
+          "observed": "Variant-specific visible reset and drawer state at the original trigger checkpoint, plus any explicitly identified closure fallback",
+          "comparison": "judgment",
+          "evidence": "Before/after recordings of seeded scrolling, method presentation, task identity and drawer; identify every reopening and fallback separately, with observer, time and action.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "use-next-control",
+      "action": "After confirming closure, click the prequalified harmless text field at a location formerly covered by the drawer or overlay. Type the marker once without submitting. Inspect the visible field value immediately, before cleanup or navigation can conceal interception.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "next-control-works",
+          "observed": "The visible text field's response to pointer focus and typing after drawer closure",
+          "comparison": "judgment",
+          "expected": "The intended field receives focus and displays the entered NAV-CHECK marker. No invisible drawer or backdrop consumes the click or keystrokes, and no work is submitted.",
+          "evidence": "Recording showing the closed drawer, the click location, the typing action and resulting field value. For backdrop, state whether closure came from the click or Escape fallback.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover-owned-window",
+      "action": "On success or failure, use Escape to dismiss any remaining drawer, remove the marker if possible, restore the initial task and tab, and record the final visible state before closing the owned window. Remove only the disposable profile and synthetic files. Do not interact with unrelated sessions.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Record release of the drawer and final owned-window state before removal. Restore initial navigation when possible, close the owned window and remove disposable data on every exit."
+}

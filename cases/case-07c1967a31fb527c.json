@@ -1,0 +1,175 @@
+{
+  "schema_version": 1,
+  "id": "case-07c1967a31fb527c",
+  "revision": 1,
+  "title": "Busy navigation preserves the current task",
+  "suite_id": "desktop-navigation-c1fc03e0",
+  "obligation_ids": [
+    "obl_e4e4b0c69798eec5094de755dee4621f"
+  ],
+  "guarantee": "While busy, navigation entries cannot activate; attempted selection neither changes the current task nor its synthetic form values, including after busy clears.",
+  "basis": "Current behavior: app-window.slint:566 enables the navigation hit area only when !root.busy. main.rs:373-382 independently refuses choose-action while busy. Assigned obligation obl_e4e4b0c69798eec5094de755dee4621f requires the public refusal and state-preservation observations, without inferring additional gates.",
+  "risk": "A disabled entry still accepts an input route or queues a selection until busy clears, replacing the task and its entered values.",
+  "failure_check": "cleared-state-preserved",
+  "open_questions": [],
+  "actor": "Authorized native desktop observer",
+  "operation": "Attempt to select real navigation entries while observable busy state is active.",
+  "boundary": "Real lurker-desktop window, its navigation entries, public input routes and visible task/form state. No callback invocation or private busy-state setter.",
+  "real_components": [
+    "lurker-desktop navigation UI and bound choose-action handler",
+    "Actual task/form state and actual busy lifecycle"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Session-dialog and bulk-mode blocking policies",
+    "Compact workspace-tab selector behavior",
+    "Backend storage, encryption and privileged effects"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh disposable profile and only owned synthetic local files. Establish a task with editable non-secret fields and at least one different navigation destination. Use paths under a disposable directory named lurker-nav-review, including source.txt and destination.txt, only where accepted by the actual fields. Record the exact starting task, field labels and values before busy begins. Keep session dialogs closed and bulk mode inactive. Start each variant from a fresh independent state. Intended total observation time: approximately 240 seconds once prerequisites are available.",
+  "prerequisites": [
+    "An authorized observer and isolated native graphical desktop are required; the supplied sandbox has no native display.",
+    "Identify a real public operation that exposes busy state long enough to attempt navigation, uses only disposable unprivileged data, and does not itself alter the recorded task or form values when it finishes or is cancelled. Its invocation and visible busy/idle completion signals are not supplied. Do not substitute a private state hook or privileged storage operation.",
+    "Bind the synthetic values to actual editable fields before execution; no field names are established by these excerpts.",
+    "Provide a reachable wide rail and narrow drawer. The public drawer opener is the button labelled Open navigation, app-window.slint:217-224. Respect native minimum window dimensions.",
+    "Identify supported public activation routes for the real entries. Exercise pointer activation and keyboard or accessibility activation only where actually offered; absence of a route is not a refusal result."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "public-busy-refusal",
+      "inputs": {
+        "layout": "wide rail",
+        "synthetic_destination": "lurker-nav-review/destination.txt",
+        "synthetic_source": "lurker-nav-review/source.txt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "drawer-busy-refusal",
+      "inputs": {
+        "layout": "narrow drawer",
+        "synthetic_destination": "lurker-nav-review/destination.txt",
+        "synthetic_source": "lurker-nav-review/source.txt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-state",
+      "action": "Establish the requested reachable layout and enter the synthetic values into the identified fields of the starting task. Record the task heading, selected entry, every entered field and available navigation activation routes. For the drawer variant, open navigation using Open navigation before starting busy work if that public order is needed. Record evidence with observer and time.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "layout",
+        "synthetic_source",
+        "synthetic_destination"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "start-busy",
+      "action": "Start the prequalified safe public operation. Observe its real busy signal and confirm no session dialog or bulk-mode gate is present. If busy cannot be established or ends before attempts, mark the variant unverified rather than passed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "attempt-navigation",
+      "action": "During the confirmed busy interval, inspect and attempt activation of each visible entry other than the current task using each available public route. Record each attempt and the busy signal at that moment; inspect the task and form immediately after each attempt. Do not submit any other action.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "busy-disabled",
+          "observed": "Navigation entries' disabled behavior during the confirmed busy interval",
+          "comparison": "judgment",
+          "expected": "Each tested entry is disabled: no offered activation route activates it. Record any public disabled indication; do not infer a required visual style.",
+          "evidence": "Time-labelled recording of the busy signal, entries, each input route and immediate response.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "busy-state-preserved",
+          "observed": "Current task and all recorded synthetic form values after each attempted selection",
+          "comparison": "judgment",
+          "expected": "The task, selected task identity and entered field values equal the baseline recorded in prepare-state after every attempt.",
+          "evidence": "Baseline and immediate post-attempt heading, selection and field observations; record both sides of each comparison.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-idle",
+      "action": "Allow only the owned operation to complete, or cancel it through its prequalified public cancellation route. Wait for its actual idle/completion signal, then inspect the task and fields before closing or resetting anything. If that signal is unavailable, leave this check unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "cleared-state-preserved",
+          "observed": "Task and synthetic form values after the busy operation's completion signal",
+          "comparison": "judgment",
+          "expected": "The task and all recorded synthetic values still equal the prepare-state baseline; no attempted navigation is applied when busy clears.",
+          "evidence": "Recorded completion or cancellation signal and fresh post-idle task, selection and field observations alongside the baseline.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-owned-state",
+      "action": "On success or failure, complete or cancel only the owned work through its public route. Record its terminal visible state before closing the owned window and removing the disposable profile and synthetic files. If owned work cannot be released, document it and retain only the isolated state needed for recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release owned work and record completion before deleting evidence-bearing disposable state. Close only the owned window, then remove the disposable profile and files. Never affect unrelated sessions or devices."
+}

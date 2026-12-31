@@ -1,0 +1,168 @@
+{
+  "schema_version": 1,
+  "id": "case-989fbfd920aba468",
+  "revision": 1,
+  "title": "Visible navigation opens the corresponding task",
+  "suite_id": "desktop-navigation-c1fc03e0",
+  "obligation_ids": [
+    "obl_cb55e893745b56d48e02727304a55cb6"
+  ],
+  "guarantee": "Every enabled registered navigation entry opens its corresponding task, with the expected heading, selection highlight and form. Selecting an entry in the drawer closes that drawer.",
+  "basis": "app-window.slint:561-566 displays item.title but selects using item.name, first clearing drawer. navigation.rs:188-208 constructs Entry.name and Entry.title separately; grouped Keys, Metadata and Recipients titles and Digital Signature, Generate and Shredder labels demonstrate that display text need not be an action identity. main.rs:373-385 binds choose-action to real selection. Assigned obligation obl_cb55e893745b56d48e02727304a55cb6 requires public consumer observations, not exact internal callback traces.",
+  "risk": "Selection forwards the display title instead of the registered action name, leaving the previous task active or opening a wrong form despite a plausible-looking navigation label.",
+  "failure_check": "task-form",
+  "open_questions": [],
+  "actor": "Authorized native desktop observer",
+  "operation": "Select each enabled real navigation entry in wide rail and narrow drawer layouts.",
+  "boundary": "The real desktop navigation controls through the resulting task heading, selected entry and form. No synthetic callback listener replaces the controller.",
+  "real_components": [
+    "Native lurker-desktop window",
+    "Real registered Entry list, choose-action binding and task forms"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Exact callback argument capture and internal ordering",
+    "Execution of the selected task's operation",
+    "Busy, modal and bulk-mode refusal policies"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use an isolated disposable profile with no real sessions or user data. Begin idle, with session dialogs closed and bulk mode inactive. Prepare a reviewed inventory for each populated workspace tab: registered action identity, displayed entry title, expected task heading, selection highlight and distinguishing form controls. Derive expectations independently of the selection being tested. Preserve this inventory with evidence. Reset to an independent starting page before each variant. Intended total: approximately 600 seconds for one complete pass per layout through the actual inventory; record additional time if the inventory is larger than anticipated.",
+  "prerequisites": [
+    "A native desktop and authorized observer are unavailable in the sandbox.",
+    "The complete registered action inventory and distinguishing expected task/form map are not supplied. The writer must resolve these from the authorized public action definitions or an independently reviewed product contract before binding the per-entry comparisons; copying the tested result into the expectation is not acceptable.",
+    "Use Open navigation, app-window.slint:217-224, for public drawer opening. Establish reachable layouts by ordinary resizing or documented public zoom, respecting min-width 800px and min-height 560px. Drawer layout uses width below 890 scaled pixels, or 1028 with details open; do not force unreachable geometry.",
+    "Include all actually populated workspace tabs using Vault, Directory, File and Utilities controls. Host-specific inventories must be qualified rather than assumed identical."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "public-navigation",
+      "inputs": {
+        "layout": "wide rail"
+      },
+      "expected": {
+        "drawer-selection-closed": "No navigation drawer overlays the resulting task in the wide layout."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "drawer-navigation",
+      "inputs": {
+        "layout": "narrow drawer"
+      },
+      "expected": {
+        "drawer-selection-closed": "Immediately after every entry selection, the drawer is closed and its overlay is absent."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-layout",
+      "action": "Establish the requested reachable layout, record window size, zoom, details-open state, host and display backend. Record the starting page for later restoration. Review the independent action/form inventory; do not proceed without it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "layout"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "visit-all-entries",
+      "action": "For each populated workspace tab and each enabled entry in its reviewed inventory, first establish a different task through public navigation so that a no-op cannot masquerade as success. In drawer layout, reopen using Open navigation before every selection. Select the target entry once. Immediately collect heading, highlight, form and drawer observations and evaluate every check below before proceeding to another entry. Include title/name differences and grouped entries actually present. Repeat until every enabled entry has been evaluated. Record per-entry results rather than only the final page; leave any unreachable entry unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "task-heading",
+          "observed": "Task heading immediately after each entry selection",
+          "comparison": "judgment",
+          "expected": "The heading equals the independently reviewed expected heading for that entry's registered action and workspace tab, not a title-derived guessed action.",
+          "evidence": "Per-entry inventory reference, selected label, prior different task and immediate resulting heading, with observer and time.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "task-selection",
+          "observed": "Selected navigation highlight after each selection",
+          "comparison": "judgment",
+          "expected": "The selected highlight identifies the entry for the requested registered action and does not remain on the prior task or move to a different entry.",
+          "evidence": "Per-entry requested identity and resulting navigation highlight; reopen the drawer only after recording its initial closed state if needed to inspect the highlight.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "task-form",
+          "observed": "Resulting form or task-specific content after each selection",
+          "comparison": "judgment",
+          "expected": "The visible controls and task-specific content match the independently reviewed expected form for that entry and tab. The distinguishing controls of the previous different task must not remain as the active form.",
+          "evidence": "Reviewed distinguishing form expectations and immediate resulting form for every selected entry.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "drawer-selection-closed",
+          "observed": "Drawer and overlay immediately after each entry selection, before any reopening",
+          "comparison": "judgment",
+          "evidence": "Immediate post-selection window recording for every entry, before reopening navigation.",
+          "required": true,
+          "manual_by": "Authorized native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore-starting-page",
+      "action": "Return to the starting workspace and page using public controls. Record the restored page and confirm no work was submitted during navigation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "close-disposable-window",
+      "action": "Record that no owned operation or prompt remains active, close the owned window and remove only the disposable profile and synthetic files. Perform this recovery on failure as well; do not operate on unrelated storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Restore the starting page when possible, observe that no owned work remains, close the owned window and remove disposable state. Retain the reviewed inventory and per-entry evidence."
+}
