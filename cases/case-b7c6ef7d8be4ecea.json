@@ -1,0 +1,287 @@
+{
+  "schema_version": 1,
+  "id": "case-b7c6ef7d8be4ecea",
+  "revision": 1,
+  "title": "Packaged folder initialization accepts exactly one directory",
+  "suite_id": "folder-create-8c77173c",
+  "obligation_ids": [
+    "obl_b4172fc22ff25ee538dca5ad07d76707"
+  ],
+  "guarantee": "Through the confirmed packaged initialization interface, exactly one directory is accepted. Successful initialization emits the initialized protocol record at command completion; invalid arity fails without that record. Neither outcome exposes the supplied password or changes protected disposable state.",
+  "basis": "Current behavior: lurker/native/folder/cryptomator/src/main/java/org/lurker/cryptomator/Main.java:58-63 validates arity, :77 reads stdin, :80-81 initializes before printing, and :89-93 reports failure. lurker/native/folder/cryptomator/dragonfly/DragonFlyMain.java:13 requires native DragonFly, :20-26 validates and initializes before printing. The declaration label PrerequisiteException.main is not used as an executable interface; the excerpt identifies org.lurker.cryptomator.Main.main(String[]). Assignment requires the supported packaged route, whose invocation is missing.",
+  "risk": "A dispatcher accepts init vault extra-directory by ignoring the extra argument, initializes vault and prints initialized. The extra-directory variant must instead fail and leave both supplied directories unchanged, so its initialization-output check exposes this mistake.",
+  "failure_check": "initialization-output",
+  "open_questions": [
+    "Which packaged host configurations support the shared initializer and native DragonFly initializer at this revision?"
+  ],
+  "actor": "Folder owner through the packaged backend caller",
+  "operation": "Initialize a synthetic Cryptomator directory using a password supplied only on stdin.",
+  "boundary": "Real supported packaged command, backend process, runtime, local filesystem and process output. Shared Main and native DragonFlyMain are separate configurations; do not substitute direct private Java calls for the packaged route.",
+  "real_components": [
+    "Supported packaged initialization command and backend runtime",
+    "Shared Cryptomator initializer and native DragonFly dispatch where applicable",
+    "Disposable local filesystem and actual stdout, stderr and exit status"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No mounts, privileged operations, devices, real vaults or networks.",
+    "No assertion about durable metadata, reopening, retries or interrupted initialization: these contracts are absent and outside this assignment.",
+    "A completion record alone does not establish reopenability or instrument the internal return ordering."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "backend",
+      "directory_arity"
+    ],
+    "rows": [
+      {
+        "backend": "shared",
+        "directory_arity": 1
+      },
+      {
+        "backend": "shared",
+        "directory_arity": 0
+      },
+      {
+        "backend": "shared",
+        "directory_arity": 2
+      },
+      {
+        "backend": "dragonfly",
+        "directory_arity": 1
+      },
+      {
+        "backend": "dragonfly",
+        "directory_arity": 0
+      },
+      {
+        "backend": "dragonfly",
+        "directory_arity": 2
+      }
+    ]
+  },
+  "setup": "For each variant independently create a fresh private root. Reserve root/vault as the initialization target, preparing its initial existence and contents according to the confirmed valid initialization prerequisites. Create root/unrelated/sentinel.txt containing folder-unrelated-v1 followed by a newline, and root/extra-directory/sentinel.txt containing folder-extra-v1 followed by a newline. Record the initial contents and directory inventories, including the initial target inventory, using independent filesystem reads. Isolate all writable product data under this root. Supply a fresh disposable runtime password from credential_profile viewer. No other installation or user data is accessible.",
+  "prerequisites": [
+    "Identify the supported packaged initialization invocation and its forwarding of the evidenced init argument vector. The supplied Linux executables do not establish this route. Do not bind to a private entry point.",
+    "Provide the installed backend runtime and confirm supported host/backend combinations. DragonFly variants require a genuine native DragonFly JVM; spoofing os.name is not acceptable.",
+    "Supply confirmed valid initial directory conditions and stdin password encoding/framing. Use credential_profile viewer to supply a disposable password at runtime, never through argv or environment and never in the record.",
+    "Provide a process runner with finite timeout, isolated working/data directories, byte-preserving output capture, independent filesystem inspection and owned-child cleanup. Estimated intended execution budget is 180 seconds across the rows, excluding missing environment provisioning."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "shared-valid",
+      "inputs": {
+        "allow_target_changes": true,
+        "arguments": [
+          "init",
+          "vault"
+        ],
+        "backend": "shared",
+        "credential_profile": "viewer",
+        "directory_arity": 1
+      },
+      "expected": {
+        "exit-success": true,
+        "initialization-output": "{\"protocol\":1,\"status\":\"initialized\"}\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "shared-missing-directory",
+      "inputs": {
+        "allow_target_changes": false,
+        "arguments": [
+          "init"
+        ],
+        "backend": "shared",
+        "credential_profile": "viewer",
+        "directory_arity": 0
+      },
+      "expected": {
+        "exit-success": false,
+        "initialization-output": ""
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "shared-extra-directory",
+      "inputs": {
+        "allow_target_changes": false,
+        "arguments": [
+          "init",
+          "vault",
+          "extra-directory"
+        ],
+        "backend": "shared",
+        "credential_profile": "viewer",
+        "directory_arity": 2
+      },
+      "expected": {
+        "exit-success": false,
+        "initialization-output": ""
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-valid",
+      "inputs": {
+        "allow_target_changes": true,
+        "arguments": [
+          "init",
+          "vault"
+        ],
+        "backend": "dragonfly",
+        "credential_profile": "viewer",
+        "directory_arity": 1
+      },
+      "expected": {
+        "exit-success": true,
+        "initialization-output": "{\"protocol\":1,\"status\":\"initialized\"}\n"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-missing-directory",
+      "inputs": {
+        "allow_target_changes": false,
+        "arguments": [
+          "init"
+        ],
+        "backend": "dragonfly",
+        "credential_profile": "viewer",
+        "directory_arity": 0
+      },
+      "expected": {
+        "exit-success": false,
+        "initialization-output": ""
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "dragonfly-extra-directory",
+      "inputs": {
+        "allow_target_changes": false,
+        "arguments": [
+          "init",
+          "vault",
+          "extra-directory"
+        ],
+        "backend": "dragonfly",
+        "credential_profile": "viewer",
+        "directory_arity": 2
+      },
+      "expected": {
+        "exit-success": false,
+        "initialization-output": ""
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke-init",
+      "action": "Through the confirmed packaged route for backend, submit arguments from the private root. Supply the disposable password with confirmed stdin framing, close stdin, and await process completion. Capture status and stdout/stderr without logging the password. Do not treat timeout as completion or invoke a fallback private entry point. Normalize only native line endings for the protocol comparison.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "arguments",
+        "credential_profile"
+      ],
+      "captures": [
+        "process-result"
+      ],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "exit-success",
+          "observed": "process exit status equals zero",
+          "comparison": "eq",
+          "evidence": "Completed process status, retaining the exact numeric status as evidence.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "initialization-output",
+          "observed": "Completed stdout with native line endings normalized to LF",
+          "comparison": "eq",
+          "evidence": "Full non-secret stdout from this invocation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "credentials-not-disclosed",
+          "observed": "stdout or stderr contains the runtime password",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "In-memory comparison of both streams against the runtime password; retain only the boolean and redacted diagnostics.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-protected-state",
+      "action": "After completion and before cleanup, independently reread all protected sentinel bytes and inventories. Compare the initial target inventory too when allow_target_changes is false. Report changed paths outside the permitted target, and any target changes on refusal. Do not infer preservation from command output.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "allow_target_changes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "protected-state",
+          "observed": "List of protected paths with changed existence, contents or inventory",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Independent before/after filesystem inventories and byte comparisons for unrelated, extra-directory, and refusal targets.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "Record process completion or terminate and reap only owned children after a timeout; retain failure evidence before deleting the private root and runtime credential material. Remove disposable state on either success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Reap owned processes and remove only this variant's private root and disposable credential material. No mount is created by this case; unexpected surviving children must be recorded before termination."
+}
