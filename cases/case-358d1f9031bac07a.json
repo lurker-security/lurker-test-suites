@@ -1,0 +1,326 @@
+{
+  "schema_version": 1,
+  "id": "case-358d1f9031bac07a",
+  "revision": 1,
+  "title": "Discover commands without activating work",
+  "suite_id": "command-discovery-3cab3d7d",
+  "obligation_ids": [
+    "obl_c0176cd7fea6222a6e7d4fac4b6f62d3"
+  ],
+  "guarantee": "General and known-action help succeed with catalog-derived usage, aliases describe their canonical action, unknown-action help fails with its diagnostic, and a closed output pipe is tolerated. Help does not prompt, activate workers or modify disposable storage.",
+  "basis": "lurker/crates/lurker-cli/src/cli.rs:12–20 treats BrokenPipe as success; :23–64 renders action catalog usage and options; :196–212 recognizes help before request parsing. lurker/crates/lurker-cli/src/main.rs:12–15 reports application errors. Authorized answer Q2 cites lurker/crates/lurker-core/src/actions/catalog.rs:35 for mount/open and unmount/close aliases.",
+  "risk": "Alias help is rendered using the alias as a separate action, so help mount describes different operands or options from open despite succeeding.",
+  "failure_check": "usage",
+  "open_questions": [],
+  "actor": "CLI user through an isolated process wrapper",
+  "operation": "Invoke the supplied executable's public help forms with piped output and explicit --color=never.",
+  "boundary": "/product/lurker process, stdout/stderr, exit status, owned process lifecycle and disposable filesystem state. Use the real executable rather than a parser replacement.",
+  "real_components": [
+    "Supplied Linux x86_64 /product/lurker",
+    "Real help dispatch and catalog rendering"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Native terminal presentation is covered separately",
+    "Storage execution, credential handling and adapter interoperability",
+    "Unspecified Auto color policy"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "help_form"
+    ],
+    "rows": [
+      {
+        "help_form": "general"
+      },
+      {
+        "help_form": "help-open"
+      },
+      {
+        "help_form": "open-help"
+      },
+      {
+        "help_form": "mount-help"
+      },
+      {
+        "help_form": "unmount-help"
+      },
+      {
+        "help_form": "unknown"
+      },
+      {
+        "help_form": "early-pipe"
+      }
+    ]
+  },
+  "setup": "For each variant create a fresh owned directory with work, home, configuration, data, runtime and temporary subdirectories. Set the corresponding ordinary environment locations to these directories; omit supervisor/close-worker activation variables and inherited elevation markers. Create work/sentinel.txt containing literal help-sentinel-17. Snapshot relative paths, types and file bytes across the disposable tree. Use no real credentials or device paths. Record the executable revision. Run these short invocations on available authorized Linux distributions; target absence is a prerequisite issue. Budget approximately 180 seconds for the family in a preinstalled environment.",
+  "prerequisites": [
+    "The supplied executable and a nonprivileged process wrapper with bounded execution and separate stdout/stderr capture.",
+    "Independent transcription of the authorized general, open and close catalog names, operands, methods, purposes and options. The supplied excerpts omit their complete registrations and general-help renderer; obtain those authorized definitions before binding the catalog comparison. Do not learn the oracle from executable output.",
+    "A nonprivileged observation capability that records transient owned child/exec activity and attempted elevation without granting privilege. If unavailable, the no-worker-activation check remains unverified; final process absence alone is insufficient."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "general",
+      "inputs": {
+        "argv": [
+          "help",
+          "--color=never"
+        ],
+        "canonical_action": null,
+        "consumer": "capture-all",
+        "help_form": "general"
+      },
+      "expected": {
+        "diagnostic": "",
+        "exit-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "help-open",
+      "inputs": {
+        "argv": [
+          "help",
+          "open",
+          "--color=never"
+        ],
+        "canonical_action": "open",
+        "consumer": "capture-all",
+        "help_form": "help-open"
+      },
+      "expected": {
+        "diagnostic": "",
+        "exit-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "open-help",
+      "inputs": {
+        "argv": [
+          "open",
+          "--help",
+          "--color=never"
+        ],
+        "canonical_action": "open",
+        "consumer": "capture-all",
+        "help_form": "open-help"
+      },
+      "expected": {
+        "diagnostic": "",
+        "exit-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mount-help",
+      "inputs": {
+        "argv": [
+          "help",
+          "mount",
+          "--color=never"
+        ],
+        "canonical_action": "open",
+        "consumer": "capture-all",
+        "help_form": "mount-help"
+      },
+      "expected": {
+        "diagnostic": "",
+        "exit-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unmount-help",
+      "inputs": {
+        "argv": [
+          "help",
+          "unmount",
+          "--color=never"
+        ],
+        "canonical_action": "close",
+        "consumer": "capture-all",
+        "help_form": "unmount-help"
+      },
+      "expected": {
+        "diagnostic": "",
+        "exit-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unknown",
+      "inputs": {
+        "argv": [
+          "help",
+          "airstrike-unknown-action-17",
+          "--color=never"
+        ],
+        "canonical_action": null,
+        "consumer": "capture-all",
+        "help_form": "unknown"
+      },
+      "expected": {
+        "diagnostic": "lurker: Unknown action. Run lurker help.\n",
+        "exit-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "early-pipe",
+      "inputs": {
+        "argv": [
+          "help",
+          "--color=never"
+        ],
+        "canonical_action": null,
+        "consumer": "closed-read-end-before-spawn",
+        "help_form": "early-pipe"
+      },
+      "expected": {
+        "diagnostic": "",
+        "exit-result": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke",
+      "action": "Launch /product/lurker with argv in the isolated work directory, stdin at EOF and stderr captured separately. For capture-all, drain stdout fully. For closed-read-end-before-spawn, connect stdout to a pipe whose read end is already closed so the first write necessarily encounters a closed consumer; do not rely on a racing head process. Observe owned child/exec events throughout. Wait for process completion, retaining actual return status and available output. A 10000 ms harness timeout is a test failure, not an expected refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv",
+        "consumer"
+      ],
+      "captures": [
+        "result"
+      ],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "exit-result",
+          "observed": "result exit-status success predicate",
+          "comparison": "eq",
+          "evidence": "Actual process return code and completion/timeout record.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "usage",
+          "observed": "List of deviations from the independent usage oracle for help_form and canonical_action",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Full stdout plus authorized catalog transcription and comparison report. General help must expose its catalog usage; open forms must render the canonical open header, operands, methods and option labels; unmount must render canonical close. Compare non-color usage content, preserving option names. Unknown help must emit no usage on stdout. The early-pipe row expects no readable stdout and normal completion, not a complete rendered table.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "diagnostic",
+          "observed": "result stderr text",
+          "comparison": "eq",
+          "evidence": "Separate, complete stderr capture.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-prompts",
+          "observed": "Credential or confirmation prompt events in captured output and input interaction",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Stdout/stderr, EOF stdin configuration and wrapper input-event record; a prompt followed by EOF failure does not pass.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-worker-activation",
+          "observed": "Owned child/exec events for workers, storage adapters or elevation",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Nonprivileged process/exec observation spanning launch through completion; do not infer absence from a final process listing.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-state",
+      "action": "After completion, freshly enumerate and read the entire disposable tree and inspect the owned process group before cleanup. Compare paths, types and bytes against the pre-invocation snapshot. Retain differences even when the help process failed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unchanged",
+          "observed": "Disposable filesystem differences from the setup snapshot",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Before and fresh-after path/type/byte inventories, including sentinel contents.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "released",
+          "observed": "Remaining live owned descendant processes",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Post-completion owned-process observation recorded before teardown.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After recording filesystem and release evidence, stop any remaining owned children and remove only this variant's disposable directory, including on failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release observations precede teardown. Stop only owned children, close wrapper pipes and remove disposable state on success or failure."
+}
