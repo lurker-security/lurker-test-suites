@@ -1,0 +1,213 @@
+{
+  "schema_version": 1,
+  "id": "case-4c000c0f62bc460a",
+  "revision": 1,
+  "title": "Mode-row layout at supported width boundaries",
+  "suite_id": "choose-mode-4c18f79d",
+  "obligation_ids": [
+    "obl_067238bb736ee76512ad295af352418b"
+  ],
+  "guarantee": "ChoiceRow stacks below 556 × zoom pixels of available width, takes the nonstacked branch at equality, retains at least one column, and uses two columns for four options when capacity is three.",
+  "basis": "Current source behavior: lurker/crates/lurker-desktop/ui/controls.slint:414-420 defines available width, strict stacking threshold, minimum capacity and the four-option exception; lines 431-440 position the label and options. Assignment obl_067238bb736ee76512ad295af352418b requires actual available-row measurements without an invented inset deduction.",
+  "risk": "Using available <= 556 × zoom for stacking would stack at equality. Removing the four-option exception would instead produce three columns at independently established capacity three. row-arrangement checks both mistakes through the real rendered row.",
+  "failure_check": "row-arrangement",
+  "open_questions": [
+    "What public route and supported configuration expose the actual row, including four options at reproducible capacity three?",
+    "What supported zoom settings, minimum available width and independent measurement method permit exact threshold observations?"
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Resize the actual exposed mode row and inspect its layout and option access without selecting a mode.",
+  "boundary": "Real application ChoiceRow layout with native rendering, known zoom and independently established available width. Outer-window width is not the tested quantity.",
+  "real_components": [
+    "Actual form ChoiceRow and ModeChoice rendering",
+    "Native desktop resize and public scrolling or overflow interaction"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No unsupported zoom range, outer-window-to-row deduction or universal inset is assumed.",
+    "No mode selection, callback-count assertion or configured form operation is required.",
+    "The threshold checks do not assume stacking necessarily means one column."
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": false,
+    "limit": 556,
+    "unit": "available mode-row width in pixels divided by the independently established zoom factor"
+  },
+  "setup": "Use an isolated owned application instance with a disposable synthetic form and independent manifest of its actual option labels. Keep the form idle and zoom fixed at a supported, independently recorded z. Prepare an expanded row where publicly supported so option access can be inspected without selecting a mode. Obtain the actual available-width measurement before execution. For the capacity-three variant, use four known options and establish capacity independently from measured caption metrics: gap = 8 × z, label width = 0 below the stacking threshold or 175 × z otherwise, button width = min(maximum measured preferred caption width + 32 × z, available width - label width), capacity = max(1, floor((available width - label width + gap) / max(1 pixel, button width + gap))). Do not infer capacity from the observed column count. Reset the same starting form, mode and zoom before each variant. Budget approximately 300 seconds for the prepared layout observations; missing public setup and measurement mechanisms remain prerequisites.",
+  "prerequisites": [
+    "A supported native desktop and documented public route to an actual ChoiceRow form. Public navigation, supported zoom settings and minimum supported widths are not supplied.",
+    "A non-invasive independent measurement of available row width, not merely the outer window or an assumed inset. The target must permit exact equality and adjacent normalized widths around 556.",
+    "A reachable supported four-option configuration, independent option-label manifest, actual font metrics and a reproducible supported width giving capacity three. No private component injection is allowed.",
+    "A documented narrowest supported width for the selected form and zoom. If that width or the capacity-three configuration is unknown or unreachable, report that variant as unavailable without inventing a support limit."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "row-below",
+      "inputs": {
+        "target": {
+          "kind": "normalized-available-width",
+          "value": 555
+        }
+      },
+      "expected": {
+        "row-arrangement": "The label is above the controls in the stacked arrangement at 555 × z available pixels."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "row-at",
+      "inputs": {
+        "target": {
+          "kind": "normalized-available-width",
+          "value": 556
+        }
+      },
+      "expected": {
+        "row-arrangement": "The label occupies the side-label region in the nonstacked arrangement at exactly 556 × z available pixels."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "row-above",
+      "inputs": {
+        "target": {
+          "kind": "normalized-available-width",
+          "value": 557
+        }
+      },
+      "expected": {
+        "row-arrangement": "The label occupies the side-label region in the nonstacked arrangement at 557 × z available pixels."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "four-options-capacity-three",
+      "inputs": {
+        "target": {
+          "kind": "independently-established-capacity",
+          "option_count": 4,
+          "value": 3
+        }
+      },
+      "expected": {
+        "row-arrangement": "At independently established capacity three, the four options occupy exactly two columns and two rows; the label arrangement follows the independently measured side of the 556 × z threshold."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "narrowest-supported",
+      "inputs": {
+        "target": {
+          "kind": "documented-minimum-supported-width"
+        }
+      },
+      "expected": {
+        "row-arrangement": "At the documented narrowest supported available width, the label is stacked if and only if that width is below 556 × z; the controls retain at least one column."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-mode-row",
+      "action": "Follow the prerequisite documented public route to the disposable form. Record its option manifest, selected mode, zoom, supported width limits and independent available-width measurement method. For the capacity-three variant, record four options and the independent caption measurements and capacity calculation before inspecting the resulting column count.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "resize-mode-row",
+      "action": "Use native resizing to reach target. For numerical targets, measure available row width as target.value × z pixels, using the adjacent representable widths around 556 × z with one normalized pixel resolution. For capacity three, reach the separately established supported width yielding capacity three with four options. For the minimum-width target, use the documented supported minimum, not an arbitrary smaller width. After resizing ends and the layout is stationary, inspect and record the row without selecting an option.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "row-arrangement",
+          "observed": "Settled label placement and option-grid arrangement at the independently established target",
+          "comparison": "judgment",
+          "evidence": "Observer/time, screenshot of the full row, zoom and available-width measurements; capacity-three evidence also includes the independent four-label manifest, caption metrics and calculation. Minimum-width evidence includes its support reference.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "minimum-columns",
+          "observed": "Number of rendered option-grid columns",
+          "comparison": "ge",
+          "expected": 1,
+          "evidence": "Screenshot showing the settled controls, with the same target-width evidence as row-arrangement.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-option-access",
+      "action": "Compare the entire row with the independent option manifest. Use only documented nonselecting scrolling or overflow expansion if necessary to inspect every option; preserve the boundary-layout screenshot before expanding anything. Do not execute a mode or submit the form.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "option-access",
+          "observed": "Access to each supplied option at the target width",
+          "comparison": "judgment",
+          "expected": "Every option in the independent manifest remains reachable for inspection through the actual form's supported nonselecting interactions; none disappears because of the layout transition.",
+          "evidence": "Independent option manifest, observer/time and screenshots of the initial row and any nonselecting reveal or scrolling needed to account for all options.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-layout-form",
+      "action": "Preserve the measured layout and option-access evidence, dismiss the disposable form without submission, close only the owned application instance and record completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure retain measurements and screenshots before resetting the window or closing it. Dismiss and discard only the owned disposable form state, close its application instance and record any cleanup failure. No storage, devices or other installations are involved."
+}

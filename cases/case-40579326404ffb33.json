@@ -1,0 +1,324 @@
+{
+  "schema_version": 1,
+  "id": "case-40579326404ffb33",
+  "revision": 1,
+  "title": "Choose a mode through the real form",
+  "suite_id": "choose-mode-4c18f79d",
+  "obligation_ids": [
+    "obl_1dc42eb7992e940f2399c7ebceb14d7c"
+  ],
+  "guarantee": "A different available option selects its intended form mode. Busy, reason-blocked and already-selected options retain the mode. Collapsed overflow expands without selecting; the next activation of the revealed available option selects its intended mode.",
+  "basis": "Current source behavior: lurker/crates/lurker-desktop/ui/controls.slint:19 defines availability; lines 25, 39-53 handle activation; lines 401-450 define ChoiceRow, collapsed overflow and selected-option suppression. Assignment obl_1dc42eb7992e940f2399c7ebceb14d7c requires observation of the subsequent actual form state, not styling or exact callback counts.",
+  "risk": "A consumer could map the chosen option index to the wrong form mode. Starting in independently known mode A and choosing a distinct available option B would then leave the real form in A or another mode, failing first-mode even if B is highlighted correctly.",
+  "failure_check": "first-mode",
+  "open_questions": [
+    "Which public form route exposes these options, and what are the documented option-to-mode mappings and public mode discriminators?",
+    "How are busy, reason-blocked and collapsed-overflow states prepared safely through real public actions?",
+    "Which native desktop environments are supported for this form?"
+  ],
+  "actor": "Assigned native-desktop observer using pointer and keyboard",
+  "operation": "Activate a reachable ChoiceRow option and inspect the resulting form configuration.",
+  "boundary": "Actual application form, native pointer/focus/key handling and public consumer-visible form state. Private choose recorders and standalone component injection are excluded.",
+  "real_components": [
+    "Actual form consumer of ChoiceRow.choose",
+    "ModeChoice native focus, pointer activation and keyboard activation",
+    "Actual mode-dependent form content"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No assertion of exact callback counts; retained public state cannot prove absence of every internal callback.",
+    "No execution of the configured form task, key operation, mount or privileged service.",
+    "No inference of chosen mode from button styling alone."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "scenario",
+      "input_method"
+    ],
+    "rows": [
+      {
+        "input_method": "pointer",
+        "scenario": "available"
+      },
+      {
+        "input_method": "keyboard",
+        "scenario": "available"
+      },
+      {
+        "input_method": "pointer",
+        "scenario": "busy"
+      },
+      {
+        "input_method": "keyboard",
+        "scenario": "busy"
+      },
+      {
+        "input_method": "pointer",
+        "scenario": "blocked"
+      },
+      {
+        "input_method": "keyboard",
+        "scenario": "blocked"
+      },
+      {
+        "input_method": "pointer",
+        "scenario": "selected"
+      },
+      {
+        "input_method": "keyboard",
+        "scenario": "selected"
+      },
+      {
+        "input_method": "pointer",
+        "scenario": "overflow"
+      },
+      {
+        "input_method": "keyboard",
+        "scenario": "overflow"
+      }
+    ]
+  },
+  "setup": "Use an isolated owned lurker-desktop instance and disposable synthetic form state. Before execution obtain the public route and independent fixture manifest; do not invent hooks to fill missing preparation steps. Choose a form whose A, B and O modes have distinguishable public content. For available: start in A, idle, B has no blocking reason. For busy: start in A, busy, B otherwise available. For blocked: start in A, idle, B has the manifest's nonempty blocking reason. For selected: start in A, idle, target A. For overflow: start in A, idle, O is an available nonselected collapsed-overflow option. Reset this complete starting state before every variant. Preserve initial form evidence for manual comparison. Budget approximately 300 seconds per prepared representative form for the decision-table checks; public-route discovery and prerequisite provisioning require separate estimation.",
+  "prerequisites": [
+    "A supported native desktop, product artifact and documented public navigation to an actual form using ChoiceRow. The supplied evidence does not identify that navigation or the caller bindings.",
+    "A documented disposable form configuration with at least three distinct option-to-mode mappings. A, B and O below are aliases in an independent fixture manifest, not invented product labels. The manifest must give their actual displayed labels and a non-styling public form-state discriminator for each intended mode.",
+    "Supported public preparation of busy, nonempty-reason blocked and collapsed-overflow states, with an independently known reason string. Busy state must last through both observations, using a documented harmless disposable task; no privileged or cryptographic work may be introduced to manufacture it.",
+    "The observer must be able to inspect the form state without starting its operation. If a blocked control cannot receive keyboard focus, record that native refusal and inspect the unchanged form; do not substitute activation of a different control."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "available-pointer",
+      "inputs": {
+        "input_method": "pointer",
+        "scenario": "available"
+      },
+      "expected": {
+        "first-mode": "The actual form shows the independently documented mode B, not merely a B selection highlight.",
+        "second-mode": "The actual form remains in independently documented mode B after reactivating B."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "available-keyboard",
+      "inputs": {
+        "input_method": "keyboard",
+        "scenario": "available"
+      },
+      "expected": {
+        "first-mode": "The actual form shows the independently documented mode B, not merely a B selection highlight.",
+        "second-mode": "The actual form remains in independently documented mode B after reactivating B."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "busy-pointer",
+      "inputs": {
+        "input_method": "pointer",
+        "scenario": "busy"
+      },
+      "expected": {
+        "first-mode": "The actual form remains in independently documented initial mode A while busy.",
+        "second-mode": "The actual form remains in independently documented initial mode A while busy."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "busy-keyboard",
+      "inputs": {
+        "input_method": "keyboard",
+        "scenario": "busy"
+      },
+      "expected": {
+        "first-mode": "The actual form remains in independently documented initial mode A while busy.",
+        "second-mode": "The actual form remains in independently documented initial mode A while busy."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "blocked-pointer",
+      "inputs": {
+        "input_method": "pointer",
+        "scenario": "blocked"
+      },
+      "expected": {
+        "first-mode": "The actual form remains in independently documented initial mode A despite the attempted activation of B.",
+        "second-mode": "The actual form remains in independently documented initial mode A despite the repeated attempted activation of B."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "blocked-keyboard",
+      "inputs": {
+        "input_method": "keyboard",
+        "scenario": "blocked"
+      },
+      "expected": {
+        "first-mode": "The actual form remains in independently documented initial mode A despite the attempted activation of B.",
+        "second-mode": "The actual form remains in independently documented initial mode A despite the repeated attempted activation of B."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "selected-pointer",
+      "inputs": {
+        "input_method": "pointer",
+        "scenario": "selected"
+      },
+      "expected": {
+        "first-mode": "The actual form retains independently documented mode A after activation of already-selected A.",
+        "second-mode": "The actual form retains independently documented mode A after repeated activation of A."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "selected-keyboard",
+      "inputs": {
+        "input_method": "keyboard",
+        "scenario": "selected"
+      },
+      "expected": {
+        "first-mode": "The actual form retains independently documented mode A after activation of already-selected A.",
+        "second-mode": "The actual form retains independently documented mode A after repeated activation of A."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "overflow-pointer",
+      "inputs": {
+        "input_method": "pointer",
+        "scenario": "overflow"
+      },
+      "expected": {
+        "first-mode": "Overflow is expanded, O is revealed, and the actual form still shows independently documented initial mode A.",
+        "second-mode": "The actual form shows independently documented mode O after activation of the revealed available O."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "overflow-keyboard",
+      "inputs": {
+        "input_method": "keyboard",
+        "scenario": "overflow"
+      },
+      "expected": {
+        "first-mode": "Overflow is expanded, O is revealed, and the actual form still shows independently documented initial mode A.",
+        "second-mode": "The actual form shows independently documented mode O after activation of the revealed available O."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-form",
+      "action": "Follow the prerequisite documented public navigation and prepare the scenario's complete starting state. Record the actual labels corresponding to A, B and O, the independent mode mapping, initial form content, busy/idle status, reason text and overflow state. Use the input_method specified for subsequent activations. If the preparation route or observable mode discriminator is unavailable, leave the affected variant unverified rather than guessing.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "scenario",
+        "input_method"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "activate-first",
+      "action": "For available, busy and blocked target B; for selected target A; for overflow target the collapsed '...' control for O. With pointer, click once. With keyboard, use native focus traversal to the named control and press and release Return once; if native focus refuses a disabled control, record the refusal without activating another control. Immediately inspect the actual form before any second activation. Wait only for the resulting form render to settle, not for busy work to finish.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "scenario",
+        "input_method"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-mode",
+          "observed": "Actual mode-dependent form content and, for overflow, expansion state after the first attempted activation",
+          "comparison": "judgment",
+          "evidence": "Observer/time, independent fixture mapping, initial form screenshot, exact action or focus refusal, and post-action screenshot showing mode-dependent content. Overflow evidence must show this intermediate state before the second action.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "availability-reason",
+          "observed": "Availability reason associated with the attempted option",
+          "comparison": "judgment",
+          "expected": "For blocked, the displayed or accessible reason equals the independently documented nonempty fixture reason. For the other prepared scenarios, availability reason matches the independent fixture manifest; busy alone must not be mistaken for a nonempty reason.",
+          "evidence": "Independent fixture reason and rendered or native-accessibility evidence from the actual control, with the form-state evidence. Do not infer reason text solely from disabled styling.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "activate-second",
+      "action": "Using the same input method, activate the same named option again; for overflow this is now the revealed O rather than the collapsed placeholder. Keep the scenario's busy or blocked condition in place. Inspect the actual form after the render settles. Preserve both first and second observations so a premature overflow selection cannot be hidden by the final correct mode.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "scenario",
+        "input_method"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "second-mode",
+          "observed": "Actual mode-dependent form content after the second attempted activation",
+          "comparison": "judgment",
+          "evidence": "Observer/time, independent mode mapping, second exact action or native focus refusal, and final form screenshot; retain the first-action evidence separately.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-owned-form",
+      "action": "After preserving all observations, dismiss the disposable form without submitting its operation. Close only the owned application instance and record completion. If busy, use only the documented safe cancellation or wait-for-completion path; do not kill unrelated processes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure retain the initial, intermediate and final form evidence, then discard only the owned disposable form state through its documented cancellation path and close its application instance. Record any outstanding harmless task and cleanup failure; do not touch other sessions or storage."
+}
