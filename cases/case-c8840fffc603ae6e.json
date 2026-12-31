@@ -1,0 +1,251 @@
+{
+  "schema_version": 1,
+  "id": "case-c8840fffc603ae6e",
+  "revision": 1,
+  "title": "Retain credential drafts without submitting inactive alternatives",
+  "suite_id": "prepare-inputs-6dac24bb",
+  "obligation_ids": [
+    "obl_5873a10d0a749d83b327c16ed9c2179a"
+  ],
+  "guarantee": "Switching credential alternatives retains each local draft, but a completed public action uses only the active alternative. Clearing credentials clears the active and inactive drafts, and switching alternatives does not restore them.",
+  "basis": "lurker/crates/lurker-desktop/src/choices.rs:1-2 states that only the active value is projected into a request and inactive drafts belong to the form, never the session. choices.rs:313-327 binds indexed alternative selection through activate and refresh. app-window.slint:428-432 forwards ChoiceField selection and edits. Assignment obl_5873a10d0a749d83b327c16ed9c2179a supplies the credential-clearing contract. Exact form construction, submission binding and clearing control are not included.",
+  "risk": "Submission serializes both alternatives, so the inactive credential changes or also unlocks the output despite the active selection. Separately, clearing only the displayed value leaves the other draft recoverable when the user switches alternatives. Distinct credential behavior and inspecting both drafts after clear expose these mistakes.",
+  "failure_check": "inactive-credential-refused",
+  "open_questions": [],
+  "actor": "Assigned desktop test observer",
+  "operation": "Populate two credential alternatives, switch and submit one, independently verify credential behavior, then clear both drafts",
+  "boundary": "Real lurker-desktop credential ChoiceField selection and editing through public controls, followed by the real public action and fresh independent credential use. No injected callbacks, request interception or private state inspection substitutes for the public outcome.",
+  "real_components": [
+    "lurker-desktop native window and credential form",
+    "ChoiceField selection and editing",
+    "Real public action submission and completion",
+    "Real independent credential-consuming public action"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No real user credentials, user files or shared storage",
+    "No cryptanalysis or attempts to defeat protection; use ordinary authorized credential entry only",
+    "No claim about authorization, numeric validation, other hidden fields or backend support outside the selected credential workflow"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Run each variant independently in a fresh disposable workspace and process state. Use profile {\"credential_profile\":\"synthetic-alternatives\"}; credentials remain local and are never written into this record or evidence. Prepare synthetic source data with known literal content 'credential-projection-sentinel\n' and a unique absent output path owned by this variant. Name the two actual alternatives A and B in the observer's non-secret control map. Both drafts begin empty. Keep every independent access attempt free of previously unlocked state or credential caches. Estimate 900 seconds per complete variant, including setup, public completion, fresh access checks, clearing and cleanup; no product timeout is inferred.",
+  "prerequisites": [
+    "Provide a native graphical desktop and a matching product build on a confirmed desktop-supported catalog host. The supplied sandbox has no native display. Record the tested host and display backend; catalog host listing alone does not establish desktop support.",
+    "Identify a reachable public form with two credential alternatives and a supported public action producing a disposable credential-protected output. Bind the actual displayed action, field and alternative names before execution; those names and the complete UI-to-execution bindings are absent from the excerpts. The confirmed selection route is ChoiceField.choose(label) to MainWindow.choose-type(int,string), not an assumed control label.",
+    "Provide the non-secret credential profile synthetic-alternatives. It supplies two distinct disposable credentials at runtime and synthetic input bytes. Each alternative must independently be valid for the selected workflow; using one alone must produce an output accessible through that alternative and not through the other. Establish those fixture properties through documented behavior or independent baseline outputs before this test. Do not store credential values, tokens, key bytes or unredacted screenshots in the record.",
+    "Identify the supported public credential-clearing action and its scope on this form. The assignment defines its result, but its visible control and invocation are not supplied. Do not substitute closing the form, restarting the application or individually deleting each field for clearing all credentials.",
+    "Provide a fresh public credential-consuming action that does not reuse cached credentials or an existing unlocked session, plus the documented close/release action. Exact invocations and completion signals must be bound before execution.",
+    "Provide an observer able to verify draft equality locally without saving secrets. If the UI masks drafts, use only a supported reveal or equivalent public facility; display of masking glyphs alone does not prove retained or cleared values."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "alternative-a-active",
+      "inputs": {
+        "active_alternative": "A",
+        "credential_profile": "synthetic-alternatives",
+        "inactive_alternative": "B"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "alternative-b-active",
+      "inputs": {
+        "active_alternative": "B",
+        "credential_profile": "synthetic-alternatives",
+        "inactive_alternative": "A"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "populate-and-switch",
+      "action": "In the mapped credential ChoiceField select A, enter credential A from the runtime profile, select B and enter credential B. Revisit A and B using their real displayed selectors. Locally compare each draft against its own profile value, not against the other alternative. Finally select active_alternative. Record the visible selection and redacted evidence of both visits; do not record credential contents.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "active_alternative"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "drafts-retained",
+          "observed": "draft values when each alternative is revisited",
+          "comparison": "judgment",
+          "expected": "Both drafts equal their separately entered runtime profile values after switching, and the selected alternative at the end equals active_alternative.",
+          "evidence": "Observer identity, time, mapped control names, order of switches and attestation of exact local equality for each draft; redact secrets.",
+          "required": true,
+          "manual_by": "Assigned desktop test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "submit-active-alternative",
+      "action": "Without editing either retained draft, submit the mapped public action with active_alternative selected, using the synthetic source and variant-owned output path. Wait for the product's completed result, not just acceptance or a busy indicator. Identify the resulting disposable output using the selected path, without relying on an internal request hook.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "active_alternative"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "action-completed",
+          "observed": "public completed result and resulting output",
+          "comparison": "judgment",
+          "expected": "The public action reports completed success and the intended disposable output exists at the selected path.",
+          "evidence": "Completion result, selected alternative, source/output path identities and independent output-existence observation; no credential values.",
+          "required": true,
+          "manual_by": "Assigned desktop test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-active-access",
+      "action": "Release any initial access state using the documented public action. In a fresh credential-consuming operation against the produced output, provide only the runtime credential corresponding to active_alternative. Read the synthetic content and compare it with the literal 'credential-projection-sentinel\n'. Record the completed result, then close that owned access state before the next attempt.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "active_alternative",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "active-credential-works",
+          "observed": "fresh access result and recovered synthetic content",
+          "comparison": "judgment",
+          "expected": "Only the selected active credential is supplied; access completes successfully and the complete recovered content equals 'credential-projection-sentinel\n'.",
+          "evidence": "Fresh-operation identity, selected credential alternative without its value, completed result, content comparison and closure before the next attempt.",
+          "required": true,
+          "manual_by": "Assigned desktop test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-inactive-refusal",
+      "action": "With no unlocked session or cached authority, make a separate fresh public access attempt against the same produced output using only the runtime credential corresponding to inactive_alternative. Observe the completed outcome and whether plaintext or an accessible view was exposed. A parser error, unavailable backend or unavailable prerequisite is not credential refusal. Record output state and any owned resources before recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "inactive_alternative",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inactive-credential-refused",
+          "observed": "fresh inactive-only credential attempt",
+          "comparison": "judgment",
+          "expected": "The supported credential-consuming action completes with credential refusal and exposes neither the plaintext nor an accessible unlocked view. The output remains present for cleanup.",
+          "evidence": "Identity of the same output, proof of a fresh attempt, inactive alternative name, completed credential-refusal result and absence of an unlocked view; no credential values.",
+          "required": true,
+          "manual_by": "Assigned desktop test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "prepare-clear-check",
+      "action": "Return to the same kind of public credential form. If submission reset or closed it, reopen that form normally. Populate both alternatives again with their respective runtime values, revisit both to verify they are nonempty and correct, and leave active_alternative selected. This re-establishes the clearing precondition independently of submission's reset behavior.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "active_alternative"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "clear-precondition",
+          "observed": "both drafts immediately before the all-credentials clear action",
+          "comparison": "judgment",
+          "expected": "A and B both contain their corresponding nonempty runtime profile values, and active_alternative is selected.",
+          "evidence": "Two pre-clear observations with control mapping, observer attestation of local equality and final selection; redact all secret material.",
+          "required": true,
+          "manual_by": "Assigned desktop test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "clear-and-revisit",
+      "action": "Invoke the mapped public all-credentials clearing action once. Inspect the currently selected draft, then switch to the other alternative and back, inspecting each value through the supported public observation facility. Do not type into either field or restart the application between clear and inspection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "all-drafts-cleared",
+          "observed": "active and inactive draft values after clear and subsequent switches",
+          "comparison": "judgment",
+          "expected": "Both drafts are empty immediately upon their post-clear inspection and remain empty after switching back; no previously entered credential is restored.",
+          "evidence": "The actual clearing control, action time and redacted observations of both alternatives and the return switch. Masked appearance alone is insufficient.",
+          "required": true,
+          "manual_by": "Assigned desktop test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release-and-clean",
+      "action": "Before cleanup could conceal a leak, record any remaining variant-owned access views, sessions or workers and release them through documented public actions. Record release completion, cancel any remaining form without submitting, close the owned application process, then remove only the disposable source, output and runtime credential material. On failure preserve redacted results before recovery; never act on unrelated mounts or processes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit record owned resource state before releasing it, use documented closure, verify release, then remove only disposable data and runtime credentials. Leave inaccessible observations unverified rather than claiming completion."
+}

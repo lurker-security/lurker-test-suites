@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "id": "case-45a42e80b4f059d8",
+  "revision": 1,
+  "title": "Form context controls visibility and source locking",
+  "suite_id": "prepare-inputs-6dac24bb",
+  "obligation_ids": [
+    "obl_1592d847b92c81cea4025cf9b8262f1b"
+  ],
+  "guarantee": "After a reachable context change, rendered fields follow the supplied visibility predicate; a live-session source remains uneditable by pointer and keyboard.",
+  "basis": "Current behavior: app-window.slint:395–397 defines dependency, device-size, Apple metadataDump and upgrade visibility exclusions; :424 renders a locked source as PathPreview. Supplied Q9 establishes that a live dialog locks @source. choices.rs:29–41 exposes Target alternatives Device and Vault File; :252–264 derives device-target and authentication from current choices.",
+  "risk": "A context change leaves the preceding editable field tree in place. Switching Vault File to Device would then leave a size editor visible, and opening the live dialog could retain an editable source.",
+  "failure_check": "visibility",
+  "open_questions": [
+    "Which actual field definitions and supported public contexts instantiate the dependency, Apple metadataDump and upgrade rows? Definitions or support restrictions may remove or change these row bindings.",
+    "Which desktop builds and native hosts support these public forms?"
+  ],
+  "actor": "Desktop user with an assigned native-display observer",
+  "operation": "Use the real desktop action form's Target, authentication, method, action and upgrade controls, and its live-session dialog.",
+  "boundary": "Rendered MainWindow forms and ordinary pointer/keyboard interaction, not direct property mutation or authorization enforcement.",
+  "real_components": [
+    "lurker-desktop MainWindow",
+    "Actual delivered field definitions and choice bindings",
+    "Real native display and input handling"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Authorization conclusions from source locking",
+    "Submission and hidden-value serialization",
+    "Numeric validation",
+    "An invented Cartesian product of methods or authentication definitions"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "context"
+    ],
+    "rows": [
+      {
+        "context": "file-target"
+      },
+      {
+        "context": "device-target"
+      },
+      {
+        "context": "live-source"
+      },
+      {
+        "context": "auth-matching"
+      },
+      {
+        "context": "auth-different"
+      },
+      {
+        "context": "auth-combined"
+      },
+      {
+        "context": "apple-device-metadata"
+      },
+      {
+        "context": "upgrade-disabled"
+      },
+      {
+        "context": "upgrade-enabled"
+      }
+    ]
+  },
+  "setup": "Use a fresh disposable workspace for every variant, with two synthetic source names source-a and source-b under its private directory. Obtain the independent field-definition list before interacting, including keys, kinds and depends strings. Record initial field visibility and source identity without secrets. Never select a real device: the Device alternative is exercised only as form context, with no submission. Prepare a disposable live session only through a confirmed supported route. Budget approximately 900 seconds in the intended prepared desktop environment; unresolved route discovery is additional prerequisite work.",
+  "prerequisites": [
+    "A native graphical desktop and assigned observer; the supplied sandbox has no native display.",
+    "Confirmed desktop support on each intended host; catalog host support alone is insufficient.",
+    "Delivered field definitions identifying reachable size, dependency and $new rows, their owning actions/methods, and their exact public labels. Bind only actual rows satisfying each variant criterion; do not manufacture fields.",
+    "A confirmed public navigation route to the action forms and a live-session dialog backed solely by a disposable synthetic resource. The supplied snippets do not establish those navigation steps or session-creation requirements.",
+    "For auth rows, actual definitions must supply a nonempty dependency and reachable matching, different and Combined authentication choices. For the Apple row, confirm an applicable $current field and a supported native desktop route. An unavailable route is an unmet prerequisite, not a passed hidden-field check."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "file-target",
+      "inputs": {
+        "binding": "A real form with Target=Vault File and at least one size field whose other visibility conditions are satisfied.",
+        "context": "file-target",
+        "live": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "device-target",
+      "inputs": {
+        "binding": "The same kind of form, starting at Vault File with a visible size field, then choosing Target=Device without submitting.",
+        "context": "device-target",
+        "live": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "live-source",
+      "inputs": {
+        "binding": "A reachable live-session dialog for disposable source-a, with its @source row rendered.",
+        "context": "live-source",
+        "live": true
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "auth-matching",
+      "inputs": {
+        "binding": "An actual dependency-bearing field; select the authentication choice exactly equal to its independently recorded nonempty depends value, with other exclusions inactive.",
+        "context": "auth-matching",
+        "live": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "auth-different",
+      "inputs": {
+        "binding": "Start with the preceding dependency-bearing field visible, then select a reachable non-Combined authentication choice unequal to its depends value; leave other conditions unchanged.",
+        "context": "auth-different",
+        "live": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "auth-combined",
+      "inputs": {
+        "binding": "An actual dependency-bearing field with other exclusions inactive; select the actual Combined authentication choice.",
+        "context": "auth-combined",
+        "live": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "apple-device-metadata",
+      "inputs": {
+        "binding": "A supported Apple-method metadataDump form containing $current; start with a file target and switch to Device without submission.",
+        "context": "apple-device-metadata",
+        "live": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "upgrade-disabled",
+      "inputs": {
+        "binding": "An actual form containing upgrade-kdf and $new; clear upgrade-kdf so upgrade is false, with the other $new visibility conditions satisfied.",
+        "context": "upgrade-disabled",
+        "live": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "upgrade-enabled",
+      "inputs": {
+        "binding": "The same kind of form, initially showing $new with empty upgrade-kdf; enter a supported nonempty upgrade-kdf choice.",
+        "context": "upgrade-enabled",
+        "live": false
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-context",
+      "action": "Starting from fresh disposable state, follow the confirmed public route described by binding. Record the exact action, method, authentication choice, target alternative, upgrade state and live-dialog state before and after the context change, together with the independently obtained field definitions. Do not submit a device operation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "context",
+        "binding",
+        "live"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-fields",
+      "action": "Inspect the whole form, scrolling as necessary. Compare each rendered row against the independent field list using this rule: show when (depends is empty OR depends equals selected authentication OR selected authentication is Combined), except hide $current for device+apple+metadataDump, every size-kind field for a device target, and $new when upgrade is true. Record screenshots identifying tested rows and context. In device-target specifically require the formerly visible size editor to disappear; in auth-different require the formerly visible dependent row to disappear.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "visibility",
+          "observed": "Rendered field set and available editors after the context change",
+          "comparison": "judgment",
+          "expected": "The rendered field set exactly satisfies the stated predicate against the independently obtained definitions and selected context.",
+          "evidence": "Before/after screenshots, independent field definitions and selected context values; identify any extra or missing row.",
+          "required": true,
+          "manual_by": "Assigned desktop test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attempt-source-edit",
+      "action": "For live=true, record the displayed source identity, attempt to focus and replace it using pointer interaction and ordinary keyboard navigation, then inspect it again before dismissing the dialog. For live=false, confirm this row is not a live-session lock claim and record the context; do not infer authorization from either state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "live"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-locked",
+          "observed": "Live-source edit attempts and displayed identity, or independently confirmed non-live context",
+          "comparison": "judgment",
+          "expected": "For a live dialog, no editable source control is available and the identity after both edit attempts equals the identity recorded before them. For non-live rows, the recorded context is non-live and no live-lock conclusion is drawn.",
+          "evidence": "Live rows require both identity observations and pointer/keyboard attempt evidence; other rows require the context observation.",
+          "required": true,
+          "manual_by": "Assigned desktop test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "Cancel the form or dialog without submission. Close only the disposable session through its confirmed normal route, observe its release before removing the workspace, and retain evidence if release is uncertain.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure cancel pending forms, close only owned disposable sessions normally, record release before deleting their files, and remove the private workspace only when safe. Leave unrelated sessions and devices untouched."
+}
