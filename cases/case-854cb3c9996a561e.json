@@ -1,0 +1,219 @@
+{
+  "schema_version": 1,
+  "id": "case-854cb3c9996a561e",
+  "revision": 1,
+  "title": "Refuse userspace keyslot management without changing access",
+  "suite_id": "vault-credentials-7192b8d6",
+  "obligation_ids": [
+    "obl_315e10a10ff6e7762cd454eac10655ef"
+  ],
+  "guarantee": "A public LUKS keyslot request routed to userspace fails with the Privileged-mode requirement, leaves the stored vault unchanged, and preserves original credential access and marker content.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/userspace.rs:106-128 defines run(CommandAction, Output), validates identity, locks runtime and resolves tools before refusing CommandAction::Keyslots with 'LUKS keyslot management requires Privileged mode.'. CLI entry is lurker/crates/lurker-cli/src/main.rs:12-15; cli.rs:196-209 confirms public help discovery. The supplied assignment requires unchanged storage and a fresh original-credential read. workflow.rs:167-170 describes native keyslot intent, not a public userspace invocation.",
+  "risk": "The request changes a slot before returning the expected refusal. Comparing the entire file immediately after refusal exposes a header change; reopening with the original credential independently exposes lost access.",
+  "failure_check": "file-unchanged",
+  "open_questions": [],
+  "actor": "Vault owner running as an ordinary login user",
+  "operation": "Request keyslot management on a known disposable LUKS2 file through the confirmed public CLI userspace route.",
+  "boundary": "Built /product/lurker process, real public argument parsing, userspace routing and real file-vault adapter. No direct call to userspace::run substitutes for the public action.",
+  "real_components": [
+    "CLI parser and dispatcher",
+    "Userspace validation, runtime locking and dependency resolution",
+    "Real LUKS file provider and filesystem reader for fresh access"
+  ],
+  "replacements": [
+    "Only user data and credentials are replaced with disposable synthetic material."
+  ],
+  "exclusions": [
+    "Native privileged keyslot mutation, KDF analysis and cryptographic-strength testing",
+    "Real devices, shared vaults and privileged fallback",
+    "Treating parser rejection or missing-tool failure as the required mode refusal"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use an owned temporary directory containing viewer.luks2, a private runtime/preferences tree and an owned empty mount destination. The known fixture contains marker.txt with exact UTF-8 bytes 'airstrike-original-marker\\n'. Verify original credential access and the marker before testing, then close it completely. No session may remain open during the keyslot request or stored-file comparison. Record the chosen valid keyslot request and userspace configuration without secrets. Budget approximately 300 seconds in the intended equipped environment.",
+  "prerequisites": [
+    "Resolve the public keyslot action, required fields, secret input channel and explicit userspace routing from product help/public contract before binding. Exact syntax and route are absent from the supplied fragments; do not invent flags or use a private helper.",
+    "Confirm a valid public keyslot request that reaches CommandAction::Keyslots in userspace. Select an otherwise valid slot-management request against the disposable fixture and record its exact non-secret arguments.",
+    "Provide an ordinary login-user identity, isolated product runtime/preferences, and the actual required userspace tools: validation, runtime locking and Tools::for_operation precede the refusal.",
+    "Provide a known valid disposable LUKS2 file with original access and marker already verified. The runtime credential fixture uses credential_profile=viewer and supplies secrets without recording them.",
+    "The full access check requires the real supported unprivileged filesystem/mount environment. That capability is unavailable in the sandbox. Keep CLI implementation, but leave fresh-open/content checks unverified there rather than replacing the adapter or claiming completion.",
+    "Resolve the public open/close interfaces and their completion signals before binding the fresh access steps."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "userspace-refusal",
+      "inputs": {
+        "credential_profile": "viewer",
+        "marker_path": "marker.txt",
+        "marker_text": "airstrike-original-marker\n",
+        "source_name": "viewer.luks2"
+      },
+      "expected": {},
+      "setup": "Reset to a fresh copy of the verified fixture and a new isolated runtime before this variant.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-before",
+      "action": "Read the complete closed source file named by source_name as bytes and capture it as vault_bytes. Record source ownership and the isolated runtime location. Do not record credentials.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name"
+      ],
+      "captures": [
+        "vault_bytes"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-keyslots",
+      "action": "Invoke /product/lurker with the prerequisite-confirmed public keyslot request against source_name, explicitly routed to userspace. Supply any required credentials through the confirmed private input channel using credential_profile. Wait for process exit; retain status, stdout and stderr separately.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "Combined diagnostic text at process exit",
+          "comparison": "contains",
+          "expected": "LUKS keyslot management requires Privileged mode.",
+          "evidence": "Exact non-secret invocation, stdout and stderr; a missing prerequisite is not a passing refusal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "failed-status",
+          "observed": "Process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Process completion and numeric exit status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "compare-file",
+      "action": "After the refusing process has exited and before any reopening or cleanup, independently read the entire source file again.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "file-unchanged",
+          "observed": "Fresh source file bytes",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-before.vault_bytes"
+          },
+          "evidence": "Byte-for-byte comparison against the pre-request capture, including header and payload; record mismatch offsets without secret material.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-original",
+      "action": "In a fresh CLI process and fresh session, open source_name through the supported public product interface using the original credential from credential_profile and the real applicable filesystem provider. Wait for completed usable access, not merely request acceptance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "original-access",
+          "observed": "Completed fresh opening using the original credential",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh process result and independently observed usable session/destination; no pre-existing mapping may satisfy this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "consume-marker",
+      "action": "Read marker_path from the newly opened destination as the next consumer, without rewriting it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "marker_path",
+        "marker_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "marker-readable",
+          "observed": "Freshly read marker bytes decoded as UTF-8",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker_text"
+          },
+          "evidence": "Read result from the fresh session, tied to the disposable source and destination.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-owned",
+      "action": "On success or failure, record surviving owned sessions, mount state and workers before cleanup can conceal a leak. Close only owned sessions through the confirmed public interface; verify release before deleting the owned directory. If release cannot be confirmed, retain the directory and report recovery needed.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always release and observe owned resources before removing the disposable source, runtime and destination. Stop only owned child processes. Never use a privileged fallback or remove unrelated state. A failed fresh-open prerequisite does not erase the independent refusal and byte-comparison evidence."
+}
