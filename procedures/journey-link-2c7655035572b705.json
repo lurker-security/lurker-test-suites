@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "id": "journey-link-2c7655035572b705",
+  "revision": 1,
+  "title": "Look up missing preferences, create storage, then locate it afresh",
+  "interface": "Public lurker-core paths::preferences_directory(home, create) through a native Rust caller",
+  "outcome": "A read-only lookup reports NotFound without changing the missing-directory fixture; explicit creation produces private storage, and a fresh read-only lookup returns the same path without further changes.",
+  "replacements": [],
+  "setup": "Require a revision-matched native build with the evidenced public paths API importable; missing export wiring or native capacity blocks this procedure. Use one disposable, canonical absolute home owned by an unprivileged effective user, mode 0700, with .config absent and a home-level sentinel containing exactly read-only-home-v1. Share this single fixture across both cases; preparation must not replace it between steps. Save the umask, use 0022, and serialize that process-state change. Retain each referenced step's captures for its original checks; no cross-step input bindings are needed. Repeat independently on the six declared Linux distributions and on macOS and the four BSD targets when matching native builds and runners are supplied. Allow approximately 90 seconds per prepared host, excluding provisioning.",
+  "cleanup": "After all observations, release caller-owned handles and captures, restore the original umask on every exit, and remove only the owned disposable root without following symlinks. Do not clean up or reset the fixture between steps.",
+  "steps": [
+    {
+      "case_id": "case-b6281f09934f76f1",
+      "revision": 1,
+      "variant_id": "create-missing-config",
+      "step_id": "prepare",
+      "before": "One isolated owned home is reserved for the procedure, with .config absent and the shared home sentinel available.",
+      "after": "The canonical owned home and absent .config are verified; effective_uid and expected_path are captured, and the home sentinel is present.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-9c78587593f7d332",
+      "revision": 1,
+      "variant_id": "config-absent",
+      "step_id": "baseline",
+      "before": "The canonical owned home and absent .config are verified; effective_uid and expected_path are captured, and the home sentinel is present.",
+      "after": "The same missing-.config fixture has an independent complete baseline snapshot; no product lookup has occurred.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-9c78587593f7d332",
+      "revision": 1,
+      "variant_id": "config-absent",
+      "step_id": "lookup-missing",
+      "before": "The same missing-.config fixture has an independent complete baseline snapshot; no product lookup has occurred.",
+      "after": "The read-only lookup returned NotFound and the complete fixture matches its baseline, with .config still absent.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-b6281f09934f76f1",
+      "revision": 1,
+      "variant_id": "create-missing-config",
+      "step_id": "create",
+      "before": "The read-only lookup returned NotFound and the complete fixture matches its baseline, with .config still absent.",
+      "after": "Explicit creation returned the expected path; .config and its empty lurker leaf are actual effective-user-owned directories with mode 0700, and created_tree is captured.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-b6281f09934f76f1",
+      "revision": 1,
+      "variant_id": "create-missing-config",
+      "step_id": "lookup",
+      "before": "Explicit creation returned the expected path; .config and its empty lurker leaf are actual effective-user-owned directories with mode 0700, and created_tree is captured.",
+      "after": "A fresh read-only lookup returned the independently expected path and the home tree still matches created_tree; final cleanup may proceed.",
+      "bindings": {}
+    }
+  ]
+}
