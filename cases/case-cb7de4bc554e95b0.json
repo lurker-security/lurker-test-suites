@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "id": "case-cb7de4bc554e95b0",
+  "revision": 1,
+  "title": "Present approval only for confirmations",
+  "suite_id": "confirmation-ad7af3a5",
+  "obligation_ids": [
+    "obl_2f0e0a5de00f532a708dc84e97429d2d"
+  ],
+  "guarantee": "Result-only content offers no approval. A zero-countdown confirmation offers Confirm; a positive-countdown confirmation offers the heading followed by ' now' and displays automatic-start countdown wording.",
+  "basis": "Current rendering in lurker/crates/lurker-desktop/ui/app-window.slint:616–622: positive countdown renders 'Starts automatically in ' plus the current count plus ' s'; approval exists only when confirm is true, with label heading + ' now' for a positive count and Confirm otherwise. :621 provides Done or Cancel dismissal. Timer implementation and a supported route for setting these exact states are not established by these excerpts.",
+  "risk": "The overlay renders approval unconditionally for result content, or retains generic Confirm wording for a positive countdown.",
+  "failure_check": "approval-present",
+  "open_questions": [],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Inspect the actual native overlay without activating approval.",
+  "boundary": "Actual lurker-desktop MainWindow overlay rendering through a supported state-setting route; no mock dialog.",
+  "real_components": [
+    "Actual MainWindow overlay, approval control and countdown wording"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Approval execution, callback receiver, deduplication and expiry effects",
+    "Timer accuracy and cancellation races"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "confirm",
+      "countdown"
+    ],
+    "rows": [
+      {
+        "confirm": false,
+        "countdown": 0
+      },
+      {
+        "confirm": true,
+        "countdown": 0
+      },
+      {
+        "confirm": true,
+        "countdown": 60
+      }
+    ]
+  },
+  "setup": "Reset the owned window between variants. Present harmless synthetic message 'confirmation presentation marker', heading 'Disposable action', no device names and the variant confirm/countdown values. The positive row begins at 60 and must be inspected and dismissed while positive. Do not activate approval. Each variant runs independently. Estimate 180 seconds for all rows in a provisioned applicable native environment, excluding provisioning.",
+  "prerequisites": [
+    "A native display and assigned observer are unavailable in the sandbox and must be supplied in the intended environment.",
+    "A supported state-setting harness or public workflow capable of presenting the exact rows in actual MainWindow is missing. Resolve its invocation and applicability before binding. Do not invent an export, flag or private callback interface.",
+    "The positive-row route must target only owned harmless disposable data and allow immediate inspection and dismissal before expiry. Scheduling and dismissal cancellation are not established; the intended environment must safely contain any possible expiry effect without relying on unproven cancellation."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "result-only",
+      "inputs": {
+        "confirm": false,
+        "countdown": 0,
+        "heading": "Disposable action"
+      },
+      "expected": {
+        "approval-present": false,
+        "approval-wording": null
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "confirmation-zero",
+      "inputs": {
+        "confirm": true,
+        "countdown": 0,
+        "heading": "Disposable action"
+      },
+      "expected": {
+        "approval-present": true,
+        "approval-wording": "Confirm"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "confirmation-positive",
+      "inputs": {
+        "confirm": true,
+        "countdown": 60,
+        "heading": "Disposable action"
+      },
+      "expected": {
+        "approval-present": true,
+        "approval-wording": "Disposable action now"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "present-row",
+      "action": "Through the resolved supported route present a fresh actual overlay with the specified confirm, countdown and heading. Record the route, inputs, observer, time and host/display configuration. Do not activate approval.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "confirm",
+        "countdown",
+        "heading"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-presentation",
+      "action": "Immediately inspect and record the entire overlay control row and countdown area. Complete positive-row inspection while the count is positive. Record null for an absent approval label. Do not wait for automatic execution.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "approval-present",
+          "observed": "Whether an approval control is offered",
+          "comparison": "eq",
+          "evidence": "Full overlay screenshot including its complete control row, observer and observation time.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "approval-wording",
+          "observed": "Approval label or null if absent",
+          "comparison": "eq",
+          "evidence": "Legible control-row screenshot from the same observation.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "countdown-wording",
+          "observed": "Automatic-start wording relative to the independently requested countdown row",
+          "comparison": "judgment",
+          "expected": "For either zero-countdown row, automatic-start wording is absent. For confirmation-positive, wording matches ^Starts automatically in [1-9][0-9]* s$ while the approval label is Disposable action now. The initial requested countdown is 60; a smaller positive displayed count is permitted because observation occurs after presentation.",
+          "evidence": "Countdown-area and approval screenshots from the same observation, with initial row inputs and observer time.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-owned-overlay",
+      "action": "Dismiss with Done or Cancel without approving, while still positive for the positive row. Close the owned isolated window and account for any owned disposable state before removing it. Record cleanup completion. If expiry preceded inspection, leave the row unverified and reset safely rather than evaluating post-expiry content.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Dismiss every owned overlay and close the isolated window on success or failure. Verify any owned disposable activity is stopped before removing its state. Do not rely on dismissal as proof of cancellation or wait for automatic execution as part of this presentation test."
+}

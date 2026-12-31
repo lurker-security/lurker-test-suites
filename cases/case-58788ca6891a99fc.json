@@ -1,0 +1,247 @@
+{
+  "schema_version": 1,
+  "id": "case-58788ca6891a99fc",
+  "revision": 1,
+  "title": "Dismiss overlays without approval or outer Escape actions",
+  "suite_id": "confirmation-ad7af3a5",
+  "obligation_ids": [
+    "obl_46222a06adfc4095f4d3a2e959438bd5"
+  ],
+  "guarantee": "Done, Cancel and the assigned Escape actions each invoke dismiss once without invoking approve. Escape is consumed by the dialog even when its message TextInput has focus and does not trigger an outer action.",
+  "basis": "lurker/crates/lurker-desktop/ui/app-window.slint:580-588 creates the overlay FocusScope, initially focuses it, invokes dismiss for Escape and returns accept. :612 supplies the read-only message TextInput used for the child-focus row. :621 dispatches Done or Cancel to dismiss. :112-120 defines dismiss as a function clearing overlay state. Assigned obligation obl_46222a06adfc4095f4d3a2e959438bd5 requires the five rows.",
+  "risk": "A dismissal control invokes approve, or the focused message TextInput prevents Escape from reaching the overlay so the key escapes to an outer action. Fresh dialog state and separate dismiss, approve and outer-action observations expose both mistakes.",
+  "failure_check": "dismiss-once",
+  "open_questions": [],
+  "actor": "Native component test harness acting as a desktop user",
+  "operation": "Activate Done or Cancel, or send one Escape key event with the specified overlay and focus.",
+  "boundary": "Real MainWindow overlay controls, native focus/event routing, dismiss/approve function entries and delivery beyond the dialog. No actual device access or product operation is involved.",
+  "real_components": [
+    "Compiled MainWindow overlay, Done/Cancel Press controls and message TextInput",
+    "Real dismiss and approve functions",
+    "Native FocusScope and child-to-parent Escape routing"
+  ],
+  "replacements": [
+    "Any downstream submit(bool) connection is a non-operating recording neighbor; no real resource action is allowed.",
+    "device-names contains synthetic labels only, with no device discovery or access."
+  ],
+  "exclusions": [
+    "Automatic countdown cancellation and timer races",
+    "Real device selection, enumeration or access",
+    "Claiming Escape consumption solely because the overlay disappeared"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "dialog",
+      "action",
+      "focus"
+    ],
+    "rows": [
+      {
+        "action": "Done",
+        "dialog": "result",
+        "focus": "overlay"
+      },
+      {
+        "action": "Cancel",
+        "dialog": "confirmation",
+        "focus": "overlay"
+      },
+      {
+        "action": "Escape",
+        "dialog": "message",
+        "focus": "overlay"
+      },
+      {
+        "action": "Escape",
+        "dialog": "device-selection",
+        "focus": "overlay"
+      },
+      {
+        "action": "Escape",
+        "dialog": "message",
+        "focus": "message-text"
+      }
+    ]
+  },
+  "setup": "Create a completely fresh native MainWindow and zeroed observations for every row; never reuse a dismissed overlay. Keep countdown zero, no active automatic timer, no concurrent user events and no downstream resource action. Use only synthetic text and synthetic device labels. Preserve real focus routing, dismiss and approve functions. Establish a passive outer-event/outer-action observation capability that does not alter the dialog's propagation rules. Budget approximately 60 seconds for the five rows once harness capabilities exist.",
+  "prerequisites": [
+    "The evidence supplies an exported Slint MainWindow and property declarations, but no supported native instantiation, control activation or key-injection harness. The writer must establish those capabilities before binding; do not invent generated API names or use a private hook as a runnable public interface.",
+    "Function-entry observations for dismiss and private approve are required. These are functions, not replaceable declared callbacks, and no counted-entry hook is supplied. Instrumentation must preserve their real bodies.",
+    "Observing propagation requires a passive native event-delivery trace or equivalent established outer-handler observation, including delivery beyond the overlay. No such observer is supplied. Reading resulting overlay state alone does not prove that Escape was consumed.",
+    "The focused-message row requires a supported way to focus the actual read-only TextInput at :612 and verify that focus before sending Escape. Overlay-focus rows require verification of the FocusScope focus established at :582.",
+    "Native dispatch completion must be observable so counts are inspected immediately after the one action and before another event. Missing capabilities leave this internal test blocked, not passed or refused."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "done-result",
+      "inputs": {
+        "action": "Done",
+        "confirm": false,
+        "countdown": 0,
+        "device_names": [],
+        "dialog": "result",
+        "focus": "overlay",
+        "message": "Synthetic result A"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cancel-confirmation",
+      "inputs": {
+        "action": "Cancel",
+        "confirm": true,
+        "countdown": 0,
+        "device_names": [],
+        "dialog": "confirmation",
+        "focus": "overlay",
+        "message": "Synthetic confirmation A"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "escape-message",
+      "inputs": {
+        "action": "Escape",
+        "confirm": false,
+        "countdown": 0,
+        "device_names": [],
+        "dialog": "message",
+        "focus": "overlay",
+        "message": "Synthetic message A"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "escape-device",
+      "inputs": {
+        "action": "Escape",
+        "confirm": false,
+        "countdown": 0,
+        "device_names": [
+          "Synthetic device A",
+          "Synthetic device B"
+        ],
+        "dialog": "device-selection",
+        "focus": "overlay",
+        "message": ""
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "escape-focused-message",
+      "inputs": {
+        "action": "Escape",
+        "confirm": false,
+        "countdown": 0,
+        "device_names": [],
+        "dialog": "message",
+        "focus": "message-text",
+        "message": "Synthetic selectable message A"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-dialog",
+      "action": "Instantiate a fresh MainWindow with message, confirm, countdown and device_names. Record dialog kind and verify the specified control exists. For overlay focus, verify the overlay FocusScope owns focus. For message-text focus, focus and select text in the actual read-only message TextInput and verify it owns focus. Establish zero dismiss, approve and outer-action counts; exclude any preparation inputs from the measured event interval.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "dialog",
+        "action",
+        "focus",
+        "message",
+        "confirm",
+        "countdown",
+        "device_names"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "dismiss-dialog",
+      "action": "Perform action once: activate the real Done or Cancel Press, or deliver one Escape key event through native focus routing. After that dispatch completes, inspect function-entry and outer-action observations before delivering another input. For Escape rows, preserve the event trace showing whether delivery left the dialog; for button rows, record that no Escape was injected.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "action"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "dismiss-once",
+          "observed": "dismiss function entries attributable to the single measured action",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Per-row action and focus record, dispatch completion and dismiss-entry trace or counter.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-approve",
+          "observed": "approve function entries attributable to the single measured action",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Per-row approve-entry observation spanning the same completed dispatch.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-outer-action",
+          "observed": "Measured actions propagated beyond the dialog: Escape deliveries to outer handlers for Escape rows, or unrelated outer actions for button rows",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Native propagation/outer-action trace for the measured interval; Escape rows must show consumption within the overlay, not merely absence of a resulting visible change.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-dialog",
+      "action": "Preserve each row's observations, then destroy its MainWindow, detach recording neighbors and propagation observers, release native handles and restore event-loop state. Repeat this release on setup or assertion failure before preparing another row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release the fresh native dialog and all observations on every exit. Restore process/event-loop state between rows. Synthetic device names never authorize or require device access. No external resource cleanup is needed."
+}

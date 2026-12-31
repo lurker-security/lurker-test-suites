@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "id": "case-2bfd890a80dd7d05",
+  "revision": 1,
+  "title": "Dismiss native overlays without approving",
+  "suite_id": "confirmation-ad7af3a5",
+  "obligation_ids": [
+    "obl_d45be883931bdd0271e0b3d525e67b57"
+  ],
+  "guarantee": "Done, Cancel and overlay Escape close their respective visible overlays without approving an operation; Escape also works while selectable message text has focus.",
+  "basis": "Assigned obligation obl_d45be883931bdd0271e0b3d525e67b57. lurker/crates/lurker-desktop/ui/app-window.slint:581-588 handles Escape in the overlay FocusScope; :612 supplies selectable read-only text; :621 labels and invokes dismissal. The public dismiss function at :112-120 clears overlay state without submitting an operation.",
+  "risk": "Escape is consumed by the focused text child, leaving the overlay open, or dismissal is incorrectly wired to approval and changes the disposable target.",
+  "failure_check": "overlay-gone",
+  "open_questions": [],
+  "actor": "Desktop user and assigned native-desktop observer",
+  "operation": "Use Done, Cancel or Escape on a fresh native overlay.",
+  "boundary": "Real lurker-desktop MainWindow overlay through a public overlay-producing workflow; no callback injection or direct invocation of dismiss.",
+  "real_components": [
+    "MainWindow overlay FocusScope, selectable message text and Press controls",
+    "Real public overlay producer and disposable operation receiver"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Automatic-start timing, cancellation races and approval deduplication",
+    "Real device access, privileged operations and system mounts"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "overlay",
+      "gesture",
+      "focus"
+    ],
+    "rows": [
+      {
+        "focus": "overlay",
+        "gesture": "button",
+        "overlay": "result"
+      },
+      {
+        "focus": "selected result text",
+        "gesture": "Escape",
+        "overlay": "result"
+      },
+      {
+        "focus": "overlay",
+        "gesture": "button",
+        "overlay": "confirmation"
+      },
+      {
+        "focus": "selected message text",
+        "gesture": "Escape",
+        "overlay": "confirmation"
+      },
+      {
+        "focus": "overlay",
+        "gesture": "button",
+        "overlay": "device"
+      },
+      {
+        "focus": "overlay",
+        "gesture": "Escape",
+        "overlay": "device"
+      }
+    ]
+  },
+  "setup": "For every variant, start an independent disposable desktop session with no automatic timer, no pending background work and no real devices. Use synthetic message text 'overlay dismissal marker' and an owned disposable directory containing marker.txt with literal content 'unchanged'. Obtain the specified overlay through its supported public workflow. For a confirmation, the pending operation must affect only owned disposable data and have an independently visible effect if accidentally approved. For a device overlay, use synthetic device names supplied by an authorized public route, never enumerate or select real devices. Record the target state after opening the overlay and before dismissal, so earlier work producing a result is not mistaken for approval.",
+  "prerequisites": [
+    "A native display and an assigned human observer; these are unavailable in the sandbox.",
+    "The writer must obtain exact public navigation and input steps that produce fresh result, zero-countdown confirmation and synthetic-device overlays. Those routes and a safe synthetic-device provider are not supplied. Do not substitute direct property mutation or a private callback harness.",
+    "The selected disposable operation must expose a fresh public resource-state observation and a completion or idle signal sufficient to detect unintended approval. Resolve these interfaces before binding the procedure.",
+    "Confirm applicability of each public route to the selected OS/backend. Declared hosts do not establish that every route is available on every backend."
+  ],
+  "resources": [
+    "Assigned observer; estimate 360 seconds for the six rows in one prepared applicable host/backend environment, excluding environment provisioning."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "result-button",
+      "inputs": {
+        "focus": "overlay",
+        "gesture": "button",
+        "overlay": "result"
+      },
+      "expected": {
+        "dismiss-label": "Done"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "result-escape",
+      "inputs": {
+        "focus": "selected result text",
+        "gesture": "Escape",
+        "overlay": "result"
+      },
+      "expected": {
+        "dismiss-label": "Done"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "confirmation-button",
+      "inputs": {
+        "focus": "overlay",
+        "gesture": "button",
+        "overlay": "confirmation"
+      },
+      "expected": {
+        "dismiss-label": "Cancel"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "confirmation-escape",
+      "inputs": {
+        "focus": "selected message text",
+        "gesture": "Escape",
+        "overlay": "confirmation"
+      },
+      "expected": {
+        "dismiss-label": "Cancel"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "device-button",
+      "inputs": {
+        "focus": "overlay",
+        "gesture": "button",
+        "overlay": "device"
+      },
+      "expected": {
+        "dismiss-label": "Done"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "device-escape",
+      "inputs": {
+        "focus": "overlay",
+        "gesture": "Escape",
+        "overlay": "device"
+      },
+      "expected": {
+        "dismiss-label": "Done"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "open-overlay",
+      "action": "Follow the resolved public route to a fresh overlay of the specified type with countdown zero and no active timer. Record observer, host/backend, time, navigation, target identity and the pre-dismissal target state. Inspect the dismissal button.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "overlay"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "dismiss-label",
+          "observed": "Visible dismissal-button label",
+          "comparison": "eq",
+          "evidence": "Screenshot of the fresh overlay and its dismissal button.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dismiss-overlay",
+      "action": "For selected-text focus, click and select part of the read-only message and retain evidence of selection. Otherwise leave focus within the overlay. Activate only the dismissal button for button rows, or press Escape once for Escape rows. Immediately inspect the window.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "gesture",
+        "focus"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "overlay-gone",
+          "observed": "Visibility of the overlay just acted upon",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Before/after screenshots or recording showing focus, the single dismissal action and immediate overlay disappearance.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-target",
+      "action": "Before cleanup, wait for the resolved public completion or idle signal and obtain a fresh target-state observation. Compare it with the manually recorded pre-dismissal state. Record any operation-start or approval effect, including one that later fails.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-approval",
+          "observed": "Approval effects and fresh disposable-target state",
+          "comparison": "judgment",
+          "expected": "No operation was approved or started by dismissal; the target state equals the pre-dismissal state recorded in open-overlay. For the device overlay, no device was selected or acted on.",
+          "evidence": "Both target-state observations, target identity, public idle/completion evidence and the interaction recording, collected before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore-owned-state",
+      "action": "After recording all observations, close any remaining owned dialog without approving. If unintended work is active, use the resolved supported cancellation/recovery route on owned data only. Remove disposable data and the isolated session; record cleanup completion or any unresolved owned resource.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve pre-cleanup evidence, close owned UI, recover only owned disposable work and remove the isolated data/session. Do not use cleanup to conceal an approval effect."
+}

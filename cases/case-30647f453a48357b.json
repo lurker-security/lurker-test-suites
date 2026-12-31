@@ -1,0 +1,129 @@
+{
+  "schema_version": 1,
+  "id": "case-30647f453a48357b",
+  "revision": 1,
+  "title": "Dispatch one confirmation activation to approve",
+  "suite_id": "confirmation-ad7af3a5",
+  "obligation_ids": [
+    "obl_0fad693689f76d69378da79b6ccf4513"
+  ],
+  "guarantee": "One activation of the confirmation Press dispatches approve exactly once and does not directly dispatch dismiss from that Press handler.",
+  "basis": "lurker/crates/lurker-desktop/ui/app-window.slint:622 declares the conditional confirmation Press and clicked => { root.approve(); }. MainWindow is exported at :43; confirm, message and countdown are declared at :104-110. approve is a function at :121-125, not a callback; it legitimately calls dismiss internally when countdown is zero, then calls submit(true). Therefore a no-dismiss assertion at this boundary concerns direct dispatch from the clicked handler, not all nested dismiss function entries.",
+  "risk": "The Confirm Press is mistakenly wired to dismiss instead of approve. With confirmation true and no timer, one activation would produce zero approve entries and a direct dismissal, failing the dispatch checks.",
+  "failure_check": "approve-once",
+  "open_questions": [],
+  "actor": "Native component test harness acting as a desktop user",
+  "operation": "Activate the confirmation Press once through its real clicked event path.",
+  "boundary": "Real MainWindow confirmation control and its direct function dispatch. Callback-body target effects and timer arbitration are outside this focused boundary.",
+  "real_components": [
+    "Compiled MainWindow and the real confirmation Press clicked handler",
+    "Real approve and dismiss function bodies and native event dispatch"
+  ],
+  "replacements": [
+    "A recording submit(bool) neighbor replaces downstream product work only; it must never act on files, devices or services."
+  ],
+  "exclusions": [
+    "No assertion that total dismiss entries are zero: zero-countdown approve explicitly calls dismiss at :123.",
+    "Timer expiry, positive-countdown races and downstream target effects",
+    "Treating a call to approve made directly by the test as activation of the confirmation control"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For the single independent variant, prepare a fresh MainWindow in a synthetic native harness with message set to Synthetic confirmation A, confirm true, countdown zero, empty device-names and no concurrent events. Initialize dispatch observations to zero. Retain the actual Press handler and approve/dismiss functions. Connect submit(bool) only to a recording, non-operating neighbor so no product resource action occurs. Budget approximately 30 seconds once the missing harness capabilities exist.",
+  "prerequisites": [
+    "A supported way to instantiate the compiled MainWindow, initialize its declared properties, and deliver one activation to the actual confirmation Press is not supplied. build.rs:48-51 establishes Slint compilation but not a native test interface.",
+    "An observation capability must count approve function entries and distinguish a direct clicked-handler call to dismiss from the legitimate nested approve-to-dismiss call. No counted-function or call-origin hook is supplied; the private approve function cannot be assumed exported. Do not invent a public hook or replace the real handler with a test implementation.",
+    "The writer must establish native event-dispatch completion and property/callback binding for this build before binding the test. Counters must be read after the one activation has returned and before another input is delivered.",
+    "This internal dispatch observation is presently blocked independently of the manual public target-effect case. A missing observer or harness is not an observed product failure."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "approve",
+      "inputs": {
+        "confirm": true,
+        "countdown": 0,
+        "device_names": [],
+        "message": "Synthetic confirmation A"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-confirmation",
+      "action": "Create fresh native MainWindow state using message, confirm, countdown and device_names. Attach the recording submit neighbor and establish zeroed dispatch observations. Ensure the real Confirm Press is present and that countdown zero prevents automatic expiry. Preserve real handler bodies.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "message",
+        "confirm",
+        "countdown",
+        "device_names"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "activate-confirmation",
+      "action": "Deliver exactly one activation through the actual confirmation Press clicked path. When that dispatch has returned, immediately inspect the approve-entry count and the count of calls to dismiss directly originating in that clicked handler. Exclude the expected nested approve-to-dismiss call from the latter count.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "approve-once",
+          "observed": "Number of approve function entries caused by the single activation",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Dispatch trace or counted function-entry evidence covering only this activation, with event completion and call origin recorded.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-dismiss-dispatch",
+          "observed": "Number of direct calls from the confirmation Press clicked handler to dismiss",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Call-origin evidence distinguishing the clicked handler from approve's legitimate internal dismiss call at :123.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-harness",
+      "action": "After retaining dispatch evidence, destroy the owned MainWindow, detach the recording neighbor, release native handles and restore harness event-loop state. Perform the same release on assertion failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release all native handles and recording-neighbor connections on every exit. Remove isolated transient state and reset event-loop/process state before another case. No real product action or external resource is created."
+}
