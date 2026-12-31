@@ -1,0 +1,182 @@
+{
+  "schema_version": 1,
+  "id": "case-959e56c0ba6a9e5e",
+  "revision": 1,
+  "title": "Tolerate a closed help consumer",
+  "suite_id": "command-discovery-3cab3d7d",
+  "obligation_ids": [
+    "obl_4bba38283bc02bd49bbf566a54955ba0"
+  ],
+  "guarantee": "General help completes successfully without panic or broken-pipe reporting when its owned output consumer closes early.",
+  "basis": "Current behavior: lurker/crates/lurker-cli/src/cli.rs:15–18 returns Ok on BrokenPipe; :207 selects general help; :83–93 writes general help through that macro. Assigned obligation supplies the early-closing consumer expectation.",
+  "risk": "Replacing the BrokenPipe success branch with ordinary output-error handling makes piped help report failure. The prefix-close run represents ordinary usage; a second run with no remaining pipe readers deterministically exercises the failed-write path even if all output in the first run fits in the pipe buffer.",
+  "failure_check": "quiet-closed-reader",
+  "open_questions": [],
+  "actor": "CLI user represented by an isolated process-control test",
+  "operation": "Invoke /product/lurker help with stdout connected to an owned pipe.",
+  "boundary": "Real CLI process and operating-system pipe write boundary; only the downstream consumer is controlled by the test.",
+  "real_components": [
+    "Supplied CLI executable",
+    "Operating-system anonymous pipe and process completion"
+  ],
+  "replacements": [
+    "Owned reader task replaces a downstream pager; it is not a replacement for any product component."
+  ],
+  "exclusions": [
+    "No storage operation, credentials, elevation, native display or network access.",
+    "This case does not assess help catalog completeness or native terminal styling."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant create a fresh temporary working directory and disposable HOME and XDG directories. Use an explicit environment without inherited LURKER control variables or credentials. Invoke /product/lurker directly, not through a shell; supply stdin from the null device and capture stderr separately. Use a nonprivileged account. Reserve approximately 30 seconds including teardown.",
+  "prerequisites": [
+    "Supplied Linux x86_64 /product/lurker executable and pytest with ordinary subprocess, pipe and thread control."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "early-pipe",
+      "inputs": {
+        "argv": [
+          "help"
+        ]
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prefix-close",
+      "action": "Create an anonymous pipe and launch /product/lurker with argv in the disposable environment, stdout attached to its write end. Close the parent's duplicate write end immediately. An owned reader task reads exactly one byte, records it, then closes its read end without draining further output. Collect producer stderr and completion status and join the reader. Do not treat prefix delivery alone as proof that a producer write encountered a closed pipe.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "help-prefix",
+          "observed": "Reader's first byte decoded as ASCII",
+          "comparison": "eq",
+          "expected": "L",
+          "evidence": "Record the received byte; cli.rs:83 independently fixes the initial character of general help.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "prefix-exit",
+          "observed": "Producer completion exit status for prefix-close invocation",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Record subprocess completion status, distinguishing normal exit from signal termination.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "prefix-quiet",
+          "observed": "Complete stderr of prefix-close invocation",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Retain complete stderr through process completion; panic and output-error diagnostics must not be hidden by output filtering.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "closed-reader",
+      "action": "Create a new anonymous pipe for a fresh /product/lurker invocation using the same argv. Close its only read endpoint before launching the producer with the write endpoint as stdout. Close the parent's duplicate write endpoint immediately after launch. No reader endpoint may be inherited by the producer or another process. Collect stderr and wait for completion. This companion invocation guarantees that the first help write encounters a closed consumer, avoiding the scheduling and buffering ambiguity of the prefix-close invocation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "closed-exit",
+          "observed": "Producer completion exit status with no remaining pipe readers",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Record subprocess completion status independently of stderr.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "quiet-closed-reader",
+          "observed": "Complete stderr with no remaining pipe readers",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Retain complete stderr through completion; ordinary broken-pipe error propagation or a panic would violate this expectation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "Before removing disposable state or performing forced teardown, inspect ownership records for both producer invocations and the reader task. Verify both producers have completed and been reaped, the reader task has joined, and every test-owned pipe endpoint is closed. A timeout or required forced termination is a failed observation, not successful release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owned-resources-released",
+          "observed": "All owned producers reaped, reader joined, and pipe endpoints closed before forced cleanup",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Record completion statuses, reader join result and endpoint ownership state before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "In a finally path, close remaining owned endpoints, terminate and reap any still-running owned producers, join the reader after endpoint closure, then remove the disposable directory. Preserve timeout and release-failure evidence before teardown.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always close owned pipe endpoints, stop and reap only owned producer processes, join the owned reader and remove disposable directories. Forced cleanup must not overwrite the pre-cleanup release observation."
+}

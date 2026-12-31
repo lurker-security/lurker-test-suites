@@ -1,0 +1,373 @@
+{
+  "schema_version": 1,
+  "id": "case-34f51dfa850d1021",
+  "revision": 1,
+  "title": "Preserve native operands and parse color options",
+  "suite_id": "command-discovery-3cab3d7d",
+  "obligation_ids": [
+    "obl_d6fe379827dd21851917972f3c228309"
+  ],
+  "guarantee": "Dash-prefixed operands after -- and native non-UTF-8 operands reach synthetic-source validation without textual conversion. The three supported color values reach the same validation in separated and inline forms; non-UTF-8 color values are refused before it. Sources remain unchanged and no output is published.",
+  "basis": "lurker-cli/src/main.rs:12 uses args_os. actions/mod.rs:162–183 preserves native operands, recognizes -- and splits inline values as bytes. Supplied Q2 for op_db12b21dcfd89bca00d785d3 establishes color auto/always/never; the assigned native-arguments obligation supplies textual-value rejection. actions/catalog.rs:50 supplies decrypt INPUT OUTPUT, and actions/route.rs:347–351 gives non-method decrypt header detection and its explicit unrecognized-file error. FILES.md:34 permits header detection without selecting a method.",
+  "risk": "The CLI converts the non-UTF-8 filename lossily before opening it. The fixture exists only under its exact byte name, so this would produce a missing-source error instead of the expected unrecognized-format diagnostic. An inline-value parser bug would likewise fail to reach the same source-validation checkpoint as its separated counterpart.",
+  "failure_check": "diagnostic-stage",
+  "open_questions": [],
+  "actor": "CLI user through a byte-preserving pytest subprocess wrapper",
+  "operation": "Invoke the real decrypt command against an intentionally unrecognized local file, without credentials or a selected backend.",
+  "boundary": "Built CLI argument parsing through read-only source-header validation. This is not a successful decryption, mount or cryptographic assessment.",
+  "real_components": [
+    "Built lurker executable and ordinary argument parser",
+    "Native Unix filenames and actual disposable source files",
+    "Public decrypt header-detection route"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Native storage operations or privileged backends",
+    "Successful decryption or claims about supported encrypted formats based on this invalid fixture",
+    "Comparing ANSI formatting, which is not this case's guarantee"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "argument_form"
+    ],
+    "rows": [
+      {
+        "argument_form": "dash-operand"
+      },
+      {
+        "argument_form": "native-operand"
+      },
+      {
+        "argument_form": "auto-separated"
+      },
+      {
+        "argument_form": "auto-inline"
+      },
+      {
+        "argument_form": "always-separated"
+      },
+      {
+        "argument_form": "always-inline"
+      },
+      {
+        "argument_form": "never-separated"
+      },
+      {
+        "argument_form": "never-inline"
+      },
+      {
+        "argument_form": "native-text-separated"
+      },
+      {
+        "argument_form": "native-text-inline"
+      }
+    ]
+  },
+  "setup": "Budget approximately 120 seconds for all rows on one Linux target. Independently reset an owned temporary root for each row, with isolated HOME, XDG and temporary directories as in the command-discovery suite and no inherited credentials or worker-control environment. In work, create only the source_path for that row containing exactly 4096 ASCII X bytes; recovered.bin must not exist. Record its exact byte name, entry type and contents plus the complete baseline inventory. Do not create a UTF-8 replacement-character alias for the native filename. Use work as cwd, no shell or terminal, and closed stdin. A string argument is encoded as ASCII; an object with bytes_hex is decoded directly into argv bytes or a filename, never through replacement decoding.",
+  "prerequisites": [
+    "Supplied Linux executable and pytest subprocess support for raw-byte argv on a Unix filesystem.",
+    "A disposable filesystem supporting the exact byte filenames; inability to create the fixture is an unavailable prerequisite, not successful product detection."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "dash-operand",
+      "inputs": {
+        "argument_form": "dash-operand",
+        "argv": [
+          "decrypt",
+          "--",
+          "-source.bin",
+          "recovered.bin"
+        ],
+        "source_path": "-source.bin"
+      },
+      "expected": {
+        "diagnostic-stage": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-operand",
+      "inputs": {
+        "argument_form": "native-operand",
+        "argv": [
+          "decrypt",
+          {
+            "bytes_hex": "736f757263652dff2e62696e"
+          },
+          "recovered.bin"
+        ],
+        "source_path": {
+          "bytes_hex": "736f757263652dff2e62696e"
+        }
+      },
+      "expected": {
+        "diagnostic-stage": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "auto-separated",
+      "inputs": {
+        "argument_form": "auto-separated",
+        "argv": [
+          "decrypt",
+          "--color",
+          "auto",
+          "source.bin",
+          "recovered.bin"
+        ],
+        "source_path": "source.bin"
+      },
+      "expected": {
+        "diagnostic-stage": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "auto-inline",
+      "inputs": {
+        "argument_form": "auto-inline",
+        "argv": [
+          "decrypt",
+          "--color=auto",
+          "source.bin",
+          "recovered.bin"
+        ],
+        "source_path": "source.bin"
+      },
+      "expected": {
+        "diagnostic-stage": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "always-separated",
+      "inputs": {
+        "argument_form": "always-separated",
+        "argv": [
+          "decrypt",
+          "--color",
+          "always",
+          "source.bin",
+          "recovered.bin"
+        ],
+        "source_path": "source.bin"
+      },
+      "expected": {
+        "diagnostic-stage": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "always-inline",
+      "inputs": {
+        "argument_form": "always-inline",
+        "argv": [
+          "decrypt",
+          "--color=always",
+          "source.bin",
+          "recovered.bin"
+        ],
+        "source_path": "source.bin"
+      },
+      "expected": {
+        "diagnostic-stage": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "never-separated",
+      "inputs": {
+        "argument_form": "never-separated",
+        "argv": [
+          "decrypt",
+          "--color",
+          "never",
+          "source.bin",
+          "recovered.bin"
+        ],
+        "source_path": "source.bin"
+      },
+      "expected": {
+        "diagnostic-stage": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "never-inline",
+      "inputs": {
+        "argument_form": "never-inline",
+        "argv": [
+          "decrypt",
+          "--color=never",
+          "source.bin",
+          "recovered.bin"
+        ],
+        "source_path": "source.bin"
+      },
+      "expected": {
+        "diagnostic-stage": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-text-separated",
+      "inputs": {
+        "argument_form": "native-text-separated",
+        "argv": [
+          "decrypt",
+          "--color",
+          {
+            "bytes_hex": "ff"
+          },
+          "source.bin",
+          "recovered.bin"
+        ],
+        "source_path": "source.bin"
+      },
+      "expected": {
+        "diagnostic-stage": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-text-inline",
+      "inputs": {
+        "argument_form": "native-text-inline",
+        "argv": [
+          "decrypt",
+          {
+            "bytes_hex": "2d2d636f6c6f723dff"
+          },
+          "source.bin",
+          "recovered.bin"
+        ],
+        "source_path": "source.bin"
+      },
+      "expected": {
+        "diagnostic-stage": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke",
+      "action": "Launch /product/lurker with the exact byte-preserving argument vector. Capture stdout, stderr and completion status independently. A timeout or signal fails the normal-completion requirement. For diagnostic-stage, determine whether stderr contains the literal 'Unrecognized encrypted file. Choose --method age, gnupg or openssl.'; optional terminal escape sequences do not alter that message. Both refusal categories require a nonempty stderr diagnostic. Invalid textual-color rows must not reach this source-validation message; path and admitted-color rows must reach it. Do not interpret this checkpoint as successful decryption or a successful native mount.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "completed-error",
+          "observed": "Normal nonzero process exit with nonempty stderr",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Completion kind, exit status and separately captured streams for each exact argv byte vector.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "diagnostic-stage",
+          "observed": "Presence of the specified unrecognized-file diagnostic on stderr",
+          "comparison": "eq",
+          "evidence": "Raw stderr alongside a readable rendering and the exact source filename bytes. Retain the separated and inline results individually; neither is the other's expectation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-files",
+      "action": "After completion, reopen the exact source_path by bytes and compare it with the literal fixture. Freshly check recovered.bin using a non-following existence check and compare the whole disposable-root inventory with its baseline. Record live owned descendants before cleanup; an unexpected survivor is a failure, not a completed parser result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-preserved",
+          "observed": "Exact source name still identifies a regular file containing 4096 ASCII X bytes",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh exact-byte directory entry and file-content comparison, not a lossy displayed filename.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-output",
+          "observed": "An entry exists at recovered.bin",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Fresh non-following output-path inspection.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-extra-state",
+          "observed": "Persistent root inventory changed or a live owned descendant remains",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Before/after root inventories and owned process-tree observation before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-fixture",
+      "action": "On success or failure, preserve release and state observations first, stop only owned surviving processes, and remove only the owned disposable root using byte-preserving paths.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Observe unexpected files and live descendants before deleting anything. Remove the disposable root and any owned surviving children after evidence collection; never touch another installation or session."
+}

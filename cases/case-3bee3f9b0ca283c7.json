@@ -1,0 +1,271 @@
+{
+  "schema_version": 1,
+  "id": "case-3bee3f9b0ca283c7",
+  "revision": 1,
+  "title": "Reject invalid CLI arguments before work",
+  "suite_id": "command-discovery-3cab3d7d",
+  "obligation_ids": [
+    "obl_1cfe60478fba8aa86badbf7ddeb65450"
+  ],
+  "guarantee": "Each listed invalid invocation terminates unsuccessfully with a diagnostic, without credential prompting, persistent writes or a surviving worker.",
+  "basis": "lurker/crates/lurker-cli/Cargo.toml:8 identifies lurker; src/main.rs:12–15 passes native arguments, prints errors and exits with the returned code. actions/mod.rs:171–194 explicitly rejects empty operands, removed readonly and values on flags. Supplied answer Q2 for op_db12b21dcfd89bca00d785d3 additionally establishes empty-value, duplicate-color and invalid-color refusals. actions/catalog.rs:62 provides the non-storage generatePassphrase action and accepted generation options.",
+  "risk": "A parser silently ignores an invalid option and dispatches generation successfully. Every row uses an otherwise admitted generation action, so ignoring the fault produces success and fails refused rather than being hidden behind a backend failure.",
+  "failure_check": "refused",
+  "open_questions": [],
+  "actor": "CLI user through a pytest subprocess wrapper",
+  "operation": "Invoke /product/lurker with one invalid condition per process.",
+  "boundary": "Real built CLI entry point and parser in an isolated unprivileged environment. No storage backend, elevation or supervisor request is intentionally invoked.",
+  "real_components": [
+    "Built lurker executable",
+    "OS argument passing and process exit",
+    "Real disposable filesystem state"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Exact numeric error codes, which are not supplied",
+    "Privileged operations, real storage and private worker modes"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "fault"
+    ],
+    "rows": [
+      {
+        "fault": "empty-operand"
+      },
+      {
+        "fault": "empty-option"
+      },
+      {
+        "fault": "flag-value"
+      },
+      {
+        "fault": "removed-readonly"
+      },
+      {
+        "fault": "duplicate-color"
+      },
+      {
+        "fault": "unsupported-color"
+      }
+    ]
+  },
+  "setup": "Budget approximately 120 seconds for all rows on one target. For each row independently create an owned temporary root containing work/sentinel.txt with exact bytes 'parser sentinel\\n', empty home and XDG directories, and a private temporary directory. Set HOME, XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_STATE_HOME, XDG_CACHE_HOME, XDG_RUNTIME_DIR and TMPDIR to those owned locations, use work as cwd, and provide no inherited application credentials or worker-control environment. Preserve only host variables required to start the executable. Use no shell or controlling terminal; close stdin. Record a recursive inventory and file contents after fixture setup. Reset the entire root between rows.",
+  "prerequisites": [
+    "Revision-matched /product/lurker and pytest with subprocess control on a supplied Linux target.",
+    "For another supported host, a revision-matched executable and equivalent isolated process runner are prerequisites; absence is not a refusal result."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty-operand",
+      "inputs": {
+        "argv": [
+          "generatePassphrase",
+          "--length",
+          "1",
+          ""
+        ],
+        "fault": "empty-operand"
+      },
+      "expected": {
+        "diagnostic": "(?s).*Empty operand[.].*"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "empty-option",
+      "inputs": {
+        "argv": [
+          "generatePassphrase",
+          "--length="
+        ],
+        "fault": "empty-option"
+      },
+      "expected": {
+        "diagnostic": "(?s).*\\S.*"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "flag-value",
+      "inputs": {
+        "argv": [
+          "generatePassphrase",
+          "--length",
+          "1",
+          "--uppercase=yes"
+        ],
+        "fault": "flag-value"
+      },
+      "expected": {
+        "diagnostic": "(?s).*--uppercase takes no value[.].*"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "removed-readonly",
+      "inputs": {
+        "argv": [
+          "generatePassphrase",
+          "--length",
+          "1",
+          "--readonly"
+        ],
+        "fault": "removed-readonly"
+      },
+      "expected": {
+        "diagnostic": "(?s).*Option --readonly was removed[.].*"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "duplicate-color",
+      "inputs": {
+        "argv": [
+          "generatePassphrase",
+          "--length",
+          "1",
+          "--color",
+          "auto",
+          "--color",
+          "never"
+        ],
+        "fault": "duplicate-color"
+      },
+      "expected": {
+        "diagnostic": "(?s).*\\S.*"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unsupported-color",
+      "inputs": {
+        "argv": [
+          "generatePassphrase",
+          "--length",
+          "1",
+          "--color",
+          "ultraviolet"
+        ],
+        "fault": "unsupported-color"
+      },
+      "expected": {
+        "diagnostic": "(?s).*\\S.*"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke",
+      "action": "Launch /product/lurker with argv exactly as listed, preserving the empty argument where present. Capture stdout, stderr and exit status separately. Wait for normal process completion; timeout or a signal is not evidence of a valid parser refusal. Record any unexpected child or prompt before terminating it for containment.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 5000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refused",
+          "observed": "Normal process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Per-row executable, argument vector, completion kind and exit status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "diagnostic",
+          "observed": "stderr",
+          "comparison": "matches",
+          "evidence": "Complete stderr. Where only a nonempty diagnostic is specified, do not invent exact wording or an error number.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-prompt",
+          "observed": "Whether stdout or stderr requests credential entry, confirmation or elevation",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Captured streams and closed-stdin/nonterminal launch configuration; distinguish an error mentioning an option from an actual request for input.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-state",
+      "action": "After process completion, freshly enumerate the disposable root and reread sentinel and other baseline files. Compare relative paths, entry types, symlink targets and file bytes with the prelaunch inventory; ignore access-time changes. Inventory live descendants of the owned invocation before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unchanged",
+          "observed": "Persistent inventory and contents differ from the prelaunch fixture",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Before and fresh-after inventories and byte comparisons, including isolated application-state directories.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-workers",
+          "observed": "Number of surviving owned CLI descendants after completion",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Owned process-tree observation before any cleanup termination.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-fixture",
+      "action": "On success or failure, record any remaining descendants or writes first, terminate only owned surviving processes, and remove the row's disposable root.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always observe state and surviving children before cleanup can hide them. Stop only owned processes and remove only the owned disposable root."
+}
