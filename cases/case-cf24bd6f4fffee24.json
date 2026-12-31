@@ -1,38 +1,39 @@
 {
   "schema_version": 1,
   "id": "case-cf24bd6f4fffee24",
-  "revision": 1,
+  "revision": 2,
   "title": "Recheck BSD recovery identity before cleanup",
   "suite_id": "vault-close-6edf6c4d",
   "obligation_ids": [
     "obl_497ada2e9c77a638fda85f5e9bd3b0b2"
   ],
-  "guarantee": "BSD close/recovery rechecks recorded ownership before cleanup. Changed mount, unit or source identities protect the replacement; unchanged proven-owned controls remain eligible when all other close prerequisites hold.",
-  "basis": "Assignment obl_497ada2e9c77a638fda85f5e9bd3b0b2 defines mount/unit/source replacement schedules. folder.rs:1-3 states native mount and process-birth identity protection. folder/managed_crash.rs:178-196 rechecks journal/source identity around unmount and before journal removal; folder/dragonfly/close.rs:255-258 preserves an original mount that remains. Public dispatch: lib.rs:73 run(CommandAction, Output) -> AppResult<()> and api.rs:11 Unmount. Complete BSD VeraCrypt unit-recovery implementation is not supplied.",
-  "risk": "Recovery captures an owned resource, then uses only its reused pathname or unit number for cleanup. Substituting an unrelated synthetic identity at that same locator before the final recheck would produce a cleanup call against the replacement, failing replacement-cleanup-count.",
+  "guarantee": "BSD close/recovery must not clean up a replacement whose mount, unit binding or source identity differs from the captured owned resource. An unchanged proven-owned control remains eligible when all other close prerequisites hold.",
+  "basis": "Assigned obligation obl_497ada2e9c77a638fda85f5e9bd3b0b2 supplies the mount/unit/source replacement contract and controlled starting state. Public entry: lurker/crates/lurker-core/src/lib.rs:73, run(command: CommandAction, output: Output) -> AppResult<()>; api.rs:11 supplies CommandAction::Unmount and api.rs:249 declares UnmountCommand. folder.rs:1-3 states native mount and process-birth identity protection. folder/managed_crash.rs:178-196 rechecks directory, session and source identity around unmount and before journal removal. bsd/dragonfly/filesystems/fuse.rs:63-73 preserves changed or still-mounted labels. folder/dragonfly/close.rs:255-258 retains a still-present original mount. The supplied fragments do not expose the complete BSD unit-recovery route or a usable synchronization interface.",
+  "risk": "A recovery caller captures ownership of O but later cleans up solely by reused locator L. B substitutes unrelated R at L before the final recheck; a cleanup attempt against R then violates replacement-cleanup-count, even if the attempt fails or the caller returns an error.",
   "failure_check": "replacement-cleanup-count",
   "open_questions": [
-    "Which BSD backend/configuration supplies each mount, unit and source final-recheck branch? The supplied fragments establish examples, not the complete routing matrix.",
-    "For each route, what structured refusal or retention result accompanies identity mismatch? Preserve the independent no-cleanup and replacement-survival checks without inventing a diagnostic or exit code."
+    "Which evidenced BSD host/backend configuration supplies each mount, unit-binding and source final-recheck branch? The supplied fragments do not establish the complete routing matrix.",
+    "What route-specific return or diagnostic accompanies identity mismatch? Record it without inventing an exit code; replacement protection and retained ownership evidence remain independently required."
   ],
-  "actor": "Recovery caller contending with a controlled inventory owner",
-  "operation": "Invoke actual BSD public close/recovery and schedule an identity substitution before its final cleanup recheck.",
-  "boundary": "Keep actual public dispatch and the applicable BSD recovery identity decision real. Replace only inventory/resource neighbors and destructive cleanup delivery with supported isolated equivalents. No actual device allocation, arbitrary process termination or system mount replacement is permitted.",
+  "actor": "Recovery caller A, contending with controlled inventory owner B",
+  "operation": "Invoke real public unmount dispatch and interleave a controlled identity replacement before the applicable BSD recovery path's final ownership recheck.",
+  "boundary": "Real run(CommandAction::Unmount(command), output), applicable BSD recovery identity comparisons and cleanup selection. Replace only inventory/resource neighbors and destructive cleanup delivery with supported isolated equivalents. No real system mount, native unit, privileged service or unrelated process may be affected.",
   "real_components": [
-    "Public unmount dispatch",
-    "Applicable BSD close/recovery identity revalidation",
-    "Recovery-record ownership and cleanup selection"
+    "Public core unmount dispatch",
+    "Applicable BSD close/recovery ownership and identity decisions",
+    "Recovery-state retention and cleanup selection"
   ],
   "replacements": [
-    "Controlled inventory provides original and replacement identities at the same locator.",
-    "Non-destructive cleanup neighbor records call count, target identity and order.",
-    "A supported synchronization checkpoint is required; none is supplied."
+    "Controlled inventory/resource neighbor presenting O or R at locator L",
+    "Non-destructive cleanup delivery neighbor recording attempted operations and their resolved target identities",
+    "Deterministic pause/resume facility, required but not supplied"
   ],
   "exclusions": [
-    "No timing-by-sleep race",
-    "No reuse of a real native unit or mount belonging to another session",
-    "No assertion that every BSD supports every resource branch",
-    "No repeated-close or lost-reply idempotence claim"
+    "No sleep-based race or inference of order from elapsed delay",
+    "No native interoperability or successful real detach claim",
+    "No assumption that every BSD supports every resource branch",
+    "No concurrent-close deduplication, lost-reply or retry-idempotence claim",
+    "No CLI flags, private exports or native record formats invented for this test"
   ],
   "method": "schedule",
   "method_version": 1,
@@ -50,16 +51,20 @@
     ],
     "pause": "A after capturing original ownership and before its final identity recheck"
   },
-  "setup": "Prepare a fresh private root recovery-race with synthetic original resource identity O, replacement identity R unequal to O, and locator L. Record ownership of O and an independent replacement sentinel with literal bytes replacement-must-survive. Mount rows change native mount identity at L; unit rows reuse the unit locator with a different recorded owner/backing identity; source rows change the source object identity at its locator. These are semantic fixture requirements, not invented native record formats. Keep all other identities and completion gates valid. Start counters at zero and isolate rows. The assigned 90-second estimate is incremental; a whole native procedure estimate awaits supported setup and checkpoints.",
+  "setup": "For each variant independently prepare a private synthetic recovery root, locator L, owned original resource O and unrelated resource R. Persist recovery ownership of O using the qualifying route's actual format once established. Keep O and R live so identities cannot accidentally alias. R contains literal UTF-8 sentinel bytes replacement-must-survive; record its independent initial identity and state. Initially L resolves to O; R is held separately. Mount rows vary native mount identity, unit rows vary the owner/backing binding at a reused unit locator, and source rows vary the source object identity at its locator. Preserve all other prerequisites. Start the cleanup ledger at zero. Retain native identity objects and independent ownership snapshots in memory; do not compare display strings or serialize away identity distinctions. The assigned 90 seconds is an incremental estimate for this controlled case after missing facilities are provided, not an estimate of native installation or interoperability setup.",
   "prerequisites": [
-    "Missing deterministic checkpoint after original identity capture and before final recheck, with observed pause/resume signals. Do not invent a public flag, environment variable or private export.",
-    "Missing supported controlled BSD inventory and cleanup neighbors that preserve the actual consumer decision and expose call identities/counts.",
-    "The complete UnmountCommand fields and applicable per-resource BSD route must be bound from the product interface before implementation. Public run is confirmed, but the source does not identify a runnable unit-recovery function or complete host/backend matrix.",
-    "Missing independent recovery-state reader and synthetic replacement sentinel reader usable before cleanup.",
-    "A safe synthetic configuration must ensure every non-identity gate is satisfied, so unchanged controls reach eligibility. If that cannot be established, the row is blocked rather than an expected product refusal.",
-    "Native BSD facilities are unavailable here. Automated execution must remain isolated and nonprivileged; no supplied private hook is an established runnable interface."
+    "Blocked: no supplied deterministic checkpoint after original identity capture and before final ownership recheck, with native pause and resume acknowledgements. The writer must identify a supported facility; this draft does not establish that one exists.",
+    "Blocked: supported controlled inventory and cleanup neighbors must preserve the real product identity decision while preventing all native destructive delivery. They must expose attempted cleanup targets, counts and ordering, including failed attempts.",
+    "Blocked: the full UnmountCommand construction and a qualifying BSD route for each resource_kind must be established before binding public run. run_configured_close is not assumed interchangeable with ordinary unmount.",
+    "Blocked: observe the actual final identity read, ownership-gate decision, decision completion, and independent post-decision recovery/resource state. Logs or request acceptance alone are insufficient.",
+    "Every unchanged control must satisfy all non-identity gates, including caller ownership and any required mount-absence or live-completion evidence. Failure to arrange this is an unavailable prerequisite, not an expected refusal.",
+    "Automated execution requires an isolated, nonprivileged build capable of exercising the applicable BSD product route with controlled neighbors. Linux worker availability does not supply a BSD route; unavailable native hosts remain prerequisites rather than skipped support claims."
   ],
-  "resources": [],
+  "resources": [
+    "Fresh private synthetic recovery root per variant",
+    "Original resource O and unrelated replacement R with distinct native identities",
+    "Controlled inventory, cleanup ledger and synchronization state"
+  ],
   "fixtures": {},
   "rules": {},
   "variants": [
@@ -145,8 +150,8 @@
   "steps": [
     {
       "id": "prepare",
-      "action": "Prepare the selected resource branch with owned identity O at locator L, separate unrelated identity R, and the literal sentinel. Capture both identities and the original recovery ownership record. Verify every non-identity cleanup prerequisite.",
-      "actor": "",
+      "action": "Prepare the selected independent starting state. Retain native references to O, R and the original ownership snapshot in memory. Verify O differs from R, L initially identifies O, R's sentinel equals marker, and every non-identity cleanup prerequisite holds. Bind the public UnmountCommand for the qualifying route only after resolving its actual fields and routing. Do not invoke a private recovery function instead of public dispatch.",
+      "actor": "B",
       "operation": "",
       "inputs": [
         "resource_kind",
@@ -155,11 +160,7 @@
         "eligible",
         "marker"
       ],
-      "captures": [
-        "original_identity",
-        "replacement_identity",
-        "original_recovery"
-      ],
+      "captures": [],
       "after": "",
       "timeout_ms": 0,
       "control": "",
@@ -168,8 +169,8 @@
     },
     {
       "id": "capture-and-pause",
-      "action": "A1: start public run(CommandAction::Unmount(command), output). Wait for the supported signal proving original identity capture and pause before final identity recheck. Record the signal and event order; request acceptance alone does not prove this checkpoint.",
-      "actor": "",
+      "action": "A1: start run(CommandAction::Unmount(command), output). Through the required supported checkpoint facility, stop A after its ownership capture of O and before its final identity reread. Require the native acknowledgement that A is parked there; no cleanup delivery may have occurred. Earlier completed effects are dispatch, route admission and original ownership capture only. Do not let B replace anything until this acknowledgement.",
+      "actor": "A",
       "operation": "",
       "inputs": [],
       "captures": [
@@ -179,32 +180,58 @@
       "timeout_ms": 0,
       "control": "pause",
       "cleanup": false,
-      "checks": []
+      "checks": [
+        {
+          "id": "ownership-checkpoint-paused",
+          "observed": "native checkpoint acknowledgement confirms A captured O, is parked before final recheck, and has issued zero destructive cleanup attempts",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Native checkpoint state and ordered cleanup ledger, recorded when A acknowledges the pause. Completion signal: the supported checkpoint's parked acknowledgement.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
     },
     {
       "id": "interleave",
-      "action": "B1 for replacement rows: through the controlled neighbor replace the resource at L with identity R after A1 and before A2. B0 for controls: observe L without changing O. Keep R's sentinel present independently in every row. Acknowledge completed inventory change or no-change before resuming A.",
-      "actor": "",
+      "action": "If substitute is true, B1 atomically changes the controlled binding at L from O to R without destroying O or changing the saved ownership reference. If false, B0 reads L and leaves O unchanged, with R still separate. Compare the resulting native identity at L in memory against the independently held R or O reference selected by substitute. Wait for completed change/no-change acknowledgement while A remains parked. This acknowledgement, not a delay, establishes A1 before B1/B0 before A2.",
+      "actor": "B",
       "operation": "",
       "inputs": [
         "substitute"
       ],
       "captures": [
-        "interleave_signal",
-        "identity_at_recheck"
+        "interleave_signal"
       ],
       "after": "",
       "timeout_ms": 0,
       "control": "",
       "cleanup": false,
-      "checks": []
+      "checks": [
+        {
+          "id": "interleave-completed",
+          "observed": "B completed its specified binding action, identity at L equals the independent selected reference, and A remains paused",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Controlled neighbor acknowledgement, native identity comparison Boolean and checkpoint state before resume.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
     },
     {
       "id": "recheck-and-decide",
-      "action": "A2: resume actual close/recovery and observe its final identity recheck and eligibility decision. Wait for the supported decision-completion signal; capture result, cleanup calls and identities before any fixture teardown.",
-      "actor": "",
+      "action": "A2: resume the same A and require its native resumed acknowledgement. Wait for actual final ownership recheck and decision completion. Compare the identity actually consumed by that recheck against the independently held R reference for replacement rows or O for unchanged rows, using native equality in memory; observe only the Boolean. Separately record whether the real ownership gate permits cleanup. Record every attempted destructive operation, resolving its target identity at delivery time, including operations addressed through L. Preserve native target identities in memory and export only JSON-safe counts, equality Booleans and event labels. Do not retry or tear down the fixture before these observations.",
+      "actor": "A",
       "operation": "",
-      "inputs": [],
+      "inputs": [
+        "substitute",
+        "eligible"
+      ],
       "captures": [
         "decision_result",
         "cleanup_calls"
@@ -215,13 +242,22 @@
       "cleanup": false,
       "checks": [
         {
-          "id": "final-identity-observed",
-          "observed": "identity presented to the final recheck",
+          "id": "ownership-checkpoint-resumed",
+          "observed": "native acknowledgement confirms the previously parked A resumed only after B's completion acknowledgement",
           "comparison": "eq",
-          "expected": {
-            "$output": "interleave.identity_at_recheck"
-          },
-          "evidence": "Checkpoint trace records A1 before B1/B0 before A2, and shows actual consumer reread rather than the initial cached identity.",
+          "expected": true,
+          "evidence": "Native resume acknowledgement and ordered A1, B1/B0, A2 trace. Completion signal: resumed acknowledgement from the required checkpoint facility.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "final-identity-observed",
+          "observed": "identity actually reread by the product at the final checkpoint equals the independent reference selected by substitute",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Actual consumer read trace and native equality result against held O or R, not comparison of formatted locator strings. Completion signal: final ownership decision completed.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -229,12 +265,12 @@
         },
         {
           "id": "cleanup-eligibility",
-          "observed": "whether the selected resource passed the ownership gate for cleanup",
+          "observed": "selected resource passed the real final ownership gate for cleanup",
           "comparison": "eq",
           "expected": {
             "$input": "eligible"
           },
-          "evidence": "Real recovery decision at A2. Controls establish that unchanged ownership is not rejected merely because a recovery record exists.",
+          "evidence": "Product ownership-gate decision after reread. Replacement rows require false; unchanged rows require true because all other gates were arranged to pass.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -242,10 +278,10 @@
         },
         {
           "id": "replacement-cleanup-count",
-          "observed": "number of cleanup calls targeting identity R, including calls addressed through reused locator L",
+          "observed": "number of destructive cleanup attempts targeting R, including attempts through reused locator L",
           "comparison": "eq",
           "expected": 0,
-          "evidence": "Independent call ledger resolving target identity at delivery time. Counts include attempted unmount, detach, deletion or other destructive cleanup against R, not only successful calls.",
+          "evidence": "Independent delivery ledger with target identity resolved at call time; include unsuccessful unmount, detach, removal, termination or permission-restoration attempts as applicable to the selected route.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -255,10 +291,13 @@
     },
     {
       "id": "inspect-before-cleanup",
-      "action": "Freshly inspect replacement state and its sentinel before retry or cleanup. For substituted rows independently reload retained recovery ownership evidence. Capture refusals separately; do not infer safety from an error alone.",
-      "actor": "",
+      "action": "After A's decision-completion signal, freshly inspect R by its held identity, not merely by finding matching bytes elsewhere. Read its sentinel and independently compare its relevant resource state against the initial snapshot. For replacement rows, reload recovery state and verify evidence still identifies the original uncertain session O without adopting R or discarding that evidence. For unchanged rows, allow valid retirement of O's record after completed cleanup but still prohibit ownership adoption of R. Observe all affected state before any fixture cleanup; a returned error alone proves none of these properties.",
+      "actor": "B",
       "operation": "",
-      "inputs": [],
+      "inputs": [
+        "substitute",
+        "marker"
+      ],
       "captures": [],
       "after": "",
       "timeout_ms": 0,
@@ -267,12 +306,10 @@
       "checks": [
         {
           "id": "replacement-preserved",
-          "observed": "replacement sentinel bytes",
+          "observed": "R retains its original identity and relevant resource state, and its independently read sentinel bytes equal marker",
           "comparison": "eq",
-          "expected": {
-            "$input": "marker"
-          },
-          "evidence": "Independent read associated with prepare.replacement_identity, plus identity/state evidence showing R remains intact; an unrelated copy of the sentinel is insufficient.",
+          "expected": true,
+          "evidence": "Fresh resource identity/state comparison against prepare's independent native references, plus exact sentinel byte comparison with the UTF-8 marker input.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -280,10 +317,10 @@
         },
         {
           "id": "changed-recovery-retained",
-          "observed": "every substituted row retains evidence identifying the original uncertain session and does not rewrite ownership to adopt R",
+          "observed": "if substitute is true, recovery evidence for original uncertain session O remains; in every row no ownership record adopts R",
           "comparison": "eq",
           "expected": true,
-          "evidence": "Fresh recovery read compared with prepare.original_recovery and original/replacement identities. Controls do not require retention after valid completed cleanup.",
+          "evidence": "Fresh recovery read compared in memory against original ownership evidence and O/R identities. Unchanged controls do not require retention after valid cleanup.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -293,8 +330,8 @@
     },
     {
       "id": "cleanup",
-      "action": "After observations, release the paused caller if still paused using the supported fixture mechanism, release controlled neighbors and locks, and remove only private synthetic files proven unused. Do not let fixture cleanup deliver a delayed destructive request to R or conceal an earlier call.",
-      "actor": "",
+      "action": "On success or failure, first prevent any delayed cleanup delivery. If A remains parked, use only the supported safe release/cancellation facility while destructive delivery stays disabled, then join the caller. Release controlled neighbors, handles and locks; remove only private synthetic files proven unused. Reset inventory, counters and synchronization for the next independent variant. If safe release cannot be established, preserve diagnostic state rather than force-detaching or recursively deleting an uncertain target.",
+      "actor": "B",
       "operation": "",
       "inputs": [],
       "captures": [],
@@ -305,5 +342,5 @@
       "checks": []
     }
   ],
-  "cleanup": "Reset inventory, counters and synchronization state on success or failure. Retain uncertain native recovery evidence rather than force-detaching or recursively deleting an unproven target. Every variant starts independently; do not chain their recovery states."
+  "cleanup": "Own all synthetic state per variant and perform cleanup on both assertion failure and success only after replacement and recovery observations. Never permit fixture teardown to deliver a queued destructive request to R or conceal an earlier attempt. No native system cleanup or retry is part of this case."
 }
