@@ -1,0 +1,200 @@
+{
+  "schema_version": 1,
+  "id": "case-130282d3a04ba434",
+  "revision": 1,
+  "title": "Refuse mode-based opening of non-file sources",
+  "suite_id": "storage-access-241e7aa0",
+  "obligation_ids": [
+    "obl_d7fa1494587a943d7cb16ee373760937"
+  ],
+  "guarantee": "A parsed public Open request carrying --mode refuses a directory or missing source with the regular-file diagnostic, without modifying disposable sources, adding storage sessions or mounting storage.",
+  "basis": "lurker/crates/lurker-core/src/actions/route.rs:344-366 identifies Open, checks regular-file metadata and returns '--mode requires a regular file vault.' before the tracked-source lookup at lines 368-370. lurker/crates/lurker-cli/src/main.rs:12-15 prints errors and exits with their error status. cli.rs:196-212 exposes public help and request parsing. Assignment obl_d7fa1494587a943d7cb16ee373760937 defines the unchanged-state observations.",
+  "risk": "Routing tests only that a source argument exists, or delays the file-type guard until after backend selection. The directory row could then enter folder opening and create a session; the missing-path row could reach backend initialization instead of the required refusal.",
+  "failure_check": "regular-file-diagnostic",
+  "open_questions": [],
+  "actor": "Vault owner through an unprivileged CLI wrapper",
+  "operation": "Public open command with --mode and a disposable non-regular source",
+  "boundary": "Run the real lurker executable and inspect its completed process result, disposable filesystem state, fresh session inventory and independent mount inventory. No storage backend is replaced.",
+  "real_components": [
+    "Built lurker CLI",
+    "Request parser and Open routing",
+    "Product session inventory reader"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No real devices, elevated execution, real credentials or successful storage mounting",
+    "No claim about regular-file acceptance or adapter selection"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "source_kind"
+    ],
+    "rows": [
+      {
+        "source_kind": "directory"
+      },
+      {
+        "source_kind": "missing-path"
+      }
+    ]
+  },
+  "setup": "For each row independently create a private temporary root with source-directory/sentinel.txt containing the UTF-8 text 'mode-refusal-sentinel\n', an absent sibling path named absent-source, and isolated product state. Do not create a path at absent-source. Use no secrets. Keep a manifest of relative names, file types, permission bits and file bytes for this source area. Configure no pre-existing sessions. Intended whole-row budget is 60 seconds including observation and cleanup; do not interpret that budget as a product timeout.",
+  "prerequisites": [
+    "Confirm the public Open command spelling, source-argument placement and one recognized --mode value from public help before binding the invocation. The supplied excerpts do not give the mode vocabulary or complete parser syntax. Both rows must use the same valid mode and must reach routing rather than fail parsing.",
+    "Identify the supported environment configuration that isolates product preferences, runtime and session state in the disposable root; no environment-variable names are evidenced here.",
+    "Provide a public fresh session-inventory interface and an independent unprivileged host mount-inventory reader. Their exact invocations are not supplied. Observe inventory before cleanup; a private hook is not a substitute.",
+    "Linux x86-64 execution may use /product/lurker on the supplied Linux workers. Other catalog hosts require their corresponding build and observers; their absence is an execution prerequisite, not evidence of unsupported behavior."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "directory",
+      "inputs": {
+        "mode_profile": "recognized-file-vault-mode",
+        "source_kind": "directory",
+        "source_relative": "source-directory"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "missing-path",
+      "inputs": {
+        "mode_profile": "recognized-file-vault-mode",
+        "source_kind": "missing-path",
+        "source_relative": "absent-source"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Verify the row's source kind and sentinel. Resolve mode_profile to the recognized public mode fixed in prerequisites. Record the source manifest, fresh product session inventory and independent mount inventory as baseline; retain exact comparisons in wrapper memory. Product inventory files may legitimately change diagnostically, so compare semantic sessions separately from source bytes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_kind",
+        "source_relative",
+        "mode_profile"
+      ],
+      "captures": [
+        "baseline"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "open-with-mode",
+      "action": "Invoke the real public Open command using the confirmed parser syntax, the resolved --mode value and the disposable absolute source_relative path. Supply no file-encryption method that bypasses volume routing, no credentials and no elevated authority. Wait for process completion; record argv with non-secret mode, exit status, stdout and stderr. If it does not finish within the wrapper budget, preserve observations and report a failure rather than treating termination as refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_relative",
+        "mode_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refusal-status",
+          "observed": "completed process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Exit status from the completed Open process.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "regular-file-diagnostic",
+          "observed": "completed process stderr",
+          "comparison": "contains",
+          "expected": "--mode requires a regular file vault.",
+          "evidence": "Recorded stderr; unrelated parser or permission errors do not satisfy this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-refusal-effects",
+      "action": "Before cleanup, freshly read the source area, public session inventory and independent mount inventory. Compare source names, types, permissions and bytes against baseline, including absence of absent-source; compare semantic sessions and mount entries against baseline. Observe each exact equality as a Boolean, not as display-text equality. Attribute any unrelated environmental activity separately; use only an isolated host namespace/state so the comparisons are meaningful.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "source manifest equals baseline manifest",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Before/after manifests and exact comparison result, including sentinel bytes and absent-path status.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "inventory-unchanged",
+          "observed": "fresh semantic session inventory equals baseline inventory",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Both public inventory results and their semantic comparison before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "mounts-unchanged",
+          "observed": "independent mount inventory equals baseline inventory",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent before/after mount inventories and comparison before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "After preserving all observations, stop only owned children. Remove the disposable root only when no owned session or mount retains it. If unexpected resources exist, preserve their evidence and use only documented recovery for those owned resources; do not unmount arbitrary host storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve pre-cleanup results, release owned processes and any documented owned resources, then delete only the disposable root. Never erase a leak before recording it."
+}

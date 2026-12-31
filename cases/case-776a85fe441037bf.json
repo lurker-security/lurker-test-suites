@@ -1,0 +1,344 @@
+{
+  "schema_version": 1,
+  "id": "case-776a85fe441037bf",
+  "revision": 1,
+  "title": "Write, close, and independently reopen native storage",
+  "suite_id": "storage-access-241e7aa0",
+  "obligation_ids": [
+    "obl_561480da45275b4d888227f3acc88b06",
+    "obl_9c06798143a59b38d8c143a2c85b7bc9",
+    "obl_d9db48a8c4909ebc4ae2490d847801e7"
+  ],
+  "guarantee": "The selected supported native configuration exposes the intended disposable mounted storage, supports ordinary file operations, and preserves normally closed synthetic bytes and namespace changes across a fresh public reopen.",
+  "basis": "Assigned obligations and supplied P1/assignment references to Catalog README:112-113 establish macOS Btrfs/XFS RW. Catalog README:21 defines RW as creation, reading and writing; :66-70 establishes NetBSD CryFS private ReFUSE/puffs, user-mount prerequisites, and exclusions. actions/route.rs:344-378 identifies public Open routing, regular-file mode restriction, and directory detection but does not establish adapter-selection syntax. The supplied Q5/Q8 answers require independent reopened data and mount/worker observation rather than accepted-close output alone.",
+  "risk": "The adapter could acknowledge writes and normal closure while losing the first write during later namespace changes or exposing stale backing storage. A unique first-write file remains untouched throughout later updates and must survive a genuinely fresh reopen, alongside the final renamed and deleted names.",
+  "failure_check": "retained-bytes",
+  "open_questions": [],
+  "actor": "Authorized native-host observer acting as the disposable storage owner",
+  "operation": "Use public create/open/close actions and ordinary mounted-file access, then reopen the same disposable source in a fresh invocation.",
+  "boundary": "Real selected native adapter, OS mounted view, public lifecycle results, and independently reopened files. No private VM, guardian, worker, or diagnostic entry point substitutes for public operations.",
+  "real_components": [
+    "Target-native Lurker public lifecycle interface",
+    "Selected native Btrfs, XFS, or CryFS adapter",
+    "Native mounted view and ordinary file operations",
+    "Native mount/session/owned-worker observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Real devices, shared data, unrelated installations, or networks",
+    "Private control hooks and Linux simulations of native behavior",
+    "NetBSD CryFS on exFAT backing, SQLite WAL, and concurrent writers",
+    "Cancellation, busy-close recovery, crash durability, fault injection, and unsupported input combinations"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reset completely between variants. On the authorized native host allocate a fresh owned root containing only this variant's source, empty mount directory, and evidence. For macOS create a new disposable regular-file source through the supported public creation path using the selected filesystem. For NetBSD create a new disposable CryFS directory source on supported non-exFAT backing through its supported public path. Keep independent reference bytes outside the mounted view. The workload is exclusively three ASCII files: first.txt contains first-update-only\n, draft.txt contains rename-survivor\n, and delete-me.txt contains remove-me\n. File bytes include the final LF. Record initial empty mount/source inventory and all owned identities. Never select a physical device or reuse another variant's source.",
+  "prerequisites": [
+    "An authorized observer and disposable native host with explicit permission for the selected mounts and lifecycle operations. Native graphical, mount, and elevated capabilities are unavailable in the sandbox; do not automate these variants there.",
+    "Apple-silicon macOS with the actual shipped Btrfs or XFS integration, or NetBSD x86_64 with private ReFUSE/puffs installed, user mounts enabled, and owner access to /dev/puffs. Adapter installation and public selection are not established by the excerpts.",
+    "Resolve the real public create/open/close invocation and filesystem/method selection before binding. The confirmed CLI entry is lurker, whose run(args: &[OsString]) parses Request; lurker help and action-specific help are evidenced in cli.rs:196-212. Full parser registration, source sizing, aliases, and native adapter forwarding are missing; do not invent flags or call private scripts.",
+    "Provide native observations that associate the mounted view with the selected source/session and distinguish its filesystem/adapter, plus observations of owned mounts, sessions, and workers after normal close. Generic native-lkl filesystem labels alone do not prove backing-source identity.",
+    "Choose a disposable source size satisfying the confirmed public create constraints and a finite completion deadline appropriate to that interface before starting. No product completion SLA is supplied. Record any observer deadline without treating elapsed time alone as proof of a product timeout contract.",
+    "Runtime disposable credentials, if required, are supplied through credential_profile viewer; never record secrets. All source paths and mounts must be owned test resources, with one writer and no unrelated storage.",
+    "Planning allowance from the assignment is 1800 seconds for both macOS variants together and 1200 seconds for NetBSD, including setup, initial creation/open, file operations, normal close, independent reopen, verification, and cleanup. These are estimates, not measured durations or product time limits."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "macos-btrfs",
+      "inputs": {
+        "credential_profile": "viewer",
+        "source_kind": "regular file",
+        "storage": "Btrfs",
+        "target": "macOS arm64"
+      },
+      "expected": {},
+      "setup": "Use the actual public Btrfs integration. The supplied VM evidence covers raw single-device Btrfs, not partitioned or multidisk inputs; use only the supported disposable regular-file creation route.",
+      "required": true
+    },
+    {
+      "id": "macos-xfs",
+      "inputs": {
+        "credential_profile": "viewer",
+        "source_kind": "regular file",
+        "storage": "XFS",
+        "target": "macOS arm64"
+      },
+      "expected": {},
+      "setup": "Use the actual public XFS integration independently of the Btrfs variant. Btrfs success is not evidence for this adapter.",
+      "required": true
+    },
+    {
+      "id": "netbsd-cryfs",
+      "inputs": {
+        "credential_profile": "viewer",
+        "source_kind": "directory",
+        "storage": "CryFS",
+        "target": "NetBSD x86_64"
+      },
+      "expected": {},
+      "setup": "Use supported non-exFAT backing and installed private ReFUSE/puffs with permitted user mounts and /dev/puffs access. Use one writer and ordinary files, never SQLite WAL.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "create-source",
+      "action": "Through the resolved public creation path, create only the new disposable source for this variant and await its documented completion signal within the agreed observer deadline. Record the source identity and creation result manually. Do not equate request acceptance with completed creation; if creation fails or refuses, preserve the result and do not continue mutating storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "target",
+        "storage",
+        "source_kind",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "creation-completed",
+          "observed": "Public creation completed successfully for the selected disposable source",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Observer, host, artifact identity, exact public invocation with secrets omitted, completion output, and resulting source identity",
+          "required": true,
+          "manual_by": "Authorized native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "open-and-identify",
+      "action": "Open that created source through the public mounted-access operation, not a no-mount operation. Await actual open completion. Before writing, inspect the real mounted view and correlate it with the source/session recorded at creation and selected adapter. Stop before writes if identity is unproven or wrong.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "storage"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "open-completed",
+          "observed": "Public open completed rather than merely accepting the request",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Exact public invocation with secrets omitted and completed-open result",
+          "required": true,
+          "manual_by": "Authorized native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "mounted-identity",
+          "observed": "Mounted view identity and selected adapter",
+          "comparison": "judgment",
+          "expected": "The mounted view must belong to the source recorded at creation and use the variant's selected native integration; an empty underlay directory or filesystem label alone is insufficient.",
+          "evidence": "Creation source identity, public session association, and independent native mount/adapter observations",
+          "required": true,
+          "manual_by": "Authorized native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "write-first-update",
+      "action": "Inside the verified mounted test directory, create first.txt with exactly the ASCII bytes first-update-only followed by LF, close the file, and read it through a newly opened file handle. Retain a manual evidence record of the read. Leave this file untouched for the remaining workload.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "first-write-readable",
+          "observed": "first.txt bytes from the fresh file read",
+          "comparison": "eq",
+          "expected": "first-update-only\n",
+          "evidence": "File path, write completion, and fresh-read bytes",
+          "required": true,
+          "manual_by": "Authorized native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "apply-later-updates",
+      "action": "Create draft.txt containing rename-survivor followed by LF and delete-me.txt containing remove-me followed by LF. Close both handles. Rename draft.txt to renamed.txt and delete delete-me.txt. Read the directory again and read renamed.txt through a fresh handle. Confirm first.txt remains present and unchanged. Close all workload handles and leave the mount as the working directory before the lifecycle close.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "mutations-visible",
+          "observed": "Final synthetic file names and bytes before close",
+          "comparison": "eq",
+          "expected": {
+            "delete-me.txt": null,
+            "draft.txt": null,
+            "first.txt": "first-update-only\n",
+            "renamed.txt": "rename-survivor\n"
+          },
+          "evidence": "Fresh synthetic-directory listing and fresh reads of both retained files; null means the named entry is absent, not an empty file",
+          "required": true,
+          "manual_by": "Authorized native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "sync-close-and-observe-release",
+      "action": "Use the native ordinary sync operation for this owned workload, then invoke public normal close for this exact source/session and await its completion signal within the agreed observer deadline. Before any cleanup or reopening, inspect the mount, session, and owned-worker state. Preserve failures and unresolved custody rather than forcing an unmount or treating accepted close as success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "close-completed",
+          "observed": "Workload sync and public normal close completion",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Sync result and public close invocation/completed result, including any failure diagnostics",
+          "required": true,
+          "manual_by": "Authorized native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "released-before-reopen",
+          "observed": "Native state after completed normal close and before cleanup or reopen",
+          "comparison": "judgment",
+          "expected": "The tested mounted view must be absent and the test's active session and mount-serving workers must no longer retain it. Do not require unrelated or documented persistent application services to exit. Unproven release is not a passing observation.",
+          "evidence": "Before/after mount observations, public session observations, and identities/status of this test's owned workers, recorded before cleanup",
+          "required": true,
+          "manual_by": "Authorized native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-independently",
+      "action": "With the first lifecycle closed, start a fresh public invocation to reopen the same source without recreating, reformatting, or copying data. Await completion and independently inspect mount/source association again. Do not use cached directory listings or handles from the first open.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "storage"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "reopen-completed",
+          "observed": "Fresh public reopen completed successfully",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "New invocation identity and completed-open output",
+          "required": true,
+          "manual_by": "Authorized native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "reopened-identity",
+          "observed": "Reopened mounted view source and adapter identity",
+          "comparison": "judgment",
+          "expected": "The reopened view must correspond to the same source identity recorded at creation, using the same selected integration, through a new open lifecycle after the recorded release.",
+          "evidence": "Creation identity, first release evidence, fresh invocation/session identity, and native mount/source association",
+          "required": true,
+          "manual_by": "Authorized native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-reopened-data",
+      "action": "Through fresh handles in the reopened mounted view, read first.txt and renamed.txt and freshly list the synthetic directory. Compare against the literal workload references, not prior read output. The untouched first-update-only marker must remain visible after every later update. Check absence of the old renamed and deleted entries separately from retained bytes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retained-bytes",
+          "observed": "Freshly reopened retained-file byte contents",
+          "comparison": "eq",
+          "expected": {
+            "first.txt": "first-update-only\n",
+            "renamed.txt": "rename-survivor\n"
+          },
+          "evidence": "Fresh handle reads tied to the independently reopened mount and independent reference bytes",
+          "required": true,
+          "manual_by": "Authorized native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "retained-namespace",
+          "observed": "Sorted names in the owned synthetic workload directory after reopening",
+          "comparison": "eq",
+          "expected": [
+            "first.txt",
+            "renamed.txt"
+          ],
+          "evidence": "Fresh directory listing showing renamed.txt present and draft.txt/delete-me.txt absent",
+          "required": true,
+          "manual_by": "Authorized native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-and-remove-owned-state",
+      "action": "On success or failure, preserve evidence first, close any test handles, and request public normal close of any test session still open. Record native release state before deleting anything. Remove only the owned source and directories once release is confirmed. If normal close fails or custody is uncertain, stop deletion, preserve the source, and record the remaining owned mount/session/worker identities for the authorized observer's supported recovery path. Never force unmount, terminate arbitrary workers, or remove mounted backing storage.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Cleanup is owned by the native observer on every exit. Preserve close/release and reopen evidence before deletion. Normally close the final reopened session and verify release, then remove only disposable owned state. When release cannot be established, retain data and record outstanding resources rather than concealing the failure."
+}

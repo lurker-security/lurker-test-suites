@@ -1,0 +1,270 @@
+{
+  "schema_version": 1,
+  "id": "case-5b03c77925f10cff",
+  "revision": 1,
+  "title": "Translate OpenBSD open flags without forwarding unknown bits",
+  "suite_id": "storage-access-241e7aa0",
+  "obligation_ids": [
+    "obl_3bb4e38aa80ef9453de8386b06c9e924"
+  ],
+  "guarantee": "Recognized OpenBSD access modes and modifier flags translate exactly to their LKL counterparts; an unsupported native bit returns EOPNOTSUPP rather than being forwarded. Translation does not alter synthetic file contents.",
+  "basis": "lurker/native/openbsd/lkl/openbsd-abi.h:9 declares static int ob_open_flags(int native, int *linux_flags). Lines 11-17 translate access modes; lines 18-21 enumerate CREAT, EXCL, TRUNC, APPEND, NONBLOCK, SYNC, NOFOLLOW, DIRECTORY and CLOEXEC; line 23 refuses unknown bits with EOPNOTSUPP; line 24 publishes flags only after validation. Assignment obl_3bb4e38aa80ef9453de8386b06c9e924 requires a supported observation route and an independent ABI table, neither currently supplied.",
+  "risk": "The adapter returns native bit numbers as LKL flags or silently discards unknown bits and reports success. Successful status alone would hide the first error; exact independent flag comparison detects it, while the unknown-bit row detects the second.",
+  "failure_check": "translation-status",
+  "open_questions": [],
+  "actor": "Native file caller through a supported direct adapter test interface",
+  "operation": "Translate native OpenBSD open flags",
+  "boundary": "The actual native-to-LKL translation boundary on OpenBSD x86-64. The private static header function is the confirmed implementation, not an exported callable API. No executable interface is asserted to exist.",
+  "real_components": [
+    "OpenBSD native-to-LKL translation implementation",
+    "Matching native and LKL integer ABI types"
+  ],
+  "replacements": [
+    "An independent expected-value table, not derived from the product translator, supplies the comparison oracle; it does not replace translation."
+  ],
+  "exclusions": [
+    "No mounting, device access or privileged operations",
+    "No claim that translation success proves mounted file interoperability",
+    "Do not invent or expose a private test hook as a public product interface"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "flag_class"
+    ],
+    "rows": [
+      {
+        "flag_class": "read-only"
+      },
+      {
+        "flag_class": "write-only"
+      },
+      {
+        "flag_class": "read-write"
+      },
+      {
+        "flag_class": "recognized-modifiers"
+      },
+      {
+        "flag_class": "unknown-bit"
+      }
+    ]
+  },
+  "setup": "Each variant starts with a fresh supported call context and a private synthetic file sentinel.bin containing bytes [0,17,34,51,255]. Keep those independently known bytes for comparison. Initialize a fresh output integer before every translation trial. Resolve all symbolic inputs from the independent ABI table before calling the product. The recognized-modifiers row consists of nine independent trials, one modifier at a time with O_RDWR, and must not perform a file open with those flags. Intended whole-case budget after prerequisites are supplied is 120 seconds; this is an estimate, not a product deadline.",
+  "prerequisites": [
+    "Provide an exported callable interface or supported adapter test hook that reaches the actual ob_open_flags behavior and exposes its return and output integer. None is evidenced; this direct case is blocked until it exists. A separately reimplemented translator would not satisfy this prerequisite.",
+    "Provide an independently specified OpenBSD/LKL ABI table for the tested build, including O_ACCMODE, the three access modes, all nine modifiers, their LKL equivalents, integer widths and EOPNOTSUPP. Do not obtain expectations from ob_open_flags.",
+    "Using that independent table, select one representable positive int bit outside O_ACCMODE and all nine recognized modifier masks for the unknown-bit row. Record its numeric value when binding; no arbitrary numeric constant is assumed here.",
+    "Provide the OpenBSD x86-64 build and native direct runner. Available Linux executables cannot validate this native ABI boundary."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "read-only",
+      "inputs": {
+        "access_mode": "O_RDONLY",
+        "flag_class": "read-only",
+        "modifier_trials": [
+          []
+        ]
+      },
+      "expected": {
+        "translated-flags": true,
+        "translation-status": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "write-only",
+      "inputs": {
+        "access_mode": "O_WRONLY",
+        "flag_class": "write-only",
+        "modifier_trials": [
+          []
+        ]
+      },
+      "expected": {
+        "translated-flags": true,
+        "translation-status": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "read-write",
+      "inputs": {
+        "access_mode": "O_RDWR",
+        "flag_class": "read-write",
+        "modifier_trials": [
+          []
+        ]
+      },
+      "expected": {
+        "translated-flags": true,
+        "translation-status": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "recognized-modifiers",
+      "inputs": {
+        "access_mode": "O_RDWR",
+        "flag_class": "recognized-modifiers",
+        "modifier_trials": [
+          [
+            "O_CREAT"
+          ],
+          [
+            "O_EXCL"
+          ],
+          [
+            "O_TRUNC"
+          ],
+          [
+            "O_APPEND"
+          ],
+          [
+            "O_NONBLOCK"
+          ],
+          [
+            "O_SYNC"
+          ],
+          [
+            "O_NOFOLLOW"
+          ],
+          [
+            "O_DIRECTORY"
+          ],
+          [
+            "O_CLOEXEC"
+          ]
+        ]
+      },
+      "expected": {
+        "translated-flags": true,
+        "translation-status": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unknown-bit",
+      "inputs": {
+        "access_mode": "O_RDWR",
+        "flag_class": "unknown-bit",
+        "modifier_trials": [
+          [
+            "independently-selected-unsupported-bit"
+          ]
+        ]
+      },
+      "expected": {
+        "translated-flags": true,
+        "translation-status": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-native-trials",
+      "action": "Resolve access_mode and modifier_trials to exact native int values using the independent ABI table, and prepare the corresponding independently specified LKL output integers. For the unknown-bit row prepare the independently specified EOPNOTSUPP return value instead. Retain expected and actual integers in native memory without lossy JSON conversion. Initialize each trial's output integer to an independent representable sentinel outside that trial's recognized expected output. Keep sentinel.bin closed except for ordinary reads used to verify its known bytes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "flag_class",
+        "access_mode",
+        "modifier_trials"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "translate-and-compare",
+      "action": "Through the supported interface required in prerequisites, call the actual translator once for each prepared trial. Record each native return and output integer losslessly, or record its exact in-memory comparison result if JSON cannot represent it losslessly. For recognized rows compare each return against 0 and each output against the independent LKL value. For the unknown-bit row compare the return against the independent EOPNOTSUPP constant and compare the output integer against its pre-call sentinel, since the shown translator must refuse before publishing an output. Observe the conjunction of the per-trial return comparisons and, separately, the conjunction of the output comparisons; retain individual trial evidence so an aggregate cannot conceal a failure. Do not call a file-opening operation with these flags.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "flag_class"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "translation-status",
+          "observed": "all trial return values equal their independent expected statuses",
+          "comparison": "eq",
+          "evidence": "Native input, independent expected status and actual status or exact comparison for every trial; expected status is 0 for recognized inputs and EOPNOTSUPP for the unknown-bit row.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "translated-flags",
+          "observed": "all trial output integers equal their independent expected values",
+          "comparison": "eq",
+          "evidence": "For each recognized trial, independent LKL mask and actual translated mask or exact comparison; for unknown bits, pre-call and post-call output sentinel comparison.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-file",
+      "action": "Before cleanup, read sentinel.bin afresh and compare its complete bytes with the setup literal [0,17,34,51,255]. Record the exact byte comparison as a Boolean.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "file-unchanged",
+          "observed": "fresh sentinel bytes equal setup literal",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Known setup bytes, fresh bytes and exact comparison before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-native-context",
+      "action": "Release any owned supported-call context and file handles, then remove only the disposable file and directory. Restore any process-local state owned by the runner before another variant.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "The translator itself needs no resource cleanup. Release runner-owned contexts and handles and remove disposable data on success or failure after recording the unchanged-file observation."
+}
