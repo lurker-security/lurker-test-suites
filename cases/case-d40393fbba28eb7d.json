@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "id": "case-d40393fbba28eb7d",
+  "revision": 1,
+  "title": "Refuse Add Row while busy",
+  "suite_id": "session-drafts-8089408c",
+  "obligation_ids": [
+    "obl_f3811a9ea710e60a0287140fd62362c1"
+  ],
+  "guarantee": "While the real SessionPage is busy, Add Row is visibly disabled and attempted public activation neither inserts a row nor changes existing row values, immediately or after busy clears.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/sessions.slint:210-212 labels Add Row, sets enabled to !root.busy and forwards add only through activation; :273 forwards add from SessionList to SessionPage. The assigned obligation requires unchanged rows during busy and after completion, not merely a disabled appearance.",
+  "risk": "Add Row looks disabled but its pointer or keyboard activation still forwards an add event. A row is inserted immediately or queued until busy clears. Comparing the full list at both checkpoints exposes either effect.",
+  "failure_check": "after-busy-unchanged",
+  "open_questions": [
+    "Which safe supported public operation establishes the required observable busy interval without independently changing these rows, and what are its completion/cancellation and busy-observation signals? The supplied evidence does not identify one."
+  ],
+  "actor": "Native desktop observer acting as a desktop session user",
+  "operation": "Attempt public Add Row activation during an independently observed busy interval",
+  "boundary": "Real native SessionPage, public pointer and keyboard input, real busy-state ownership and real add handler. No direct callback invocation or injected busy property.",
+  "real_components": [
+    "Native SessionPage and Add Row control",
+    "Real busy-producing public operation and completion path, once identified",
+    "Actual row model and controller"
+  ],
+  "replacements": [
+    "User session data is replaced by distinguishable disposable draft rows."
+  ],
+  "exclusions": [
+    "Idle Add Row insertion defaults and scrolling",
+    "Other disabled session controls",
+    "Privileged work used solely to manufacture busy state",
+    "Private callbacks or simulated busy flags"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Start a fresh isolated profile with no live sessions or unrelated work. On Linux launch /product/lurker-desktop; elsewhere use the revision-matched installed native desktop. Create two non-live Vault File drafts using public Add Row and path editors. Use two distinct owned synthetic files busy-left.txt and busy-right.txt in a private temporary directory; populate their Source fields and leave their Mount Point fields empty. Record row count two, row order, kinds and complete committed field values. Keep the list visible. Establish the prerequisite public busy workflow only after its safe operation and independent observer have been identified. Record its actual invocation and prove that it owns the busy interval. If busy cannot be held through an attempted input, that attempt is unverified, not a refusal pass. Reset to a fresh profile for another run.",
+  "prerequisites": [
+    "An assigned observer, native graphical display and revision-matched application with real session handlers are required. Native display is unavailable in the supplied sandbox.",
+    "A product owner must identify a safe supported public operation that establishes an observable busy interval long enough for input attempts, leaves the tested row count and values unchanged by design, and has a supported completion or cancellation route. No such concrete operation or busy observer is supplied. Until both are identified, this variant is unverified and not execution-ready; do not invent a flag, private hook, stalled helper or privileged operation merely to obtain busy state.",
+    "The observer must be able to establish that busy covers each attempted activation independently of Add Row's disabled appearance. Record the actual public operation, its completion signal and its busy evidence before attempting the test.",
+    "Use only owned synthetic local files and disposable state. No real devices, unrelated sessions, external network access or credentials are permitted.",
+    "Repeat on applicable supported native desktop hosts after confirming desktop support: the six catalog Linux distributions on x86-64, Apple-silicon macOS and four catalog BSDs on x86-64."
+  ],
+  "resources": [
+    "Allow approximately 240 seconds per host for the refusal observations after a suitable public busy workflow is established. Include that workflow's actual duration when scheduling; its duration is not supplied."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "public-busy-refusal",
+      "inputs": {
+        "initial_row_count": 2,
+        "left_name": "busy-left.txt",
+        "right_name": "busy-right.txt"
+      },
+      "expected": {},
+      "setup": "Use the two distinguishable committed rows and only the independently established owned busy workflow. No legitimate change to these rows may be pending.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "observe-disabled",
+      "action": "With the real Sessions list visible and the prerequisite operation independently confirmed busy, inspect Add Row before attempting activation. Record both the public busy evidence and the control appearance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "add-disabled",
+          "observed": "Add Row control appearance during the independently confirmed busy interval",
+          "comparison": "eq",
+          "expected": "disabled",
+          "evidence": "Timestamped native UI evidence showing Add Row as disabled together with the independently observed busy operation. Disabled appearance alone is not proof that busy was established.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attempt-while-busy",
+      "action": "During confirmed busy, attempt one normal pointer activation on Add Row. Also attempt the platform's ordinary keyboard route: navigate toward Add Row with native focus navigation and, if it receives focus, attempt its normal activation key. If a disabled control is skipped, record that behavior; do not use a private callback or force activation. Keep evidence that busy still holds for each attempt. Immediately inspect the complete list, scrolling if necessary without editing it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "initial_row_count"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "busy-attempt-unchanged",
+          "observed": "Row count, order and complete existing row values immediately after attempted activation while still busy",
+          "comparison": "judgment",
+          "expected": "Exactly the two setup rows remain, in the same order, with all kinds and complete Source and Mount Point values equal to the setup record. No additional blank or populated row exists.",
+          "evidence": "Continuous recording of busy evidence, pointer attempt, keyboard route or disabled-focus skip, and the full post-attempt list, plus the setup row record. An attempt made after busy clears cannot satisfy this check.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-after-busy",
+      "action": "Allow the owned operation to finish through its identified public completion path, or use its supported cancellation route. Record actual completion and independent busy-clear evidence rather than request acceptance. Without activating Add Row again, inspect the complete list on the first stable render after busy clears and again after 10 seconds with no owned work pending.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "after-busy-unchanged",
+          "observed": "Fresh complete list after owned work completes and busy clears, including the delayed observation",
+          "comparison": "judgment",
+          "expected": "At both observations exactly the same two setup rows remain in the same order with identical complete field values. No Add Row activation from the busy interval is replayed or applied later.",
+          "evidence": "Evidence of the operation's completed or cancelled state, busy clear and both complete list observations compared with the setup record. Keep this evidence before cleanup could conceal a deferred insertion.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-work",
+      "action": "On success or failure, preserve row and work-state observations first. Finish or cancel only the owned work through its supported public route and observe actual completion before closing the application. If completion cannot be confirmed, record the unresolved resource state and leave fixture disposal to its authorized owner. Once released, close the owned application and remove only its private profile and synthetic files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Never delete fixtures while owned work might still use them. Record actual release or unresolved ownership before closing or removing disposable state; clean only owned resources."
+}

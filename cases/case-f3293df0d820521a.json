@@ -1,0 +1,188 @@
+{
+  "schema_version": 1,
+  "id": "case-f3293df0d820521a",
+  "revision": 1,
+  "title": "Remove only the middle empty draft",
+  "suite_id": "session-drafts-8089408c",
+  "obligation_ids": [
+    "obl_c583653dbe4ef34c1679918c39f27500"
+  ],
+  "guarantee": "Removing an exactly empty non-live draft between two populated neighbors removes only that draft, preserves neighbor values and backing files, and leaves subsequent explicit details inspection attached to the displayed neighbor.",
+  "basis": "Current UI behavior: lurker/crates/lurker-desktop/ui/sessions.slint:107 defines an empty row as non-live with both paths exactly empty; :160-162 exposes Remove empty row; :239 and :275 forward the row index; :279 and :281 bind details and actions to the selected row. Assigned obligation requires public handler outcomes and backing-resource preservation, without a persistence promise.",
+  "risk": "The removal handler deletes the correct middle row but retains an obsolete details index. The former right neighbor shifts into the middle position, and selecting its details then shows another row or stale empty-row information. Explicitly inspecting both survivors after removal exposes this even if the row count is correct.",
+  "failure_check": "right-details-target",
+  "open_questions": [
+    "The supplied excerpts omit the real removal and details handlers. Their public availability and source-identity observation must be confirmed before execution; this plan does not infer application effects from UI forwarding."
+  ],
+  "actor": "Native desktop observer acting as a desktop session user",
+  "operation": "Remove an empty middle draft and inspect both survivors",
+  "boundary": "Real Add Row and path editors used for setup, real Remove empty row handler, surviving session rows, public Session details and independent local backing-file reads.",
+  "real_components": [
+    "Native SessionPage and draft controller",
+    "Real removal and details handlers",
+    "Independent local file viewer"
+  ],
+  "replacements": [
+    "All row paths and backing data are owned synthetic local files and directories."
+  ],
+  "exclusions": [
+    "Draft persistence across application restart",
+    "Automatic selection-adjustment policy immediately after removal",
+    "Live-session removal and whitespace-only eligibility",
+    "Backend metadata correctness for the synthetic text files"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Launch the isolated native desktop; on Linux the supplied executable is /product/lurker-desktop. In a fresh private temporary directory create neighbor-left.txt containing exactly LURKER-LEFT-17 followed by one newline and neighbor-right.txt containing exactly LURKER-RIGHT-29 followed by one newline. Create empty mount-left and mount-right directories there; these are path values only, never mount targets for an executed operation. Record full paths and independently inspect both files. Through Add Row and the public editors establish exactly three non-live Vault File rows in order: left with its Source and Mount Point set to the left fixture paths; middle with Source and Mount Point exactly empty; right with its Source and Mount Point set to the right fixture paths. Verify edits have committed, the application is idle, and only the middle row exposes Remove empty row. Record the complete starting rows. Do not inject the model or assume controller defaults. Reset the profile and recreate all three rows for each run.",
+  "prerequisites": [
+    "An assigned native desktop observer and revision-matched application with real draft-add, edit, removal and details handlers are required. The supplied sandbox has no native display; a component harness is not a substitute.",
+    "Identify the supported public commit interaction for the Source and Mount Point editors. Confirm that the Session details view exposes the selected row's source identity. Missing handlers or identity observations must be reported as unavailable prerequisites rather than inferred from callback forwarding.",
+    "Use an isolated disposable application profile with no live sessions or unrelated drafts. No mount, open-volume or privileged action is needed.",
+    "Apply on each supported native desktop host: the six catalog Linux distributions on x86-64, Apple-silicon macOS and the four catalog BSDs on x86-64. Desktop availability requires confirmation independently of catalog and worker availability."
+  ],
+  "resources": [
+    "Allow approximately 300 seconds per native host with a working desktop. Stop and report an unavailable prerequisite if the public handlers or details identity observation are missing."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "public-middle-removal",
+      "inputs": {
+        "left_name": "neighbor-left.txt",
+        "left_text": "LURKER-LEFT-17\n",
+        "right_name": "neighbor-right.txt",
+        "right_text": "LURKER-RIGHT-29\n"
+      },
+      "expected": {},
+      "setup": "Use a new temporary root and the exact three-row starting arrangement. Leave both neighbor files in place for the full journey.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "remove-middle",
+      "action": "Activate Remove empty row on the middle row only. Wait until that row has disappeared and the next rendered list is stable; allow at most 10 seconds. Do not clear or edit any row afterward. Inspect both surviving rows and compare their complete values with the setup record.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "only-middle-removed",
+          "observed": "Rendered row count, order and complete neighbor values after the removal settles",
+          "comparison": "judgment",
+          "expected": "Exactly two rows remain, left then right. Both have the same kind, full Source and Mount Point values recorded at setup; only the middle empty draft is absent.",
+          "evidence": "Before-and-after screenshots or recording with all three starting rows and both surviving rows. Reveal complete paths using the public editor or preview rather than comparing only truncated labels.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-left",
+      "action": "Explicitly activate Session details on the surviving left row. Inspect the selected entry's source identity after the details view settles, allowing at most 10 seconds. Do not invoke any session or metadata operation. Dismiss details if needed to return to the list.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "left_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "left-details-target",
+          "observed": "Source identity associated with the explicitly selected surviving left row's details",
+          "comparison": "judgment",
+          "expected": "The details entry source is the same full left Source recorded at setup, not the former empty row or right neighbor.",
+          "evidence": "Record the setup left source, the row whose Session details control is activated and the resulting details identity. An error reading metadata from the synthetic file does not by itself establish the target identity.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-right",
+      "action": "Return to the list and explicitly activate Session details on the surviving right row, now shifted from its original position. Inspect the selected entry's source identity after the details view settles, allowing at most 10 seconds. Do not invoke any operation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "right_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "right-details-target",
+          "observed": "Source identity associated with the explicitly selected shifted right row's details",
+          "comparison": "judgment",
+          "expected": "The details entry source is the same full right Source recorded at setup, not the left neighbor, former empty row or a stale previous details entry.",
+          "evidence": "Record the setup right source, the post-removal right row, activation of its Session details control and the resulting details identity. Preserve both setup and final observations.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-backing-files",
+      "action": "Before closing the application or deleting fixtures, reopen both original backing-file paths in an independent local viewer. Verify existence and complete content, including the final newline, against the known fixture strings. Also record whether any unexpected owned resources appeared before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "left_text",
+        "right_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "backing-files-unchanged",
+          "observed": "Independent reads of both original backing-file paths",
+          "comparison": "judgment",
+          "expected": "Both original files still exist. neighbor-left.txt contains exactly LURKER-LEFT-17 followed by one newline; neighbor-right.txt contains exactly LURKER-RIGHT-29 followed by one newline.",
+          "evidence": "Independent viewer evidence naming both full paths and complete contents, compared with the known setup strings. Recreating a missing file or inspecting retained UI values is not acceptable.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-drafts",
+      "action": "Preserve all observations, dismiss details and close the owned application before deleting the private temporary directory and isolated profile. On failure, record surviving rows and backing files first, then perform the same cleanup. Do not remove unrelated files or assume a persistent-draft policy.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit preserve pre-cleanup evidence, close the owned application, then remove only its disposable profile, files and empty directories. No native storage resource should have been opened or mounted by this test."
+}
