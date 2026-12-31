@@ -1,0 +1,202 @@
+{
+  "schema_version": 1,
+  "id": "case-42f80f59bd3185f1",
+  "revision": 1,
+  "title": "Compare Cargo-generated window pixels with an independent PNG decode",
+  "suite_id": "desktop-delivery-9d509fa6",
+  "obligation_ids": [
+    "obl_6b9e3ed1aff298baf8d84b4c5e94b52c"
+  ],
+  "guarantee": "A successful non-macOS desktop Cargo build with consistent valid 128×128 branding inputs writes window-icon.rgba containing exactly 65,536 bytes identical to an independent straight-RGBA8 PNG decode, including transparent and translucent pixels.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/Cargo.toml:2,6,17-22 registers the desktop package and build script. lurker/crates/lurker-desktop/build.rs:11-33 validates the master and PNG digests, decodes PNG into RGBA8, requires 128×128 dimensions and writes OUT_DIR/window-icon.rgba. build.rs:36-38 selects this path by CARGO_CFG_TARGET_OS, and :48-51 subsequently compiles the Slint UI. assets/branding/generated/manifest.json:4-5,14 identifies the source and checked PNG entries.",
+  "risk": "The build validates the manifest but swaps channels, premultiplies translucent RGB, discards RGB under zero alpha or changes pixel order while writing the icon. Build success and output length alone would still pass.",
+  "failure_check": "rgba-reference-match",
+  "open_questions": [],
+  "actor": "Automated process wrapper acting as a desktop package builder",
+  "operation": "Build lurker-desktop through Cargo in an isolated authorized source copy, then independently reopen the generated icon file.",
+  "boundary": "Real Cargo package build, registered build.rs, PNG decoder and Slint UI compilation, followed by an independent generated-file read. Do not invoke window_icon directly or launch the desktop.",
+  "real_components": [
+    "Cargo building package lurker-desktop",
+    "Registered desktop build.rs with its real manifest and PNG validation",
+    "Rust image PNG decoding and Slint material-style compilation",
+    "Fresh filesystem read of generated window-icon.rgba"
+  ],
+  "replacements": [
+    "Only the disposable copy's checked 128-pixel PNG and its manifest digest are replaced with controlled synthetic data; source/UI behavior and conversion code remain unchanged."
+  ],
+  "exclusions": [
+    "No runtime window, launcher, font, package-installation or backend-support assertion.",
+    "No invalid-asset, neighboring-dimension, incremental rebuild or stale-output recovery test.",
+    "No cryptanalytic work; SHA-256 is used only through an established implementation to maintain ordinary fixture digests."
+  ],
+  "method": "reference",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "fields": [
+      "window-icon.rgba byte length",
+      "window-icon.rgba bytes"
+    ],
+    "normalization": "none; preserve row order, channel order, straight RGB and alpha, including RGB under zero alpha",
+    "reference": "Independent offline PNG decoder, such as Pillow, not the Rust image crate or product conversion routine",
+    "tolerance": "exact"
+  },
+  "setup": "Use a fresh owned temporary root containing the authorized repository copy and a unique empty Cargo target directory, so no prior window-icon.rgba can satisfy checks. Preserve the original master SVG. Replace assets/branding/generated/lurker-128.png with an 8-bit RGBA PNG defined by the variant, without palette conversion or color-management metadata. Maintain manifest source exactly assets/branding/lurker.svg; calculate the actual SVG and PNG SHA-256 digests with a standard library and update source_sha256 and icons[assets/branding/generated/lurker-128.png] in the copied manifest. Retain unrelated authorized assets unchanged. Build as an ordinary user with explicit isolated HOME, temporary and Cargo target paths and an already provisioned offline dependency cache. Allow approximately 15 minutes for the configured build and comparison; lack of dependencies is a prerequisite failure, not a conversion refusal.",
+  "prerequisites": [
+    "The authorized source and all required branding/UI assets must be available for a disposable copy preserving the repository-relative layout: the build script reads ../../../assets/branding/... from the desktop crate directory.",
+    "A configured non-macOS target toolchain, linker, native development dependencies and all Cargo dependencies must already be available offline. The supplied prebuilt executable does not expose the build-time conversion boundary and cannot replace this prerequisite.",
+    "An independent PNG encoder/decoder must be available offline. Its decode must preserve 8-bit straight RGBA values, including nonzero RGB under alpha zero; do not fetch a dependency or asset.",
+    "The writer must identify the desktop build-script OUT_DIR belonging to this fresh invocation using Cargo's public build metadata or recorded build output. Do not guess an artifact directory or accept a stale file from another build."
+  ],
+  "resources": [
+    "Disposable authorized repository copy and unique Cargo target directory",
+    "Offline toolchain and dependency cache",
+    "Independent PNG codec and retained expected/actual byte artifacts"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "non-macos-valid-rgba",
+      "inputs": {
+        "height": 128,
+        "package": "lurker-desktop",
+        "pixel_definition": "For integer x,y in [0,127], R=(3*x+5*y+17)%256, G=(7*x+11*y+43)%256, B=(13*x+19*y+91)%256, A=[0,64,128,255][(x+2*y)%4]. Rows increase in y and pixels within a row increase in x.",
+        "target_triple": "x86_64-unknown-linux-gnu",
+        "width": 128
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-independent-reference",
+      "action": "Generate the exact synthetic 8-bit RGBA PNG in the disposable copy and maintain the copied manifest digests as described in setup. Decode that saved PNG with the independent reference decoder into row-major straight RGBA8 bytes, without normalization. Independently compare the decoded values with the supplied mathematical pixel definition to ensure the reference preserves alpha-zero RGB and all four alpha values. Retain the resulting reference_rgba bytes in wrapper memory until comparison and preserve the reference artifact. Do not use product output to construct the reference.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "width",
+        "height",
+        "pixel_definition"
+      ],
+      "captures": [
+        "reference_rgba"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cargo-build",
+      "action": "From the copied lurker workspace, invoke Cargo build offline for the package and target inputs: cargo build --offline --package lurker-desktop --target x86_64-unknown-linux-gnu. Use the owned unique target directory and collect Cargo build metadata sufficient to identify this invocation's desktop build-script OUT_DIR. Do not override CARGO_CFG_TARGET_OS manually. Wait for the Cargo child to exit, retaining stdout, stderr, exit status and artifact-location evidence. Capture the identified build-script output directory as desktop_out_dir.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "package",
+        "target_triple"
+      ],
+      "captures": [
+        "desktop_out_dir"
+      ],
+      "after": "",
+      "timeout_ms": 900000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "build-succeeded",
+          "observed": "Cargo child exit status after completion",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Full invocation, target/toolchain identification, completed child exit status and retained stdout/stderr, including any Slint build failure.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-generated-rgba",
+      "action": "After Cargo completes, independently reopen desktop_out_dir/window-icon.rgba from the earlier Cargo output-directory capture. Read bytes afresh, not through a product decoder. Retain actual_rgba in wrapper memory and preserve the actual artifact. Record file presence and byte count. A missing file is a failed presence check, not an empty successful read.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "actual_rgba"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "rgba-file-present",
+          "observed": "Regular generated file exists at this build's OUT_DIR/window-icon.rgba",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Resolved output path linked to this invocation's Cargo metadata and fresh filesystem read result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "rgba-byte-count",
+          "observed": "Number of bytes in the freshly read generated file",
+          "comparison": "eq",
+          "expected": 65536,
+          "evidence": "Fresh byte-read length and retained actual artifact.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "compare-reference-bytes",
+      "action": "Compare the entire earlier actual_rgba byte sequence against the earlier independent reference_rgba sequence in wrapper memory, using exact byte equality. Observe only the Boolean comparison result in JSON; do not serialize native byte objects as display text. Do not convert, premultiply, reorder, discard transparent RGB or otherwise normalize either side. Retain first-difference offset and expected/actual RGBA values when unequal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "rgba-reference-match",
+          "observed": "Exact native byte-sequence equality of actual_rgba and independent reference_rgba",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent decoder identity/version, retained expected and actual artifacts, equality result and first differing byte/pixel details on failure.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-build-state",
+      "action": "On success or failure, retain invocation and comparison evidence first, stop and wait for any child processes owned by this wrapper, then remove only the owned source copy, target directory and temporary environment. Do not remove the shared offline dependency cache or modify the authorized source tree.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Before deleting outputs, retain the generated/reference artifacts and all build evidence. Reap owned children on timeout or failure, then delete only owned disposable state. No desktop process or storage operation is started."
+}
