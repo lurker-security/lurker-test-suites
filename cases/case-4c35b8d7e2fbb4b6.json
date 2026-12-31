@@ -1,0 +1,297 @@
+{
+  "schema_version": 1,
+  "id": "case-4c35b8d7e2fbb4b6",
+  "revision": 1,
+  "title": "Remove one credential and reopen with the survivor",
+  "suite_id": "remove-credential-88e9acb6",
+  "obligation_ids": [
+    "obl_e91d8885c728d47ad41753547920b613"
+  ],
+  "guarantee": "Confirmed removal disables only the selected credential; a fresh test rejects it, the other credential still authenticates, and a fresh survivor-authenticated open exposes the unchanged synthetic payload.",
+  "basis": "Current catalog contract: lurker/crates/lurker-core/src/actions/catalog.rs:56-61 describes removeKey as removing a slot while preserving access, and provides testKey. Lines 44-47 and 68 provide open/close and metadataDump. actions/native.rs:5-9,35-40 requires confirmation, and lines 84-98 route GELI and LUKS maintenance. Assignment obl_e91d8885c728d47ad41753547920b613 supplies the independent retention observations.",
+  "risk": "Slot forwarding removes survivor slot 1 instead of selected slot 0. The request may report success, but the subsequent unslotted authentication with the selected credential would still succeed and fail removed-auth.",
+  "failure_check": "removed-auth",
+  "open_questions": [
+    "Exact public parser syntax and credential-input conventions must be confirmed from target help before execution.",
+    "Adapter-specific occupied-slot metadata fields and disposable GELI provisioning require confirmation in the intended native setup."
+  ],
+  "actor": "Authorized vault owner with assigned native observer",
+  "operation": "Public removeKey followed by independent metadataDump, testKey and open/close",
+  "boundary": "Target-native CLI parser and confirmation, shared core, and real LUKS1/LUKS2 Linux or GELI FreeBSD adapter. Fresh authentication and mounted payload reads are real; no fake maintenance adapter is used.",
+  "real_components": [
+    "Target-native lurker CLI and confirmation",
+    "LUKS or GELI metadata and credential handling",
+    "Native attachment, filesystem and release"
+  ],
+  "replacements": [
+    "User data and credentials are replaced by fresh owned fixtures only."
+  ],
+  "exclusions": [
+    "No omitted-slot semantics, last-credential policy, narrower adapter slot limits, crash durability or rollback/retry guarantee is asserted.",
+    "No real credentials, user storage, arbitrary device or cryptanalysis is involved."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Each variant starts alone with a fresh recoverable source under an owned lurker-remove-review fixture root and an empty owned mountpoint. Resolve source and mountpoint names in the intended native environment; GELI may require an explicitly allocated disposable native backing resource. Never select an existing user device. Have the fixture provide selected and survivor credentials at runtime under credential_profile viewer. Verify occupied slots 0 and 1 independently, and verify each credential authenticates without relying on a cached session. Open separately with each credential, compare payload.txt byte-for-byte with the known literal lurker-remove-review-payload-v1 followed by one LF, then close and verify release. Record baseline metadata and retain an offline recovery copy. No session may remain open when removal begins. Reset the entire fixture between variants; do not reuse a modified source.",
+  "prerequisites": [
+    "Authorized isolated native Linux host for LUKS1/LUKS2 or FreeBSD host for GELI, installed supported native tools, required authority and owned recoverable disposable storage. Native privileges and mounts are unavailable in the supplied sandbox.",
+    "Consult public help before starting and record the accepted invocation and interactive credential channel for removeKey, metadataDump, testKey, open and close. Catalog-form invocations below must be confirmed by that help; an unavailable public route is an unmet prerequisite, not permission to invent a hook.",
+    "The fixture must have exactly two independently verified credentials in occupied slots 0 and 1, with the selected credential present only in slot 0 and the survivor only in slot 1. If the chosen adapter cannot supply this layout through supported setup, do not substitute an arbitrary slot or infer coverage.",
+    "Confirm that the public removal route reaches native confirmation and that normal credential entry can be supplied by the runtime fixture without exposing it in arguments, logs, recordings or the record."
+  ],
+  "resources": [
+    "credential_profile viewer for runtime disposable credentials",
+    "Independent offline recovery copy and owned mountpoint",
+    "2700 seconds estimated across the three native variants"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "luks1-retained-access",
+      "inputs": {
+        "method": "luks1",
+        "selected_slot": 0,
+        "survivor_slot": 1
+      },
+      "expected": {},
+      "setup": "Use a confirmed supported Linux LUKS1 fixture.",
+      "required": true
+    },
+    {
+      "id": "luks2-retained-access",
+      "inputs": {
+        "method": "luks2",
+        "selected_slot": 0,
+        "survivor_slot": 1
+      },
+      "expected": {},
+      "setup": "Use a confirmed supported Linux LUKS2 fixture.",
+      "required": true
+    },
+    {
+      "id": "geli-retained-access",
+      "inputs": {
+        "method": "geli",
+        "selected_slot": 0,
+        "survivor_slot": 1
+      },
+      "expected": {},
+      "setup": "Use a confirmed supported FreeBSD GELI fixture with explicit native authorization.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Record the help-confirmed public commands, fixture identity, independent slot metadata, successful separate authentication/open results for both credentials, literal payload comparison, and native release baseline. Abort preparation if either access path is not verified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "selected_slot",
+        "survivor_slot"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "two-path-baseline",
+          "observed": "Independent baseline metadata, authentication, payload and release evidence",
+          "comparison": "judgment",
+          "expected": "Only slots 0 and 1 are occupied by the distinct selected and survivor fixture credentials respectively; both independently authenticate and open the known payload, and no fixture attachment remains open.",
+          "evidence": "Timestamped redacted metadata, separate authentication/open outcomes, byte-comparison results and native release inventory.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove",
+      "action": "Using the confirmed public syntax, request the catalog-form command lurker removeKey SOURCE --method METHOD --key-slot 0, substituting the owned source and variant method. Supply any required disposable credential only through the documented private input channel. Review the source and slot, then explicitly confirm removal through the public confirmation gate. Wait for the command to finish; record acceptance and final outcome separately.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "selected_slot"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 180000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "removal-completed",
+          "observed": "Final public removeKey result",
+          "comparison": "judgment",
+          "expected": "The authorized explicitly confirmed request for slot 0 completes successfully rather than merely being accepted or queued.",
+          "evidence": "Redacted command invocation, confirmation action, completion time and final result; never record credential input.",
+          "required": true,
+          "manual_by": "Assigned vault owner",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-metadata",
+      "action": "Start a new public metadata read using the help-confirmed catalog-form lurker metadataDump SOURCE --method METHOD. Compare slot state with the recorded independent baseline; do not reuse a pre-removal report.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "selected_slot",
+        "survivor_slot"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-slot-only",
+          "observed": "Fresh metadata slot state versus baseline",
+          "comparison": "judgment",
+          "expected": "The selected slot 0 is removed or disabled according to the adapter's metadata semantics; survivor slot 1 remains enabled and unrelated recovery/payload metadata is not unexpectedly changed.",
+          "evidence": "Before and fresh-after metadata with an explicit interpretation of adapter-specific occupied/enabled fields.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "test-removed",
+      "action": "With no open fixture session, run the help-confirmed catalog-form lurker testKey SOURCE --method METHOD using only the removed credential. Omit key-slot so the test cannot mask the credential remaining usable in another slot. Wait for the fresh authentication result; do not classify missing tools, authorization failure or unavailable input as a credential rejection.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "removed-auth",
+          "observed": "Fresh authentication acceptance for the removed credential",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Redacted independent testKey result identifying an authentication rejection on the intended source, not a setup error.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "test-survivor",
+      "action": "In a new invocation run lurker testKey SOURCE --method METHOD, using the help-confirmed syntax and only the surviving credential. Do not reuse the earlier authentication result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "survivor-auth",
+          "observed": "Fresh authentication acceptance for the surviving credential",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Separate redacted survivor-authentication result and source identity.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-payload",
+      "action": "Use the confirmed public catalog-form lurker open SOURCE MOUNTPOINT --method METHOD with only the survivor credential. Wait for the actual mount, verify its source identity, and freshly read payload.txt from that mounted filesystem. Compare its bytes against the literal setup payload, not against a retained form or cached report.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "payload-preserved",
+          "observed": "Fresh mounted payload bytes and source identity",
+          "comparison": "judgment",
+          "expected": "The survivor opens the intended source and payload.txt equals lurker-remove-review-payload-v1 followed by exactly one LF, byte-for-byte.",
+          "evidence": "Redacted public open result, independent mounted-source identity and fresh byte-comparison result.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-and-inspect",
+      "action": "Close the reopened fixture using the documented public close target for this adapter, consistent with catalog-form lurker close TARGET --method METHOD. Wait for completion and independently inspect owned mounts, decrypted mappings, backing attachments and workers before any fixture deletion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "released",
+          "observed": "Owned native resources after final public close",
+          "comparison": "judgment",
+          "expected": "No fixture mount, decrypted mapping, backing attachment or backend worker remains active; a success message alone is insufficient.",
+          "evidence": "Public close result and independent native release inventory recorded before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose",
+      "action": "After release evidence is saved, remove only the owned disposable source, mountpoint, recovery copy and temporary metadata reports. On any failure first inventory and close owned survivors; retain attached or uncertain resources for authorized recovery rather than deleting them.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit preserve authentication, metadata and native-release evidence. Close only owned fixture resources and verify release before deleting storage or recovery material. Use the offline recovery copy only for recovery after observations, never to make a failed assertion appear to pass."
+}

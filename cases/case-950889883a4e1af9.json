@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "id": "case-950889883a4e1af9",
+  "revision": 1,
+  "title": "Validate removal slot boundaries without removing credentials",
+  "suite_id": "remove-credential-88e9acb6",
+  "obligation_ids": [
+    "obl_5a220dcc1059ddcda054f88d41a60203"
+  ],
+  "guarantee": "The removeKey key-slot parser rejects -1 and 32 and accepts the range endpoints 0 and 31. Parser acceptance does not establish backend acceptance. Each invocation leaves the disposable invalid source unchanged.",
+  "basis": "Assignment Q3 cites lurker/crates/lurker-core/src/actions/mod.rs:328–333 for unsigned parsing and the inclusive 0–31 range. lurker/crates/lurker-core/src/actions/catalog.rs:56–57 identifies removeKey SOURCE with method and key-slot options. actions/native.rs:5–8,39–40 requires confirmation before native removal.",
+  "risk": "An off-by-one upper-bound implementation accepts 32. With the invalid source and unconfirmed input it could still fail later, so exit status alone would conceal the parser error; the slot-specific diagnostic must be checked at command completion.",
+  "failure_check": "slot-range",
+  "open_questions": [],
+  "actor": "Unprivileged CLI user",
+  "operation": "Parse removeKey with an explicitly supplied key-slot; do not authorize removal.",
+  "boundary": "Real /product/lurker executable, public argument parser and refusal path, with a synthetic regular file. No backend replacement, privilege escalation, valid encrypted storage, device access or credential operation.",
+  "real_components": [
+    "Built CLI argument parsing",
+    "Native confirmation refusal where reached",
+    "Ordinary filesystem reads of the synthetic source"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Backend slot limits, actual key removal, omitted-slot behavior and credential-option applicability",
+    "Privileged services, mounts, real credentials and existing user storage"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 31,
+    "unit": "integer slot index"
+  },
+  "setup": "For every variant create a new private temporary directory containing home/, work/ and work/parser-source.bin. Write exactly the variant's source_content as UTF-8 bytes. Use that directory as cwd and an explicit isolated HOME, LC_ALL=C and controlled PATH. Run as a non-root account without authorization agents or elevation. Keep stdin closed for the removal invocation; never provide confirmation or credentials. Reset all disposable state between variants. The upper boundary is 31 inclusive; -1/0/1 also exercise unsigned lower-bound neighbors, and 30/31/32 exercise upper-bound neighbors.",
+  "prerequisites": [
+    "The supplied Linux x86_64 executable /product/lurker is available.",
+    "Public help must expose removeKey operand and option placement. Obtain it through /product/lurker --help and any further help invocation explicitly advertised there; do not assume a subcommand-help spelling.",
+    "Retain raw diagnostics. A range result is distinguishable only through an explicit key-slot integer/range parsing diagnostic, not through generic command failure or missing prerequisites."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "slot-negative-one",
+      "inputs": {
+        "slot_text": "-1",
+        "source_content": "Lurker slot parser fixture\n"
+      },
+      "expected": {
+        "slot-range": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slot-zero",
+      "inputs": {
+        "slot_text": "0",
+        "source_content": "Lurker slot parser fixture\n"
+      },
+      "expected": {
+        "slot-range": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slot-one",
+      "inputs": {
+        "slot_text": "1",
+        "source_content": "Lurker slot parser fixture\n"
+      },
+      "expected": {
+        "slot-range": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slot-thirty",
+      "inputs": {
+        "slot_text": "30",
+        "source_content": "Lurker slot parser fixture\n"
+      },
+      "expected": {
+        "slot-range": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slot-thirty-one",
+      "inputs": {
+        "slot_text": "31",
+        "source_content": "Lurker slot parser fixture\n"
+      },
+      "expected": {
+        "slot-range": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slot-thirty-two",
+      "inputs": {
+        "slot_text": "32",
+        "source_content": "Lurker slot parser fixture\n"
+      },
+      "expected": {
+        "slot-range": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "discover-syntax",
+      "action": "Invoke /product/lurker --help in the isolated environment. Follow only additional help syntax advertised by that output if needed. Record the public removeKey invocation grammar and key-slot value encoding. Capture the help as help_text. If the public interface cannot express a negative value unambiguously as the key-slot value, report that prerequisite failure rather than treating an unknown-option error as range validation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "help_text"
+      ],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-removal",
+      "action": "Using help_text from discover-syntax, invoke /product/lurker with action removeKey, the absolute path of work/parser-source.bin, explicit method luks2 and key-slot equal to slot_text. Place options exactly as advertised. Encode the negative value as an option value using the advertised grammar, not as a separate action or option. Keep stdin closed. Record exact argv, exit status, stdout and stderr. Classify key_slot_parse_refused as true only when the diagnostics explicitly reject the supplied key-slot as an invalid unsigned integer or outside the allowed slot range. Unknown-option, confirmation, source-recognition and backend errors are not key-slot parsing refusals. For accepted rows require evidence of a subsequent non-slot refusal, so absence of a slot diagnostic alone cannot pass the check.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "slot_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "slot-range",
+          "observed": "Completed command's key_slot_parse_refused classification, supported by explicit diagnostics and the subsequent refusal for parser-accepted rows",
+          "comparison": "eq",
+          "evidence": "Exact argv, exit status and complete stdout/stderr; identify the slot-specific refusal or later non-slot refusal. Never classify from exit status alone.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "command-refused",
+          "observed": "Completed command exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Process return status after completion; no confirmation or credential was supplied.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-source",
+      "action": "After command completion, independently reopen work/parser-source.bin and read all bytes. Record its type and byte contents before any cleanup. Do not use cached fixture bytes as the observed value.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_content"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Freshly read source bytes decoded as UTF-8; a missing, nonregular or unreadable source fails",
+          "comparison": "eq",
+          "expected": {
+            "$input": "source_content"
+          },
+          "evidence": "Independent post-command file read and file-type observation, associated with the variant and exact invocation.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-workspace",
+      "action": "On success or failure, retain diagnostics and the post-command source observation first. Stop and reap only owned child processes, then remove only this variant's temporary directory. Do not retry removal with confirmation or elevation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always record command completion or timeout and the independent source read before cleanup. Stop only owned children and delete only the per-variant disposable directory. A timeout or an unrelated prerequisite error is not evidence that slot parsing passed."
+}
