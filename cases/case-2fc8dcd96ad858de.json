@@ -1,0 +1,309 @@
+{
+  "schema_version": 1,
+  "id": "case-2fc8dcd96ad858de",
+  "revision": 1,
+  "title": "Inspect primary-button eligibility",
+  "suite_id": "desktop-run-88c83df0",
+  "obligation_ids": [
+    "obl_6b70d7eb61e33a052f027a8c9ce914da"
+  ],
+  "guarantee": "The visible primary button is enabled exactly when the prepared state is not busy, not mode-blocked, and either not a shredder action or has a selected target, for the declared rows. This case makes no submission or backend-effect claim.",
+  "basis": "Current UI behavior: lurker/crates/lurker-desktop/ui/app-window.slint:159 defines shredder actions; :109 declares the selected-file property; :514 defines the primary-button enabled expression and Working… label. Assigned obligation obl_6b70d7eb61e33a052f027a8c9ce914da requires isolated gates, combined blockers and enabled controls.",
+  "risk": "An implementation could omit mode-blocked from the enabled expression. With busy false and an ordinary action, the ordinary-blocked row would then expose an enabled primary button; primary-enabled would fail before any submission.",
+  "failure_check": "primary-enabled",
+  "open_questions": [
+    "Which catalog desktop builds are supported, and who is the assigned observer?",
+    "What public navigation and benign busy-state recipes establish each row, especially combined blockers, without private property injection?"
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Inspect the primary action control without activating it",
+  "boundary": "Rendered primary Press control in the real Lurker desktop window; no callback inspection, internal property injection or backend assertion.",
+  "real_components": [
+    "Lurker desktop application",
+    "Native window system and rendered controls",
+    "Public action, mode and file-selection controls"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Submitting the inspected primary button",
+    "Confirmation timers and completed action effects",
+    "Real devices, privileged operations and private state-setting hooks"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "busy",
+      "mode_blocked",
+      "action_kind",
+      "selected_target"
+    ],
+    "rows": [
+      {
+        "action_kind": "ordinary",
+        "busy": false,
+        "mode_blocked": false,
+        "selected_target": null
+      },
+      {
+        "action_kind": "ordinary",
+        "busy": true,
+        "mode_blocked": false,
+        "selected_target": null
+      },
+      {
+        "action_kind": "ordinary",
+        "busy": false,
+        "mode_blocked": true,
+        "selected_target": null
+      },
+      {
+        "action_kind": "ordinary",
+        "busy": true,
+        "mode_blocked": true,
+        "selected_target": null
+      },
+      {
+        "action_kind": "shred",
+        "busy": false,
+        "mode_blocked": false,
+        "selected_target": null
+      },
+      {
+        "action_kind": "shred",
+        "busy": false,
+        "mode_blocked": false,
+        "selected_target": "target.txt"
+      },
+      {
+        "action_kind": "shred",
+        "busy": true,
+        "mode_blocked": false,
+        "selected_target": "target.txt"
+      },
+      {
+        "action_kind": "shred",
+        "busy": false,
+        "mode_blocked": true,
+        "selected_target": "target.txt"
+      },
+      {
+        "action_kind": "shred",
+        "busy": true,
+        "mode_blocked": true,
+        "selected_target": null
+      }
+    ]
+  },
+  "setup": "Reserve approximately 240 seconds of observation after prerequisites and fixtures are ready. Use an isolated disposable desktop profile and an owned temporary directory containing target.txt with literal content primary-gate-fixture and guard.txt with literal content untouched. No credentials are needed. Reset the application to the documented initial state before every row; preserve screenshots of action, mode reason, target and busy evidence independently of the enabled-state judgment. Only prerequisite-approved benign work may be used to reach busy. Each variant runs independently and in any order.",
+  "prerequisites": [
+    "A confirmed supported native-desktop build and an assigned observer; the supplied sandbox has no native display. Desktop support across catalog hosts is not established.",
+    "The test owner must supply reproducible public navigation sequences naming the ordinary action, shred action, required fields and mode choices for these rows. The source excerpt does not establish those sequences.",
+    "A documented safe public operation must make busy observable long enough to inspect the button, including combined-blocker rows, without destructive or privileged work. A public blocked-mode route and independent evidence of that condition are also required. Do not simulate these states by setting Slint properties.",
+    "If any state cannot be reached safely through public controls, leave that row unverified and report the missing prerequisite; do not treat it as a product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "ordinary-ready",
+      "inputs": {
+        "action_kind": "ordinary",
+        "busy": false,
+        "mode_blocked": false,
+        "selected_target": null
+      },
+      "expected": {
+        "primary-enabled": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ordinary-busy",
+      "inputs": {
+        "action_kind": "ordinary",
+        "busy": true,
+        "mode_blocked": false,
+        "selected_target": null
+      },
+      "expected": {
+        "primary-enabled": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ordinary-blocked",
+      "inputs": {
+        "action_kind": "ordinary",
+        "busy": false,
+        "mode_blocked": true,
+        "selected_target": null
+      },
+      "expected": {
+        "primary-enabled": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ordinary-combined",
+      "inputs": {
+        "action_kind": "ordinary",
+        "busy": true,
+        "mode_blocked": true,
+        "selected_target": null
+      },
+      "expected": {
+        "primary-enabled": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "shred-empty",
+      "inputs": {
+        "action_kind": "shred",
+        "busy": false,
+        "mode_blocked": false,
+        "selected_target": null
+      },
+      "expected": {
+        "primary-enabled": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "shred-ready",
+      "inputs": {
+        "action_kind": "shred",
+        "busy": false,
+        "mode_blocked": false,
+        "selected_target": "target.txt"
+      },
+      "expected": {
+        "primary-enabled": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "shred-busy",
+      "inputs": {
+        "action_kind": "shred",
+        "busy": true,
+        "mode_blocked": false,
+        "selected_target": "target.txt"
+      },
+      "expected": {
+        "primary-enabled": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "shred-blocked",
+      "inputs": {
+        "action_kind": "shred",
+        "busy": false,
+        "mode_blocked": true,
+        "selected_target": "target.txt"
+      },
+      "expected": {
+        "primary-enabled": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "shred-combined",
+      "inputs": {
+        "action_kind": "shred",
+        "busy": true,
+        "mode_blocked": true,
+        "selected_target": null
+      },
+      "expected": {
+        "primary-enabled": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "reach-row",
+      "action": "Launch the real lurker-desktop application on the qualified display; on the supplied Linux build its executable is /product/lurker-desktop. Follow the prerequisite public navigation recipe to prepare this row. For a selected shred target use only owned target.txt through the visible file chooser; for an empty target start from a reset form and select no file. Record the actual public navigation, action label, field values, mode explanation, selected-file display and independent busy evidence. Do not infer the row conditions from the button under test. If a condition cannot be established, stop this row as unverified.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "busy",
+        "mode_blocked",
+        "action_kind",
+        "selected_target"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-primary",
+      "action": "While the established row conditions still hold, inspect the primary action button in the form footer before any submission. For busy rows inspect while benign work remains active, not after it completes. Record the control label, rendered enabled or disabled appearance and any native accessibility enabled state available to the observer. Do not click the button.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "primary-enabled",
+          "observed": "Primary action control enabled state",
+          "comparison": "eq",
+          "evidence": "Timestamped screenshot or recording showing the control and contemporaneous row-condition evidence; observer identifies the rendered control and its enabled state. An obscured control with no readable enabled state leaves this check unverified.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-observation",
+      "action": "Before reset or cleanup, record whether prerequisite-started benign work has completed and identify any remaining owned activity. Do not infer completion from the inspected button or terminate unrelated work.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "cleanup-row",
+      "action": "Without activating the inspected primary button, leave the form through its public cancellation/reset controls when eligible. Dismiss any unapproved confirmation. Let owned benign work finish or use its documented safe cancellation; record recovery. Exit the disposable application instance, then remove only this row's owned files and profile. Perform this recovery on success or failure; retain evidence and report any activity that cannot be safely released.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Recover prerequisite-started benign work before deleting its files. Never approve shredding. Reset between rows, remove only owned disposable state, and record cleanup completion or outstanding owned activity on every exit."
+}
