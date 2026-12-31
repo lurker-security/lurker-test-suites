@@ -1,0 +1,304 @@
+{
+  "schema_version": 1,
+  "id": "case-7d0b77db2acce59a",
+  "revision": 1,
+  "title": "Cancel bulk closing and preserve active sessions",
+  "suite_id": "close-all-7ed585d1",
+  "obligation_ids": [
+    "obl_1463ffe6d69d37fad99b5a27f74bd9de"
+  ],
+  "guarantee": "Cancelling either ordinary or force bulk closing using Cancel or Escape while time visibly remains clears the pending request and preserves the active disposable sessions and their readable synthetic content beyond the original five-second expiry, in compact and wide layouts.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/close-all.slint:15-22 starts a pending request and focuses keys; :29-31 supplies the five-second timer; :43-45 clears pending on Escape; :59-62 provides Cancel and clears pending; :68 and :75 activate ordinary and force modes. Compact is defined at :11 as width below 440px * Style.z. Supplied cancellation obligation requires fresh session and resource-access observations after the original expiry.",
+  "risk": "Cancel hides the countdown but leaves a scheduled close active. The initial cleared UI would pass, but the later fresh session listing or content read would expose closure. Therefore the case does not stop after the Cancel control disappears.",
+  "failure_check": "sessions-preserved",
+  "open_questions": [],
+  "actor": "Desktop session user with an assigned native desktop observer",
+  "operation": "Activate Close All or FORCE Close All, cancel before expiry, then freshly inspect sessions and their synthetic content.",
+  "boundary": "Public native desktop close-all controls and the real connected session lifecycle, observed through public session inventory and ordinary resource reads.",
+  "real_components": [
+    "Assigned-revision lurker-desktop in a native graphical session",
+    "Public CloseAll controls and actual UI event loop",
+    "Real test-owned active sessions, public inventory and mounted synthetic content"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No private widget harness or direct callback invocation is a substitute for the public desktop task.",
+    "No exact cancellation/expiry tie, blocked-event-loop timing guarantee, force expediting or successful-close semantics are asserted.",
+    "No real user storage, unrelated active sessions or sandbox native mounts."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "mode",
+      "cancel_action",
+      "layout"
+    ],
+    "rows": [
+      {
+        "cancel_action": "button",
+        "layout": "compact",
+        "mode": "ordinary"
+      },
+      {
+        "cancel_action": "Escape",
+        "layout": "compact",
+        "mode": "ordinary"
+      },
+      {
+        "cancel_action": "button",
+        "layout": "compact",
+        "mode": "force"
+      },
+      {
+        "cancel_action": "Escape",
+        "layout": "compact",
+        "mode": "force"
+      },
+      {
+        "cancel_action": "button",
+        "layout": "wide",
+        "mode": "ordinary"
+      },
+      {
+        "cancel_action": "Escape",
+        "layout": "wide",
+        "mode": "ordinary"
+      },
+      {
+        "cancel_action": "button",
+        "layout": "wide",
+        "mode": "force"
+      },
+      {
+        "cancel_action": "Escape",
+        "layout": "wide",
+        "mode": "force"
+      }
+    ]
+  },
+  "setup": "Reserve approximately 600 seconds for all eight rows once the native fixture is provisioned. Use a dedicated disposable login/session registry with no unrelated sessions eligible for Close All. Prepare two test-owned active sessions named cancel-alpha and cancel-beta where the public interface supports names; otherwise record their actual public IDs and source paths. Within them create probe-alpha.txt containing alpha-still-open followed by a newline and probe-beta.txt containing beta-still-open followed by a newline. Use runtime credential_profile viewer for fixture credentials without recording secrets. Before every row independently verify both sessions active and both files readable, record fresh public IDs/source paths, ensure no close request is pending and the close controls are enabled. Reset to this starting state between rows; never rely on another variant's survivors.",
+  "prerequisites": [
+    "A separately authorized native graphical environment with the actual desktop and independently verifiable disposable active sessions is required. Native display and mount capabilities are unavailable in the supplied sandbox.",
+    "The supplied declaration identifies CloseAll and its visible labels but supplies no public caller or navigation path. Before binding, identify the actual public screen containing the enabled controls; do not invent a menu or use a private hook.",
+    "Resolve the public session-creation and fresh inventory/refresh interfaces on that host. Provide two independently identifiable test-owned active sessions and ordinary readable content paths. The caller, session-selection setup and refresh interface are not supplied.",
+    "Provide a way to establish the actual close bar's compact/wide state under the current Style.z without treating an arbitrary outer-window width as the bar width. Compact means below 440px * Style.z; wide means at or above it.",
+    "Provide timestamped rendered evidence and independent fresh content reads. No callback probe is supplied or required for these visible outcomes."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "ordinary-button-compact",
+      "inputs": {
+        "cancel_action": "button",
+        "layout": "compact",
+        "mode": "ordinary"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ordinary-escape-compact",
+      "inputs": {
+        "cancel_action": "Escape",
+        "layout": "compact",
+        "mode": "ordinary"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "force-button-compact",
+      "inputs": {
+        "cancel_action": "button",
+        "layout": "compact",
+        "mode": "force"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "force-escape-compact",
+      "inputs": {
+        "cancel_action": "Escape",
+        "layout": "compact",
+        "mode": "force"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ordinary-button-wide",
+      "inputs": {
+        "cancel_action": "button",
+        "layout": "wide",
+        "mode": "ordinary"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ordinary-escape-wide",
+      "inputs": {
+        "cancel_action": "Escape",
+        "layout": "wide",
+        "mode": "ordinary"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "force-button-wide",
+      "inputs": {
+        "cancel_action": "button",
+        "layout": "wide",
+        "mode": "force"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "force-escape-wide",
+      "inputs": {
+        "cancel_action": "Escape",
+        "layout": "wide",
+        "mode": "force"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-row",
+      "action": "Set and verify the specified actual close-bar layout. Record both active sessions' public identity/source information and fresh reads of both probe files. Confirm enabled controls and no pending close request. Keep the desktop responsive and arrange timestamped observation without changing focus after activation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "layout"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "start-request",
+      "action": "Activate Close All once for ordinary mode or FORCE Close All once for force mode. Record activation time and the visible pending/countdown state. Do not reactivate the force control, which would expedite the request.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pending-visible",
+          "observed": "Rendered pending close request immediately after activation",
+          "comparison": "judgment",
+          "expected": "The selected mode has a pending countdown with positive remaining time and a visible Cancel control before the original five-second expiry.",
+          "evidence": "Timestamped rendered observation showing the selected control's pending countdown and Cancel, associated with the activation.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cancel-pending",
+      "action": "While the countdown clearly has time remaining, preferably about one to two seconds after activation, click Cancel for button rows or press Escape once for Escape rows. Do not move keyboard focus before Escape. Record cancellation time and visible remaining time immediately before the action. If timely cancellation cannot be evidenced, leave the row unverified rather than interpreting an expiry race as cancellation behavior.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "cancel_action"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pending-cleared",
+          "observed": "Rendered state after the timely cancellation",
+          "comparison": "judgment",
+          "expected": "The pending countdown and Cancel control disappear and the bar returns to its nonpending state without starting another request.",
+          "evidence": "Before-and-after rendered evidence and cancellation timestamp proving positive time remained before the action.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-after-expiry",
+      "action": "Without any new close activation, wait until at least ten seconds have elapsed since the original activation; this is an observation margin, not a new product timing requirement. Then request a fresh public session inventory and independently reopen and read both probe files through their ordinary resource paths, without a new unlock or mount. Complete both observations before any reset or cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sessions-preserved",
+          "observed": "Fresh public session inventory after the original expiry",
+          "comparison": "judgment",
+          "expected": "Both sessions remain active with the same public IDs and source paths recorded at setup; neither has disappeared, been replaced or required reopening. The fresh listing must not be merely the original cached view.",
+          "evidence": "Timestamped setup and fresh post-expiry inventory evidence, the public refresh action, and activation/cancellation times.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "access-preserved",
+          "observed": "Fresh reads through both original session resource paths after the original expiry",
+          "comparison": "judgment",
+          "expected": "Without unlocking or mounting again, probe-alpha.txt reads exactly alpha-still-open followed by a newline and probe-beta.txt reads exactly beta-still-open followed by a newline through the same paths verified at setup.",
+          "evidence": "Independent fresh read results for both files, their original paths and timestamps after the original expiry, collected before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-sessions",
+      "action": "Preserve all inventory, rendered and accessibility evidence first. Clear any remaining pending request through the public interface, then close only the test-owned sessions using documented normal teardown. Recover any unexpected survivor or partial closure using the host's documented test recovery procedure, remove the disposable data and record completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or interruption, make the required fresh inventory and release/survivor observations before teardown can conceal changes. Cancel any remaining pending request, release only positively identified test-owned sessions and resources, remove disposable content and discard fixture credentials. Re-establish the full initial state before another row. Missing native interfaces or fixtures leave the checks unverified."
+}

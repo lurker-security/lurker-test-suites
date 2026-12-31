@@ -1,0 +1,231 @@
+{
+  "schema_version": 1,
+  "id": "case-5975c6ef2fec1610",
+  "revision": 1,
+  "title": "Repeat a pending bulk-close request",
+  "suite_id": "close-all-7ed585d1",
+  "obligation_ids": [
+    "obl_ecedd1bda7490c048743d15ee72abff9"
+  ],
+  "guarantee": "Reactivating FORCE Close All during its countdown visibly finishes the pending request before its original expiry. Repeating Close All neither expedites nor restarts its ordinary countdown. Neither row produces another visible finish at the old expiry.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/ui/close-all.slint:15–31 branches on pending force, clears pending before close-all(bool), and uses a five-second timer; :64–75 supplies Close All and FORCE Close All. Assigned obligation limits this case to public visible effects, not callback counts.",
+  "risk": "A shared repeat handler could expedite ordinary requests, or leave the force timer active after early finish and produce a second visible finish at the original expiry.",
+  "failure_check": "repeat-result",
+  "open_questions": [
+    "Which catalog hosts have supported native desktop builds? Repeat these rows on confirmed desktop hosts rather than assuming every catalog host supports the desktop."
+  ],
+  "actor": "Desktop session user with an assigned native-desktop observer",
+  "operation": "Activate Close All or FORCE Close All twice while the initial request has visibly remaining time.",
+  "boundary": "Real native desktop bulk-close controls and their rendered pending/finish effects in compact and wide layouts.",
+  "real_components": [
+    "lurker-desktop native window, CloseAll widget and real public session integration",
+    "Native event loop and five-second timer"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Exact callback counts, callback boolean capture and backend force semantics are not observable from the supplied public interface.",
+    "Cancellation, disabled finish and exact expiry ties are outside this assignment.",
+    "Visible completion does not establish successful session release."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "mode",
+      "layout"
+    ],
+    "rows": [
+      {
+        "layout": "compact",
+        "mode": "force"
+      },
+      {
+        "layout": "wide",
+        "mode": "force"
+      },
+      {
+        "layout": "compact",
+        "mode": "ordinary"
+      },
+      {
+        "layout": "wide",
+        "mode": "ordinary"
+      }
+    ]
+  },
+  "setup": "Estimate 300 seconds for all four rows on one already prepared native host, including reset and cleanup. Use a fresh test-owned desktop profile and disposable sessions for every row. Record observer, host/build, scale, layout and initial session inventory. Keep the native event loop responsive. Start each row with enabled controls and no pending request. Record all observations with timestamps; leave a timing judgment unverified if the recording cannot distinguish it.",
+  "prerequisites": [
+    "A confirmed supported desktop host, native display and assigned observer are unavailable in the sandbox.",
+    "Identify the actual public session navigation, disposable-session creation route and enabled bulk-close caller; the supplied declarations do not establish these routes or their setup.",
+    "Provide test-owned sessions with no unsaved valuable content and no unrelated sessions. If sessions require otherwise unavailable mounts or privileges, provision only an authorized disposable manual environment; do not substitute arbitrary devices.",
+    "Establish native window sizes that actually render the close bar below and at or above 440px times the current Style.z. Do not assume the window width equals the bar width.",
+    "Provide timestamped screen recording sufficient to distinguish the second activation, pending disappearance and original five-second expiry. No private timer or callback hook is assumed."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "force-compact",
+      "inputs": {
+        "layout": "compact",
+        "mode": "force"
+      },
+      "expected": {
+        "expiry-result": "No new pending request or second visible finish occurs at or after the original expiry.",
+        "repeat-result": "The force countdown and Cancel control disappear after the second force activation, before the original five-second expiry; the pending request visibly finishes early."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "force-wide",
+      "inputs": {
+        "layout": "wide",
+        "mode": "force"
+      },
+      "expected": {
+        "expiry-result": "No new pending request or second visible finish occurs at or after the original expiry.",
+        "repeat-result": "The force countdown and Cancel control disappear after the second force activation, before the original five-second expiry; the pending request visibly finishes early."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ordinary-compact",
+      "inputs": {
+        "layout": "compact",
+        "mode": "ordinary"
+      },
+      "expected": {
+        "expiry-result": "The ordinary request visibly finishes on the original countdown, not five seconds after the second activation; no repeated visible finish follows.",
+        "repeat-result": "The ordinary countdown and Cancel control remain after the second activation, with progress continuing from the first activation rather than restarting or finishing early."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ordinary-wide",
+      "inputs": {
+        "layout": "wide",
+        "mode": "ordinary"
+      },
+      "expected": {
+        "expiry-result": "The ordinary request visibly finishes on the original countdown, not five seconds after the second activation; no repeated visible finish follows.",
+        "repeat-result": "The ordinary countdown and Cancel control remain after the second activation, with progress continuing from the first activation rather than restarting or finishing early."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-row",
+      "action": "Reset to independent disposable sessions with no pending request. Set the layout named by layout and document the resulting bar. Confirm bulk-close is enabled.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "layout"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "start-request",
+      "action": "Start the recording. Activate FORCE Close All for mode force, or Close All for mode ordinary. Mark the first activation time and its original five-second expiry. Inspect the rendered pending request immediately.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pending-visible",
+          "observed": "Rendered pending request immediately after the first activation",
+          "comparison": "judgment",
+          "expected": "A countdown for the activated mode and a Cancel control are visible; the request has not already finished.",
+          "evidence": "Timestamped recording showing the activated label, countdown and Cancel control; observer identity and time.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "repeat-request",
+      "action": "While substantial time visibly remains, approximately two seconds after the first activation, activate the same control again. Mark the second activation time. Inspect the pending controls and countdown before the original expiry. Do not assert a sub-frame response tolerance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mode"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "repeat-result",
+          "observed": "Pending state and countdown progression after the second activation and before original expiry",
+          "comparison": "judgment",
+          "evidence": "Continuous timestamped recording of both activations and the intervening countdown, including a clear observation before original expiry.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-original-expiry",
+      "action": "Continue the recording through the original five-second expiry and for at least five seconds beyond it. Record all visible finish, countdown, message and session-list transitions. Judge timing against the first activation, not the second. A blocked event loop or insufficient timing evidence leaves the timing check unverified rather than changing the five-second contract.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "expiry-result",
+          "observed": "Visible pending and finish transitions through and beyond original expiry",
+          "comparison": "judgment",
+          "evidence": "Continuous recording from first activation through the observation interval, with both activation times identified.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-row",
+      "action": "Before cleanup, record a fresh public session inventory and any visible errors or survivors. Cancel any remaining pending request, recover or close only the disposable sessions through supported public actions, and remove only test-owned files and profile state. Record recovery completion or unresolved survivors on failure as well as success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Perform cleanup-row after every variant, including interrupted or failed rows. Preserve recordings and pre-cleanup inventory. Do not remove resources belonging to another session or claim resource release from disappearance of the countdown alone."
+}
