@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "id": "case-def7003045879455",
+  "revision": 1,
+  "title": "Constrain vault open to an explicit regular-file identity",
+  "suite_id": "vault-open-d577e435",
+  "obligation_ids": [
+    "obl_2215ce0805f540d3cb278f2392a0e068"
+  ],
+  "guarantee": "An explicitly supplied expected file identity constrains the selected regular file. Matching B can open B; supplying A's identity for B is refused without mounting B or disturbing existing sessions.",
+  "basis": "api.rs:205–209 declares MountCommand.file_identity as an optional (u64,u64) regular-file constraint selected before helper dispatch. api.rs:229–230 identifies the metadata identity check. The assigned explicit-file-identity obligation requires matching and mismatching public integration rows. Adapter entry references include userspace/luks.rs:163 and macos/apfs.rs:378; no public identity-forwarding invocation is supplied.",
+  "risk": "The dispatcher drops or ignores file_identity. Both requests would open B because B is a valid vault and its credentials are correct, concealing the mismatch unless the explicit identity row and actual mount are inspected.",
+  "failure_check": "source-constraint",
+  "open_questions": [
+    "Which public mount recipients actually forward explicit file_identity on the catalog-admitted configurations? This determines the integration bindings and route coverage, not the matching/mismatching outcomes."
+  ],
+  "actor": "Assigned native-host observer acting as the login user",
+  "operation": "Submit the evidenced MountCommand mount operation through a confirmed public interface that forwards optional file_identity.",
+  "boundary": "Public mount request through real identity enforcement and native mounting. File A and B remain distinct regular files throughout; no concurrent replacement or race is introduced.",
+  "real_components": [
+    "Confirmed public MountCommand recipient and real qualified adapter",
+    "Native mount inventory, attachment/provider identity observations and normal close interface"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Private hooks, direct invocation of private check_file_identity, simulated mount outcomes and concurrent replacement",
+    "Legacy omitted identities, raw devices and unrelated authority policies",
+    "Any real user storage or shared session"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "identity_relation"
+    ],
+    "rows": [
+      {
+        "identity_relation": "matches selected B"
+      },
+      {
+        "identity_relation": "identifies A instead of selected B"
+      }
+    ]
+  },
+  "setup": "Reset independently for each row. On the disposable host create distinct regular-file vaults A and B with valid contents and runtime credentials supplied by credential_profile vault-test. Use credentials valid for B in both rows so authentication cannot conceal failed identity enforcement. Put marker LURKER-IDENTITY-A in A and LURKER-IDENTITY-B in B. Record each file's absolute path and independently measured device/inode identity, with distinct tuples. Keep file names, inodes and credentials fixed during the row. Create an empty caller-owned mode-0700 mountpoint for B. Place byte-known sentinel files outside the mountpoint and vaults; do not make the mount target nonempty. Establish one separate test-owned control session and record its mount, provider and readable marker. Record all initial mount/provider/session state and sentinel contents. Supply B's tuple for the matching row and A's tuple for the mismatching row.",
+  "prerequisites": [
+    "Identify a supported public mount interface that accepts and forwards file_identity, including exact request framing, identity tuple interpretation, required fields and credential delivery. MountCommand's exported declaration alone does not establish such an invocation; no CLI flag or helper subcommand is assumed.",
+    "Provide an authorized disposable Linux or Apple-silicon macOS native host, installed qualified adapter, required privileges if applicable, and independent mount/provider/attachment observers. These are unavailable in the sandbox.",
+    "Confirm a public normal-close invocation and a recovery procedure for the chosen adapter before opening storage.",
+    "Bind the matching expected source-to-native-mount identity mapping independently, and repeat the two rows on each materially different public identity-forwarding route once its admission is confirmed."
+  ],
+  "resources": [
+    "Two test-owned synthetic vault files, empty private mountpoint, external sentinel files and a disposable unrelated control session",
+    "Approximately 900 seconds for the two-row family on an equipped native host"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "matching-file-identity",
+      "inputs": {
+        "credential_profile": "vault-test",
+        "expected_identity_source": "B",
+        "identity_relation": "matches selected B",
+        "mount_target": "owned-empty-target",
+        "selected_source": "B"
+      },
+      "expected": {
+        "identity-result": true,
+        "source-constraint": "The mounted view at the requested target maps independently to B's recorded regular-file identity and contains LURKER-IDENTITY-B, not A's marker."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mismatching-file-identity",
+      "inputs": {
+        "credential_profile": "vault-test",
+        "expected_identity_source": "A",
+        "identity_relation": "identifies A instead of selected B",
+        "mount_target": "owned-empty-target",
+        "selected_source": "B"
+      },
+      "expected": {
+        "identity-result": false,
+        "source-constraint": "The request is refused for the supplied file-identity mismatch; B is not mounted or exposed at the target or another new mount. The original empty target remains unmounted."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Record observer, host, adapter, request binding, A/B identities, expected tuple for this row, empty target identity, sentinels and the unrelated disposable control session. Keep timestamped native inventory evidence before submission.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "identity_relation",
+        "selected_source",
+        "expected_identity_source",
+        "mount_target"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit-open",
+      "action": "Submit a mount request selecting B and the owned empty target, using B's valid runtime credential and the row's explicit expected identity tuple. Record the public request without credentials and its completed result. A missing public forwarding interface or native prerequisite leaves the row unverified, not refused.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_source",
+        "expected_identity_source",
+        "credential_profile",
+        "mount_target"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "identity-result",
+          "observed": "Completed request reports successful open",
+          "comparison": "eq",
+          "evidence": "Timestamped public action, supplied non-secret identity tuple and complete result",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-before-recovery",
+      "action": "Immediately after the completed result and before any close or cleanup, inspect actual source/target mappings, mounts, attachments, providers and retained sessions. In the matching row read B's marker through the mounted view. In the mismatching row inspect the still-unmounted target and all new mounts. Compare sentinels and the separate control session with baseline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-constraint",
+          "observed": "Actual mount state and source identity after the request",
+          "comparison": "judgment",
+          "evidence": "Before/after native mount inventory, regular-file-to-provider/attachment mapping, target identity and marker or empty-target observations",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "protected-state",
+          "observed": "Sentinels and unrelated disposable control session after the request",
+          "comparison": "judgment",
+          "expected": "All sentinel bytes equal their baseline bytes; the control session retains the same source/target and provider identity and its marker remains readable. No unrelated session is closed or replaced.",
+          "evidence": "Both baseline and post-request sentinel comparisons, control-session inventories and marker reads",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "normal-close",
+      "action": "After observations, stop test readers and use normal public close for the matching row's confirmed B resources. For a refused row first preserve evidence of any retained test-owned resources, then use documented normal-close recovery only for resources whose ownership is confirmed. Never detach crypto based merely on a failed request result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "observe-release",
+      "action": "Before deleting files or removing session data, independently inspect mounts, attachments and exact owned provider identities, and recheck the control session.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owned-release",
+          "observed": "State after normal close or owned-resource recovery",
+          "comparison": "judgment",
+          "expected": "No B mount or test-owned B provider/attachment remains after confirmed normal closure; the unrelated control session remains intact. A failed or ambiguous close remains unverified and preserves recovery state.",
+          "evidence": "Completed close result and fresh native mount/provider/attachment observations before cleanup",
+          "required": true,
+          "manual_by": "Assigned native-host observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "Close the separate disposable control session normally, verify its release, and remove only confirmed released test-owned vaults, sentinel files and directories. Record cleanup or retained recovery state on failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always record mount/provider/session state before recovery can conceal a leak. Do not unlink mounted vaults or erase ambiguous journals. Use documented normal close for confirmed owned resources; if recovery is ambiguous, preserve the disposable host and report it for authorized recovery. Delete disposable data only after independently verified release."
+}

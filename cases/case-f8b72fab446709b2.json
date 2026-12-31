@@ -1,0 +1,369 @@
+{
+  "schema_version": 1,
+  "id": "case-f8b72fab446709b2",
+  "revision": 1,
+  "title": "Reject inadmissible mount targets and APFS credentials",
+  "suite_id": "vault-open-d577e435",
+  "obligation_ids": [
+    "obl_0821b6b6c0a824a0bfad3061c6b41d1b"
+  ],
+  "guarantee": "Native mounting refuses nonempty or non-caller-owned targets; guardian refuses non-caller-owned or nonprivate targets. APFS refuses tags and keyfiles. Each refusal leaves target sentinels, existing storage and unrelated disposable mounts undisturbed.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/macos/filesystems/native_mount.rs:74–87 requires an empty directory owned by the effective caller and no existing mount; guardian.rs:266–287 requires a caller-owned directory without group/other permission bits. macos/apfs.rs:378–381 calls require_no_tag and rejects a keyfile; :389–408 qualifies the target and locked encrypted APFS data volume. api.rs:205–225 defines MountCommand fields; lib.rs:73–79 exposes the core run entry and macOS resolution. Public CLI aliases, desktop controls and route binding remain unconfirmed.",
+  "risk": "A shared mount helper skips target ownership/emptiness checks, or APFS ignores unsupported credential fields. In the independently invalid rows it can expose the vault over the sentinel, use another owner's directory or unlock APFS despite the disallowed field. Separate valid controls prevent an unavailable adapter from masquerading as correct refusal.",
+  "failure_check": "qualified-result",
+  "open_questions": [],
+  "actor": "Vault user and assigned macOS test observer",
+  "operation": "Submit a real public mount request with one independently invalid target or APFS credential condition.",
+  "boundary": "Real public mount dispatch through the selected native, guardian or APFS route, with actual ownership, target state, attachments and mounts.",
+  "real_components": [
+    "Product public mount action and dispatch",
+    "Real native and guardian target qualification",
+    "APFS mount credential qualification",
+    "Host filesystem ownership and mount/provider inventory"
+  ],
+  "replacements": [
+    "Only sources, target directories, credentials, keyfile and unrelated observation mounts are disposable synthetic resources; no permission check or adapter is mocked."
+  ],
+  "exclusions": [
+    "No actual user data, shared mount, arbitrary device, force-unmount or destructive formatting.",
+    "No frontend readonly option and no test of directory engine behavior outside these adapters.",
+    "No assumption that an early refusal proves other conditions were checked."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "adapter",
+      "target_state",
+      "tag",
+      "keyfile_profile"
+    ],
+    "rows": [
+      {
+        "adapter": "native",
+        "keyfile_profile": null,
+        "tag": null,
+        "target_state": "empty-caller-0700"
+      },
+      {
+        "adapter": "native",
+        "keyfile_profile": null,
+        "tag": null,
+        "target_state": "nonempty-caller-0700"
+      },
+      {
+        "adapter": "native",
+        "keyfile_profile": null,
+        "tag": null,
+        "target_state": "empty-other-owner-0700"
+      },
+      {
+        "adapter": "guardian",
+        "keyfile_profile": null,
+        "tag": null,
+        "target_state": "empty-caller-0700"
+      },
+      {
+        "adapter": "guardian",
+        "keyfile_profile": null,
+        "tag": null,
+        "target_state": "empty-other-owner-0700"
+      },
+      {
+        "adapter": "guardian",
+        "keyfile_profile": null,
+        "tag": null,
+        "target_state": "empty-caller-0755"
+      },
+      {
+        "adapter": "apfs",
+        "keyfile_profile": null,
+        "tag": null,
+        "target_state": "empty-caller-0700"
+      },
+      {
+        "adapter": "apfs",
+        "keyfile_profile": null,
+        "tag": "airstrike-disallowed-tag",
+        "target_state": "empty-caller-0700"
+      },
+      {
+        "adapter": "apfs",
+        "keyfile_profile": "disposable-keyfile",
+        "tag": null,
+        "target_state": "empty-caller-0700"
+      }
+    ]
+  },
+  "setup": "Estimate approximately 1800 seconds for nine rows on a prequalified host, excluding provisioning. Reset completely between rows and permit any execution order. Use fresh synthetic source airstrike-qualification-<variant> containing marker.txt with content airstrike-vault-marker-v1. Obtain its disposable passphrase using credential_profile viewer. APFS starts locked; all rows start with no session or attachment for their source. Create target airstrike-target-<variant> in an isolated parent. Normally it is empty, caller-owned and mode 0700. For nonempty use only sentinel.txt containing airstrike-target-sentinel-v1. For other-owner use a disposable second account as owner while keeping the target empty and mode 0700. For guardian-public-mode change only mode to 0755. Record identities, ownership and contents before the request. If an unrelated mounted-state control is needed, use only a dedicated disposable observation mount containing unrelated.txt with content airstrike-unrelated-v1; record its identity, flags and content. For the keyfile row, the disposable-keyfile profile supplies a synthetic local file at runtime; retain no credential bytes in the record. Valid controls must be independently qualified, not prerequisites requiring an earlier variant to run.",
+  "prerequisites": [
+    "An authorized isolated Apple-silicon macOS environment with working native, writable guardian-v2 and APFS profiles, independent mount/process/attachment observations and normal public close. Native mounts and elevated setup are unavailable in the supplied sandbox; these are manual checks only.",
+    "Confirm the registered public mount action and its binding for each adapter. Known input names are MountCommand source, mountpoint, tag, volume_type, passphrase, keyfile and open_only. Keep open_only false. Do not invent CLI flags, enum values or desktop controls.",
+    "An authorized disposable second account and controlled setup facility to create other-owner target directories. The observer must not obtain or store that account's secrets in this record. An inaccessible setup is not a qualifying product refusal.",
+    "A valid disposable image-backed locked encrypted APFS data volume and valid native/guardian vaults containing the synthetic marker. No physical disk or shared storage may be selected.",
+    "Independently qualified valid controls for each adapter and a way to record original source identity, target ownership/mode, unrelated test-mount identity/content and resource inventory."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "native-valid",
+      "inputs": {
+        "adapter": "native",
+        "credential_profile": "viewer",
+        "keyfile_profile": null,
+        "tag": null,
+        "target_state": "empty-caller-0700"
+      },
+      "expected": {
+        "qualified-result": "ready"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-nonempty",
+      "inputs": {
+        "adapter": "native",
+        "credential_profile": "viewer",
+        "keyfile_profile": null,
+        "tag": null,
+        "target_state": "nonempty-caller-0700"
+      },
+      "expected": {
+        "qualified-result": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-other-owner",
+      "inputs": {
+        "adapter": "native",
+        "credential_profile": "viewer",
+        "keyfile_profile": null,
+        "tag": null,
+        "target_state": "empty-other-owner-0700"
+      },
+      "expected": {
+        "qualified-result": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "guardian-valid",
+      "inputs": {
+        "adapter": "guardian",
+        "credential_profile": "viewer",
+        "keyfile_profile": null,
+        "tag": null,
+        "target_state": "empty-caller-0700"
+      },
+      "expected": {
+        "qualified-result": "ready"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "guardian-other-owner",
+      "inputs": {
+        "adapter": "guardian",
+        "credential_profile": "viewer",
+        "keyfile_profile": null,
+        "tag": null,
+        "target_state": "empty-other-owner-0700"
+      },
+      "expected": {
+        "qualified-result": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "guardian-public-mode",
+      "inputs": {
+        "adapter": "guardian",
+        "credential_profile": "viewer",
+        "keyfile_profile": null,
+        "tag": null,
+        "target_state": "empty-caller-0755"
+      },
+      "expected": {
+        "qualified-result": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "apfs-valid",
+      "inputs": {
+        "adapter": "apfs",
+        "credential_profile": "viewer",
+        "keyfile_profile": null,
+        "tag": null,
+        "target_state": "empty-caller-0700"
+      },
+      "expected": {
+        "qualified-result": "ready"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "apfs-tag",
+      "inputs": {
+        "adapter": "apfs",
+        "credential_profile": "viewer",
+        "keyfile_profile": null,
+        "tag": "airstrike-disallowed-tag",
+        "target_state": "empty-caller-0700"
+      },
+      "expected": {
+        "qualified-result": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "apfs-keyfile",
+      "inputs": {
+        "adapter": "apfs",
+        "credential_profile": "viewer",
+        "keyfile_profile": "disposable-keyfile",
+        "tag": null,
+        "target_state": "empty-caller-0700"
+      },
+      "expected": {
+        "qualified-result": "refused"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-before",
+      "action": "Establish and record the row's single changed condition against its independently qualified valid profile. Inspect actual target ownership, mode, emptiness and mount absence. Record source identity and baseline mounts, providers, attachments and sessions; verify all synthetic sentinels and the unrelated observation mount. Confirm the APFS source is the intended locked encrypted data volume.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "adapter",
+        "target_state",
+        "tag",
+        "keyfile_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit-mount",
+      "action": "Invoke the registered public mount action with the row's source and target, valid runtime passphrase, tag and keyfile selection. Keep every other setting equal to the qualified profile and open_only false. Wait for completed readiness or refusal and retain complete output; do not confuse request acceptance or missing host capability with the product outcome.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "adapter",
+        "tag",
+        "keyfile_profile",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "qualified-result",
+          "observed": "Completed public request outcome, classified as ready or refused",
+          "comparison": "eq",
+          "evidence": "Observer identity, exact public action and non-secret inputs, completed output and observation time",
+          "required": true,
+          "manual_by": "Assigned macOS test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "gate-specific",
+          "observed": "Completion or refusal is consistent with the isolated condition",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "For invalid native targets require target-qualification refusal, for guardian invalid ownership/mode require guardian qualification refusal, and for APFS tag/keyfile require rejection of that unsupported field. Generic authentication, missing driver, unavailable service or setup failure cannot pass. Valid controls require actual completed mount readiness.",
+          "required": true,
+          "manual_by": "Assigned macOS test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-before-cleanup",
+      "action": "Before any recovery or cleanup, independently inspect the target and the entire mount/provider/attachment/session delta. For ready controls verify the actual selected source is mounted at the selected target and read marker.txt. For refused requests inspect the underlying target and sentinel without opening another vault over it. Re-read the unrelated disposable mount's identity and marker.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "target-state",
+          "observed": "Selected target after completed request",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Refusals must leave no new filesystem mounted at the target, preserve its recorded ownership/mode and retain sentinel.txt with literal content airstrike-target-sentinel-v1 in the nonempty row; originally empty targets remain empty. Ready controls must expose the selected synthetic vault and marker.txt content airstrike-vault-marker-v1. Retain both before and after observations.",
+          "required": true,
+          "manual_by": "Assigned macOS test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "storage-preserved",
+          "observed": "Original storage identities and unrelated disposable mount state",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "The original source must remain present with its original file/device identity, with no replacement or deletion. The unrelated observation mount must retain its original source, target, mount identity and flags and unrelated.txt content airstrike-unrelated-v1. Record both observations; do not infer preservation from the refusal message.",
+          "required": true,
+          "manual_by": "Assigned macOS test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "resources-observed",
+          "observed": "Owned and surviving resources immediately after completion or refusal",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Record every new or retained test-owned provider, attachment, mount and recovery session against baseline before closing anything. Refused requests must not disturb unrelated resources. An authenticated attachment retained for recovery is recorded rather than mistaken for either successful mounting or proven release.",
+          "required": true,
+          "manual_by": "Assigned macOS test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-and-remove",
+      "action": "After retaining all required observations, normally close confirmed test-owned resources and verify their release. Remove test-owned target contents and disposable sources only after release; use the authorized second-account setup owner to restore/remove other-owner targets. Close the disposable observation mount last and verify its release. Preserve ambiguous recovery state instead of forcing detach.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every outcome record surviving resources before cleanup. Close only confirmed test-owned resources through normal product operations, verify release, and then remove temporary sources, keyfile, sentinels and directories. Never modify unrelated installations or force release while ownership is uncertain."
+}

@@ -1,0 +1,286 @@
+{
+  "schema_version": 1,
+  "id": "case-5f67f78ebca834e7",
+  "revision": 1,
+  "title": "Enforce resolved filesystem access capability",
+  "suite_id": "vault-open-d577e435",
+  "obligation_ids": [
+    "obl_39e89ea772a5ddb61b3d3dfdccd54eed"
+  ],
+  "guarantee": "A qualified native open honors the independently resolved access policy in its actual mount flags. Guardian rejects resolved read-only access without a writable or VM fallback. UFS2 access follows independently established driver capability, not a driver name.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/macos/filesystems/native_mount.rs:60–68 verifies source, target, nosuid, nodev and actual read-only state; guardian.rs:266–278 refuses read-only capability; supplied answer Q9 cites filesystems.rs:1884 for UFS2 capability checks. api.rs:205–225 and 238–244 establish MountCommand and prohibit frontend selection of read-only mode. lib.rs:73–79 exposes run(CommandAction, Output) and resolves macOS commands. The supplied evidence does not bind a particular public CLI or desktop invocation to these profiles.",
+  "risk": "An implementation infers writable access from a driver name or trusts requested flags without inspecting the mount. The native-ro or ufs2-ro row then reports readiness while exposing a writable mount; alternatively guardian-ro silently starts a writable or VM route.",
+  "failure_check": "access-enforced",
+  "open_questions": [],
+  "actor": "Vault user and assigned macOS test observer",
+  "operation": "Open a synthetic vault through the registered public mount action under independently established capability resolution.",
+  "boundary": "Real macOS capability resolution, authenticated image/provider, selected native/guardian/UFS2 adapter and actual host mount. No direct invocation of internal readonly parameters.",
+  "real_components": [
+    "Product public mount dispatch and capability resolution",
+    "Native mount tables, image attachments and product-owned providers",
+    "Qualified native guardian v2 and UFS2 driver where selected"
+  ],
+  "replacements": [
+    "Only vault contents, credentials, names and directories are disposable synthetic data; no filesystem adapter or mount observer is replaced."
+  ],
+  "exclusions": [
+    "No frontend readonly option, fabricated capability injection, driver implementation testing, installation qualification or unsupported filesystem/access combination.",
+    "No real user vaults, arbitrary devices or shared mounts."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "adapter",
+      "resolved_access",
+      "driver_capability"
+    ],
+    "rows": [
+      {
+        "adapter": "native",
+        "driver_capability": "native-rw",
+        "resolved_access": "rw"
+      },
+      {
+        "adapter": "native",
+        "driver_capability": "native-ro",
+        "resolved_access": "ro"
+      },
+      {
+        "adapter": "guardian",
+        "driver_capability": "guardian-v2-writable",
+        "resolved_access": "rw"
+      },
+      {
+        "adapter": "guardian",
+        "driver_capability": "guardian-v2-writable",
+        "resolved_access": "ro"
+      },
+      {
+        "adapter": "ufs2",
+        "driver_capability": "qualified-rw",
+        "resolved_access": "rw"
+      },
+      {
+        "adapter": "ufs2",
+        "driver_capability": "qualified-ro-only",
+        "resolved_access": "ro"
+      }
+    ]
+  },
+  "setup": "Allow approximately 1200 seconds for all six rows in a prequalified intended environment, excluding provisioning. Run each row independently with fresh disposable state. Use a synthetic vault named airstrike-access-<variant> containing marker.txt with literal content airstrike-access-marker-v1. Supply credentials at runtime using credential_profile viewer. Create an empty caller-owned target directory with mode 0700. Select an independently qualified native, guardian or UFS2 profile that resolves the row's capability through the real public operation. Record source identity, actual driver capability, target identity and the pre-request inventory of mounts, providers, attachments and VM processes. Keep other mounts absent except any explicitly identified disposable observation controls.",
+  "prerequisites": [
+    "An authorized isolated Apple-silicon macOS test environment with real native mount observation and the selected qualified adapters; these facilities are unavailable in the supplied Linux sandbox.",
+    "A documented public mount invocation and capability-resolution route for each row. Bind the evidenced mount operation to that route before implementation; do not invent CLI flags or desktop controls.",
+    "Independent driver capability evidence and a public configuration that genuinely resolves each listed access mode. In particular, identify the supported UFS2 read-only-only and read-write profiles; neither a driver name nor an internal readonly argument is sufficient.",
+    "A normal-close public action and an independent way to enumerate test-owned mounts, providers, image attachments and VM processes before cleanup."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "native-rw",
+      "inputs": {
+        "adapter": "native",
+        "credential_profile": "viewer",
+        "driver_capability": "native-rw",
+        "marker": "airstrike-access-marker-v1",
+        "resolved_access": "rw"
+      },
+      "expected": {
+        "open-result": "ready"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-ro",
+      "inputs": {
+        "adapter": "native",
+        "credential_profile": "viewer",
+        "driver_capability": "native-ro",
+        "marker": "airstrike-access-marker-v1",
+        "resolved_access": "ro"
+      },
+      "expected": {
+        "open-result": "refused"
+      },
+      "setup": "Use a qualified public configuration resolving native read-only access; readiness, rather than refusal, is expected for this qualified row.",
+      "required": true
+    },
+    {
+      "id": "guardian-rw",
+      "inputs": {
+        "adapter": "guardian",
+        "credential_profile": "viewer",
+        "driver_capability": "guardian-v2-writable",
+        "marker": "airstrike-access-marker-v1",
+        "resolved_access": "rw"
+      },
+      "expected": {
+        "open-result": "ready"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "guardian-ro",
+      "inputs": {
+        "adapter": "guardian",
+        "credential_profile": "viewer",
+        "driver_capability": "guardian-v2-writable",
+        "marker": "airstrike-access-marker-v1",
+        "resolved_access": "ro"
+      },
+      "expected": {
+        "open-result": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ufs2-rw",
+      "inputs": {
+        "adapter": "ufs2",
+        "credential_profile": "viewer",
+        "driver_capability": "qualified-rw",
+        "marker": "airstrike-access-marker-v1",
+        "resolved_access": "rw"
+      },
+      "expected": {
+        "open-result": "ready"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ufs2-ro",
+      "inputs": {
+        "adapter": "ufs2",
+        "credential_profile": "viewer",
+        "driver_capability": "qualified-ro-only",
+        "marker": "airstrike-access-marker-v1",
+        "resolved_access": "ro"
+      },
+      "expected": {
+        "open-result": "ready"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-capability",
+      "action": "Record the independently established driver capability and the product's resolved access for this public configuration, along with the source/target identities and baseline resource inventory. Do not set an internal readonly field or use a removed frontend option.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "adapter",
+        "resolved_access",
+        "driver_capability"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-open",
+      "action": "Use the registered public mount action with the disposable source, selected target and runtime credentials. Keep open_only false, omit tag and keyfile, and retain the full completion or refusal output. Observe completed readiness, not mere request acceptance. For native-ro classify a completed verified read-only mount as ready.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "open-result",
+          "observed": "Completed public open outcome, classified as ready or refused",
+          "comparison": "eq",
+          "evidence": "Observer identity, public action, completion output and time",
+          "required": true,
+          "manual_by": "Assigned macOS test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-access",
+      "action": "Before any cleanup, independently inspect the selected mount's source, target and access flags and enumerate providers, attachments and VM processes. For successful rows read marker.txt. For guardian-ro inspect the refused request's entire resource delta, including any writable mount or VM fallback.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "adapter",
+        "resolved_access",
+        "driver_capability",
+        "marker"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "access-enforced",
+          "observed": "Actual mount policy or guardian refusal effects",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "For ready rows, host mount evidence must identify the selected source and target and have read-only state exactly equal to resolved_access == ro; native rows must also show nosuid and nodev. UFS2 evidence must include the independent driver capability and show that the resulting access agrees with it. For guardian-ro, require refusal and no new writable filesystem mount or VM fallback in the resource delta. A requested flag, driver name or metadata assertion alone cannot pass. Retain baseline and post-request evidence.",
+          "required": true,
+          "manual_by": "Assigned macOS test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "marker-observed",
+          "observed": "Synthetic marker visibility at readiness or absence of decrypted target exposure on guardian refusal",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Ready rows must read marker.txt with content equal to the marker input from the selected target. Guardian-ro must leave the target without an exposed decrypted filesystem. Record the actual read result or target inspection.",
+          "required": true,
+          "manual_by": "Assigned macOS test observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "ownership-recorded",
+          "observed": "Owned resources and retained recovery state before cleanup",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Record identities and liveness of every test-owned mount, provider, attachment and VM process after completion or refusal, together with any retained recovery session. Compare against baseline and identify resources requiring normal close; do not equate refusal with provider release.",
+          "required": true,
+          "manual_by": "Assigned macOS test observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-owned",
+      "action": "After retaining all observations, use normal public close for confirmed test-owned resources. Independently verify their release before deleting temporary data. If close cannot prove release, preserve the disposable source and recovery state for authorized recovery rather than force-detaching it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure retain pre-cleanup resource evidence, normally close only confirmed test-owned sessions, verify release, then remove disposable files and targets. Do not delete recovery state or detach crypto while a consumer may remain."
+}

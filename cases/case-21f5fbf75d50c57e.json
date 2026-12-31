@@ -1,0 +1,247 @@
+{
+  "schema_version": 1,
+  "id": "case-21f5fbf75d50c57e",
+  "revision": 1,
+  "title": "Recover branch-specific failed vault opens",
+  "suite_id": "vault-open-d577e435",
+  "obligation_ids": [
+    "obl_0e8bcceeb9ac12338af5b1d0bebf2787"
+  ],
+  "guarantee": "Failed startup releases the pre-activation LUKS child, preserves VM recovery custody, and distinguishes unmounted from partially mounted Apple attachments before retry. Normal close, not an error response, establishes subsequent release.",
+  "basis": "Assigned recovery obligation and supplied answers Q6/Q8. Current behavior: userspace/luks.rs:332-337 kills and waits for the child when an attempt fails before raw_mount_id exists; macos/vm_filesystem.rs:1-3,718-742 preserves transport custody on VM errors; macos/filesystems.rs:726-763 rejects partially mounted Apple attachments and closes an identified unmounted attachment before fresh authentication. All paths are under lurker/crates/lurker-core/src/.",
+  "risk": "A generic error-cleanup path closes the VM crypto transport while recovery still owns it, or a generic Apple retry replaces a partially mounted attachment. The owned-state checkpoint precedes retry and cleanup, so later successful closure cannot conceal premature release.",
+  "failure_check": "owned-state",
+  "open_questions": [],
+  "actor": "Assigned startup-recovery observer",
+  "operation": "Use the product's public vault open, retry and normal-close operations on disposable storage.",
+  "boundary": "Real Linux login-user LUKS provider and Apple-silicon macOS VM/Apple image lifecycle, including native process, attachment and mount observations. This is not a call to private adapter functions.",
+  "real_components": [
+    "Product open/retry/normal-close dispatch",
+    "Owned native providers, VM supervisor, Apple image attachments and recovery journals",
+    "Independent native process and mount/attachment inventory"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No automation of mounts, elevated operations or native failure scenarios in the supplied sandbox.",
+    "No arbitrary process killing, private injection hooks, real devices, shared vaults or production credentials.",
+    "No generic duplicate-success, lost-reply, cancellation or unspecified later-cleanup guarantees."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reset between variants. Prepare only the qualified adapter's disposable file-backed vault, containing note.txt with literal content recovery-sentinel-v1 followed by a newline. Use private directories named recovery-source and recovery-target in a unique disposable workspace. Record the source file identity, baseline owned-process inventory, attachment/mount inventory and journal inventory. Keep an unrelated disposable sentinel file outside the target with content unrelated-sentinel-v1. Establish the documented failure scenario for the selected row without touching unrelated storage. Allow approximately 600 seconds per prepared variant, 2400 seconds for all four, excluding installation and missing-trigger/observer development.",
+  "prerequisites": [
+    "An assigned observer with separately authorized disposable Linux and Apple-silicon macOS native test environments; no execution is proposed on unavailable sandbox facilities.",
+    "Document the actual public open, retry and normal-close invocation or visible controls, adapter selection and installed supported artifacts before binding. MountCommand is an evidenced envelope, not a supplied public CLI syntax.",
+    "Supply reproducible supported failure scenarios reaching each exact branch: LUKS failure after child spawn but before raw_mount_id activation; VM startup error retaining journal and plaintext transport; Apple native-selection failure leaving an authenticated unmounted attachment; and Apple retry with a partially mounted attachment and no conflicting filesystem recovery session. No such triggers are supplied.",
+    "Supply independent observers that identify the owned process by PID/start identity, distinguish exit from reaping, identify native attachments and mounts, and inspect the recovery journal and plaintext transport without reading secrets. Evidence must distinguish branch entry and ordering, not merely an error message.",
+    "For Apple unmounted retry, provide an observation of old-attachment closure preceding fresh authentication. Periodic final inventories alone cannot prove this order.",
+    "Supply the normal-close route for each retained resource and its completion observation. If a required observer or reproduction is missing, leave that variant unverified rather than substituting another failure.",
+    "Disposable credentials are supplied at runtime through credential_profile viewer; never record their values."
+  ],
+  "resources": [
+    "Fresh isolated image files and private empty mount directories on each intended native host",
+    "Runtime credential profile viewer",
+    "Observer evidence restricted to synthetic names, owned identities, diagnostics and lifecycle events"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "luks-preactivation",
+      "inputs": {
+        "adapter": "Linux login-user LUKS",
+        "checkpoint": "Failure after owned child spawn, before raw_mount_id activation",
+        "credential_profile": "viewer"
+      },
+      "expected": {
+        "branch-established": "Evidence identifies the spawned owned child and establishes that no decrypted view was activated or handed to a consumer.",
+        "failed-open": "Public open reports failure, not readiness or successful release inferred from an error.",
+        "normal-close-release": "After any necessary normal-close completion, no owned provider, mount or attachment remains; the unrelated sentinel is unchanged.",
+        "owned-state": "The identified pre-activation child has exited and been reaped when failed open completes; no surviving owned child or zombie is accepted as reaped. Do not infer unspecified later cleanup behavior.",
+        "retry-disposition": "Do not replay open for this row. Inspect the failed operation's remaining owned state and use normal close only if recoverable state remains."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "vm-retained",
+      "inputs": {
+        "adapter": "macOS Btrfs VM",
+        "checkpoint": "VM startup fails after journal/transport ownership is established, before host readiness",
+        "credential_profile": "viewer"
+      },
+      "expected": {
+        "branch-established": "Evidence identifies the journal, plaintext transport and owned VM startup identities before the selected failure; host readiness was not established.",
+        "failed-open": "Public open reports startup failure rather than readiness; capture the supplied retained-state diagnostic when this timeout branch is used.",
+        "normal-close-release": "After verified normal-close completion, the owned VM/transport, attachment and mount are released, with no live recovery ownership left behind; the unrelated sentinel is unchanged.",
+        "owned-state": "The recovery journal and plaintext transport remain available under their recorded ownership. VM error alone has not detached crypto or erased recovery identity. Do not require the VM process itself to remain alive.",
+        "retry-disposition": "Retry normal close, not fresh open or forced detachment; keep custody until the real close result verifies release."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "apple-unmounted",
+      "inputs": {
+        "adapter": "macOS Apple image",
+        "checkpoint": "Native filesystem selection failed leaving an authenticated, entirely unmounted attachment without a filesystem recovery session",
+        "credential_profile": "viewer"
+      },
+      "expected": {
+        "branch-established": "Evidence identifies the retained authenticated image and confirms every entity is unmounted, the requested target is unmounted, and no conflicting filesystem recovery session exists.",
+        "failed-open": "The first open failed rather than exposing a ready filesystem.",
+        "normal-close-release": "Close any retry-created owned state through normal close; after verified completion no owned attachment or mount remains and the unrelated sentinel is unchanged.",
+        "owned-state": "Before retry, the identified authenticated unmounted attachment is still available for the retry branch; record its device identity and absence of mounts.",
+        "retry-disposition": "On public retry, the identified old attachment is closed before fresh authentication. A later attachment's final presence alone is insufficient evidence of ordering; device-number reuse alone is not failure."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "apple-partially-mounted",
+      "inputs": {
+        "adapter": "macOS Apple image",
+        "checkpoint": "Retry sees an authenticated attachment with at least one mounted entity, an unmounted requested target, and no conflicting filesystem recovery session",
+        "credential_profile": "viewer"
+      },
+      "expected": {
+        "branch-established": "Evidence identifies the retained image, its mounted entity and native mount identity; the requested target is unmounted and the earlier recovery-session rejection does not mask this branch.",
+        "failed-open": "The initial attempted open did not establish readiness at the requested target; preserve evidence of the actual failure and existing partial mount.",
+        "normal-close-release": "After arranging documented ordinary consumer release and completing normal close, the owned attachment and mounts are absent; no forced detach is used and the unrelated sentinel is unchanged.",
+        "owned-state": "Before retry, the partial attachment and its mounted entity remain owned and identifiable; neither has been silently replaced or detached.",
+        "retry-disposition": "Public retry refuses with the partially mounted filesystem preservation diagnostic. The same attachment and mount identities remain; there is no fresh authentication or replacement attachment."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-branch",
+      "action": "Record baseline inventories, source identity and sentinel contents. Apply only the documented public failure reproduction for this row; identify the selected startup branch and its owned identities. Record observations needed immediately before the failure as part of the reproduction.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "adapter",
+        "checkpoint"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "branch-established",
+          "observed": "Branch-entry and pre-failure identity evidence",
+          "comparison": "judgment",
+          "evidence": "Observer, host, time, public action, branch-specific reproduction and independent native identity observations.",
+          "required": true,
+          "manual_by": "Assigned native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-failed-open",
+      "action": "Record the public failed-open result and immediately inspect owned processes, journals, transport, attachments and mounts before any retry or cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "failed-open",
+          "observed": "Public open completion result",
+          "comparison": "judgment",
+          "evidence": "Public output or visible result with completion time; distinguish acceptance from completed failure.",
+          "required": true,
+          "manual_by": "Assigned native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "owned-state",
+          "observed": "Independent owned-resource inventory immediately after failed open",
+          "comparison": "judgment",
+          "evidence": "Before/after process identities and reaping evidence where applicable, journal/transport inventory and native attachment/mount identities. Include both observations used to judge preservation.",
+          "required": true,
+          "manual_by": "Assigned native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover-or-retry",
+      "action": "Follow the row's retry disposition through the documented public interface. For Apple rows record lifecycle events throughout retry, not only its final inventory. For VM use normal close. For LUKS do not add an unnecessary open replay.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retry-disposition",
+          "observed": "Retry refusal, ordering, preserved identity or normal-close recovery route",
+          "comparison": "judgment",
+          "evidence": "Public action/result and independent event or identity observations spanning the retry. For partial Apple mounts require the recorded pre-retry identity to equal the post-refusal identity.",
+          "required": true,
+          "manual_by": "Assigned native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "verify-release",
+      "action": "Complete the documented normal close of any still-owned state after ordinary consumer release. Before deleting files, inspect processes, mounts, attachments and recovery ownership and compare the unrelated sentinel with its setup value. Record completion separately from request acceptance.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "normal-close-release",
+          "observed": "Post-close native release and unaffected sentinel",
+          "comparison": "judgment",
+          "evidence": "Normal-close completion result, fresh independent native inventory and both sentinel observations. If close is busy or unproven, do not mark release verified.",
+          "required": true,
+          "manual_by": "Assigned native lifecycle observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-disposable-state",
+      "action": "After release is independently verified, remove only the variant's disposable images, directories and evidence copies. On failure, preserve owned recovery state and use documented normal-close recovery; record unresolved custody for the observer rather than forcing detachment.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit inspect owned resources before removing anything. Use only documented normal-close recovery; retain and report unresolved journals/transport or busy attachments. Delete disposable source and target files only after verified release. Never use forced unmount or detach to manufacture a passing final inventory."
+}
