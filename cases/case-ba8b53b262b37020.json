@@ -1,0 +1,293 @@
+{
+  "schema_version": 1,
+  "id": "case-ba8b53b262b37020",
+  "revision": 1,
+  "title": "Validate FreeBSD retirement proof before releasing recovery metadata",
+  "suite_id": "guardian-retire-521b1c1f",
+  "obligation_ids": [
+    "obl_6fb6c3417fa6dd986f009c2670d36065"
+  ],
+  "guarantee": "Retirement accepts only a bound reply with state 7, flags 127, checks 1023 and wait 1:0. Refused proof leaves the persisted lease intact.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/bsd/freebsd/guardian.rs:690-700 defines retire(&self) -> AppResult<()> and exact proof predicates; :657-665 supplies additional bound-reply identity predicates. Assigned obligation requires fresh Registry verification after refusal.",
+  "risk": "A consumer reuses the release-state predicate and accepts state 6 as retirement. The release-not-retired row supplies otherwise valid proof, exposing false acceptance and any resulting lease loss.",
+  "failure_check": "proof-result",
+  "open_questions": [],
+  "actor": "FreeBSD session controller",
+  "operation": "Invoke the evidenced lease retire(&self) -> AppResult<()> through its retirement consumer, then independently reload its registry record.",
+  "boundary": "Real FreeBSD core retirement-proof validation and caller-owned Registry persistence; controlled reply delivery only. No claim about native storage release or guardian exit.",
+  "real_components": [
+    "Lease retirement validation and bound identity validation",
+    "Retirement caller and Registry persistence/fresh read"
+  ],
+  "replacements": [
+    "Controlled retirement reply producer supplying precisely one altered field per negative row; no native-release claim"
+  ],
+  "exclusions": [
+    "Terminal versus replayable guardian lifetime",
+    "Native mounts, devices, privilege and provider release",
+    "Unspecified identity predicates beyond the independent guardian_pid mutation"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "mutation"
+    ],
+    "rows": [
+      {
+        "mutation": "none"
+      },
+      {
+        "mutation": "state"
+      },
+      {
+        "mutation": "flags"
+      },
+      {
+        "mutation": "checks"
+      },
+      {
+        "mutation": "wait_kind"
+      },
+      {
+        "mutation": "wait_value"
+      },
+      {
+        "mutation": "guardian_pid"
+      }
+    ]
+  },
+  "setup": "For each row create an independent temporary registry and synthetic released session named retire-proof-session. Mapped, backing and mounted state are cleared. Persist a complete valid lease and preserve its decoded value for comparison. Establish a fully valid bound retirement reply, then apply only the row's mutation. All identity/context fields not mutated must satisfy the actual validator. Use no native worker, mount or real provider. Budget approximately 45 seconds for the family after prerequisites are available.",
+  "prerequisites": [
+    "An importable build exposing the retirement consumer to a native direct test. The confirmed method is pub(in crate::bsd) retire(&self) -> AppResult<()>; no standalone callable test interface is supplied.",
+    "A supported controlled-neighbor binding that delivers the specified replies through real bound validation without replacing that validation; none is supplied.",
+    "Complete disposable Session/Lease/Registry construction and an independent Registry reader are missing. Resolve these before binding; do not invent exports or private runtime hooks.",
+    "The higher-level caller that preserves or finalizes the persisted lease must be identified; the shown &self method alone does not establish successful lease deletion."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "valid-proof",
+      "inputs": {
+        "identity_matches": true,
+        "mutation": "none",
+        "reply": {
+          "checks": 1023,
+          "flags": 127,
+          "state": 7,
+          "wait_kind": 1,
+          "wait_value": 0
+        }
+      },
+      "expected": {
+        "proof-result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "release-not-retired",
+      "inputs": {
+        "identity_matches": true,
+        "mutation": "state",
+        "reply": {
+          "checks": 1023,
+          "flags": 127,
+          "state": 6,
+          "wait_kind": 1,
+          "wait_value": 0
+        }
+      },
+      "expected": {
+        "proof-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-flags",
+      "inputs": {
+        "identity_matches": true,
+        "mutation": "flags",
+        "reply": {
+          "checks": 1023,
+          "flags": 126,
+          "state": 7,
+          "wait_kind": 1,
+          "wait_value": 0
+        }
+      },
+      "expected": {
+        "proof-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-checks",
+      "inputs": {
+        "identity_matches": true,
+        "mutation": "checks",
+        "reply": {
+          "checks": 1022,
+          "flags": 127,
+          "state": 7,
+          "wait_kind": 1,
+          "wait_value": 0
+        }
+      },
+      "expected": {
+        "proof-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-wait-kind",
+      "inputs": {
+        "identity_matches": true,
+        "mutation": "wait_kind",
+        "reply": {
+          "checks": 1023,
+          "flags": 127,
+          "state": 7,
+          "wait_kind": 0,
+          "wait_value": 0
+        }
+      },
+      "expected": {
+        "proof-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-wait-value",
+      "inputs": {
+        "identity_matches": true,
+        "mutation": "wait_value",
+        "reply": {
+          "checks": 1023,
+          "flags": 127,
+          "state": 7,
+          "wait_kind": 1,
+          "wait_value": 1
+        }
+      },
+      "expected": {
+        "proof-result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wrong-bound-identity",
+      "inputs": {
+        "identity_matches": false,
+        "mutation": "guardian_pid",
+        "reply": {
+          "checks": 1023,
+          "flags": 127,
+          "state": 7,
+          "wait_kind": 1,
+          "wait_value": 0
+        }
+      },
+      "expected": {
+        "proof-result": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "snapshot-lease",
+      "action": "Read the freshly persisted fixture lease through the resolved Registry interface and capture its complete decoded value as baseline_lease.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "baseline_lease"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-retirement",
+      "action": "Configure the controlled reply using reply and identity_matches. In the guardian_pid row use a different synthetic PID from the bound context, leaving every other field valid. Invoke the real retirement consumer and wait for its synchronous return. Capture whether it returned Ok as accepted; record the actual error on refusal.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mutation",
+        "reply",
+        "identity_matches"
+      ],
+      "captures": [
+        "accepted"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "proof-result",
+          "observed": "Whether the retirement call returned Ok",
+          "comparison": "eq",
+          "evidence": "Actual call result, delivered reply fields and bound-context comparison",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-registry-read",
+      "action": "After the call returns, open a new Registry reader, not the original in-memory Session, and inspect the lease. Compute refusal_lost_lease as true only when the earlier accepted capture is false and the reloaded lease is absent or differs from baseline_lease. Record the fresh lease in every row. The valid control establishes proof acceptance, not an unsupported successful-deletion contract.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refusal-preserves-lease",
+          "observed": "refusal_lost_lease",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Earlier return, baseline lease and independently reloaded lease; each refusal must retain the complete baseline value",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose-registry",
+      "action": "After evidence collection, release test handles and controlled neighbors and delete only this row's temporary registry, on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release all handles and controlled neighbors before removing each disposable registry. Capture refusal preservation before cleanup. Reset all state between rows."
+}

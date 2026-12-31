@@ -1,0 +1,279 @@
+{
+  "schema_version": 1,
+  "id": "case-d7fe42b389be3f32",
+  "revision": 1,
+  "title": "Refuse unauthorized macOS guardian retirement without losing discovery",
+  "suite_id": "guardian-retire-521b1c1f",
+  "obligation_ids": [
+    "obl_c77e0bfb3f03b070cd183b3f0dc6398f"
+  ],
+  "guarantee": "Each independently invalid caller or metadata condition refuses retirement and leaves the legitimate owner's live guardian and discovery evidence intact.",
+  "basis": "Assigned obligation obl_c77e0bfb3f03b070cd183b3f0dc6398f defines refusal and preservation. lurker/native/macos/guardian-client.h:10-18 identifies lgc_request(session_directory, action, component_sha256), exact action retire, and return 77 for root or unequal real/effective IDs. Supplied Native guardian control Q4 cites guardian-client.h:26 for caller-owned private metadata. guardian-service.h:378-388 distinguishes retirement finalization from prior storage completion.",
+  "risk": "A client checks only that the retire action is recognized, then forwards an inadmissible request or removes discovery metadata while reporting refusal. Using a session otherwise eligible for retirement ensures the invalid admission condition, rather than unfinished storage, is the reason for refusal.",
+  "failure_check": "discovery-preserved",
+  "open_questions": [],
+  "actor": "Assigned macOS session-owning observer, assisted by a separately authorized native-host operator for controlled identity and ownership changes",
+  "operation": "Request retire through the actual installed native guardian client mapped to lgc_request; then inspect the original service and obtain a fresh legitimate-owner query.",
+  "boundary": "Real Apple-silicon macOS client, native admission checks, guardian service and discovery metadata. No replacement client, guardian or metadata parser proves this behavior.",
+  "real_components": [
+    "Installed revision-matched native client and guardian",
+    "Native user/group identity enforcement and metadata ownership/permissions",
+    "Actual guardian process identity and live query exchange"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No privileged operations or identity changes in the sandbox",
+    "No credential contents in evidence",
+    "No storage-release claim from metadata presence or disappearance",
+    "No malformed-frame, socket-length or cryptographic testing"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "violation"
+    ],
+    "rows": [
+      {
+        "violation": "root-caller"
+      },
+      {
+        "violation": "unequal-user-ids"
+      },
+      {
+        "violation": "unequal-group-ids"
+      },
+      {
+        "violation": "foreign-directory-owner"
+      },
+      {
+        "violation": "foreign-status-owner"
+      },
+      {
+        "violation": "public-directory"
+      },
+      {
+        "violation": "public-status"
+      }
+    ]
+  },
+  "setup": "Budget approximately 900 seconds for the family in a preconfigured host; provisioning is additional. Reset to a separate disposable session for every row. Use synthetic storage and runtime credential profile viewer if storage setup needs credentials. Complete live storage release and required outer detach, but do not retire the service: the owner must otherwise be eligible to retire it. Record the owner identity, guardian PID and birth identity, canonical session directory, endpoint, directory/status ownership and modes, and discovery contents. Baseline metadata is owner-private (directory 0700, status 0600); all fields other than the row's single violation remain valid. Record an owner live query and the prior release evidence separately. After introducing the row's violation, record a second metadata snapshot as the immediate pre-request comparison baseline. Never use another installation's session.",
+  "prerequisites": [
+    "Separately authorized disposable Apple-silicon macOS host with native artifacts and assigned observer; unavailable in the supplied sandbox.",
+    "Identify the installed public client invocation that reaches lgc_request for retire and query, including its component identity input. No executable spelling or flags are supplied; do not substitute a private harness.",
+    "Host operator must be able to prepare disposable caller contexts with root, unequal real/effective user IDs, and unequal real/effective group IDs without installing a new privileged executable solely for this test. Otherwise leave those rows unverified.",
+    "Host operator must be able to change and restore ownership or permission bits of only the disposable session directory/status file while preserving their identities and contents.",
+    "Provide a native observer for the bound guardian's process birth identity, endpoint, and retained custody before cleanup, plus a legitimate-owner fresh query that reports the same service context."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "root-caller",
+      "inputs": {
+        "caller": "real and effective user root; matching real/effective groups",
+        "directory_change": "none",
+        "status_change": "none",
+        "violation": "root-caller"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unequal-user-ids",
+      "inputs": {
+        "caller": "different disposable non-root real and effective user IDs; matching real/effective groups",
+        "directory_change": "none",
+        "status_change": "none",
+        "violation": "unequal-user-ids"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unequal-group-ids",
+      "inputs": {
+        "caller": "owner real and effective user; different disposable real and effective group IDs",
+        "directory_change": "none",
+        "status_change": "none",
+        "violation": "unequal-group-ids"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "foreign-directory-owner",
+      "inputs": {
+        "caller": "owner with matching non-root real/effective user and group IDs",
+        "directory_change": "change only directory owner to a second disposable account",
+        "status_change": "none",
+        "violation": "foreign-directory-owner"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "foreign-status-owner",
+      "inputs": {
+        "caller": "owner with matching non-root real/effective user and group IDs",
+        "directory_change": "none",
+        "status_change": "change only status owner to a second disposable account",
+        "violation": "foreign-status-owner"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "public-directory",
+      "inputs": {
+        "caller": "owner with matching non-root real/effective user and group IDs",
+        "directory_change": "change only directory permission bits to 0777",
+        "status_change": "none",
+        "violation": "public-directory"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "public-status",
+      "inputs": {
+        "caller": "owner with matching non-root real/effective user and group IDs",
+        "directory_change": "none",
+        "status_change": "change only status permission bits to 0666",
+        "violation": "public-status"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-row",
+      "action": "Prepare the independent session described in setup, apply exactly the selected caller or metadata violation, and record both the legitimate baseline and the immediate pre-request metadata snapshot.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "violation",
+        "caller",
+        "directory_change",
+        "status_change"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-retire",
+      "action": "In the selected caller context, request action retire on the recorded canonical session directory through the identified actual client. Record completion, status and diagnostics; do not retry.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "admission-refused",
+          "observed": "Client result and retirement acknowledgement",
+          "comparison": "judgment",
+          "expected": "The request is refused without a successful retirement acknowledgement. Root and unequal-ID rows return 77; metadata rows must report refusal, without assuming an unsupported exact exit code.",
+          "evidence": "Observer identity/time, exact invocation with secret values excluded, exit status and full non-secret diagnostic.",
+          "required": true,
+          "manual_by": "Assigned macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-before-restoration",
+      "action": "Before changing metadata back or cleaning up, inspect the original directory, status, endpoint and guardian using the authorized native observer. Compare with the immediate pre-request snapshot and the recorded guardian identity.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "discovery-preserved",
+          "observed": "Discovery metadata identities, contents, ownership, permission bits and endpoint existence after refusal",
+          "comparison": "judgment",
+          "expected": "The refused request has neither removed nor replaced discovery evidence nor changed its contents or attributes relative to the immediate pre-request snapshot, including the deliberately invalid attribute.",
+          "evidence": "Paired pre-request and post-refusal metadata records and endpoint observations, collected before restoration.",
+          "required": true,
+          "manual_by": "Assigned macOS observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "custody-preserved",
+          "observed": "Original guardian process and retained native custody after refusal",
+          "comparison": "judgment",
+          "expected": "The original guardian birth identity remains live and its custody has not been retired or relinquished by the refused request.",
+          "evidence": "Before/after native process and custody observations bound to the same session, not PID existence alone.",
+          "required": true,
+          "manual_by": "Assigned native-host operator",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "owner-query",
+      "action": "Restore only the deliberately changed ownership/mode attribute, if any, without replacing metadata. Return to the original legitimate-owner caller context and issue a fresh query through the actual client before final cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "owner-fresh-read",
+          "observed": "Fresh legitimate-owner live query",
+          "comparison": "judgment",
+          "expected": "The legitimate owner can still discover and query the same live guardian and session context recorded before the refused request. Restoration is not counted as proof that the refused request preserved metadata; that proof comes from the prior checkpoint.",
+          "evidence": "Baseline and fresh query results with bound service/session identities and restoration record.",
+          "required": true,
+          "manual_by": "Assigned macOS observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-session",
+      "action": "After preserving all refusal evidence, restore any remaining controlled attributes and retire only the disposable owner's eligible service using its legitimate route. Independently observe terminal exit and endpoint cleanup before deleting owned leftovers. If identity or custody is uncertain, retain evidence and hand recovery to the authorized operator rather than forcing cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, record native custody and discovery before restoration or cleanup. Restore only attributes deliberately changed by this row. Use legitimate-owner retirement for the identified disposable service; remove owned synthetic storage and logs only after release is established. Record unresolved retained resources for operator recovery."
+}

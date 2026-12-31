@@ -1,0 +1,255 @@
+{
+  "schema_version": 1,
+  "id": "case-b9d1a898ca04766f",
+  "revision": 1,
+  "title": "Keep FreeBSD retirement blocked by outstanding storage state",
+  "suite_id": "guardian-retire-521b1c1f",
+  "obligation_ids": [
+    "obl_63cde1a48f2107fdcd26d8950b6abba7"
+  ],
+  "guarantee": "Retirement refuses each independently outstanding mapped, backing or mounted state without losing custody evidence. A fully cleared control reaches retirement-proof validation.",
+  "basis": "Assigned obligation obl_63cde1a48f2107fdcd26d8950b6abba7 specifies outstanding-storage admission and fresh Registry observations. lurker/crates/lurker-core/src/bsd/freebsd/guardian.rs:690-700 establishes the downstream retire(&self) -> AppResult<()> proof operation. The outer admission signature and storage-field declarations are not supplied.",
+  "risk": "The caller checks mapped and mounted state but omits backing state. With only backing outstanding it enters retirement and can remove the lease before outer cleanup is proven.",
+  "failure_check": "admission-result",
+  "open_questions": [],
+  "actor": "FreeBSD session controller",
+  "operation": "Request retirement through the Session/Registry consumer responsible for storage preconditions, not by bypassing it with a direct Lease::retire call.",
+  "boundary": "Real retirement admission, live Session state and Registry persistence, with a controlled retirement-proof neighbor. Native storage and guardian process behavior are outside this test.",
+  "real_components": [
+    "Session retirement admission",
+    "Live Session state and Registry persistence/fresh reader",
+    "Downstream retirement-proof consumer"
+  ],
+  "replacements": [
+    "Controlled downstream retirement exchange returning otherwise valid bound proof with state 7, flags 127, checks 1023 and wait 1:0"
+  ],
+  "exclusions": [
+    "No additional unlisted storage gates are assumed",
+    "No native mount, detach, privileged provider or terminal process-lifetime claim"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "mapped_outstanding",
+      "backing_outstanding",
+      "mounted_outstanding"
+    ],
+    "rows": [
+      {
+        "backing_outstanding": false,
+        "mapped_outstanding": true,
+        "mounted_outstanding": false
+      },
+      {
+        "backing_outstanding": true,
+        "mapped_outstanding": false,
+        "mounted_outstanding": false
+      },
+      {
+        "backing_outstanding": false,
+        "mapped_outstanding": false,
+        "mounted_outstanding": true
+      },
+      {
+        "backing_outstanding": false,
+        "mapped_outstanding": false,
+        "mounted_outstanding": false
+      }
+    ]
+  },
+  "setup": "Use a separate temporary registry for each row, containing synthetic session retire-admission-session and a persisted valid lease. Populate exactly the indicated storage condition with a valid disposable outstanding-state representation; clear the other two. The all-cleared row has all storage prerequisites satisfied. Configure a valid bound retirement proof if admission reaches it. Record the initial live storage state and complete persisted lease. No real devices, mounts or elevated operations. Budget approximately 60 seconds for the family once prerequisites exist.",
+  "prerequisites": [
+    "Identify the actual Session/Registry retirement entry point that owns the storage gates. Only the downstream lease retire(&self) -> AppResult<()> signature is supplied; it is not a substitute for admission.",
+    "Resolve the concrete mapped, backing and mounted field types and valid disposable representations. Variant booleans denote outstanding versus cleared state, not invented product fields.",
+    "Supply a supported direct-test binding for controlled valid proof and observation of entry into proof validation; no existing seam or observer is supplied.",
+    "Complete isolated Registry construction, persistence and independent reader interfaces are missing. No runnable public CLI route is established by the fragments."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "mapped-outstanding",
+      "inputs": {
+        "backing_outstanding": false,
+        "mapped_outstanding": true,
+        "mounted_outstanding": false
+      },
+      "expected": {
+        "admission-result": false,
+        "proof-validation-entry": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "backing-outstanding",
+      "inputs": {
+        "backing_outstanding": true,
+        "mapped_outstanding": false,
+        "mounted_outstanding": false
+      },
+      "expected": {
+        "admission-result": false,
+        "proof-validation-entry": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "mounted-outstanding",
+      "inputs": {
+        "backing_outstanding": false,
+        "mapped_outstanding": false,
+        "mounted_outstanding": true
+      },
+      "expected": {
+        "admission-result": false,
+        "proof-validation-entry": 0
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "all-cleared",
+      "inputs": {
+        "backing_outstanding": false,
+        "mapped_outstanding": false,
+        "mounted_outstanding": false
+      },
+      "expected": {
+        "admission-result": true,
+        "proof-validation-entry": 1
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "snapshot-custody",
+      "action": "Read and capture the initial live storage fields as baseline_storage and the persisted lease as baseline_lease. Confirm setup has exactly the outstanding conditions specified by this row; reset the controlled-neighbor call count.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mapped_outstanding",
+        "backing_outstanding",
+        "mounted_outstanding"
+      ],
+      "captures": [
+        "baseline_storage",
+        "baseline_lease"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-retirement",
+      "action": "Invoke the actual retirement admission consumer once. Wait for its synchronous return. Capture whether retirement was accepted as accepted. At this checkpoint record the number of entries into downstream retirement-proof validation; return valid proof if reached.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "accepted"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "admission-result",
+          "observed": "Whether retirement admission accepted the request",
+          "comparison": "eq",
+          "evidence": "Actual retirement return and refusal diagnostic",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "proof-validation-entry",
+          "observed": "Entries into downstream retirement-proof validation during this request",
+          "comparison": "eq",
+          "evidence": "Supported direct-test observer or controlled-neighbor call record, distinct from the request return",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-live-storage",
+      "action": "Before recovery or cleanup, inspect the live Session storage fields. Compare them to baseline_storage. Retirement must not itself clear outstanding storage state; the already-cleared control must remain clear.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "live-storage-preserved",
+          "observed": "Live storage fields after retirement",
+          "comparison": "eq",
+          "expected": {
+            "$output": "snapshot-custody.baseline_storage"
+          },
+          "evidence": "Initial and post-return live Session storage snapshots",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reload-custody",
+      "action": "Open an independent Registry reader after return. Record its lease and storage state. Compute refusal_lost_custody as true if accepted was false and either the complete lease differs from baseline_lease or persisted outstanding storage evidence differs from its initial persisted value. No successful lease-removal assertion is made for the cleared control.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "refusal-retains-lease",
+          "observed": "refusal_lost_custody",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Initial persisted custody snapshot, request result and fresh-reader record, including every outstanding field",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "dispose-state",
+      "action": "After preservation evidence is collected, release handles and controlled neighbors and remove only this row's synthetic registry and temporary files, on every exit.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Inspect live and freshly persisted custody before deletion. Release handles and reset controlled state between independent rows; never detach storage or touch host registry state."
+}

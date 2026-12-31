@@ -1,0 +1,165 @@
+{
+  "schema_version": 1,
+  "id": "case-99f2db662a623ace",
+  "revision": 1,
+  "title": "Preserve macOS guardian discovery after pre-finalization failure",
+  "suite_id": "guardian-retire-521b1c1f",
+  "obligation_ids": [
+    "obl_a3c9f51ee3bf4e6319057b93a2c2d766"
+  ],
+  "guarantee": "A retirement error before metadata finalization retains live discovery and native ownership evidence and is not reported as successful terminal retirement.",
+  "basis": "lurker/native/macos/guardian-service.h:378-392 requires prior storage acknowledgement and outer detach, checks finalization prerequisites, and returns -1 while retaining live metadata/discovery on pre-finalization error. lurker/native/macos/guardian-client.h:10-16 identifies lgc_request(session_directory, action, component_sha256) and the retire action; :66 uses terminal exchange, while :74-80 shows that client return zero alone is insufficient to interpret guardian error state.",
+  "risk": "An error path unlinks status or the socket before returning its pre-finalization error. The observer inspects and independently rereads discovery immediately after the first failed retirement, before retry or cleanup can hide the loss.",
+  "failure_check": "retained-discovery",
+  "open_questions": [],
+  "actor": "Assigned session-owning macOS qualification observer",
+  "operation": "Request retire through the installed public mapping to lgc_request(const char *session_directory, const char *action, const uint8_t *component_sha256), with action retire, on an owned completed synthetic session.",
+  "boundary": "Real Apple-silicon macOS guardian client/service, pre-finalization refusal, discovery files, endpoint and native process ownership. Human observation only; no private fault hook is presumed available.",
+  "real_components": [
+    "Installed macOS guardian client and service",
+    "Owned synthetic session discovery metadata and endpoint",
+    "Native process identity and ownership observations"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Successful retirement and its terminal exit sequence",
+    "Errors after descriptor closing or metadata unlinking has begun",
+    "FreeBSD retirement semantics",
+    "Real user storage, arbitrary devices and privileged services"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "In the intended native qualification environment, create only a disposable owned synthetic session named retire-preserve-session. Complete live storage release and required outer detach before this test; independently verify those prerequisites. Record observer identity, time, session directory, status and socket identities, ownership/modes, original guardian process identity, and any remaining service-owned handles visible through supported observations. Establish the supported reversible pre-finalization error without altering the discovery artifacts being tested. Estimate 900 seconds for setup, first request, evidence collection and safe recovery, excluding installation or development of missing capabilities.",
+  "prerequisites": [
+    "An authorized isolated Apple-silicon macOS qualification installation, assigned observer and disposable login-user session; no such native environment is available in the supplied sandbox.",
+    "Resolve the installed public retirement invocation and session-creation/completion sequence. The header function and exact action label are known, but executable dispatch is not supplied.",
+    "A supported non-destructive way to cause a documented error in the initial lgs_finish_retire guard before metadata teardown is missing. Identify its exact trigger, expected diagnostic and reversal before binding. Do not substitute an invented private injection hook or damage discovery metadata to simulate the expected outcome.",
+    "Independent supported tools or views for reading discovery, checking endpoint ownership and distinguishing the original guardian process identity must be available.",
+    "A documented safe recovery path for the induced failure is required before starting; uncertain descriptor closes must not be retried."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "pre-finalization-error",
+      "inputs": {
+        "action": "retire",
+        "failure_phase": "initial finalization guard before descriptor closing and metadata unlinking",
+        "session_name": "retire-preserve-session"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "The assigned observer records the completed-storage baseline and the original discovery, endpoint and guardian ownership evidence. Record the supported failure trigger and its expected error before enabling it. Do not proceed if the trigger, public invocation or safe recovery is unresolved.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "session_name",
+        "failure_phase"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "request-retirement",
+      "action": "Enable the supported pre-finalization failure and issue the installed retirement action once for this session directory. Wait for the invocation to return under the native procedure's observation window. Preserve complete output and distinguish transport/client status from guardian error and terminal-exit evidence; the 5000 ms exchange deadline is not a whole-procedure bound.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "action"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pre-finalization-error",
+          "observed": "Returned retirement outcome and diagnostic",
+          "comparison": "judgment",
+          "expected": "The request reports the error specified by the supported pre-finalization trigger, rather than successful retirement. Client exit zero alone does not satisfy this check.",
+          "evidence": "Observer, timestamp, exact public invocation, failure-trigger record, return status and complete output",
+          "required": true,
+          "manual_by": "Assigned session-owning macOS qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-before-recovery",
+      "action": "Immediately after return, before retrying, reversing the trigger or cleaning up, independently reread discovery and inspect the original native guardian and endpoint. Preserve both baseline and post-error evidence. Status contents may record the failure; do not require byte-for-byte unchanged status.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retained-discovery",
+          "observed": "Freshly read discovery metadata and endpoint identity",
+          "comparison": "judgment",
+          "expected": "The original session discovery metadata and endpoint remain present, owned by the same session and usable as discovery evidence. Compare identities and ownership with the baseline; a latched error may change status contents.",
+          "evidence": "Baseline and independent post-error metadata reads, endpoint identity and ownership observations, with timestamps",
+          "required": true,
+          "manual_by": "Assigned session-owning macOS qualification observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "retained-native-ownership",
+          "observed": "Original guardian process and surviving service ownership",
+          "comparison": "judgment",
+          "expected": "The original guardian remains live with its native ownership evidence retained; a reused PID or unrelated endpoint does not count. Compare process identity and ownership against the recorded baseline.",
+          "evidence": "Baseline and post-error native process identity, endpoint ownership and supported handle observations",
+          "required": true,
+          "manual_by": "Assigned session-owning macOS qualification observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-terminal-success",
+          "observed": "User-visible terminal retirement outcome",
+          "comparison": "judgment",
+          "expected": "No completed terminal-retirement success is presented for this failed request. Metadata observations are not treated as a new storage acknowledgement, and client transport success is not treated as validated native exit zero.",
+          "evidence": "Complete request output and native process observation recorded before recovery",
+          "required": true,
+          "manual_by": "Assigned session-owning macOS qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover-disposable-session",
+      "action": "After preserving all first-failure evidence, reverse the supported failure trigger and follow the documented recovery procedure for this disposable session. Do not retry an uncertain descriptor close. If safe recovery cannot be established, stop and retain the isolated environment for its responsible operator. Record recovery completion and any retained resources before removing disposable files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "The assigned observer owns reversal and documented recovery on success or failure. Never unlink live discovery evidence as a cleanup shortcut. Remove only the disposable session files after independently confirming safe native release; retain evidence and escalate unresolved ownership rather than claiming cleanup completed."
+}
