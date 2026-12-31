@@ -1,0 +1,303 @@
+{
+  "schema_version": 1,
+  "id": "case-84f90f0a7d81653c",
+  "revision": 1,
+  "title": "Respect numeric editor limits and fractions",
+  "suite_id": "prepare-inputs-6dac24bb",
+  "obligation_ids": [
+    "obl_58662e8faa03bdd23bf7953862888642"
+  ],
+  "guarantee": "Bounded editors permit omission and ASCII integers within inclusive bounds without wrapping; unbounded editors permit at most one decimal point and preserve a fractional suffix when stepped.",
+  "basis": "lurker/crates/lurker-desktop/src/logic.rs:581-592 supplies LUKS2 Key Slot maximum 31 and the displayed range 0 to 31. :607-643 defines validation and checked stepping. ui/app-window.slint:443-445 forwards the actual field bounds, delta and unit. Assigned numeric-editors obligation requires public-editor observations, not final request acceptance.",
+  "risk": "A step handler parses a fractional value as a floating point number and rewrites it without trailing zeros. Starting at 1.250 and stepping upward produces 2.25 instead of 2.250; step-rule catches the loss.",
+  "failure_check": "step-rule",
+  "open_questions": [],
+  "actor": "Desktop user with an assigned native-desktop observer",
+  "operation": "Edit and step real numeric fields without submitting an operation.",
+  "boundary": "Real Editor controls and their validation/stepping bindings. No direct invocation of private Rust functions substitutes for a public editor.",
+  "real_components": [
+    "Real numeric Editor controls",
+    "valid-number(string,int,int) and step-value(string,int,int,int) UI bindings"
+  ],
+  "replacements": [
+    "Disposable form state replaces user data; product callbacks remain real."
+  ],
+  "exclusions": [
+    "Backend request validation and operation submission",
+    "Key-slot changes on an actual vault",
+    "Other numeric fields whose bounds are not supplied"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 31,
+    "unit": "key-slot index"
+  },
+  "setup": "Budget approximately 600 seconds in a prepared native desktop. Use a disposable profile and unsubmitted forms only. Resolve the two editor bindings in prerequisites. Reset the selected editor to initial before every variant. Keep its displayed unit unchanged throughout the variant. Record the unit and confirmed bounds with the evidence. The bounded rows cover both adjacent values around minimum 0 and maximum 31; the unbounded rows exercise syntax, fractional identity and unsigned overflow independently.",
+  "prerequisites": [
+    "Provide a native display and revision-matched desktop build; neither a native desktop nor public desktop automation interface is supplied in the sandbox.",
+    "Resolve a public action exposing the LUKS2 Key Slot editor. The supplied field construction is conditional on the action accepting key-slot. Confirm the actual minimum is 0 and maximum is 31 before binding these rows; the field default declaration is not supplied.",
+    "Resolve a reachable unbounded numeric Editor, its label and displayed unit, and confirm maximum<=0. Its exact public field binding is absent from the supplied excerpts.",
+    "Confirm the public step controls supply deltas +1 and -1. Their callback type is supplied but their visible controls and delta binding are not. If different deltas are exposed, obtain the binding before adapting the input arithmetic.",
+    "Establish how the real editor exposes invalid input: rejection or a visible invalid state. A candidate counts as accepted only if it becomes a valid committed editor value. Do not equate text being temporarily visible with acceptance."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "below-min",
+      "inputs": {
+        "candidate": "-1",
+        "delta": -1,
+        "editor": "LUKS2 Key Slot",
+        "initial": "1"
+      },
+      "expected": {
+        "edit-rule": "Candidate -1 is not accepted as a valid bounded value.",
+        "step-rule": "After resetting to 1, stepping by -1 yields exactly 0."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "at-min",
+      "inputs": {
+        "candidate": "0",
+        "delta": -1,
+        "editor": "LUKS2 Key Slot",
+        "initial": "0"
+      },
+      "expected": {
+        "edit-rule": "Candidate 0 is accepted.",
+        "step-rule": "After resetting to 0, stepping by -1 is refused and leaves 0 unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "above-min",
+      "inputs": {
+        "candidate": "1",
+        "delta": -1,
+        "editor": "LUKS2 Key Slot",
+        "initial": "1"
+      },
+      "expected": {
+        "edit-rule": "Candidate 1 is accepted.",
+        "step-rule": "After resetting to 1, stepping by -1 yields exactly 0."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "below-max",
+      "inputs": {
+        "candidate": "30",
+        "delta": 1,
+        "editor": "LUKS2 Key Slot",
+        "initial": "30"
+      },
+      "expected": {
+        "edit-rule": "Candidate 30 is accepted.",
+        "step-rule": "After resetting to 30, stepping by +1 yields exactly 31."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "at-max",
+      "inputs": {
+        "candidate": "31",
+        "delta": 1,
+        "editor": "LUKS2 Key Slot",
+        "initial": "31"
+      },
+      "expected": {
+        "edit-rule": "Candidate 31 is accepted.",
+        "step-rule": "After resetting to 31, stepping by +1 is refused and leaves 31 unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "above-max",
+      "inputs": {
+        "candidate": "32",
+        "delta": 1,
+        "editor": "LUKS2 Key Slot",
+        "initial": "31"
+      },
+      "expected": {
+        "edit-rule": "Candidate 32 is not accepted as a valid bounded value.",
+        "step-rule": "After resetting to 31, stepping by +1 is refused and leaves 31 unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "omitted",
+      "inputs": {
+        "candidate": "",
+        "delta": 1,
+        "editor": "LUKS2 Key Slot",
+        "initial": ""
+      },
+      "expected": {
+        "edit-rule": "The empty value is accepted as omission.",
+        "step-rule": "After resetting to empty, stepping by +1 yields the minimum, exactly 0."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "non-ascii",
+      "inputs": {
+        "candidate": "١",
+        "delta": 1,
+        "editor": "LUKS2 Key Slot",
+        "initial": "1"
+      },
+      "expected": {
+        "edit-rule": "The Arabic-Indic digit is not accepted as a valid bounded value.",
+        "step-rule": "After resetting to 1, stepping by +1 yields exactly 2."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "bounded-overflow",
+      "inputs": {
+        "candidate": "2147483648",
+        "delta": 1,
+        "editor": "LUKS2 Key Slot",
+        "initial": "31"
+      },
+      "expected": {
+        "edit-rule": "The integer exceeding i32 range is not accepted; it does not wrap to a valid slot.",
+        "step-rule": "After resetting to 31, stepping by +1 is refused and leaves 31 unchanged."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fraction",
+      "inputs": {
+        "candidate": "1.250",
+        "delta": 1,
+        "editor": "confirmed reachable unbounded numeric Editor",
+        "initial": "1.250"
+      },
+      "expected": {
+        "edit-rule": "Candidate 1.250 is accepted with one decimal point.",
+        "step-rule": "After resetting to 1.250, stepping by +1 yields exactly 2.250, preserving the suffix .250."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "second-dot",
+      "inputs": {
+        "candidate": "1.2.3",
+        "delta": 1,
+        "editor": "confirmed reachable unbounded numeric Editor",
+        "initial": "1.250"
+      },
+      "expected": {
+        "edit-rule": "Candidate 1.2.3 is not accepted as a valid unbounded numeric value.",
+        "step-rule": "After resetting to 1.250, stepping by +1 yields exactly 2.250."
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unbounded-overflow",
+      "inputs": {
+        "candidate": "18446744073709551615",
+        "delta": 1,
+        "editor": "confirmed reachable unbounded numeric Editor",
+        "initial": "18446744073709551615"
+      },
+      "expected": {
+        "edit-rule": "The ASCII integer string is accepted by unbounded syntax validation.",
+        "step-rule": "After resetting to 18446744073709551615, stepping by +1 is refused and leaves the exact string unchanged; it never wraps to 0."
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "edit-number",
+      "action": "Open editor in a fresh unsubmitted form. Set initial, record the committed value, then replace the entire value with candidate and finish the edit through the normal public control. Record whether it is accepted as valid, refused, or shown invalid.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "editor",
+        "initial",
+        "candidate"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "edit-rule",
+          "observed": "Candidate validity and committed editor value",
+          "comparison": "judgment",
+          "evidence": "Observer, timestamp, editor label, bounds, unit, initial value, candidate and post-edit validity/value screenshots.",
+          "required": true,
+          "manual_by": "Assigned native-desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "step-number",
+      "action": "Reset the same editor to initial independently of the preceding rejection mechanism. Use the public step control once with delta. Observe the exact resulting string, including decimal suffix; record refusal separately from a successful change.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "initial",
+        "delta"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "step-rule",
+          "observed": "Exact editor string after one public step",
+          "comparison": "judgment",
+          "evidence": "Before and after screenshots with the actual step control/direction and unchanged unit; retain all fractional digits in the transcription.",
+          "required": true,
+          "manual_by": "Assigned native-desktop reviewer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "discard-numeric-form",
+      "action": "Discard the unsubmitted form and close the disposable profile. Record cleanup completion on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Discard unsubmitted forms and the disposable profile. No storage operation is requested and no vault cleanup is required."
+}
