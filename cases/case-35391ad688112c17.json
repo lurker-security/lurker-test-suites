@@ -1,0 +1,319 @@
+{
+  "schema_version": 1,
+  "id": "case-35391ad688112c17",
+  "revision": 1,
+  "title": "Change a LUKS2 credential and independently reopen",
+  "suite_id": "credential-change-e797e3ec",
+  "obligation_ids": [
+    "obl_8510c5e1c63a13d6da2685e5ac516506"
+  ],
+  "guarantee": "An explicitly slotted LUKS2 credential replacement permits fresh authentication with the new credential, preserves an independently enrolled credential, and retains known payload after close and reopen.",
+  "basis": "Assigned obligation obl_8510c5e1c63a13d6da2685e5ac516506 supplies durable replacement and preservation expectations. lurker/crates/lurker-core/src/actions/catalog.rs:54–61 declares addKey, changeKey and testKey with LUKS2 and key-file options; lurker/crates/lurker-cli/src/cli.rs:71 requires a LUKS key-slot. lurker/crates/lurker-core/src/actions/native.rs:92–98 dispatches Linux LUKS maintenance. DIRECTIVES/SPECS/CATALOGS/PLATFORMS.md:124–128 defines ordinary owned-resource release.",
+  "risk": "The adapter reports success but leaves the original credential unchanged. Because the distinct new credential is first demonstrated invalid and then tested in a fresh process, a no-op replacement cannot pass new-valid.",
+  "failure_check": "new-valid",
+  "open_questions": [
+    "The adapter-specific required outcome for authentication with the old credential is not supplied; record it separately without inferring revocation semantics."
+  ],
+  "actor": "Assigned native Linux storage observer acting as owner of disposable storage",
+  "operation": "Public CLI changeKey followed by fresh testKey and open/close consumers",
+  "boundary": "Target-native Lurker CLI, real LUKS maintenance adapter, filesystem driver and native resource observations. No mocked helper, credential validator, mount or private hook.",
+  "real_components": [
+    "Target-native lurker executable",
+    "LUKS2 maintenance and attachment adapter",
+    "Native filesystem, mount and mapping observations"
+  ],
+  "replacements": [
+    "Synthetic payload and runtime disposable credentials replace user data only."
+  ],
+  "exclusions": [
+    "Other methods and operating systems are not covered by this variant.",
+    "No upgrade-kdf, recovery-key, cancellation, concurrent maintenance or crash-durability claim.",
+    "No expected old-credential revocation result is inferred."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Plan approximately 25 minutes per run including provisioning and cleanup. Use a newly allocated private working directory, with no pre-existing files, and resolve the declared relative paths within it. Arrange runtime keyfiles current.key, new.key and unrelated.key with owner-only access. Provision vault.img using public creation/enrollment operations: lurker create --method luks2 --size 512MiB --filesystem ext4 --key-file current.key vault.img, followed by lurker addKey --method luks2 --new-key-slot 1 --key-file current.key --new-key-file unrelated.key vault.img. Establish that the current credential occupies slot 0 rather than assuming the creation default; use public metadataDump/testKey observations. Open using lurker open --method luks2 --key-file current.key vault.img mount, create marker.txt containing exactly 'Lurker credential preservation marker\\n', and normally close with lurker close mount. Preserve the original plaintext marker bytes outside the vault as the independent comparison value. Record initial native mounts, mappings and owned workers. If the fixture cannot be established through supported public operations, stop as prerequisite unavailable. Each run requires fresh storage and credentials.",
+  "prerequisites": [
+    "An intended native Linux environment with the actual LUKS2 adapter, required tools, filesystem support and legitimate authorization. Sandbox CLI availability does not satisfy this prerequisite.",
+    "A runtime credential fixture with profile {\"credential_profile\":\"viewer\"} supplies three distinct disposable binary keyfiles; never include their bytes in evidence.",
+    "Public provisioning must establish a closed disposable LUKS2 file vault with the current credential in slot 0 and an unrelated credential in slot 1. Verify these fixture facts before the case; unsupported provisioning is an unavailable prerequisite, not a product refusal.",
+    "The observer must have native mount, mapping and worker inspection appropriate to the selected host and record the inspection method before starting."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "explicit-supported-change",
+      "inputs": {
+        "current_key_file": "current.key",
+        "current_slot": 0,
+        "marker_name": "marker.txt",
+        "marker_text": "Lurker credential preservation marker\n",
+        "mountpoint": "mount",
+        "new_key_file": "new.key",
+        "source": "vault.img",
+        "unrelated_key_file": "unrelated.key",
+        "unrelated_slot": 1
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline-current",
+      "action": "From the private working directory, have the observer invoke lurker testKey --method luks2 --key-slot 0 --key-file current.key vault.img. Wait for the process to exit and record the terminal result without credential material.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "current_key_file",
+        "current_slot"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "current-valid",
+          "observed": "Fresh current-credential authentication result",
+          "comparison": "judgment",
+          "expected": "Authentication succeeds for the prepared current credential in slot 0.",
+          "evidence": "Timestamped invocation, exit status and redacted terminal result.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "baseline-unrelated",
+      "action": "Invoke lurker testKey --method luks2 --key-slot 1 --key-file unrelated.key vault.img in a fresh process and wait for exit.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "unrelated_key_file",
+        "unrelated_slot"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unrelated-valid",
+          "observed": "Fresh unrelated-credential authentication result",
+          "comparison": "judgment",
+          "expected": "Authentication succeeds for the independently enrolled credential in slot 1.",
+          "evidence": "Timestamped invocation, exit status and redacted terminal result.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "baseline-new",
+      "action": "Invoke lurker testKey --method luks2 --key-file new.key vault.img in a fresh process and wait for exit. Do not proceed if it authenticates or fails only because a prerequisite is unavailable.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "new_key_file"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "new-initially-invalid",
+          "observed": "Authentication with the not-yet-enrolled new credential",
+          "comparison": "judgment",
+          "expected": "The adapter rejects this credential as an authentication failure, not as an unavailable adapter, authorization or input error.",
+          "evidence": "Timestamped invocation and redacted diagnostic distinguishing authentication rejection from prerequisite failure.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "replace",
+      "action": "Invoke lurker changeKey --method luks2 --key-slot 0 --key-file current.key --new-key-file new.key vault.img. Wait for final process exit; do not treat submission or a prompt as completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "current_slot",
+        "current_key_file",
+        "new_key_file"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 180000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "change-completed",
+          "observed": "Final credential-change result",
+          "comparison": "judgment",
+          "expected": "The supported explicit replacement completes successfully without reporting an ignored option or unavailable operation.",
+          "evidence": "Timestamped exact non-secret invocation, process exit status and redacted final result.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "authenticate-new",
+      "action": "After changeKey exits, invoke lurker testKey --method luks2 --key-slot 0 --key-file new.key vault.img in a new process and wait for exit.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "current_slot",
+        "new_key_file"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "new-valid",
+          "observed": "Fresh authentication using the requested new credential",
+          "comparison": "judgment",
+          "expected": "The new credential authenticates successfully in slot 0; the previously recorded baseline rejected the same runtime credential.",
+          "evidence": "Both baseline-new and post-change invocation results, with timestamps and exit statuses; no keyfile contents.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "authenticate-unrelated",
+      "action": "Invoke lurker testKey --method luks2 --key-slot 1 --key-file unrelated.key vault.img in another fresh process. Separately record the result of lurker testKey --method luks2 --key-slot 0 --key-file current.key vault.img without assigning an old-credential pass/fail expectation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "unrelated_slot",
+        "unrelated_key_file",
+        "current_slot",
+        "current_key_file"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unrelated-preserved",
+          "observed": "Fresh unrelated-credential authentication after replacement",
+          "comparison": "judgment",
+          "expected": "The unrelated credential still authenticates successfully in slot 1.",
+          "evidence": "Before/after unrelated-credential results and a separately labeled observational old-credential result.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-payload",
+      "action": "Invoke lurker open --method luks2 --key-file new.key vault.img mount and wait for completed attachment. Read mount/marker.txt through the newly mounted filesystem, rather than from the retained baseline file or a prior open handle.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source",
+        "new_key_file",
+        "mountpoint",
+        "marker_name",
+        "marker_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 180000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "payload-preserved",
+          "observed": "Marker bytes read from the independently reopened vault",
+          "comparison": "eq",
+          "expected": {
+            "$input": "marker_text"
+          },
+          "evidence": "Completed open result, source-to-mount association and a fresh byte comparison with the declared marker text.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-observe",
+      "action": "Invoke lurker close mount and wait for its final result. Before any cleanup, independently inspect the case-owned mount, decrypted mapping, backing attachment and workers against the initial native inventory. Retain failure evidence before recovery.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "mountpoint"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 180000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "released",
+          "observed": "Ordinary close result and independently observed case-owned resources",
+          "comparison": "judgment",
+          "expected": "Close reports completion and no mount, decrypted mapping, backing attachment or worker owned by this run remains. Unrelated initial resources are unchanged.",
+          "evidence": "Final close result plus timestamped initial and post-close native inventories collected before cleanup.",
+          "required": true,
+          "manual_by": "Assigned native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "On success or failure, first preserve redacted results and the pre-cleanup resource inventory. Close any remaining case-owned session through the public close interface. Do not force-detach or terminate unrelated resources. After independently confirming release, remove only the allocated working directory and its runtime credential files. If release cannot be confirmed, leave the owned files in place and record the recovery handoff to the assigned native observer.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Use cleanup-owned on every exit, including baseline or change failures. Observe release before deletion can conceal a leak. Remove no shared data and retain no credential bytes in evidence."
+}
