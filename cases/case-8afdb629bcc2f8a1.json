@@ -1,32 +1,33 @@
 {
   "schema_version": 1,
   "id": "case-8afdb629bcc2f8a1",
-  "revision": 1,
+  "revision": 2,
   "title": "Persist startup identity before exposing its next effect",
   "suite_id": "vault-open-d577e435",
   "obligation_ids": [
     "obl_c6c70d22f08c0357e0a1ea3fab8dd1b7"
   ],
-  "guarantee": "LUKS provider identity is recoverable before readiness, raw mount identity before successful startup, and the exact VM child identity before its launch gate opens.",
-  "basis": "Current behavior: lurker/crates/lurker-core/src/userspace/luks.rs:163–171 shows open(&Tools, &Path, &mut Session, &str, Option<&Path>) -> AppResult<()>; :247–256 identifies the spawned provider and saves its session. Supplied answer Q5 and the assignment cite :319 for raw mount persistence before success and macos/vm_filesystem.rs:1225 for exact-child recording before launch. lib.rs:73–79 exposes run(CommandAction, Output) and run_observed, but does not establish that these expose the necessary checkpoints or journal reader. These are ordering contracts, not evidence of runnable test hooks.",
-  "risk": "Startup returns readiness or opens the launch gate before saving its identity. A later save can make a post-completion inventory look correct while an interrupted startup had no usable recovery identity. Reading at the held pre-effect checkpoint exposes that mistake.",
+  "guarantee": "Fresh recovery state contains the exact LUKS provider identity before readiness, raw mount identity before startup success, and VM child identity before its launch gate opens.",
+  "basis": "Current behavior. userspace/luks.rs:163–171 defines open(&Tools, &Path, &mut Session, &str, Option<&Path>) -> AppResult<()>; :247–256 identifies the spawned provider and saves its session. Supplied answer Q5 cites userspace/luks.rs:319 for raw mount persistence before success and macos/vm_filesystem.rs:1225 for exact-child recording before launch-gate opening; those latter statements are supplied evidence, not complete excerpts. lib.rs:73–79 exposes run(CommandAction, Output) and run_observed; api.rs:10,205–225 supplies CommandAction::Mount(MountCommand). None establishes available scheduling controls or a fresh journal reader.",
+  "risk": "Startup announces readiness, returns success or opens the VM launch gate before saving the associated identity. Saving later could make final inventory look correct while interrupted startup was unrecoverable. Reading immediately before the gated effect detects this late-save implementation.",
   "failure_check": "identity-saved",
   "open_questions": [],
   "actor": "Coordinating test, real startup worker and independent recovery reader",
-  "operation": "Start a disposable LUKS or Btrfs VM-backed mount and schedule a fresh recovery read immediately before its corresponding next effect.",
-  "boundary": "Real startup/session persistence and actual owned provider, raw mount or VM child. Controls may coordinate scheduling but must not replace persistence, startup or the recovery reader.",
+  "operation": "Start an isolated mount and interleave a fresh recovery read immediately before its selected readiness, success or launch-gate effect.",
+  "boundary": "Real startup dispatch, session persistence and owned provider, raw mount or VM child. Scheduling controls may hold the next effect but must not supply identities, perform the missing save or replace the recovery reader.",
   "real_components": [
     "Real mount startup dispatch and session persistence",
-    "Owned LUKS provider and raw mount identity on Linux",
-    "Owned VM child, journal and launch gate on macOS"
+    "Owned Linux login-user LUKS provider and raw mount",
+    "Owned macOS Btrfs VM child, launch gate and recovery journal"
   ],
   "replacements": [
-    "Disposable vaults, credentials, storage and names only; no fake journal, provider, mount identity or VM child."
+    "Only disposable storage, vault names and runtime-supplied credentials replace user data. Persistence, providers, mount identities, VM children and recovery reads remain real."
   ],
   "exclusions": [
-    "No inferred ordering from sleeps, wall-clock timestamps alone, a live process alone or final state alone.",
-    "No claim of public-interface execution using private functions or an invented hook.",
-    "No privileged automation, real devices, shared sessions, journal-corruption testing or general crash-recovery matrix."
+    "No sleeps, delayed scheduling alone or post-completion inventory as proof of event order.",
+    "No claim that an unavailable checkpoint or observer is a product refusal.",
+    "No privileged automation, shared sessions, physical devices, cryptographic analysis or general crash-recovery matrix.",
+    "The VM launch-gate observation does not establish completed mounting."
   ],
   "method": "schedule",
   "method_version": 1,
@@ -37,22 +38,22 @@
       "Startup worker",
       "Independent recovery reader"
     ],
-    "allowed": "The recovery reader sees the exact independently observed resource identity saved before the corresponding readiness, success or launch-gate effect.",
+    "allowed": "The independent reader sees the exact resource identity persisted before its corresponding readiness, success or launch-gate effect.",
     "orders": [
       "persist-provider; hold-before-readiness; fresh-read; resume-readiness",
       "persist-raw-mount; hold-before-success; fresh-read; resume-success",
       "persist-exact-child; hold-before-launch-gate; fresh-read; resume-launch-gate"
     ],
-    "pause": "Startup immediately before LUKS readiness, LUKS success or VM launch-gate opening, with the corresponding persistence completed."
+    "pause": "Startup worker immediately before the selected readiness, startup-success or VM launch-gate effect, without requiring persistence as a condition of acknowledging the hold."
   },
-  "setup": "Estimate approximately 1200 seconds for the three rows once supported controls and hosts are available, excluding qualification. Each row starts independently with a fresh synthetic vault, empty caller-owned target, isolated recovery directory and no preexisting session for its source. Use credential_profile viewer supplied at runtime and marker.txt containing airstrike-order-marker-v1. Record the baseline resource inventory. The coordinator owns only this startup and its test resources. Do not reuse a successful earlier row's session. The three orders are separate checkpoint contracts, not competing consumers or a requirement to run the same row twice.",
+  "setup": "Allow approximately 1200 seconds for all three variants in qualified intended environments, excluding installation and interface qualification. Each variant starts independently with a new synthetic file-backed vault, an empty caller-owned target and isolated recovery state, with no existing session for that source. Use runtime credential_profile viewer; do not record credentials. The vault contains marker.txt with airstrike-order-marker-v1. Record baseline owned process, mount, attachment and session inventory. Bind the real mount operation to this disposable source and target with open_only=false, the qualifying login-user capability and no frontend read-only option. Resolve required MountCommand fields through the confirmed interface rather than guessing enum values or dispatch. Reset all owned state between variants. Each variant contains its entire scheduling sequence and may run alone or in any order.",
   "prerequisites": [
-    "A confirmed startup binding through the real mount interface for each selected configuration. The supplied public core entry is run(CommandAction, Output); the actual LUKS and VM dispatch/configuration and public launch syntax remain to be confirmed.",
-    "Supported scheduling controls that acknowledge a hold immediately before provider readiness, raw-mount success and VM launch-gate opening, and allow independent reads while held. The supplied evidence establishes no such usable controls; this plan is not presently runnable.",
-    "A supported fresh independent recovery-state reader exposing the saved provider, raw mount and exact-child identity fields, plus the documented identity representation. An in-memory Session reference or a coordinator cache is insufficient.",
-    "An independent owned-resource identity observer and ordered event observation for persistence completion and the gated effect. Capture the full product identity, including birth identity where used, not just a reusable PID.",
-    "Isolated nonprivileged Linux facilities for the LUKS rows and an authorized isolated macOS VM/native environment for the VM row, with normal-close recovery and resource inspection. The supplied sandbox lacks native mounts; do not substitute mocks or automate an elevated environment.",
-    "A documented safe checkpoint hold budget and completion deadline for each binding. Coordinate within the real startup deadline; do not invent a timing override or leave the worker held until its normal timeout."
+    "Confirm the real mount invocation and dispatch for login-user LUKS and macOS Btrfs VM configurations. The confirmed public core interface is run(CommandAction, Output) -> AppResult<()>; run_observed also exists but is not evidence of startup checkpoint control. Public CLI syntax and VM route qualification are not supplied. Prefer the built CLI once its applicable invocation is confirmed; do not invent flags or call a private startup function as a public interface.",
+    "Supported checkpoint controls must acknowledge a hold immediately before each selected effect and acknowledge release on the same startup instance. They must permit an independent read while held and expose an ordered trace of the actual effect. No such controls are established by the supplied evidence; this worker plan is currently blocked, not runnable through an assumed private hook.",
+    "A supported independent recovery-state reader must reload stored state without using the startup worker's Session reference or a coordinator cache. Confirm the saved identity representation for each backend; crypto_process and raw_mount_id are evidenced LUKS field names, while exact-vm-child below is a semantic selector, not a claimed VM journal key.",
+    "An independent observer must identify the actual owned provider, raw mount or VM child, including every identity component used by the product rather than PID alone. A supported ordered observation of persistence completion and the selected effect is also needed; final state and timestamps alone are insufficient.",
+    "Qualify isolated nonprivileged Linux facilities for LUKS and an authorized isolated Apple-silicon macOS VM environment for the VM row, including real normal-close recovery and resource inspection. Native mounts and macOS facilities are unavailable in the supplied sandbox. Do not automate elevated operations, use real devices or substitute fake providers.",
+    "Confirm checkpoint hold budgets and supported completion deadlines before binding. The VM excerpt defines START_TIMEOUT as 120 seconds, but the launch gate is not mount readiness. LUKS uses READY_TIMEOUT with no supplied value. Hold and release within the applicable real deadline; do not invent a timeout override."
   ],
   "resources": [],
   "fixtures": {},
@@ -101,8 +102,8 @@
   "steps": [
     {
       "id": "start-held",
-      "action": "Arm the supported checkpoint control, invoke real startup with the selected disposable source and target, and await the acknowledged named checkpoint. Independently identify the actual owned provider, raw mount or VM child appropriate to this row and capture its full identity as resource_identity. Capture must come from the real owned resource observer, never from the recovery record being tested. Retain the event trace showing the gated effect has not happened. An unavailable barrier is an unmet prerequisite, not a product refusal.",
-      "actor": "",
+      "action": "Arm the supported checkpoint control and invoke the real mount startup against this variant's disposable source and target. Await the named hold acknowledgement immediately before the selected effect, regardless of whether the expected save has occurred. Earlier resource creation and identification must have completed: provider spawn for the provider row, raw mount establishment for the raw-mount row, or exact VM child creation for the VM row. Independently identify that real owned resource and retain its complete identity in memory as owned_identity_reference. Capture resource_identity as a lossless JSON representation only if the confirmed representation permits it; otherwise capture a JSON diagnostic projection and never use that projection for equality. Retain the trace proving the selected effect remains blocked. A missing control is an unmet prerequisite.",
+      "actor": "Startup worker",
       "operation": "",
       "inputs": [
         "backend",
@@ -116,15 +117,15 @@
       ],
       "after": "",
       "timeout_ms": 0,
-      "control": "",
+      "control": "pause",
       "cleanup": false,
       "checks": [
         {
           "id": "checkpoint-held",
-          "observed": "Acknowledged checkpoint holds the selected next effect",
+          "observed": "Native checkpoint acknowledgement and independent selected-effect observation agree that this startup is held before the effect",
           "comparison": "eq",
           "expected": true,
-          "evidence": "Supported barrier acknowledgement and independent effect trace showing readiness/success/gate opening has not occurred; name the held startup instance.",
+          "evidence": "Supported hold acknowledgement correlated with the actual startup instance and independent effect trace. The hold must not depend on the save under test succeeding.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -134,8 +135,8 @@
     },
     {
       "id": "read-held",
-      "action": "While startup remains held, use a new independent recovery reader to reload saved state from storage. Inspect the selected identity field. Preserve the reader result and the ordered persistence/effect trace before releasing the barrier.",
-      "actor": "",
+      "action": "While the startup worker remains held, open a new independent recovery reader and reload stored state. Compare the selected saved identity against owned_identity_reference using the product's complete native identity equality, retaining native objects in memory where necessary. Observe the comparison as a Boolean; missing, null, stale or incomplete identity is false. Preserve the reader result and persistence/effect trace before resuming startup. Do not populate missing state or borrow the startup worker's Session.",
+      "actor": "Independent recovery reader",
       "operation": "",
       "inputs": [
         "identity_field",
@@ -149,12 +150,10 @@
       "checks": [
         {
           "id": "identity-saved",
-          "observed": "Fresh recovery reader's selected saved identity",
+          "observed": "Freshly reloaded identity equals the independently observed complete native resource identity",
           "comparison": "eq",
-          "expected": {
-            "$output": "start-held.resource_identity"
-          },
-          "evidence": "Independent reader result and real-resource identity evidence from start-held. A missing, null, stale or different identity fails.",
+          "expected": true,
+          "evidence": "Fresh storage read, independent owned-resource observation and exact comparison result at the held pre-effect checkpoint; include all identity components used by the product.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -162,10 +161,10 @@
         },
         {
           "id": "persist-before-effect",
-          "observed": "Persistence completion precedes the still-blocked selected effect",
+          "observed": "Ordered observations establish completed persistence of this identity before the selected effect, which remains blocked during the fresh read",
           "comparison": "eq",
           "expected": true,
-          "evidence": "Ordered evidence identifying successful persistence of this identity before the named checkpoint, fresh read while held, and absence of the selected effect before release. No sleeps or final-state inference.",
+          "evidence": "Correlated persistence-completion observation, held-state reader result and effect trace; no inference from sleeps or eventual state.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -175,8 +174,8 @@
     },
     {
       "id": "resume-startup",
-      "action": "Release the named barrier and await the selected effect using its supported completion signal and binding-specific documented deadline. For VM, distinguish launch-gate opening from eventual mount readiness; do not label the former successful mounting.",
-      "actor": "",
+      "action": "Explicitly release the same startup instance's checkpoint. Await the selected actual effect using its supported completion signal and confirmed binding-specific deadline. For VM, observe launch-gate opening, not eventual mount readiness. Preserve the native release acknowledgement and ordered effect trace.",
+      "actor": "Startup worker",
       "operation": "",
       "inputs": [
         "effect"
@@ -184,15 +183,15 @@
       "captures": [],
       "after": "",
       "timeout_ms": 0,
-      "control": "",
+      "control": "resume",
       "cleanup": false,
       "checks": [
         {
           "id": "effect-completed",
-          "observed": "Selected effect occurs after the independent held-state read and explicit release",
+          "observed": "Native release acknowledgement and actual selected effect show completion after the held-state read and explicit resume",
           "comparison": "eq",
           "expected": true,
-          "evidence": "Barrier release acknowledgement and ordered actual readiness, success or launch-gate completion signal within the documented startup deadline.",
+          "evidence": "Correlated release acknowledgement and real readiness, startup-success or launch-gate signal within the applicable confirmed deadline.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -202,8 +201,8 @@
     },
     {
       "id": "read-after",
-      "action": "Use another fresh reader after the selected effect and compare its saved identity with the independently captured identity. Before any cleanup, inspect owned resources and retained recovery state. If VM mounting remains in progress, complete normal startup or record its failure before normal-close recovery, without treating gate opening as mount readiness.",
-      "actor": "",
+      "action": "After the selected effect, use another new recovery reader and compare the selected saved identity with owned_identity_reference using exact native equality. Independently inventory all resources attributable to this startup and retained recovery state before any close or deletion. If VM startup continues after gate opening, await its normal completion or failure before normal-close recovery; do not infer release from an error.",
+      "actor": "Independent recovery reader",
       "operation": "",
       "inputs": [
         "identity_field"
@@ -216,12 +215,10 @@
       "checks": [
         {
           "id": "fresh-identity",
-          "observed": "Fresh post-effect recovery identity",
+          "observed": "Fresh post-effect saved identity equals owned_identity_reference using complete native equality",
           "comparison": "eq",
-          "expected": {
-            "$output": "start-held.resource_identity"
-          },
-          "evidence": "New independent recovery read after the actual effect, with the original resource-identity capture retained.",
+          "expected": true,
+          "evidence": "Independent post-effect storage read and exact comparison against the resource reference retained before resume.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -229,10 +226,10 @@
         },
         {
           "id": "resource-lifetime",
-          "observed": "Ownership and liveness evidence exists before cleanup for every startup resource and retained session",
+          "observed": "Every resource created by this startup has independently established ownership and current liveness or verified release, with retained recovery state recorded before cleanup",
           "comparison": "eq",
           "expected": true,
-          "evidence": "Independent process/mount/attachment inventory correlated to this startup, including any retained journal and plaintext transport. Record failures without inferring release from an error or timeout.",
+          "evidence": "Owned process, mount and attachment inventory, plus retained session/journal and plaintext transport observations where applicable. An error or timeout alone is not release evidence.",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -242,7 +239,7 @@
     },
     {
       "id": "recover-owned",
-      "action": "Release every owned barrier even on failure, retain observations, and use the real normal-close path for the identified startup. Verify owned workers and mounts have released before deleting disposable state. Preserve the journal/source if closure is unproven; do not kill or detach an ambiguous consumer.",
+      "action": "On success or failure, release all owned scheduling holds and retain observations. Use the confirmed real normal-close path only for this identified startup. Independently observe owned worker termination, mount/attachment release and session disposition before deleting disposable source or recovery state or reusing the target. If release is unproven, retain the isolated source and journal for authorized recovery; do not force-detach an ambiguous consumer.",
       "actor": "",
       "operation": "",
       "inputs": [],
@@ -254,5 +251,5 @@
       "checks": []
     }
   ],
-  "cleanup": "Always release scheduling controls. Inspect resources before close, normally close only this startup, and verify release before target reuse. Keep source and recovery state for authorized recovery when release is not proven."
+  "cleanup": "Always release barriers. Inspect owned-resource lifetime before normal close, then verify release before deleting disposable data or reusing the target. Preserve source and recovery state if normal close cannot prove release. No unrelated sessions or storage may be changed."
 }
