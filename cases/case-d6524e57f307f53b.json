@@ -1,0 +1,138 @@
+{
+  "schema_version": 1,
+  "id": "case-d6524e57f307f53b",
+  "revision": 1,
+  "title": "Route session Backup to the observed source",
+  "suite_id": "desktop-backup-09c30a67",
+  "obligation_ids": [
+    "obl_c827eab5b7cbeb198f5a2d6bcf848227"
+  ],
+  "guarantee": "An eligible live row opens the catalog-compatible Backup task for that row's observed source and method, not a previously selected session.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/src/navigation.rs:17-38 filters methods, excludes VeraCrypt Backup, and maps MetadataBackup to Backup at line 119. sessions/rows.rs:19-60 limits live-row actions to the observed method. Assignment eligible-form requires checking the resulting form, not producing an artifact.",
+  "risk": "The activation handler retains session A's source when Backup is selected on session B. Opening A's task before selecting B makes this stale-source implementation observable.",
+  "failure_check": "backup-source",
+  "open_questions": [],
+  "actor": "Desktop user and assigned native-desktop observer",
+  "operation": "Choose Backup from an eligible live session row and cancel the resulting task before execution.",
+  "boundary": "Real native desktop session menu and resulting Backup form. No direct calls to navigation or row functions substitute for activation through the UI.",
+  "real_components": [
+    "Native lurker-desktop from the authorized revision",
+    "Actual session inventory and catalog-driven navigation"
+  ],
+  "replacements": [
+    "Only user data is replaced by disposable synthetic sources."
+  ],
+  "exclusions": [
+    "Executing Backup, recovery artifact semantics, Restore and backup usability",
+    "VeraCrypt Backup and host/method routes not offered by the catalog"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Cover Arch, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo x86-64; Apple-silicon macOS; and FreeBSD, OpenBSD, NetBSD and DragonFly x86-64 only for catalog-offered Backup routes. For each eligible route, independently provision two owned disposable sessions named backup-alpha and backup-bravo in a private temporary directory. Record their distinct absolute source paths and observed methods from fresh inventory. Keep both live and quiescent. Start with no Backup task open. Record observer, target, revision and time. Repeat the complete variant independently for each applicable host/method route.",
+  "prerequisites": [
+    "Assigned observer and working native desktop/helper distribution on each applicable host; no native desktop is available in the supplied sandbox.",
+    "Resolve actual session-menu activation and cancel controls from the installed native UI; Backup is the confirmed visible action name. The final activation binding is not included in the supplied excerpts.",
+    "Identify catalog-eligible observed methods on each host before binding runs. The complete eligibility matrix is not supplied. Absence of a route is not evidence that an expected eligible route passed.",
+    "Provide two owned disposable live sources for each applicable route without using shared storage or arbitrary devices."
+  ],
+  "resources": [
+    "Planned aggregate observation budget: 1800 seconds across applicable host-policy branches; source provisioning is a prerequisite."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "eligible-form",
+      "inputs": {
+        "first_source_name": "backup-alpha",
+        "selected_source_name": "backup-bravo"
+      },
+      "expected": {},
+      "setup": "Use two distinguishable eligible sources; never substitute another user's session.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prime-selection",
+      "action": "Select the live row identified by first_source_name, choose Backup, record the displayed task, then cancel without submitting it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "first_source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "select-backup",
+      "action": "Select the live row identified by selected_source_name. Record its source path and observed method from fresh inventory, then choose its Backup action. Wait for the resulting form to finish opening; do not submit it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_source_name"
+      ],
+      "captures": [],
+      "after": "The Backup task form has finished opening.",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "backup-task",
+          "observed": "Resulting task identity",
+          "comparison": "eq",
+          "expected": "Backup",
+          "evidence": "Screenshot including task title, selected session and host; record observer and time.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "backup-source",
+          "observed": "Source shown in the opened task",
+          "comparison": "judgment",
+          "expected": "The displayed source must equal the absolute observed source of backup-bravo recorded immediately before activation, and must not identify backup-alpha.",
+          "evidence": "Fresh selected-row inventory evidence and resulting form screenshot showing both distinguishable source identities.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "backup-method",
+          "observed": "Method associated with the opened Backup task",
+          "comparison": "judgment",
+          "expected": "The task method must equal the selected live row's recorded observed method and be catalog-compatible with MetadataBackup on this host; do not substitute an automatic or previously selected method.",
+          "evidence": "Selected-row method, host/catalog eligibility reference and resulting form method evidence. If the form exposes no method, leave this check unverified rather than infer it from the menu.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cancel-task",
+      "action": "Cancel the Backup task before any execution. Close only the two owned disposable sessions through their real public controls; inspect release before removing their files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, cancel any open task without submitting Backup. Record any unexpected action or surviving owned session before cleanup. Close only these disposable sessions, confirm their release through available inventory and native resource observations, then remove their temporary data. If release cannot be confirmed, retain and identify the disposable resources for recovery instead of deleting backing files."
+}
