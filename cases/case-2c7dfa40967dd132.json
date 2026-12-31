@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "id": "case-2c7dfa40967dd132",
+  "revision": 1,
+  "title": "Compare macOS prerequisite reports with native installation facts",
+  "suite_id": "inspect-prerequisites-15343340",
+  "obligation_ids": [
+    "obl_1612f41a2ab2e5165e0d0944094a3e3b"
+  ],
+  "guarantee": "probe_system reports effective identity and required/optional tool availability accurately, including successful reports when prerequisites are absent.",
+  "basis": "Assigned obligation and lurker/crates/lurker-core/src/macos.rs:176–196 define pub fn probe_system() -> AppResult<SystemProbe>, is_root, and three tool records. Lines 33–36 give fixed native paths; lines 116–173 define private backend lookup and macFUSE prerequisites.",
+  "risk": "The probe reports a discovered private VeraCrypt executable even when its macFUSE prerequisite is absent. In the macfuse-library-absent row the backend remains present, so inspecting its path alone would miss this error; the returned optional path must be absent.",
+  "failure_check": "tool-report",
+  "open_questions": [
+    "The buildable public API consumer and module accessibility are not supplied; these are execution prerequisites, not evidence of a diagnostic CLI."
+  ],
+  "actor": "Assigned macOS qualification observer",
+  "operation": "Invoke probe_system and inspect its completed return value",
+  "boundary": "Real macOS probe and native filesystem/identity checks on prepared Apple-silicon installations; no mounting or backend execution.",
+  "real_components": [
+    "macOS probe implementation",
+    "Native effective UID and filesystem metadata",
+    "Genuine installed prerequisite files"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No mount, encryption operation or backend usability claim",
+    "No requirement that an absent VeraCrypt path diagnose which prerequisite failed",
+    "No removal of protected host tools to create a row"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "profile"
+    ],
+    "rows": [
+      {
+        "profile": "nonroot-complete"
+      },
+      {
+        "profile": "root-complete"
+      },
+      {
+        "profile": "hdiutil-absent"
+      },
+      {
+        "profile": "diskutil-absent"
+      },
+      {
+        "profile": "backend-absent"
+      },
+      {
+        "profile": "macfuse-library-absent"
+      },
+      {
+        "profile": "macfuse-helper-absent"
+      }
+    ]
+  },
+  "setup": "For each independent row, start its clean disposable installation/profile. Record effective UID and the inventory before calling the consumer. Complete profiles have executable /usr/bin/hdiutil and /usr/sbin/diskutil, a genuine executable private backend without set-ID bits, /usr/local/lib/libfuse.2.dylib as a file, and executable /Library/Filesystems/macfuse.fs/Contents/Resources/mount_macfuse. Missing-prerequisite profiles differ in only the named condition; all except root-complete use a nonzero effective UID. Verify inventory matches the row before proceeding; unavailable prepared states are blocked prerequisites, not probe failures. Budget approximately 1800 seconds including prepared-profile selection and restoration.",
+  "prerequisites": [
+    "Authorized isolated Apple-silicon macOS installations prepared by their owner, including separately prepared missing-prerequisite states. Do not remove or modify tools on a shared installation.",
+    "A revision-matched API consumer able to call the declaration in lurker/crates/lurker-core/src/macos.rs, pub fn probe_system() -> AppResult<SystemProbe>, with no arguments, and display its Result and all SystemProbe fields. Its build, module accessibility and invocation must be supplied before execution; no diagnostic CLI or private test hook is assumed.",
+    "Prepared consumer executable at /private/tmp/lurker-probe-qualification/probe-consumer with the genuine qualified private backend, when present, at /private/tmp/lurker-probe-qualification/macos-backends/lurker-veracrypt. Other lookup candidates must be absent. No fake executable substitutes.",
+    "An observer who can independently inventory effective UID, file types, execute bits, backend permission bits and exact prerequisite paths. Root-profile execution is manual outside the sandbox."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "nonroot-complete",
+      "inputs": {
+        "diskutil": "/usr/sbin/diskutil",
+        "hdiutil": "/usr/bin/hdiutil",
+        "profile": "nonroot-complete",
+        "root": false,
+        "veracrypt": "/private/tmp/lurker-probe-qualification/macos-backends/lurker-veracrypt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "root-complete",
+      "inputs": {
+        "diskutil": "/usr/sbin/diskutil",
+        "hdiutil": "/usr/bin/hdiutil",
+        "profile": "root-complete",
+        "root": true,
+        "veracrypt": "/private/tmp/lurker-probe-qualification/macos-backends/lurker-veracrypt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "hdiutil-absent",
+      "inputs": {
+        "diskutil": "/usr/sbin/diskutil",
+        "hdiutil": null,
+        "profile": "hdiutil-absent",
+        "root": false,
+        "veracrypt": "/private/tmp/lurker-probe-qualification/macos-backends/lurker-veracrypt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "diskutil-absent",
+      "inputs": {
+        "diskutil": null,
+        "hdiutil": "/usr/bin/hdiutil",
+        "profile": "diskutil-absent",
+        "root": false,
+        "veracrypt": "/private/tmp/lurker-probe-qualification/macos-backends/lurker-veracrypt"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "backend-absent",
+      "inputs": {
+        "diskutil": "/usr/sbin/diskutil",
+        "hdiutil": "/usr/bin/hdiutil",
+        "profile": "backend-absent",
+        "root": false,
+        "veracrypt": null
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macfuse-library-absent",
+      "inputs": {
+        "diskutil": "/usr/sbin/diskutil",
+        "hdiutil": "/usr/bin/hdiutil",
+        "profile": "macfuse-library-absent",
+        "root": false,
+        "veracrypt": null
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "macfuse-helper-absent",
+      "inputs": {
+        "diskutil": "/usr/sbin/diskutil",
+        "hdiutil": "/usr/bin/hdiutil",
+        "profile": "macfuse-helper-absent",
+        "root": false,
+        "veracrypt": null
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "inventory",
+      "action": "Select the prepared profile named by profile. Independently record effective UID and prerequisite inventory, including consumer location and every private backend candidate. Stop as unavailable if the prepared state does not match the row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "probe",
+      "action": "Through the prerequisite API consumer, call macos.rs probe_system() with no arguments once and retain its complete returned Result. Observe the return before releasing the profile.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "probe-returned",
+          "observed": "Completed API Result",
+          "comparison": "judgment",
+          "expected": "The call returns Ok(SystemProbe), including rows with absent required or optional tools.",
+          "evidence": "Observer, time, profile inventory and full returned Result; record a nonreturn at the observation timeout separately.",
+          "required": true,
+          "manual_by": "macOS qualification observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "root-status",
+          "observed": "SystemProbe.is_root",
+          "comparison": "eq",
+          "expected": {
+            "$input": "root"
+          },
+          "evidence": "Returned Boolean and independently recorded effective UID.",
+          "required": true,
+          "manual_by": "macOS qualification observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "tool-report",
+          "observed": "Complete SystemProbe.tools records",
+          "comparison": "judgment",
+          "expected": "Exactly three records: hdiutil with required=true and path equal to input hdiutil; diskutil with required=true and path equal to input diskutil; veracrypt with required=false and path equal to input veracrypt. Null inputs mean absent Option values, not the string null. Compare against the pre-call native inventory as well as these row values.",
+          "evidence": "All returned names, paths and required flags together with independent inventory, including the still-present backend in missing-macFUSE rows.",
+          "required": true,
+          "manual_by": "macOS qualification observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "After saving the report and inventory, close the owned consumer, record its termination, release the disposable prepared installation and restore its owner-defined baseline. Perform this on success, failure or timeout; never repair a missing system prerequisite in place merely to finish the test.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Retain observations before releasing the prepared profile. Close only the owned API consumer and release or restore disposable installations through their owner; record completion on every exit."
+}
