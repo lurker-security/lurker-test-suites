@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "id": "case-703675a2e7caa2bf",
+  "revision": 1,
+  "title": "Validate supplied testKey slot boundaries",
+  "suite_id": "credential-check-0367019a",
+  "obligation_ids": [
+    "obl_03916151f42e4e4b6afbc565b1012e76"
+  ],
+  "guarantee": "For an applicable testKey key-slot option, -1 and 32 refuse numeric validation; 0 and 31 pass only that gate. Every attempt preserves the disposable source. No row asserts backend slot availability or successful authentication.",
+  "basis": "Supplied Q3 answer cites actions/mod.rs:328–333 for u8 parsing and inclusive 0–31 validation. actions/catalog.rs:60–61 declares testKey SOURCE with method and key-slot, including luks2. cli.rs:196 declares run(args: &[OsString]); cli/src/main.rs:12–15 forwards executable arguments and reports errors. native.rs:92–98 routes Linux LUKS credential tests.",
+  "risk": "An off-by-one validator accepts 32 and proceeds to the later synthetic-source refusal. Checking only the nonzero exit would miss this mistake; slot-gate must identify the validation stage independently.",
+  "failure_check": "slot-gate",
+  "open_questions": [],
+  "actor": "Vault owner using an isolated nonprivileged test account",
+  "operation": "Invoke the built lurker executable's public testKey action with method luks2, one synthetic source and an explicitly supplied key-slot value.",
+  "boundary": "Real executable argument parsing and public validation diagnostics; no direct Request calls or substituted parser.",
+  "real_components": [
+    "/product/lurker on the selected Linux build",
+    "Public testKey argument parsing and validation"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Authentication success, backend slot count and slot omission semantics",
+    "Mounting, elevation, real vaults and real credentials"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 31,
+    "unit": "slot index"
+  },
+  "setup": "For each variant independently, create a fresh private working directory under the disposable account. Create slot-source.bin containing exactly the UTF-8 bytes LURKER-SLOT-SENTINEL\\n. Use explicit isolated environment settings and closed nonterminal stdin; supply no credentials. Establish the non-mutating validation route before binding the test. Budget 60 seconds total after prerequisites are available.",
+  "prerequisites": [
+    "Confirm public testKey option spelling and value syntax, including passing the literal negative value, from the registered interface. Supplied excerpts establish action and option names but not complete invocation syntax.",
+    "Confirm a non-mutating public validation path using method luks2 and the synthetic non-vault source below. It must reach numeric validation for all four supplied values without invoking authentication or elevation.",
+    "Identify public diagnostics that independently distinguish numeric-slot refusal from passing that gate and encountering the synthetic-source refusal. Absence of a slot error alone is insufficient. If diagnostics do not expose that distinction, the slot-gate check remains unavailable rather than inferred from exit status.",
+    "Provide a disposable account whose actual home/runtime state is isolated. ARCHITECTURE.md:268–273 says changing HOME alone does not isolate product state."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "slot-minus-one",
+      "inputs": {
+        "method_name": "luks2",
+        "slot": "-1",
+        "source_contents": "LURKER-SLOT-SENTINEL\n",
+        "source_path": "slot-source.bin"
+      },
+      "expected": {
+        "slot-gate": "refused"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slot-zero",
+      "inputs": {
+        "method_name": "luks2",
+        "slot": "0",
+        "source_contents": "LURKER-SLOT-SENTINEL\n",
+        "source_path": "slot-source.bin"
+      },
+      "expected": {
+        "slot-gate": "passed"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slot-thirty-one",
+      "inputs": {
+        "method_name": "luks2",
+        "slot": "31",
+        "source_contents": "LURKER-SLOT-SENTINEL\n",
+        "source_path": "slot-source.bin"
+      },
+      "expected": {
+        "slot-gate": "passed"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "slot-thirty-two",
+      "inputs": {
+        "method_name": "luks2",
+        "slot": "32",
+        "source_contents": "LURKER-SLOT-SENTINEL\n",
+        "source_path": "slot-source.bin"
+      },
+      "expected": {
+        "slot-gate": "refused"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke-test-key",
+      "action": "Invoke /product/lurker through the confirmed public testKey syntax, supplying source_path, method_name and slot as the key-slot value. Wait for process completion; collect exit status and both output streams. Classify the numeric gate only using the independently confirmed diagnostic distinction. Passing the numeric gate must still end in the synthetic-source refusal, not authentication success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_path",
+        "method_name",
+        "slot"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "slot-gate",
+          "observed": "Numeric-slot validation disposition established by public completion diagnostics",
+          "comparison": "eq",
+          "evidence": "Complete argv without secrets, exit status, stdout, stderr and the confirmed diagnostic-to-stage mapping",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "request-refused",
+          "observed": "Process exit status equals zero",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Completed child-process exit status; valid numeric rows still use an invalid synthetic source",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-source",
+      "action": "After the child exits, independently reopen source_path and compare every byte with source_contents before deleting anything.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_path",
+        "source_contents"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-preserved",
+          "observed": "Freshly read source bytes decoded as UTF-8 without normalization",
+          "comparison": "eq",
+          "expected": {
+            "$input": "source_contents"
+          },
+          "evidence": "Independent post-process read and literal expected bytes",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-owned-state",
+      "action": "After recording source-preservation evidence, release child handles and remove only this variant's private working directory and disposable account state. Apply the same cleanup after failure; never touch another installation or account.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, wait for or stop only an owned child, record available source evidence before removal, release handles and remove the variant's disposable files and account state."
+}

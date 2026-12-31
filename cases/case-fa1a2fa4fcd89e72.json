@@ -1,0 +1,391 @@
+{
+  "schema_version": 1,
+  "id": "case-fa1a2fa4fcd89e72",
+  "revision": 1,
+  "title": "Test credentials without opening storage",
+  "suite_id": "credential-check-0367019a",
+  "obligation_ids": [
+    "obl_f9e11c5d05506496cb4349c0cc3a1a57"
+  ],
+  "guarantee": "For each admitted native testKey route, known valid synthetic credentials authenticate and known invalid credentials fail. Neither attempt leaves an attachment, mapping, mount or active session, or changes source bytes, credentials or source metadata.",
+  "basis": "lurker/crates/lurker-core/src/actions/catalog.rs:60-61 declares testKey SOURCE, method/key-slot/key-file options, and luks1/luks2/veracrypt/apple/geli/pefs methods with authentication without opening a session. native.rs:84-98 shows FreeBSD GELI and PEFS routes and Linux LUKS/VeraCrypt TestKey routing. The assigned obligation requires independent native resource and source-state observations.",
+  "risk": "testKey routes through an ordinary open operation, returns a plausible authentication result and leaves the decrypted storage attached. A success dialog or tracked-session list alone would miss an untracked mapping.",
+  "failure_check": "no-resource-delta",
+  "open_questions": [
+    "The complete per-host testKey registration and adapter-specific credential-option applicability are not supplied. Confirm admission for every intended host before binding; retain unsupported or unavailable combinations explicitly rather than counting them as successful authentication tests."
+  ],
+  "actor": "Assigned vault-owner observer on a separately authorized native host",
+  "operation": "Public testKey action with one disposable supported source and valid or invalid synthetic credentials",
+  "boundary": "Real public lurker CLI through the actual native credential-test adapter, with independent native mount, attachment, mapping and session observations.",
+  "real_components": [
+    "Public lurker CLI",
+    "Actual registered native testKey adapter and native tool",
+    "Native resource inventories and public tracked-session inventory",
+    "Disposable source and persistent credential/recovery metadata"
+  ],
+  "replacements": [
+    "Synthetic file-backed sources, directory data and runtime credential profiles replace user data only."
+  ],
+  "exclusions": [
+    "No real devices or existing user storage.",
+    "No brute force, timing attack, credential recovery or cryptographic analysis.",
+    "No claim that catalog membership alone proves adapter availability.",
+    "Do not require an unobserved internal scheduling sequence or infer release solely from command acceptance."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "method",
+      "credential_kind"
+    ],
+    "rows": [
+      {
+        "credential_kind": "valid",
+        "method": "luks1"
+      },
+      {
+        "credential_kind": "invalid",
+        "method": "luks1"
+      },
+      {
+        "credential_kind": "valid",
+        "method": "luks2"
+      },
+      {
+        "credential_kind": "invalid",
+        "method": "luks2"
+      },
+      {
+        "credential_kind": "valid",
+        "method": "veracrypt"
+      },
+      {
+        "credential_kind": "invalid",
+        "method": "veracrypt"
+      },
+      {
+        "credential_kind": "valid",
+        "method": "apple"
+      },
+      {
+        "credential_kind": "invalid",
+        "method": "apple"
+      },
+      {
+        "credential_kind": "valid",
+        "method": "geli"
+      },
+      {
+        "credential_kind": "invalid",
+        "method": "geli"
+      },
+      {
+        "credential_kind": "valid",
+        "method": "pefs"
+      },
+      {
+        "credential_kind": "invalid",
+        "method": "pefs"
+      }
+    ]
+  },
+  "setup": "Use a separately authorized native test host and dedicated disposable account. Prepare only synthetic file-backed vaults or, for PEFS, a disposable directory with its required recovery metadata. Give the source the unique name credential-check-target and establish its identity independently. Keep an additional distinct disposable source credential-check-other with different credentials unchanged, so accidental target substitution is detectable. Start each variant from an independent normally closed baseline with no fixture mounts, attachments, mappings or active sessions. The fixture supplies disposable valid and invalid credentials at runtime; do not put secrets into this record or evidence. Establish source integrity and persistent credential/metadata baselines after fixture creation and ordinary close. Estimate approximately 5400 seconds for the prepared complete registered-route family, including shared setup and cleanup; each attempt is approximately 5–10 minutes where native preparation is already complete.",
+  "prerequisites": [
+    "Matching native executable, actual registered testKey adapter, installed tools, separately authorized native host and assigned observer. Native mounts and privileged services are unavailable in the sandbox; do not automate elevated operations there.",
+    "Consult the public help for testKey before binding. The confirmed vocabulary is testKey SOURCE with method, key-slot and key-file options; full parser syntax and credential acquisition are not supplied. Use only an admitted credential channel and omit slot selection unless its applicability is confirmed.",
+    "Linux native LUKS1/LUKS2 routes and Linux VeraCrypt TestKey routing are evidenced; Apple requires its admitted macOS route; GELI and PEFS require their admitted FreeBSD routes. Confirm additional catalog-host registration before repeating a route on another host.",
+    "Independent native observers capable of listing mounts, attachments and mappings, plus fresh public tracked-session inventory. The observer must see untracked native resources, not merely the UI list.",
+    "Read-only source and credential-metadata integrity observations suitable for each route, including PEFS metadata. Exclude access timestamps from byte/persistent-metadata equivalence; do not exclude credential changes.",
+    "Runtime disposable credential profiles provide one known accepted credential and one deliberately different invalid credential for the same exact source. Backend-unavailable or authorization refusal cannot stand in for invalid-credential rejection."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "luks1-valid",
+      "inputs": {
+        "authenticates": true,
+        "credential_kind": "valid",
+        "credential_profile": {
+          "credential_profile": "credential-check-luks1-valid"
+        },
+        "method": "luks1"
+      },
+      "expected": {},
+      "setup": "Use an admitted native Linux LUKS1 file source.",
+      "required": true
+    },
+    {
+      "id": "luks1-invalid",
+      "inputs": {
+        "authenticates": false,
+        "credential_kind": "invalid",
+        "credential_profile": {
+          "credential_profile": "credential-check-luks1-invalid"
+        },
+        "method": "luks1"
+      },
+      "expected": {},
+      "setup": "Use an admitted native Linux LUKS1 file source.",
+      "required": true
+    },
+    {
+      "id": "luks2-valid",
+      "inputs": {
+        "authenticates": true,
+        "credential_kind": "valid",
+        "credential_profile": {
+          "credential_profile": "credential-check-luks2-valid"
+        },
+        "method": "luks2"
+      },
+      "expected": {},
+      "setup": "Use an admitted native Linux LUKS2 file source.",
+      "required": true
+    },
+    {
+      "id": "luks2-invalid",
+      "inputs": {
+        "authenticates": false,
+        "credential_kind": "invalid",
+        "credential_profile": {
+          "credential_profile": "credential-check-luks2-invalid"
+        },
+        "method": "luks2"
+      },
+      "expected": {},
+      "setup": "Use an admitted native Linux LUKS2 file source.",
+      "required": true
+    },
+    {
+      "id": "veracrypt-valid",
+      "inputs": {
+        "authenticates": true,
+        "credential_kind": "valid",
+        "credential_profile": {
+          "credential_profile": "credential-check-veracrypt-valid"
+        },
+        "method": "veracrypt"
+      },
+      "expected": {},
+      "setup": "Use an admitted native VeraCrypt file source; Linux routing is explicitly evidenced. Repeat only on additional hosts where testKey registration is confirmed.",
+      "required": true
+    },
+    {
+      "id": "veracrypt-invalid",
+      "inputs": {
+        "authenticates": false,
+        "credential_kind": "invalid",
+        "credential_profile": {
+          "credential_profile": "credential-check-veracrypt-invalid"
+        },
+        "method": "veracrypt"
+      },
+      "expected": {},
+      "setup": "Use an admitted native VeraCrypt file source; Linux routing is explicitly evidenced. Repeat only on additional hosts where testKey registration is confirmed.",
+      "required": true
+    },
+    {
+      "id": "apple-valid",
+      "inputs": {
+        "authenticates": true,
+        "credential_kind": "valid",
+        "credential_profile": {
+          "credential_profile": "credential-check-apple-valid"
+        },
+        "method": "apple"
+      },
+      "expected": {},
+      "setup": "Use a disposable Apple encrypted image on its admitted native macOS testKey route.",
+      "required": true
+    },
+    {
+      "id": "apple-invalid",
+      "inputs": {
+        "authenticates": false,
+        "credential_kind": "invalid",
+        "credential_profile": {
+          "credential_profile": "credential-check-apple-invalid"
+        },
+        "method": "apple"
+      },
+      "expected": {},
+      "setup": "Use a disposable Apple encrypted image on its admitted native macOS testKey route.",
+      "required": true
+    },
+    {
+      "id": "geli-valid",
+      "inputs": {
+        "authenticates": true,
+        "credential_kind": "valid",
+        "credential_profile": {
+          "credential_profile": "credential-check-geli-valid"
+        },
+        "method": "geli"
+      },
+      "expected": {},
+      "setup": "Use a disposable GELI file image on the admitted native FreeBSD route.",
+      "required": true
+    },
+    {
+      "id": "geli-invalid",
+      "inputs": {
+        "authenticates": false,
+        "credential_kind": "invalid",
+        "credential_profile": {
+          "credential_profile": "credential-check-geli-invalid"
+        },
+        "method": "geli"
+      },
+      "expected": {},
+      "setup": "Use a disposable GELI file image on the admitted native FreeBSD route.",
+      "required": true
+    },
+    {
+      "id": "pefs-valid",
+      "inputs": {
+        "authenticates": true,
+        "credential_kind": "valid",
+        "credential_profile": {
+          "credential_profile": "credential-check-pefs-valid"
+        },
+        "method": "pefs"
+      },
+      "expected": {},
+      "setup": "Use a disposable PEFS directory and its metadata on the admitted native FreeBSD route.",
+      "required": true
+    },
+    {
+      "id": "pefs-invalid",
+      "inputs": {
+        "authenticates": false,
+        "credential_kind": "invalid",
+        "credential_profile": {
+          "credential_profile": "credential-check-pefs-invalid"
+        },
+        "method": "pefs"
+      },
+      "expected": {},
+      "setup": "Use a disposable PEFS directory and its metadata on the admitted native FreeBSD route.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "Record observer, host, registered method, exact source identity and independently established credential validity. Record source byte/integrity and persistent credential/recovery metadata baselines for credential-check-target and credential-check-other. Independently record native mounts, mappings, attachments, owned workers and fresh public tracked-session inventory. Confirm fixture resources are closed. Do not proceed if a required native observer is missing.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "credential_kind",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "test-credential",
+      "action": "Invoke the public executable's testKey action for credential-check-target using the selected method and the runtime profile through a confirmed admitted credential channel. Submit exactly one credential attempt. Wait for process completion; record output and exit status without credentials. Normalize the completed authentication outcome to true for authenticated and false only for an actual credential rejection; do not normalize missing tool, authorization failure or an unavailable prerequisite to false.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "credential_profile",
+        "authenticates"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "authentication-result",
+          "observed": "Completed authentication outcome for credential-check-target",
+          "comparison": "eq",
+          "expected": {
+            "$input": "authenticates"
+          },
+          "evidence": "Observer identity, exact non-secret action and source, method, terminal result and exit status, with evidence that the selected adapter actually evaluated the credential.",
+          "required": true,
+          "manual_by": "Native vault-owner observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "After the testKey process completes and before any cleanup, independently reread native mounts, attachments, mappings, owned workers and public tracked sessions. Compare each with the baseline recorded at record-baseline. Command acceptance and an empty tracked list alone are insufficient.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-resource-delta",
+          "observed": "Surviving native and tracked resources after the credential attempt",
+          "comparison": "judgment",
+          "expected": "No new fixture mount, attachment, mapping, active session or owned transient worker remains relative to the recorded baseline. Unrelated baseline resources are unchanged.",
+          "evidence": "Both baseline and post-completion native inventory and public session observations, source-linked identities and timestamps, recorded before cleanup could hide a leak.",
+          "required": true,
+          "manual_by": "Native vault-owner observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-source-fresh",
+      "action": "Freshly read credential-check-target and credential-check-other source bytes or directory integrity and persistent credential/recovery metadata. Compare with the recorded baseline without opening a session or relying on retained form values.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "source-unchanged",
+          "observed": "Fresh source and credential-metadata integrity for target and distinct other source",
+          "comparison": "judgment",
+          "expected": "Both sources' bytes and persistent credential/recovery metadata equal their respective baselines; neither credential test creates durable credential changes. Access timestamps alone are not a failure.",
+          "evidence": "Pre-attempt and fresh post-attempt integrity comparisons identifying both sources and the route-specific credential and recovery metadata covered.",
+          "required": true,
+          "manual_by": "Native vault-owner observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recover-owned",
+      "action": "Record any unexpected surviving owned resource before attempting recovery. If necessary, use only the normal confirmed public release route for that exact fixture resource. Verify actual release before deleting owned sources or metadata; escalate uncertain ownership rather than force-closing arbitrary resources.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, preserve non-secret results and all pre-cleanup inventories. Release only identified owned resources through normal public interfaces and record completion. Remove disposable sources, recovery metadata and account test state only after release is independently verified. Preserve fixture state and request native recovery if ownership or release is uncertain. Each variant must return to its independent baseline before another begins."
+}
