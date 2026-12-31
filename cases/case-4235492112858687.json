@@ -1,0 +1,457 @@
+{
+  "schema_version": 1,
+  "id": "case-4235492112858687",
+  "revision": 1,
+  "title": "Honor encryption destination protections before prompting",
+  "suite_id": "file-encrypt-2e1e1dcc",
+  "obligation_ids": [
+    "obl_858b247e6074f9e305d594bfe0532d1b"
+  ],
+  "guarantee": "An absent output succeeds. A different existing regular output succeeds only with force. Directories, symlinks, the input path and input hard-link aliases are refused with either force setting, without changing protected state or first asking for a shared passphrase.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:30–36 supplies the command and passphrase interaction; :75–84 specifies validation before prompting, inode-alias refusal, no-clobber default, force restrictions and staging. actions/catalog.rs:48–49 registers encrypt for age. file_crypto/mod.rs:65–93 validates the destination before reading a passphrase; :128–144 implements destination checks.",
+  "risk": "A force branch skips destination validation, allowing replacement of an input alias, symlink or directory; alternatively the CLI obtains the secret before rejecting a known-invalid destination. The force rows retain these unsafe destinations so the protections cannot pass merely because force is absent.",
+  "failure_check": "destination-result",
+  "open_questions": [],
+  "actor": "Nonprivileged CLI user with an owned terminal",
+  "operation": "Encrypt a fixed synthetic regular file using the built public command under each destination/force combination.",
+  "boundary": "Built CLI, embedded age encryption, native destination validation and publication, owned PTY and disposable filesystem. Inspect actual filesystem outcomes rather than internal call counts.",
+  "real_components": [
+    "/product/lurker encrypt and decrypt",
+    "Embedded age backend",
+    "Native regular-file, symlink and hard-link handling"
+  ],
+  "replacements": [
+    "Disposable input, sentinel files, terminal and runtime credentials replace user resources; no provider or filesystem behavior is mocked."
+  ],
+  "exclusions": [
+    "No race scheduling, crash-durability claim, independent-format interoperability certification or cryptographic analysis.",
+    "This table selects the embedded age passphrase path; it does not establish additional backend-specific credential behavior."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "destination_kind",
+      "force"
+    ],
+    "rows": [
+      {
+        "destination_kind": "absent",
+        "force": false
+      },
+      {
+        "destination_kind": "absent",
+        "force": true
+      },
+      {
+        "destination_kind": "regular",
+        "force": false
+      },
+      {
+        "destination_kind": "regular",
+        "force": true
+      },
+      {
+        "destination_kind": "directory",
+        "force": false
+      },
+      {
+        "destination_kind": "directory",
+        "force": true
+      },
+      {
+        "destination_kind": "symlink",
+        "force": false
+      },
+      {
+        "destination_kind": "symlink",
+        "force": true
+      },
+      {
+        "destination_kind": "same",
+        "force": false
+      },
+      {
+        "destination_kind": "same",
+        "force": true
+      },
+      {
+        "destination_kind": "hardlink",
+        "force": false
+      },
+      {
+        "destination_kind": "hardlink",
+        "force": true
+      }
+    ]
+  },
+  "setup": "For every row create a fresh private root, isolated HOME/config/temp roots, input.bin containing exactly [0,1,2,0,255,10,13,65,66], and referent.bin containing [83,69,78,84,73,78,69,76]. Choose output.bin except for destination_kind same, which uses input.bin as the output operand. For absent leave output.bin missing. For regular create output.bin with [79,76,68]. For directory create output.bin as a directory containing child.bin with [67,72,73,76,68]. For symlink create output.bin as a relative symlink to referent.bin. For hardlink create output.bin as a hard link to input.bin. Record exact bytes, file types, symlink text, device/inode identities and directory entries without following symlinks for type inspection. Supply disposable nonempty runtime credentials through fixture profile {\"credential_profile\":\"viewer\"}; do not store the passphrase in this record, process arguments, environment or retained transcripts. Use an owned PTY with echo disabled and a redacted event observer. Preserve every row's independent starting state.",
+  "prerequisites": [
+    "The assigned native CLI build, nonprivileged regular-file creation, symlink/hard-link support in the disposable filesystem, and an owned controlling PTY.",
+    "Start with /product/lurker on the supplied Linux workers. Repeat filesystem-sensitive rows using a native build and equivalent PTY observer on each declared supported host. Missing native builds, terminal facilities or link support are unavailable prerequisites, not expected product refusals."
+  ],
+  "resources": [
+    "Fresh private directory per row; no mounts, elevation, network, shared state or real credentials.",
+    "Approximately 600 seconds for the family in a prepared host environment, including setup, observations and cleanup."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "absent-default",
+      "inputs": {
+        "destination_kind": "absent",
+        "force": false
+      },
+      "expected": {
+        "prompt-count": 2,
+        "result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "absent-force",
+      "inputs": {
+        "destination_kind": "absent",
+        "force": true
+      },
+      "expected": {
+        "prompt-count": 2,
+        "result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "regular-default",
+      "inputs": {
+        "destination_kind": "regular",
+        "force": false
+      },
+      "expected": {
+        "prompt-count": 0,
+        "result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "regular-force",
+      "inputs": {
+        "destination_kind": "regular",
+        "force": true
+      },
+      "expected": {
+        "prompt-count": 2,
+        "result": true
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-default",
+      "inputs": {
+        "destination_kind": "directory",
+        "force": false
+      },
+      "expected": {
+        "prompt-count": 0,
+        "result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "directory-force",
+      "inputs": {
+        "destination_kind": "directory",
+        "force": true
+      },
+      "expected": {
+        "prompt-count": 0,
+        "result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "symlink-default",
+      "inputs": {
+        "destination_kind": "symlink",
+        "force": false
+      },
+      "expected": {
+        "prompt-count": 0,
+        "result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "symlink-force",
+      "inputs": {
+        "destination_kind": "symlink",
+        "force": true
+      },
+      "expected": {
+        "prompt-count": 0,
+        "result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "same-default",
+      "inputs": {
+        "destination_kind": "same",
+        "force": false
+      },
+      "expected": {
+        "prompt-count": 0,
+        "result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "same-force",
+      "inputs": {
+        "destination_kind": "same",
+        "force": true
+      },
+      "expected": {
+        "prompt-count": 0,
+        "result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "hardlink-default",
+      "inputs": {
+        "destination_kind": "hardlink",
+        "force": false
+      },
+      "expected": {
+        "prompt-count": 0,
+        "result": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "hardlink-force",
+      "inputs": {
+        "destination_kind": "hardlink",
+        "force": true
+      },
+      "expected": {
+        "prompt-count": 0,
+        "result": false
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Build the row's setup. Capture input_identity as its device/inode pair. Capture protected_snapshot with the complete bytes, device/inode and type of referent.bin; also include output.bin/child.bin and the directory entries when destination_kind is directory. Capture destination_snapshot using lstat type/device/inode, complete bytes for regular files, exact link text for symlinks, and directory entries/child bytes for directories; represent an absent destination as null. Input bytes remain the fixed literal given in setup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination_kind",
+        "force"
+      ],
+      "captures": [
+        "input_identity",
+        "protected_snapshot",
+        "destination_snapshot"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "encrypt",
+      "action": "From the private root invoke /product/lurker encrypt --method age --passphrase input.bin output.bin, substituting input.bin for the final operand only for destination_kind same, and inserting --force before the operands only when force is true. Record redacted terminal events, stdout/stderr and exit status. On a passphrase request send the runtime fixture value; on confirmation send the same value. Continue observing even if a refusal row unexpectedly prompts, so the prompt-order failure is retained without hanging. Terminate only this owned child on timeout and report timeout separately, not as an expected refusal. For refusal rows require a nonzero completed status with same-file or existing-output validation diagnostics. For successful rows require zero status and completed work, not merely process launch.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination_kind",
+        "force"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "result",
+          "observed": "Encryption completed with zero exit status",
+          "comparison": "eq",
+          "evidence": "Exact argv without secrets, exit status, completion event and redacted diagnostics; nonzero expected rows must identify destination validation refusal",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "prompt-count",
+          "observed": "Number of shared-passphrase entry and confirmation requests before encryption exit",
+          "comparison": "eq",
+          "evidence": "Timestamped redacted PTY prompt events, excluding secret responses",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "prompt-order",
+          "observed": "Every row requiring destination refusal completed with destination-validation diagnostics and no earlier shared-passphrase request; successful rows completed their entry/confirmation interaction",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Ordered redacted prompt events, destination-refusal diagnostics and exit event",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "read-protected-state",
+      "action": "After encryption completion, freshly reopen input.bin and referent.bin and inspect directory children where applicable. Compare input.bin's complete bytes to the setup literal and its device/inode to input_identity from baseline. Rebuild protected_snapshot using the same fields and compare with the baseline capture. Do this before any decryption or cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "input-bytes",
+          "observed": "Complete freshly read input.bin bytes",
+          "comparison": "eq",
+          "expected": [
+            0,
+            1,
+            2,
+            0,
+            255,
+            10,
+            13,
+            65,
+            66
+          ],
+          "evidence": "Complete post-encryption input byte read",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "input-identity",
+          "observed": "Post-encryption input.bin device/inode pair",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.input_identity"
+          },
+          "evidence": "Baseline and post-encryption device/inode observations",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "protected-state",
+          "observed": "Fresh protected-object snapshot",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.protected_snapshot"
+          },
+          "evidence": "Before/after referent and applicable directory-child types, identities, entries and complete bytes",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-destination",
+      "action": "Use the table, not the observed exit result, to select the expected destination rule. Refusal is required for regular without force and for directory, symlink, same and hardlink with either force setting: freshly inspect the destination and require exact equality to destination_snapshot, including identity, type, complete bytes or symlink text and directory contents. For absent with either force setting and regular with force, require a regular published output and invoke /product/lurker decrypt --method age --passphrase output.bin verified.bin in a fresh owned PTY/process. Supply the runtime fixture passphrase, await zero exit status, and freshly read verified.bin; all bytes must equal [0,1,2,0,255,10,13,65,66]. No prefix-only comparison is permitted. A missing output, preserved old sentinel, changed refused destination, decrypt failure or incomplete plaintext fails this check independently of the encrypt exit-status check.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "destination_kind",
+        "force"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "destination-result",
+          "observed": "Destination satisfies its independently selected preservation or complete-publication rule",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh destination type/identity/content observations; baseline comparison for refusals; fresh decrypt status and complete plaintext bytes for successful rows",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "Before deleting files, verify every owned encryption/decryption process has exited and been reaped. Record the private-root inventory, including any .lurker-file- staging remnants, before cleanup can hide them.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "released",
+          "observed": "All processes started by this row have exited and been reaped",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Owned child-handle exit/reap records before file deletion",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "On every exit path, stop and reap only surviving children owned by this row. Record release and directory inventory before removal, close PTYs and file handles, remove only the private root, and discard its disposable credential.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "A finally path releases and records all owned children and handles before deleting the private root. Unlink the row's symlink rather than traversing it. Never reuse state between rows."
+}

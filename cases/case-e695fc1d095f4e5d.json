@@ -1,0 +1,272 @@
+{
+  "schema_version": 1,
+  "id": "case-e695fc1d095f4e5d",
+  "revision": 1,
+  "title": "Publish competing file encryptions",
+  "suite_id": "file-encrypt-2e1e1dcc",
+  "obligation_ids": [
+    "obl_80f760d865b8f65d7a39777e9de763d4"
+  ],
+  "guarantee": "Two completed no-force requests sharing an initially absent output yield exactly one successful publisher and its complete payload. Force-enabled requests both succeed and leave one complete contender payload. Sequential controls distinguish refusal from intentional replacement.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:30–36,75–84 documents the command, prompting and publication contract. file_crypto/mod.rs:105–124 stages, synchronizes, revalidates and uses persist_noclobber without force. Assignment obl_80f760d865b8f65d7a39777e9de763d4 requires public contention without a deterministic interleaving claim.",
+  "risk": "A publisher writes directly into the shared destination or uses replacement without force. Concurrent requests could both report success, leave mixed/truncated data, or leave the unsuccessful contender's payload. Sequential no-force control would expose replacement even when contention happens to serialize.",
+  "failure_check": "final-payload",
+  "open_questions": [],
+  "actor": "Two owned CLI encryption processes and an independent filesystem reader",
+  "operation": "Encrypt distinct synthetic inputs to one output, then consume the final ciphertext in a fresh process.",
+  "boundary": "Real built CLI, embedded age provider and disposable filesystem. PTYs supply terminal interaction only; neither publication nor encryption is replaced.",
+  "real_components": [
+    "/product/lurker encrypt and decrypt",
+    "Embedded age provider",
+    "Native filesystem publication"
+  ],
+  "replacements": [
+    "Disposable files and runtime credentials replace user data and credentials."
+  ],
+  "exclusions": [
+    "No claim about which concurrent process validates or publishes first.",
+    "No deterministic late-destination coverage, crash durability, cryptanalysis or independent-format interoperability certification."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each variant create a fresh private directory and isolated HOME/config/temp roots. Create a.bin with bytes [65,0,1,255,10,65] and b.bin with bytes [66,255,0,2,13,66,66]; shared.age must be absent. Record input bytes and device/inode identities. The fixture profile {\"credential_profile\":\"viewer\"} supplies one disposable nonempty passphrase at runtime for both processes. Never place it in arguments, environment, files retained as evidence, or logs. Disable terminal echo and retain only redacted prompt/event transcripts. Give each encryption and decryption its own PTY. There are no provider substitutions.",
+  "prerequisites": [
+    "An executable from the assigned revision and an owned controlling PTY for each prompting process.",
+    "Use /product/lurker on the supplied Linux workers. On another declared supported host, supply its native build and equivalent nonprivileged process/PTY facilities; lack of that environment is unavailable coverage, not product refusal."
+  ],
+  "resources": [
+    "One private disposable directory per variant; no network, privileges, mounts or shared credentials.",
+    "Allow approximately 300 seconds for the family in a prepared environment; record timeouts separately from product refusals."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "concurrent-no-force",
+      "inputs": {
+        "force": false,
+        "order": "overlap"
+      },
+      "expected": {
+        "success-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "concurrent-force",
+      "inputs": {
+        "force": true,
+        "order": "overlap"
+      },
+      "expected": {
+        "success-count": 2
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sequential-no-force",
+      "inputs": {
+        "force": false,
+        "order": "A-then-B"
+      },
+      "expected": {
+        "success-count": 1
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sequential-force",
+      "inputs": {
+        "force": true,
+        "order": "A-then-B"
+      },
+      "expected": {
+        "success-count": 2
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "launch-a",
+      "action": "Invoke /product/lurker encrypt --method age --passphrase a.bin shared.age in the disposable directory, inserting --force before the paths only when force is true. Supply the fixture passphrase and matching confirmation through A's PTY. Timestamp spawn and prompt events. For order A-then-B, await A's exit and freshly read shared.age before proceeding; capture its complete bytes as first_ciphertext. For overlap, do not wait for A and capture first_ciphertext as null. This does not pause the backend.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "force",
+        "order"
+      ],
+      "captures": [
+        "first_ciphertext"
+      ],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "launch-b",
+      "action": "Invoke /product/lurker encrypt --method age --passphrase b.bin shared.age, inserting --force before the paths only when force is true. Supply the same runtime passphrase and confirmation if requested. For overlap, start B without an A-completion dependency; finish any pending A prompt interaction concurrently. An early destination refusal may produce no prompt. For A-then-B, B starts only after A's recorded completion and first_ciphertext capture. Record timestamps and redacted diagnostics; do not infer backend overlap from process launch order.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "force",
+        "order"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "collect",
+      "action": "Await both owned encryption processes. Record each exit status, completion time, and redacted stdout/stderr separately. Count zero exit statuses. Record whether both exited normally before the deadline; forced termination or timeout is not a completed product refusal. For no-force, additionally require the nonzero result to report destination/publication refusal rather than an unavailable prerequisite. In sequential rows require A to be the successful first publisher; in force rows require both statuses to be zero.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "statuses"
+      ],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "completed",
+          "observed": "Both processes completed, and their status/diagnostic combination satisfies the specified force and ordering rules",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Per-process exit statuses, redacted diagnostics and timestamped events",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "success-count",
+          "observed": "Number of encryption processes with zero exit status",
+          "comparison": "eq",
+          "evidence": "Separately collected A and B exit statuses",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "consume",
+      "action": "After both completions, freshly open shared.age and retain its complete ciphertext bytes. Invoke /product/lurker decrypt --method age --passphrase shared.age final.bin in a fresh owned PTY/process, supplying the runtime passphrase once. Await zero exit status, then freshly read every byte of final.bin. Evaluate final-payload as follows: without force, final.bin must equal the complete fixed input belonging to the sole successful encryption process; with force and A-then-B it must equal b.bin's fixed setup bytes; with force and overlap it must equal exactly one of the two complete fixed setup payloads. Missing output, decryption failure, prefixes, concatenations and mixtures fail. For sequential no-force also compare the complete final ciphertext with first_ciphertext from launch-a; other rows have no sequential preservation condition. This is a fresh consumer check, not a claim of independently implemented age interoperability.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "force",
+        "order"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "final-payload",
+          "observed": "Fresh consumer completed successfully and all decrypted bytes satisfy the force/order-specific payload rule",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Decrypt exit status, redacted diagnostics, complete final bytes and the association between encryption statuses and fixed input payloads",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sequential-preservation",
+          "observed": "The sequential no-force final ciphertext equals first_ciphertext byte-for-byte, or the row has no sequential preservation condition",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "First and final complete ciphertext observations for sequential no-force; explicit row identification otherwise",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-inputs",
+      "action": "Freshly reopen a.bin and b.bin. Compare complete bytes with their literal setup payloads and device/inode identities with setup observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "inputs-unchanged",
+          "observed": "Both input identities and complete byte sequences are unchanged",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Before/after input identities and complete byte comparisons",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "Before removing any files, verify all owned encrypt/decrypt process handles are exited and reaped. Record the disposable directory inventory, including .lurker-file- staging leftovers, before cleanup. Do not treat an unowned process as part of this case.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "released",
+          "observed": "Every process started by this variant has exited and been reaped",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Owned child-handle exit/reap records collected before directory removal",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "In a finally path on success, refusal, assertion failure or timeout, stop only surviving owned children and reap them. Record release and directory inventory before deletion. Close PTYs and file handles, remove this variant's private directory, and discard its runtime credential.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always stop and reap only owned children, record release before deleting evidence-bearing state, close all handles, remove the private variant root and discard runtime credentials. Reset completely between variants."
+}
