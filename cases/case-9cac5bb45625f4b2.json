@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "id": "case-9cac5bb45625f4b2",
+  "revision": 1,
+  "title": "Identify the Linux userspace LUKS worker",
+  "suite_id": "luks-file-session-9a0ed346",
+  "obligation_ids": [
+    "obl_ac43ba4c4fdbc8c9359fea9dd2cf4ccf"
+  ],
+  "guarantee": "For an accepted login caller with working stdout, the actual worker's version query exits successfully and prints lurker-luks-2 followed by a newline.",
+  "basis": "Current behavior in lurker/native/linux/luks/main.c:770-779: the exact selector is --lurker-userspace-version; login_user gates the query; puts and fflush determine successful publication.",
+  "risk": "A build could publish an incompatible worker identifier while still exiting successfully. The exact stdout check distinguishes this from a successful identity query.",
+  "failure_check": "worker-version",
+  "open_questions": [
+    "What is the installed absolute path of the authorized native LUKS worker?",
+    "Which disposable login-user configuration satisfies login_user?"
+  ],
+  "actor": "Compatibility checker running as an accepted disposable login user",
+  "operation": "Query the selected native Linux LUKS worker executable without starting a session.",
+  "boundary": "Real executable process, caller validation, stdout publication and process exit; no supervisor or storage session.",
+  "real_components": [
+    "Selected Linux userspace LUKS worker executable",
+    "Operating-system process execution and output pipes"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Serving, unlock, FUSE, confinement readiness and storage compatibility are not established by this query."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh owned temporary working directory and explicit environment. Bind the harness-only variable LUKS_WORKER to the confirmed absolute executable path; this is not a product configuration variable. Run as the confirmed accepted caller. Do not supply a source, session directory or credential. Use functioning stdout and stderr pipes. Estimated execution budget: 15 seconds.",
+  "prerequisites": [
+    "Supply the installed absolute path of the actual lurker-luks executable from the authorized revision. The supplied /product/lurker-helper is not a substitute.",
+    "Confirm a disposable nonprivileged caller accepted by login_user. Its acceptance rules are not present in the excerpts; an unavailable eligible account blocks this variant rather than demonstrating a refusal defect."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "worker-identity",
+      "inputs": {
+        "selector": "--lurker-userspace-version"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "query",
+      "action": "From the disposable directory, invoke the confirmed worker as \"$LUKS_WORKER\" --lurker-userspace-version, passing selector as its sole argument. Capture stdout bytes, stderr bytes and exit status independently. Observe checks only after the process exits. A harness timeout leaves the output checks unverified and records noncompletion; do not infer serving readiness.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selector"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 15000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "worker-version",
+          "observed": "Completed process stdout decoded as ASCII",
+          "comparison": "eq",
+          "expected": "lurker-luks-2\n",
+          "evidence": "Executable identity, argv, caller identity and complete captured stdout.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "query-success",
+          "observed": "Completed process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Exit status together with separately captured stderr and stdout.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "action": "If the query remains alive after the harness deadline, stop and reap only that owned child. Record whether it exited or required termination before deleting the disposable directory.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, reap the owned query process and remove only its disposable working directory. No source or session cleanup is involved."
+}
