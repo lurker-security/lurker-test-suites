@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "id": "case-c2f968a0cabe2445",
+  "revision": 1,
+  "title": "Retain or reset filesystem selection after destination changes",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_88abaa133ff1c840c0b036bf9c24fb8b"
+  ],
+  "guarantee": "On the specified macOS creation-form transitions, retain a compatible previous filesystem label; otherwise select the first offered label. After availability work settles, the rendered filesystem list and selection must belong to the latest destination configuration.",
+  "basis": "Current behavior: lurker/crates/lurker-desktop/src/filesystems.rs:34-38 retains the previous offered label or selects the first row; :54-65 classifies a /dev destination as Block without probing it. Supplied Desktop workflows Q7 cites filesystems.rs:103 for obsolete-revision rejection. Supplied Q9 establishes macOS VeraCrypt block exFAT-only and Apple block APFS-only rules; filesystems.rs:28-29 supplies the Apple block label APFS (Encrypted).",
+  "risk": "A destination refresh retains exFAT after switching an Apple form to APFS-only block configuration, or a late file-destination availability result overwrites the final block configuration. The fallback row makes the former visible immediately; the rapid file/block sequence makes the latter observable if completion actually overlaps.",
+  "failure_check": "transition-selection",
+  "open_questions": [
+    "No supplied public barrier or callback-completion identity guarantees an obsolete availability result completes after the latest edit. Preserve the selection checks independently, and leave that ordering-specific regression unverified unless the manual evidence actually establishes it."
+  ],
+  "actor": "Assigned native-desktop observer",
+  "operation": "Edit the public Create form's method, destination and Filesystem selector without submitting creation.",
+  "boundary": "Real macOS desktop form, filesystem refresh callbacks and installed availability dependencies. Observe rendered controls; do not replace callbacks or invoke internal Rust functions.",
+  "real_components": [
+    "Native desktop Create form",
+    "Filesystem selection and asynchronous availability callbacks",
+    "Actual installed availability dependencies"
+  ],
+  "replacements": [
+    "Only destination text is synthetic; no native component or callback is replaced."
+  ],
+  "exclusions": [
+    "Creation, formatting, opening and mounting",
+    "Controlled callback scheduling or proof of an unobserved completion order",
+    "Exhaustive host/method coverage"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Start a fresh desktop form for each variant. Create a private disposable directory and use its nonexistent child vault-placeholder as file-destination text. Reserve /dev/lurker-airstrike-selection-only as synthetic block-destination text; never access it. Record observer, build, host, initial configuration and screenshots. Keep creation unsubmitted throughout. No credentials are entered.",
+  "prerequisites": [
+    "An assigned observer has an Apple-silicon macOS desktop build from source revision 9f4ef2ce8a03875d8ae64d88ee6fd5c30cde7165 and access to its public Create form.",
+    "Confirm that the installed form exposes Apple and VeraCrypt file creation with exFAT offered, and permits editing the destination text. Record absent prerequisites separately; do not treat them as product refusals.",
+    "No device, elevation, credentials or creation submission is required. Never browse for, inspect or select an actual device."
+  ],
+  "resources": [
+    "Private disposable directory for the synthetic file-destination pathname and non-secret observation evidence",
+    "Budget 600 seconds for both rows, including reset and cleanup; native installation is a prerequisite"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "preserve-compatible",
+      "inputs": {
+        "block_text": "/dev/lurker-airstrike-selection-only",
+        "method": "VeraCrypt",
+        "previous_label": "exFAT"
+      },
+      "expected": {
+        "initial-selection": "exFAT",
+        "latest-options": [
+          "exFAT"
+        ],
+        "latest-selection": "exFAT",
+        "transition-selection": "exFAT"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "fallback-first",
+      "inputs": {
+        "block_text": "/dev/lurker-airstrike-selection-only",
+        "method": "Apple",
+        "previous_label": "exFAT"
+      },
+      "expected": {
+        "initial-selection": "exFAT",
+        "latest-options": [
+          "APFS (Encrypted)"
+        ],
+        "latest-selection": "APFS (Encrypted)",
+        "transition-selection": "APFS (Encrypted)"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "initial-file",
+      "action": "In the public Create form select the variant method, enter the disposable file-destination text, allow refresh to settle, and select previous_label in Filesystem. Record the complete initial offered list and selected label. If the specified initial choice is not reachable, record the unmet prerequisite rather than substitute a different row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "previous_label"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "initial-selection",
+          "observed": "Rendered Filesystem selected label in the file configuration",
+          "comparison": "eq",
+          "evidence": "Screenshot showing method, file destination, offered list and selection; observer and time.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "change-to-block",
+      "action": "Replace the destination text with block_text. Do not submit. Observe the filesystem list after the form updates and availability indicators finish. Record the first row and selected label. For fallback-first, explicitly compare with the previously recorded exFAT selection; it must no longer remain selected.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "block_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "transition-selection",
+          "observed": "Rendered Filesystem selected label after the block transition",
+          "comparison": "eq",
+          "evidence": "Before/after screenshots showing destination, first offered row and selected label. Record visible Checking indicators and their disappearance; if still pending after the observation budget, leave completion unverified rather than claim a product latency violation.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "rapid-config-changes",
+      "action": "From the settled block configuration, replace destination text with the original disposable file pathname, then replace it with block_text without deliberately waiting for the intervening availability result. Record the action sequence, any visible pending work, and any observable completion order. Do not insert delays, alter dependencies or use private hooks to force ordering. After visible pending indicators finish, inspect the complete offered list and selected label for the final block destination.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "block_text"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "latest-options",
+          "observed": "Complete rendered Filesystem offered-label list for the final block destination",
+          "comparison": "eq",
+          "evidence": "Recording or timestamped screenshots of edits and the final expanded selector. Record whether overlapping work and completion order were observable. Final-state agreement alone must not be reported as proof of stale-result rejection when no obsolete completion was observed.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "latest-selection",
+          "observed": "Rendered Filesystem selected label for the final block destination",
+          "comparison": "eq",
+          "evidence": "Final screenshot showing method, final destination and selected label, with observer and time.",
+          "required": true,
+          "manual_by": "Assigned native-desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "discard-form",
+      "action": "Discard the unsubmitted form and close the desktop instance. Remove only the owned disposable directory and its observation artifacts after evidence retention. Do not access or delete anything under /dev.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success, failure or unavailable prerequisite, discard the unsubmitted form, close the desktop instance and remove only the owned disposable directory when evidence retention permits. No storage resources should be acquired because creation is never submitted."
+}

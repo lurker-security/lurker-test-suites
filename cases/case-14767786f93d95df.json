@@ -1,0 +1,195 @@
+{
+  "schema_version": 1,
+  "id": "case-14767786f93d95df",
+  "revision": 1,
+  "title": "Refuse creation with pending or unavailable filesystem",
+  "suite_id": "vault-create-41db053a",
+  "obligation_ids": [
+    "obl_1dcb8bb3bb77c7a41224c9358e4f2b3d"
+  ],
+  "guarantee": "The actual desktop creation form refuses submission while its selected filesystem is checking or unavailable, without substituting a format or changing the destination.",
+  "basis": "Assigned obligation obl_1dcb8bb3bb77c7a41224c9358e4f2b3d. Current behavior: lurker/crates/lurker-desktop/src/filesystems.rs:94 initializes Checking…; :120-133 refuses pending and unavailable selections. logic.rs:706-710 applies that validation during preparation; :741 requires credentials. api.rs:135 defines offered formats, not installed-tool readiness.",
+  "risk": "Preparation ignores the selected row's availability reason and accepts a pending or unavailable choice, possibly substituting another format. Attempting submission with otherwise valid credentials exposes this without a missing-credential refusal masking it.",
+  "failure_check": "submission-refused",
+  "open_questions": [
+    "Which public edit on each intended desktop reliably leaves Checking… observable through an attempted submission? An unobserved pending row remains unverified.",
+    "The complete supported route matrix and desktop navigation/submit bindings are not supplied; confirm them during intended-environment preparation without inventing a hook."
+  ],
+  "actor": "Desktop user and assigned manual observer",
+  "operation": "Attempt vault creation through the native desktop creation form.",
+  "boundary": "Real desktop form, filesystem availability worker and submission validation. Keep product helper/native behavior real where invoked; do not replace availability callbacks or call preparation directly.",
+  "real_components": [
+    "Desktop creation form and its native controls",
+    "Filesystem selector and availability checking",
+    "Submission validation and any real downstream operation reached unexpectedly"
+  ],
+  "replacements": [
+    "Synthetic credential and disposable local paths replace user data only."
+  ],
+  "exclusions": [
+    "Block-device destinations",
+    "Successful creation and first-row default projection",
+    "Direct helper calls as substitutes for desktop observations"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "availability"
+    ],
+    "rows": [
+      {
+        "availability": "checking"
+      },
+      {
+        "availability": "unavailable"
+      }
+    ]
+  },
+  "setup": "Estimate 420 seconds for the two refusal rows after environment preparation. Run each row independently with a fresh private directory. Create sentinel.txt containing exactly AIRSTRIKE-AVAILABILITY-SENTINEL followed by a newline, and leave the row's vault filename absent. Record the directory listing and sentinel contents. Launch the authorized native desktop executable (/product/lurker-desktop on the supplied Linux build), navigate to the vault Create form, choose File destination, and enter the row's absent destination. Supply a runtime disposable credential using credential_profile viewer and otherwise valid route, size and authority. Do not record secret values. Record the selected filesystem label and all other nonsecret form values before triggering the availability condition.",
+  "prerequisites": [
+    "Assigned observer has a native display and an isolated disposable installation of the authorized revision; the sandbox cannot perform these observations.",
+    "Identify a supported file-creation route and valid size, credential and authority before testing. The supplied fragments do not establish the complete route matrix.",
+    "For checking, a public form edit must expose Checking… long enough to attempt submission. No private worker-delay hook is permitted. If this cannot be observed, leave this row unverified rather than treating a completed check as pending.",
+    "For unavailable, use an isolated installation where an offered filesystem has a visible nonempty unavailability reason, for example an optional creator already absent. Do not alter shared system tools to produce the condition.",
+    "Confirm the installed desktop navigation to the vault Create form and its submit control; their complete bindings are not supplied."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "checking",
+      "inputs": {
+        "availability": "checking",
+        "destination_name": "checking-vault.img",
+        "trigger": "Use a public creation-form edit that refreshes filesystem availability. Where an available authority selector is present, changing to another available authority invokes a forced filesystem refresh. Attempt submission only while the selected row visibly shows Checking…."
+      },
+      "expected": {
+        "availability-observed": "checking"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "unavailable",
+      "inputs": {
+        "availability": "unavailable",
+        "destination_name": "unavailable-vault.img",
+        "trigger": "In the prepared isolated installation, choose an offered filesystem with a completed, visible unavailability reason. Keep other fields valid; attempt submission with that selection still present."
+      },
+      "expected": {
+        "availability-observed": "unavailable"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-condition",
+      "action": "Use the row's trigger in the actual Create form. Record the selected filesystem label, destination, nonsecret validity evidence and availability indicator immediately before the attempt. Do not proceed under a different availability state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "availability",
+        "destination_name",
+        "trigger"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "availability-observed",
+          "observed": "Selected filesystem availability immediately before submission",
+          "comparison": "eq",
+          "evidence": "Observer identity, time and screenshot or recording showing Checking… for checking, or a completed unavailability reason for unavailable. For a transient state, retain continuous evidence through the attempt.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "attempt-submit",
+      "action": "Activate the native creation submit control while the established condition holds, or record that the control itself prevents activation. Do not authorize an unexpected downstream operation. Observe the refusal at this checkpoint, not merely a later destination read.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "submission-refused",
+          "observed": "Creation refusal at the attempted submission",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Assigned observer must establish that submission was prevented by the pending/unavailable filesystem condition: a disabled control with its availability explanation, or the corresponding refusal. Preparation's checking text is Checking filesystem availability. Try again in a moment.; unavailable text identifies the selected label and reason. A credential error, later native-tool failure or success notification is not a pass.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "selection-not-substituted",
+          "observed": "Selected filesystem and any resulting operation indication",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "Compare before-and-after screenshots: the attempted unavailable/pending selection must not silently become another usable format, and no creation using a substitute format may be reported. Retain evidence of both observations.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reread-destination",
+      "action": "After the refusal, independently inspect the private directory using the host file browser or file inspector. Refresh its contents and read sentinel.txt. Before cleanup, also inspect for any unexpected owned mount, mapping or worker associated with this destination; preserve evidence of any such artifact.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "destination-preserved",
+          "observed": "Fresh destination existence, directory entries and sentinel contents",
+          "comparison": "judgment",
+          "expected": true,
+          "evidence": "The vault filename must remain absent, directory entries must match the recorded initial listing, and sentinel.txt must still contain exactly AIRSTRIKE-AVAILABILITY-SENTINEL followed by a newline. Supply initial and fresh observations; a retained form is not evidence of unchanged storage.",
+          "required": true,
+          "manual_by": "Assigned desktop observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reset",
+      "action": "After recording all observations, dismiss the form and close the desktop. If an unexpected operation created owned resources, document them before using the normal product close controls and host inspection to confirm release. Remove only this row's private files after release. Restore any disposable-environment configuration changed during preparation. Repeat setup from scratch for the other row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, record unexpected artifacts before cleanup can conceal them. Release only resources attributable to this disposable destination through normal product controls; if safe release cannot be confirmed, stop and retain the isolated environment for its owner. Remove the private directory only after release. Never touch shared tools, arbitrary devices or unrelated storage."
+}
