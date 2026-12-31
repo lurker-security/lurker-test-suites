@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "id": "case-44a816962adc04cb",
+  "revision": 1,
+  "title": "Retain custody after an ambiguous source close",
+  "suite_id": "guardian-close-bed0ac3a",
+  "obligation_ids": [
+    "obl_6e7cf990c894db09803679a3397d91ad"
+  ],
+  "guarantee": "After the first source close returns an ambiguous failure, the real FreeBSD source-release controller denies success, latches uncertainty and retains logical custody without another close attempt or pathname reopening/adoption.",
+  "basis": "lurker/native/freebsd/lkl/guardian-platform.h:138-146 explicitly forbids retry or pathname replacement, requires failure latching and logical custody, and declares static inline int lfbg_source_close(int *fd). That helper copies the descriptor, sets the owned slot to -1, then calls close once. guardian-platform.h:7-8 requires genuine FreeBSD. The supplied excerpts do not identify the caller that owns the required latch and custody state. guardian.rs:668-687 describes separate live release acceptance, not a callable source-close controller.",
+  "risk": "Following the ambiguous first close, the controller retries the old descriptor or opens the original pathname as a replacement and reports release. A second operation can affect a different resource; counts must cover the complete controller operation, not just one helper call.",
+  "failure_check": "close-once",
+  "open_questions": [],
+  "actor": "Native source controller exercised by an automated component test writer",
+  "operation": "Request source release through the real controller with the first close neighbor returning an ambiguous failure.",
+  "boundary": "Real FreeBSD source-release controller and lfbg_source_close integration; replace only its close and pathname-open neighbors and observe its real ownership/recovery state. This is not native end-to-end release evidence.",
+  "real_components": [
+    "Actual FreeBSD source-release controller, once identified",
+    "lfbg_source_close(int *fd)",
+    "Actual logical ownership and recovery state transitions"
+  ],
+  "replacements": [
+    "Counted close neighbor returns -1 with EINTR on the first source close to represent an ambiguous result; subsequent calls are counted and intercepted without acting on a real descriptor.",
+    "Counted pathname-open/adoption neighbors record and intercept any attempt to replace the released source identity. These observers do not implement release or custody decisions."
+  ],
+  "exclusions": [
+    "Native mount/provider release, worker exit and outer detach",
+    "macOS behavior",
+    "Inferring internal call counts from a public close reply",
+    "Successful cleanup as proof of source release"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh controller instance with logical custody of a disposable synthetic regular-file identity and its owned descriptor. Use source.bin containing the literal UTF-8 line airstrike-ambiguous-close followed by a newline. Establish the initial retained identity and recovery state before enabling operation counters. Reset close and replacement-open counters to zero immediately before the release request. Configure the close neighbor to return the selected ambiguous result only at the first close. Record all subsequent attempted operations through controller completion or its documented terminal uncertain state. Reserve approximately 30 seconds after the missing binding and observer capabilities are provided.",
+  "prerequisites": [
+    "Identify the real callable source-release controller that invokes lfbg_source_close and owns the uncertainty latch and logical custody. Its signature and public or supported component binding are absent. Do not invent an export or treat calling the helper alone as testing controller behavior.",
+    "Provide supported controlled close/open neighbors covering the complete release operation, including deferred work, without replacing the controller's decision logic. No injection or counting interface is supplied, so this is not currently a runnable public-interface test.",
+    "Provide a supported observation of the controller's owned descriptor slot, latched failure/uncertainty, retained logical custody/recovery state and completed operation result. The exact state fields and completion signal are not supplied.",
+    "Provide a genuine FreeBSD build environment or an explicitly supported build of the unchanged controller for isolated component testing. Linux binaries cannot establish this platform binding's behavior.",
+    "All descriptors and pathnames must belong to disposable synthetic local files; no provider, device, mount, elevated service or existing session is permitted."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "freebsd-ambiguous-source-close",
+      "inputs": {
+        "first_close_errno": "EINTR",
+        "first_close_result": -1,
+        "source_name": "source.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-custody",
+      "action": "Initialize the real controller with the owned synthetic source identity, descriptor and recovery state. Confirm setup succeeded before arming the injected close result and counters. A setup or binding failure is an unavailable prerequisite, not evidence of correct ambiguity handling.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "source_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "release-with-ambiguity",
+      "action": "Arm the close neighbor with first_close_result and first_close_errno, then invoke the identified real source-release operation once. Allow its complete documented synchronous or deferred completion path to reach the terminal uncertain result. Keep close and pathname replacement observers active throughout. Do not issue a second user release request.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "first_close_result",
+        "first_close_errno"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-before-cleanup",
+      "action": "At the controller's terminal uncertain result, before destroying state or releasing fixture resources, inspect the full operation trace, owned descriptor slot, latch, custody/recovery state and result. If completion cannot be observed, report the missing capability instead of assuming the operation finished.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "close-once",
+          "observed": "source close attempts during the complete controller release operation",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Ordered counted-neighbor trace beginning after setup and ending at the controller completion signal; includes intercepted retry attempts.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-pathname-reopen",
+          "observed": "pathname reopening or adoption attempts to replace the ambiguous source during release",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Complete replacement-open/adoption trace over the same operation interval; initial setup opens are excluded.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "descriptor-invalidated",
+          "observed": "controller-owned source descriptor slot after the ambiguous close",
+          "comparison": "eq",
+          "expected": -1,
+          "evidence": "Actual slot passed to lfbg_source_close, inspected before teardown; guardian-platform.h:143-145 establishes invalidation before close.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "uncertainty-latched",
+          "observed": "controller has latched the ambiguous close as failure or uncertainty",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Actual controller latch/recovery state through the supported observer, with its field mapping documented by the writer.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "custody-retained",
+          "observed": "logical session custody and its required recovery state remain retained rather than finalized as released",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Actual ownership/recovery state inspected before cleanup; descriptor invalidation alone is not loss of logical custody.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "success-denied",
+          "observed": "controller result authorizes successful source release",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Completed controller result or documented terminal uncertain state, not merely the injected close return value.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Only after collecting the release observations, disarm interception, dispose of the controller through the supported test teardown and close fixture-owned descriptors using separately tracked ownership. Do not retry the ambiguous descriptor. If the controlled neighbor never called the real close, release its separately retained backing handle without invoking product recovery. Remove the disposable directory and restore process state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run ownership-aware teardown on success or failure. Keep cleanup calls outside operation counters and do not allow teardown to conceal a prior retry, lost custody or false success. No real ambiguous operating-system close or descriptor-reuse experiment is required."
+}

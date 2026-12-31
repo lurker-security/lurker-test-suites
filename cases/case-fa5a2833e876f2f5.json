@@ -1,0 +1,176 @@
+{
+  "schema_version": 1,
+  "id": "case-fa5a2833e876f2f5",
+  "revision": 1,
+  "title": "Overdue close remains outstanding after wrapper timeout",
+  "suite_id": "guardian-close-bed0ac3a",
+  "obligation_ids": [
+    "obl_caf2fd35453e1d327acbe604f8c0a63d"
+  ],
+  "guarantee": "An outstanding synthetic close produces exit 124 and a diagnostic directing the caller to inspect state before retrying. The wrapper neither terminates the original child nor starts another close; timeout is not completed closure.",
+  "basis": "Assigned obligation obl_caf2fd35453e1d327acbe604f8c0a63d supplies the timeout exit, diagnostic and child-survival contract. lurker/crates/lurker-cli/src/session_close.rs:65 confirms timed(args: &[std::ffi::OsString], seconds: u64, output: &Output) -> AppResult<()>; main.rs:2-3 includes session_close on non-macOS. The supplied excerpts do not establish executable dispatch or supported child configuration.",
+  "risk": "The wrapper treats its timeout as a cancellation and terminates the original close child. Holding the fixture child unfinished until after wrapper completion makes an immediate identity-bound liveness check expose this error.",
+  "failure_check": "original-child-alive",
+  "open_questions": [],
+  "actor": "Unprivileged session-close caller in an isolated Linux process test",
+  "operation": "Invoke the built non-macOS timed-close wrapper once with a one-second requested wait and an owned synthetic close child that remains unfinished until explicitly released.",
+  "boundary": "Real built /product/lurker process, timed-close wrapper, captured public stdout/stderr, and independent observation of the fixture-owned child. No native guardian, mount, storage source, helper privilege or real session is involved.",
+  "real_components": [
+    "Built non-macOS lurker executable and its actual timed-close dispatch",
+    "Operating-system process lifetime and exit status"
+  ],
+  "replacements": [
+    "Only the close workload is an explicitly owned synthetic child, if supported configuration permits it; it performs no storage operation."
+  ],
+  "exclusions": [
+    "Native release, custody and mount proofs",
+    "Actual session closure and privileged execution",
+    "Retry behavior after a caller explicitly issues another request",
+    "No runnable public route is assumed to exist."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reserve a fresh disposable working directory and isolated runtime/configuration state. Clear LURKER_SHUTDOWN_DEADLINE from the child's inherited wrapper environment so no competing deadline applies. Arrange the supported synthetic workload to announce its identity and one start, then remain unfinished until the harness permits normal completion. Hold that completion condition until all timeout observations finish. Record fixture ownership independently of diagnostic output. Use no secrets or user data. Estimated procedure allowance is 60 seconds once prerequisites are available; this is not a product deadline.",
+  "prerequisites": [
+    "A confirmed registered CLI invocation that reaches session_close::timed and forwards a requested wait of one second is missing. Resolve this public dispatch before binding; no command name or flag is established by the supplied evidence.",
+    "A supported way to configure the wrapper's close operation as an owned unprivileged synthetic child is missing. It must permit recording the actual child identity, holding completion beyond wrapper timeout, releasing it afterward, and independently counting starts without replacing the wrapper. A private product hook is not a public runnable interface.",
+    "The exact public state-before-retry diagnostic wording and output channel are not supplied. Establish the wording from the product interface so the output assertion checks that directive rather than merely the presence of the word timeout.",
+    "The process harness must retain ownership and identity-bound observation/reaping capability for the original child after the wrapper exits; a PID-only lookup that could match a reused PID is insufficient."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "wrapper-timeout",
+      "inputs": {
+        "requested_wait_seconds": 1
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke-wrapper",
+      "action": "Using the confirmed public dispatch, start /product/lurker once with requested_wait_seconds and the supported synthetic close configuration. Capture stdout and stderr separately and retain them through process exit. Record the identity of the actual fixture-owned close child and its start event; do not release its completion condition.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "requested_wait_seconds"
+      ],
+      "captures": [
+        "owned_child_identity",
+        "wrapper_stdout",
+        "wrapper_stderr",
+        "wrapper_exit"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "observe-timeout",
+      "action": "At wrapper completion, before releasing the child or beginning cleanup, inspect the captured exit status and diagnostics. Immediately inspect the original child identified by invoke-wrapper. Inspect the independent start record through this checkpoint; do not issue another close request.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "timeout-exit",
+          "observed": "Wrapper process exit status",
+          "comparison": "eq",
+          "expected": 124,
+          "evidence": "Process completion status captured at wrapper exit.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "state-before-retry",
+          "observed": "Captured diagnostics explicitly direct the caller to inspect session state before retrying and do not announce completed closure",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Complete stdout/stderr and the matched public diagnostic wording, including its surrounding context.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "original-child-alive",
+          "observed": "The same fixture-owned close child is still running and has not exited at the post-wrapper checkpoint",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Identity-bound child liveness and exit observation collected immediately after wrapper completion, while fixture completion remains held.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "single-close-start",
+          "observed": "Number of synthetic close starts from invocation through the post-timeout checkpoint",
+          "comparison": "eq",
+          "expected": 1,
+          "evidence": "Independent fixture start record; include identity of every observed start.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "release-child",
+      "action": "Only after preserving the timeout evidence, permit the original synthetic child to finish normally. Observe its exit and reap it before removing any fixture state. This normal finish is fixture release, not proof of native storage release.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "child-released",
+          "observed": "Original fixture-owned child has exited and been reaped after its completion condition is released",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Identity-bound exit and reap record before fixture removal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "On success or failure, preserve evidence first, release and reap any remaining owned synthetic children, stop any remaining owned wrapper process, and remove only the disposable working/runtime/configuration state. If ordinary fixture release fails, record that failure before narrowly cleaning up the verified owned processes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Release observation precedes removal of fixture evidence. On every exit, reclaim only processes whose fixture ownership is verified and remove only this variant's disposable state. Never retry a product close as cleanup."
+}

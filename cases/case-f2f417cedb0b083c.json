@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "id": "case-f2f417cedb0b083c",
+  "revision": 1,
+  "title": "Close wait has an inclusive 119-second ceiling",
+  "suite_id": "guardian-close-bed0ac3a",
+  "obligation_ids": [
+    "obl_414fe89d46301da0d365d64e8a28469a"
+  ],
+  "guarantee": "With no competing shutdown deadline, requested waits of 118, 119 and 120 seconds select effective waits of 118, 119 and 119 seconds respectively.",
+  "basis": "lurker/crates/lurker-cli/src/session_close.rs:65 declares pub fn timed(args: &[std::ffi::OsString], seconds: u64, output: &Output) -> AppResult<()>; line 66 initializes timeout with Duration::from_secs(seconds.min(119)). Lines 67-73 show a separate LURKER_SHUTDOWN_DEADLINE branch, excluded here by removing that environment variable. main.rs:2-3 makes this a non-macOS module. Assigned obligation obl_414fe89d46301da0d365d64e8a28469a requires immediate effective-wait observation rather than long sleeps.",
+  "risk": "An off-by-one implementation caps waits at 118 seconds, truncating the otherwise allowed equality case. Direct observation after selection with input 119 exposes that mistake.",
+  "failure_check": "effective-wait",
+  "open_questions": [],
+  "actor": "Native component-test harness for the non-macOS CLI",
+  "operation": "Call the identified timed-close component with each requested wait and inspect the effective wait immediately after selection, with no competing deadline.",
+  "boundary": "The actual non-macOS CLI timed-close selection in session_close::timed. This is a component assertion, not a public executable timing assertion or a claim that an internal observer already exists.",
+  "real_components": [
+    "Actual seconds.min(119) selection in the non-macOS CLI timed-close component"
+  ],
+  "replacements": [
+    "Any necessary downstream close neighbor must be a controlled, non-storage operation; it must not replace the selection under test."
+  ],
+  "exclusions": [
+    "Shutdown-deadline parsing and competition",
+    "Elapsed-time scheduling accuracy",
+    "Whether the child has completed",
+    "Native guardian RPC and release polling",
+    "No unsupported public hook is assumed."
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 119,
+    "unit": "seconds"
+  },
+  "setup": "Run each variant in fresh isolated component state. Ensure LURKER_SHUTDOWN_DEADLINE is absent before selection; prefer a dedicated harness process so environment changes cannot race other tests. Supply otherwise valid identical arguments and Output configuration after their requirements are confirmed. No credentials, mounts or storage sources are needed. Expected total allowance is 15 seconds with an appropriate selection observer; do not implement this as three long wall-clock waits.",
+  "prerequisites": [
+    "A native harness binding to the CLI's session_close module is missing. Although timed is declared pub within that module, the evidence does not establish an importable library export or registered direct-test interface.",
+    "A supported observer of the selected effective Duration immediately after wait selection and before child waiting is missing. The local timeout variable is not exposed in the supplied interface. Do not invent an accessor or substitute wall-clock elapsed time for this observation.",
+    "The complete valid args and Output construction requirements for timed are not supplied. Resolve them before binding the component, using a nonprivileged synthetic configuration and no native close operation.",
+    "The observer/harness must allow the component invocation to finish or unwind without waiting 118-119 seconds or launching a real close. The estimated 15-second procedure assumes that capability and is not presently runnable."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "wait-below-cap",
+      "inputs": {
+        "requested_wait_seconds": 118
+      },
+      "expected": {
+        "effective-wait": 118
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wait-at-cap",
+      "inputs": {
+        "requested_wait_seconds": 119
+      },
+      "expected": {
+        "effective-wait": 119
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "wait-above-cap",
+      "inputs": {
+        "requested_wait_seconds": 120
+      },
+      "expected": {
+        "effective-wait": 119
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "select-wait",
+      "action": "Call session_close::timed with seconds set to requested_wait_seconds, otherwise valid args and Output, and no LURKER_SHUTDOWN_DEADLINE. At the identified immediate post-selection checkpoint, inspect the effective Duration in whole seconds. Do not infer this value from child completion or from elapsed wrapper runtime.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "requested_wait_seconds"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "effective-wait",
+          "observed": "Selected effective timeout Duration expressed in whole seconds",
+          "comparison": "eq",
+          "evidence": "Requested seconds, confirmation that no competing deadline is present, and the effective Duration at the post-selection checkpoint.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": "seconds"
+        }
+      ]
+    },
+    {
+      "id": "cleanup-component",
+      "action": "Finish or unwind the isolated invocation through the established harness, release any owned controlled-neighbor handles, and restore environment/process state before another variant. No storage cleanup is required for the wait-selection calculation itself.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "The wait-selection calculation is pure and needs no data cleanup. The containing harness must release handles, terminate only its owned synthetic neighbors if any, and restore any changed process environment on both success and failure."
+}

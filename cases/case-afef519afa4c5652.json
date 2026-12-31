@@ -1,0 +1,209 @@
+{
+  "schema_version": 1,
+  "id": "case-afef519afa4c5652",
+  "revision": 1,
+  "title": "Diagnostic replay preserves only the first 8192 bytes",
+  "suite_id": "guardian-close-bed0ac3a",
+  "obligation_ids": [
+    "obl_3f408a6b9ef126a62d79cc818b992582"
+  ],
+  "guarantee": "Replay preserves all synthetic ASCII diagnostic bytes below and at 8192 bytes, and replays exactly the first 8192 bytes of an 8193-byte diagnostic, excluding its distinguishable final byte.",
+  "basis": "Assigned obligation obl_3f408a6b9ef126a62d79cc818b992582 identifies the inclusive 8192-byte replay ceiling at lurker/crates/lurker-cli/src/session_close.rs:154. That line is not included in the partial source excerpt. The supplied session_close.rs:65 declaration identifies timed(args: &[std::ffi::OsString], seconds: u64, output: &Output) -> AppResult<()> as the related wrapper; executable dispatch and a supported diagnostic-input route are not supplied. Output establishes replay extent, not the number of bytes internally read.",
+  "risk": "A replay implementation emits one byte beyond its ceiling. Supplying 8191 A bytes followed by B and C makes the 8193rd byte uniquely visible; exact replay-content comparison rejects the extra C while the equality row protects the valid B at byte 8192.",
+  "failure_check": "replay-content",
+  "open_questions": [],
+  "actor": "Unprivileged caller of the built non-macOS timed-close CLI",
+  "operation": "Through a confirmed supported CLI replay path, replay one controlled diagnostic per variant and compare the resulting public diagnostic bytes with the independently specified prefix.",
+  "boundary": "Built /product/lurker timed-close diagnostic replay and captured public process output. The synthetic diagnostic source is controlled; the replay implementation is real. No direct call to a private replay helper substitutes for the selected CLI boundary.",
+  "real_components": [
+    "Built non-macOS lurker executable and its actual diagnostic replay path",
+    "Public stdout/stderr byte transport"
+  ],
+  "replacements": [
+    "Synthetic ASCII diagnostic source and, only if required by supported configuration, an owned non-storage close workload."
+  ],
+  "exclusions": [
+    "Internal read-call count and internal bytes read",
+    "Unicode conversion behavior",
+    "Native session closure or storage release",
+    "CLI options or diagnostic-injection interfaces not evidenced by the assignment"
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 8192,
+    "unit": "bytes"
+  },
+  "setup": "For each independently runnable variant, create fresh disposable working/runtime/configuration state and a synthetic ASCII diagnostic file from diagnostic_ascii: emit repeat_count copies of the one-byte repeat_byte, followed immediately by suffix, with no newline or encoding marker. Verify its fixture byte count before invocation. Keep all diagnostic content non-secret. Supply it only through the supported route once confirmed. Use the same otherwise-valid replay-triggering configuration for every row and reset all output captures between rows. Estimated total allowance is 20 seconds when the missing public route is available; this does not define a product completion deadline.",
+  "prerequisites": [
+    "The registered public timed-close/replay invocation is missing. Resolve its actual syntax and the supported action/configuration that triggers diagnostic replay before binding this case.",
+    "A supported way to supply the synthetic diagnostic file, or to have an owned synthetic close workload produce precisely those bytes into the wrapper's diagnostic source, is missing. Do not assume a file-input flag, environment override or private test hook exists.",
+    "The public output channel and framing for replayed diagnostics are missing. Establish how to identify the replay payload separately from wrapper-generated messages while retaining complete raw stdout/stderr. Do not silently trim whitespace, add/remove newlines or infer an inaccessible internal buffer.",
+    "Use an isolated unprivileged replay configuration with owned synthetic workload only; if the identified public route requires native mounts or elevated services, this automated case remains unavailable rather than using those resources."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "diagnostic-below-limit",
+      "inputs": {
+        "diagnostic_ascii": {
+          "repeat_byte": "A",
+          "repeat_count": 8190,
+          "suffix": "B"
+        }
+      },
+      "expected": {
+        "replay-content": [
+          [
+            "A",
+            8190
+          ],
+          [
+            "B",
+            1
+          ]
+        ],
+        "replay-length": 8191
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "diagnostic-at-limit",
+      "inputs": {
+        "diagnostic_ascii": {
+          "repeat_byte": "A",
+          "repeat_count": 8191,
+          "suffix": "B"
+        }
+      },
+      "expected": {
+        "replay-content": [
+          [
+            "A",
+            8191
+          ],
+          [
+            "B",
+            1
+          ]
+        ],
+        "replay-length": 8192
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "diagnostic-above-limit",
+      "inputs": {
+        "diagnostic_ascii": {
+          "repeat_byte": "A",
+          "repeat_count": 8191,
+          "suffix": "BC"
+        }
+      },
+      "expected": {
+        "replay-content": [
+          [
+            "A",
+            8191
+          ],
+          [
+            "B",
+            1
+          ]
+        ],
+        "replay-length": 8192
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-diagnostic",
+      "action": "Generate the disposable diagnostic file exactly from diagnostic_ascii and verify its byte size and suffix independently of product output. Reset all captures and use fresh per-variant state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "diagnostic_ascii"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "invoke-replay",
+      "action": "Invoke /product/lurker through the confirmed public replay-triggering route using the prepared diagnostic source. Capture complete stdout and stderr as bytes, plus process completion status. Wait for replay and the owned invocation to complete before making output assertions; do not substitute request acceptance for completed replay.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "raw_stdout",
+        "raw_stderr",
+        "process_exit"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "inspect-replay",
+      "action": "At completed replay, identify the publicly framed diagnostic payload using the confirmed output contract. Preserve raw streams and payload boundaries as evidence. Count payload bytes and compute a lossless canonical run-length encoding as ordered pairs of single ASCII character and count; this encoding must account for every payload byte, including any unexpected whitespace or trailing byte. Compare with the independent per-variant expected sequence.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "replay-length",
+          "observed": "Number of bytes in the publicly replayed diagnostic payload",
+          "comparison": "eq",
+          "evidence": "Raw stdout/stderr, identified payload boundaries, and payload byte count after completed replay.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": "bytes"
+        },
+        {
+          "id": "replay-content",
+          "observed": "Lossless canonical run-length encoding of the complete replayed diagnostic payload",
+          "comparison": "eq",
+          "evidence": "Raw replay bytes and derived ordered character/count pairs; retain the fixture suffix and independently verified input size. The above-limit row must contain no C, and both larger rows must retain B.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-replay",
+      "action": "Preserve the raw output evidence first. Observe and reap any owned synthetic workload before removing its state, stop only remaining verified owned invocation processes, and delete this variant's disposable diagnostic and runtime/configuration data on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Remove only per-variant disposable files after capturing output and observing owned workload exit. Retain failures and process-release evidence before cleanup can conceal them; never issue a real session-close retry to clean up this replay test."
+}
