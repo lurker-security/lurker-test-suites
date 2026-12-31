@@ -1,0 +1,346 @@
+{
+  "schema_version": 1,
+  "id": "case-b1402b647e784a13",
+  "revision": 1,
+  "title": "Back up recovery metadata and consume it on a disposable copy",
+  "suite_id": "metadata-backup-8de8d040",
+  "obligation_ids": [
+    "obl_5c6753c600ca41f694a09a87f1770a06"
+  ],
+  "guarantee": "An explicit-destination metadata backup leaves its closed source unchanged and produces recovery metadata usable by the supported recovery consumer for a compatible disposable copy. The artifact is not treated as a payload backup.",
+  "basis": "lurker/crates/lurker-core/src/actions/catalog.rs:70–73 defines metadataBackup SOURCE with method/output and metadataRestore SOURCE with method/input for the listed methods. actions/native.rs:35–61 provides Request::run_native(&self, kind: VolumeType, secrets: &Secrets) -> AppResult<String>, method admission and directory/CGD metadata routing; native.rs:5–9 requires confirmation for MetadataRestore. lurker-cli/src/main.rs:12–15 invokes cli::run(args: &[OsString]) from the public executable; cli.rs:196–212 parses public arguments. Exact recovery format and complete invocation binding are not supplied.",
+  "risk": "Backup reports success but omits required recovery metadata. Merely reopening an intact copy would hide the defect, so the recovery target must require the saved metadata while retaining its original encrypted payload; successful fresh reopen and known-content comparison then distinguish an unusable artifact.",
+  "failure_check": "recovered-payload",
+  "open_questions": [
+    "What complete host/method matrix and adapter-specific format/consumer compatibility apply to these catalog-listed backup methods? The supplied excerpts establish the vocabulary, not all successful native combinations.",
+    "For each adapter, what supported target preparation and recovery procedure establishes a genuine metadata-recovery need without replacing or losing the payload?"
+  ],
+  "actor": "Vault owner with a native storage observer",
+  "operation": "Use public metadataBackup with explicit output, then the supported metadataRestore/check consumer on separately disposable closed storage, followed by a fresh public open/read and normal close.",
+  "boundary": "Built public CLI, real metadata adapter, filesystem publication, supported recovery consumer and fresh native open/read. Restore never targets the original source.",
+  "real_components": [
+    "Public lurker executable and argument parser",
+    "Real selected metadata backup and recovery adapter",
+    "Native open/close, filesystem and independent source/resource observations"
+  ],
+  "replacements": [
+    "Synthetic closed storage and separately disposable recovery target instead of user data",
+    "Runtime disposable credential profile viewer"
+  ],
+  "exclusions": [
+    "Omitted output naming and default publication behavior",
+    "Overwrite/collision, crash and rollback guarantees not assigned here",
+    "Restoration to the original source or real storage",
+    "Assuming artifact existence or size proves recovery",
+    "Cryptanalysis or reverse engineering recovery formats"
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "manual",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Reset independently for every method variant. Prepare closed compatible synthetic storage containing marker.txt with exact text lurker-metadata-recovery-v1 followed by a newline and payload.bin containing exactly 4096 bytes of value 65. Retain independent plaintext references outside the storage. Make an offline independent snapshot of the original source's complete bytes, or for directory storage a manifest of relative paths, file bytes and link targets including recovery metadata; exclude access-time changes from the content comparison. Record original source identity. Provision a separate compatible recovery target retaining this known payload and requiring recovery metadata under the documented supported procedure. Record its distinct identity and pre-recovery failure/check evidence. The backup destination is a nonexistent file named recovery-backup in a private isolated workspace, not inside the source or recovery target. Record baseline native resources and ensure both sources are closed. Provide disposable credentials at runtime through profile viewer.",
+  "prerequisites": [
+    "Assigned observer in an isolated native environment with the selected catalog-supported method, required tools, compatible recovery consumer and authorization. Native mounts and elevated operations are unavailable in the supplied sandbox.",
+    "Bind catalog operation metadataBackup using SOURCE, method and explicit output, and metadataRestore using the separate target SOURCE, method and input. Confirm actual option ordering and syntax through the public help before binding; do not invent a parser interface or call run_native as the public substitute.",
+    "Supply the adapter-specific supported recovery procedure and compatible backup format. For directory/CGD routes, the supplied native.rs excerpt confirms metadata routing but not the complete consumer implementation.",
+    "Supply an independently prepared compatible disposable target that retains the known encrypted payload but genuinely needs the backed-up recovery metadata. Document and demonstrate that need before restoration using the supported non-destructive check/open procedure. Do not invent byte offsets or damage the original. If this preparation is unavailable, recovery efficacy remains unverified even if backup and source-preservation checks can be recorded.",
+    "Resolve the public restore confirmation path before binding. Confirm only the synthetic target and operation; never assume a confirmation-bypass flag.",
+    "Provide independent byte/content snapshot comparisons and native mount/mapping/worker observations. Resolve actual public open and normal close invocation for the chosen adapter before execution.",
+    "Qualify each variant against its supported native host and installed adapter; the catalog's method list does not prove universal host support. No arbitrary devices are permitted."
+  ],
+  "resources": [
+    "Runtime credential_profile viewer; never store passwords, keys or tokens in this record or evidence",
+    "Closed synthetic source, independent reference snapshot, new explicit output path, separate recovery target and fresh empty mount destination",
+    "Approximately 1500 seconds per qualified adapter in a prepared native setup, including backup, consumer verification and cleanup; provisioning the missing adapter-specific recovery setup is additional"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "luks1-explicit-output",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "luks1",
+        "output_name": "recovery-backup"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "luks2-explicit-output",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "luks2",
+        "output_name": "recovery-backup"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "veracrypt-explicit-output",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "veracrypt",
+        "output_name": "recovery-backup"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "geli-explicit-output",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "geli",
+        "output_name": "recovery-backup"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cgd-explicit-output",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "cgd",
+        "output_name": "recovery-backup"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gocryptfs-explicit-output",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "gocryptfs",
+        "output_name": "recovery-backup"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cryfs-explicit-output",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "cryfs",
+        "output_name": "recovery-backup"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cryptomator-explicit-output",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "cryptomator",
+        "output_name": "recovery-backup"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "pefs-explicit-output",
+      "inputs": {
+        "credential_profile": "viewer",
+        "method": "pefs",
+        "output_name": "recovery-backup"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "backup-original",
+      "action": "Using the public built lurker executable, invoke the evidenced metadataBackup operation on the original closed synthetic source with the row's explicit method and the new explicit output path. Use the resolved public syntax and runtime credentials if required. Record process completion and output separately from any initial progress or acceptance indication. The observation ceiling is not a product deadline.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "credential_profile",
+        "output_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 300000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "backup-completed",
+          "observed": "Completed metadataBackup process result",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Resolved invocation with non-secret paths/options, final exit status and redacted output.",
+          "required": true,
+          "manual_by": "Vault owner observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-backup-read",
+      "action": "After the process exits, freshly inspect the explicitly selected artifact and independently compare the still-closed original with its pre-backup snapshot. Do not open or restore the original.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "artifact-published",
+          "observed": "Fresh filesystem inspection of the explicit backup destination",
+          "comparison": "judgment",
+          "expected": "A readable recovery artifact is present at exactly the requested new destination. Its existence is recorded as publication evidence only, not proof of completeness or payload backup.",
+          "evidence": "Fresh path, file type and read result; record identity and retain the artifact for the next consumer without exposing secret contents.",
+          "required": true,
+          "manual_by": "Vault owner observer",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "source-unchanged",
+          "observed": "Closed original source compared with independent pre-backup snapshot",
+          "comparison": "judgment",
+          "expected": "All original source bytes match the snapshot; for directory storage, recorded path set, file bytes and link targets including recovery metadata match. No original content was added, removed or changed.",
+          "evidence": "Both the pre-backup reference and post-backup independent comparison report; do not substitute a success message for the comparison.",
+          "required": true,
+          "manual_by": "Native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "consume-backup",
+      "action": "Reconfirm that the recovery target is distinct from the original, closed and covered by the documented pre-recovery need evidence. Invoke the supported public metadataRestore operation with that target as SOURCE, the freshly produced artifact as input and the explicit method. Complete the actual public confirmation naming only the disposable target. If the adapter requires a documented check consumer as part of recovery, perform it here as well. Never use an intact target that could reopen without consuming the backup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 300000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "consumer-completed",
+          "observed": "Completed supported recovery consumer result for the disposable target",
+          "comparison": "eq",
+          "expected": "success",
+          "evidence": "Distinct original/target identities, pre-recovery need evidence, resolved non-secret recovery invocation, confirmation evidence and final consumer result. A refusal is retained as evidence, not treated as recovery success.",
+          "required": true,
+          "manual_by": "Vault owner observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "reopen-recovered-copy",
+      "action": "Start a fresh public open of only the recovered target using the runtime credential profile and a fresh empty destination. Wait for completed open and independently read marker.txt and payload.bin through the resulting mounted view. Compare with the independent plaintext references, not with values reported by the restore operation.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 300000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "recovered-payload",
+          "observed": "Freshly reopened recovered target and its payload",
+          "comparison": "judgment",
+          "expected": "The supported public open succeeds after metadata recovery. marker.txt equals lurker-metadata-recovery-v1 followed by a newline; payload.bin is exactly 4096 bytes of value 65. Evidence establishes that this target needed recovery beforehand and that its payload was retained, not supplied by the metadata backup.",
+          "evidence": "Pre-recovery need evidence, fresh open completion, native target/mount identity and independent exact content comparisons.",
+          "required": true,
+          "manual_by": "Native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "recheck-original",
+      "action": "While keeping the original closed, compare it again with the independent original snapshot after consumption and reopening of the separate target.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "original-preserved",
+          "observed": "Original source after the separately disposable recovery workflow",
+          "comparison": "judgment",
+          "expected": "The original still matches its pre-backup snapshot under the same complete byte/content comparison rule and has not been used as the restore target.",
+          "evidence": "Original/target identity evidence and final independent original comparison report.",
+          "required": true,
+          "manual_by": "Native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "close-recovered-target",
+      "action": "Normally close the recovered target through the supported public interface. Wait for completion and independently inspect mounts, mappings and owned workers against the baseline before deleting any artifact or target.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 300000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "released",
+          "observed": "Resources owned by the recovery workflow after normal close",
+          "comparison": "judgment",
+          "expected": "All workflow-owned mounts, unlocked mappings and workers are absent, the mount destination is its original empty directory, and unrelated baseline resources remain unchanged.",
+          "evidence": "Public close completion and independent native release observations taken before cleanup.",
+          "required": true,
+          "manual_by": "Native storage observer",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-disposable-storage",
+      "action": "After release is confirmed, remove only the synthetic original, reference snapshot, recovered target, backup artifact and empty mount destination. Record cleanup completion; retain data if release or ownership is uncertain.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure preserve the comparison and native resource evidence before recovery or deletion. Close only workflow-owned resources through the normal public interface; release the observer's own handles and retry if busy. Do not force-unmount, operate on real storage or delete a still-attached target. If release is uncertain, retain the disposable files and report unresolved cleanup. Remove the backup as potentially sensitive recovery material only after observations are complete. Reset all storage and output paths independently for the next variant."
+}
