@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "id": "case-dad9a2249c2cd59f",
+  "revision": 1,
+  "title": "Reject invalid vault-plan invocations",
+  "suite_id": "vault-plan-926995e2",
+  "obligation_ids": [
+    "obl_5e1b2256f74120c0fd7d179ef97b4865"
+  ],
+  "guarantee": "Missing, extra, malformed JSON and leading --as-root vault-plan invocations return status 64 without a plan response or changes to the controlled disposable state.",
+  "basis": "Current behavior: lurker/crates/lurker-helper/src/main.rs:22-30 recognizes leading --as-root, admits vault-plan only without it, requires exactly one argument shorter than 2048 bytes and rejects JSON decoding failures with 64. The unmatched-action branch at :112-114 prints usage and returns 64. Positive Preflight semantics are not supplied.",
+  "risk": "A wrapper converts argument or decoding refusals into a zero-status unsupported-plan response. For example, the malformed single argument '{' must fail decoding at :30; converting that failure to success makes rejected-status fail. These rows establish public refusal outcomes, not which internal gate rejected an input.",
+  "failure_check": "rejected-status",
+  "open_questions": [],
+  "actor": "Helper client",
+  "operation": "Invoke the built helper vault-plan argument interface with independently invalid argument rows.",
+  "boundary": "Real helper argument parsing and JSON decoding through the executable, process output/status, and fresh filesystem reads of explicitly controlled disposable directories. No backend execution or elevation is requested.",
+  "real_components": [
+    "Built lurker-helper executable",
+    "Filesystem reads of owned disposable work and user-data directories"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Positive Preflight schemas and response semantics",
+    "Proof that an individual internal arity or authority gate ran before another rejection gate",
+    "Native resource creation, actual root execution, authorization and backend integration",
+    "Filesystem writes outside the controlled directories are not claimed to be observed"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "argument_case"
+    ],
+    "rows": [
+      {
+        "argument_case": "missing"
+      },
+      {
+        "argument_case": "extra"
+      },
+      {
+        "argument_case": "malformed"
+      },
+      {
+        "argument_case": "as-root"
+      }
+    ]
+  },
+  "setup": "Each variant runs alone with a newly created unique disposable root. Create empty work, home, config, data and cache directories; create only work/plan-guard.txt containing the UTF-8 bytes 'keep\n'. Verify these setup contents before invoking the product. Use a non-root account, work as cwd, closed stdin and a minimal explicit environment: HOME, XDG_CONFIG_HOME, XDG_DATA_HOME and XDG_CACHE_HOME point to the respective empty directories, PATH=/usr/bin:/bin, LANG=C. Do not inherit supervisor-request, display or authorization environment. Run the table independently on each catalog Linux distribution and on macOS and the four BSD hosts when prerequisites are available. Budget 30 seconds for the table per host.",
+  "prerequisites": [
+    "An unprivileged subprocess harness and a host-native helper built from the authorized revision.",
+    "Use /product/lurker-helper on supplied Linux workers. macOS arm64 and the four catalog BSD x86_64 hosts require their native builds and a subprocess harness; unavailable prerequisites are recorded separately from refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "missing",
+      "inputs": {
+        "argument_case": "missing",
+        "argv": [
+          "vault-plan"
+        ]
+      },
+      "expected": {
+        "rejection-stderr": ""
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "extra",
+      "inputs": {
+        "argument_case": "extra",
+        "argv": [
+          "vault-plan",
+          "{}",
+          "{}"
+        ]
+      },
+      "expected": {
+        "rejection-stderr": ""
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "malformed",
+      "inputs": {
+        "argument_case": "malformed",
+        "argv": [
+          "vault-plan",
+          "{"
+        ]
+      },
+      "expected": {
+        "rejection-stderr": ""
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "as-root",
+      "inputs": {
+        "argument_case": "as-root",
+        "argv": [
+          "--as-root",
+          "vault-plan",
+          "{}"
+        ]
+      },
+      "expected": {
+        "rejection-stderr": "usage: lurker-helper [--as-root] run | list-native [--tracked] | capabilities | vault-plan JSON\n"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "invoke",
+      "action": "Invoke /product/lurker-helper on Linux, or the authorized native helper executable on another catalog host, using argv as an argument array without shell interpretation. Capture stdout and stderr separately and wait for completion. Record the exact invocation and status. The extra and as-root rows do not assume '{}' is a valid Preflight: their required public outcome is independently specified argument refusal. The malformed row also covers undecodable input without assuming a missing typed schema.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "argv",
+        "argument_case"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "rejected-status",
+          "observed": "Completed process exit status",
+          "comparison": "eq",
+          "expected": 64,
+          "evidence": "Completed subprocess record with exact arguments; a timeout or missing executable cannot satisfy this check",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-plan-output",
+          "observed": "Completed process stdout decoded as UTF-8",
+          "comparison": "eq",
+          "expected": "",
+          "evidence": "Complete captured stdout, independently of exit status",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "rejection-stderr",
+          "observed": "Completed process stderr decoded as UTF-8",
+          "comparison": "eq",
+          "evidence": "Complete captured stderr; direct rejection is silent, while the leading --as-root form reaches the usage branch",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-state",
+      "action": "After process completion and before cleanup, freshly enumerate all entries recursively beneath each controlled directory, using sorted relative paths, including directory and symlink entries without following symlinks. Separately read work/plan-guard.txt as bytes. Retain both observations even when the process checks fail.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "entries-unchanged",
+          "observed": "Map of sorted recursive relative entry paths for each controlled directory",
+          "comparison": "eq",
+          "expected": {
+            "cache": [],
+            "config": [],
+            "data": [],
+            "home": [],
+            "work": [
+              "plan-guard.txt"
+            ]
+          },
+          "evidence": "Fresh post-completion directory enumeration, not a cached setup listing",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "sentinel-unchanged",
+          "observed": "Freshly read work/plan-guard.txt contents decoded as UTF-8",
+          "comparison": "eq",
+          "expected": "keep\n",
+          "evidence": "Post-completion sentinel read before cleanup",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "Retain process and filesystem evidence, stop and reap only remaining owned children on failure, and remove only this variant's disposable root. Never reuse its state for another row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always retain refusal and post-completion state evidence before deleting disposable data. On failure, stop and reap only owned processes and remove this run's root. No native resources or credentials are involved."
+}
