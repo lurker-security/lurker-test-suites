@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "id": "case-755feb3e4cd0e35f",
+  "revision": 1,
+  "title": "Report confirmed prerequisite metadata accurately",
+  "suite_id": "system-readiness-65369d40",
+  "obligation_ids": [
+    "obl_f8aef916b8e1f4f3a1ac784547bff69d"
+  ],
+  "guarantee": "The Linux probe reports the locations or absence of the selected prerequisites and the exact required/optional flags confirmed by the supplied inventory, without testing or implying mount readiness.",
+  "basis": "system.rs:714–736 specifies is_root and cryptsetup, mkfs.btrfs, mount and umount entries with required=true; system.rs:753–768 specifies lurker-veracrypt-create, sudo and pkexec with required=false. api.rs:290–301 defines ToolStatus name/path/required and SystemProbe is_root/tools. lib.rs:39–40 limits this system module to Linux. trust.rs:157–180 defines authorization lookup.",
+  "risk": "A diagnostic hardcodes cryptsetup as missing or labels optional authorization agents as required. The populated cryptsetup rows and exact flag map expose these errors independently of any storage operation.",
+  "failure_check": "required-flags",
+  "open_questions": [
+    "What additional ToolStatus entries and flags occur in the omitted system.rs:738–752 inventory? Their metadata cannot yet be asserted.",
+    "What complete ordinary-tool fallback search policy applies when cryptsetup is absent from PATH? This determines which unchanged host profiles can satisfy the absent-row prerequisite."
+  ],
+  "actor": "SystemProbe consumer",
+  "operation": "Call system::probe_system() -> AppResult<SystemProbe> and inspect completed returned metadata.",
+  "boundary": "Real Linux core probe and real read-only authorization-directory validation with disposable ordinary-tool inventory. No claimed public diagnostic invocation or storage readiness inference.",
+  "real_components": [
+    "Linux system::probe_system",
+    "ToolStatus and SystemProbe return structures",
+    "Real ordinary discovery and trusted authorization discovery"
+  ],
+  "replacements": [
+    "Only ordinary-tool executable inventory is synthetic; no authorization executable, ownership validation or effective identity is replaced."
+  ],
+  "exclusions": [
+    "No root row, privilege transition, task dispatch, version compatibility test or mount operation.",
+    "No whole-inventory equality assertion: entries omitted at system.rs:738–752 lack supplied names and flags.",
+    "No non-Linux probe inventory is asserted; supported non-Linux product hosts do not establish availability of this Linux-only internal function.",
+    "Creator location and sudo location are outside this case's selected path comparisons; their confirmed optional flags remain checked."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "cryptsetup",
+      "trusted_pkexec"
+    ],
+    "rows": [
+      {
+        "cryptsetup": "present",
+        "trusted_pkexec": "present"
+      },
+      {
+        "cryptsetup": "present",
+        "trusted_pkexec": "absent"
+      },
+      {
+        "cryptsetup": "absent",
+        "trusted_pkexec": "present"
+      },
+      {
+        "cryptsetup": "absent",
+        "trusted_pkexec": "absent"
+      }
+    ]
+  },
+  "setup": "Use fresh private disposable directories and an ordinary non-root Linux process per row. Populate the sole disposable PATH directory with inert executable regular files named mkfs.btrfs, mount and umount. Include cryptsetup only in present rows. Independently record their absolute paths. An absent cryptsetup row requires independently verified absence from every additional location the actual resolver can search; do not remove host tools to achieve it. Use only a host's existing, independently characterized pkexec state. Never fabricate trusted files in system directories. Reset the environment and disposable data between rows. Intended estimate: 300 seconds once suitable host profiles and the diagnostic binding are available; host provisioning is not authorized by this case.",
+  "prerequisites": [
+    "A native crate-internal binding to the existing Linux system::probe_system is required; the supplied lib.rs exposes SystemProbe but not this function. No runnable public probe interface is established.",
+    "The complete ordinary-tool resolver search list must be supplied before binding absent cryptsetup rows, so absence can be independently established rather than assumed from an empty PATH entry.",
+    "Separately authorized, unprivileged Linux host profiles must supply existing trusted-pkexec-present and trusted-pkexec-absent states. Missing profiles are unavailable prerequisites, not product refusals or passing rows.",
+    "For present ordinary-tool rows, the selected executable paths must be deterministically the seeded absolute paths under the actual resolver policy.",
+    "The runner needs independent filesystem snapshots and ownership/mode observations, with exclusive environment mutation and reliable restoration."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "cryptsetup-present-pkexec-present",
+      "inputs": {
+        "cryptsetup": "present",
+        "trusted_pkexec": "present"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cryptsetup-present-pkexec-absent",
+      "inputs": {
+        "cryptsetup": "present",
+        "trusted_pkexec": "absent"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cryptsetup-absent-pkexec-present",
+      "inputs": {
+        "cryptsetup": "absent",
+        "trusted_pkexec": "present"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cryptsetup-absent-pkexec-absent",
+      "inputs": {
+        "cryptsetup": "absent",
+        "trusted_pkexec": "absent"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-inventory",
+      "action": "Establish the row's disposable PATH inventory and independently verify its host prerequisites. Capture cryptsetup_expected as the seeded absolute cryptsetup path for present rows or null for verified absent rows. Capture ordinary_expected as the absolute seeded paths keyed by mkfs.btrfs, mount and umount. Capture pkexec_expected as the independently validated canonical fixed-system path for present rows or null for absent rows. Determine pkexec using the ordered fixed directories in trust.rs:163–175, first-existing-candidate semantics, executable regular-file checks and administrator-controlled canonical ancestry, not by calling the product resolver. Preserve the original environment and record the non-root OS identity independently.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "cryptsetup",
+        "trusted_pkexec"
+      ],
+      "captures": [
+        "cryptsetup_expected",
+        "ordinary_expected",
+        "pkexec_expected"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "probe-metadata",
+      "action": "Call system::probe_system once. At return require a successful AppResult and inspect SystemProbe.tools by name, retaining duplicate entries as an error rather than silently overwriting them.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "cryptsetup-location",
+          "observed": "Unique cryptsetup ToolStatus.path, preserving None as null",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-inventory.cryptsetup_expected"
+          },
+          "evidence": "Record the complete returned cryptsetup entry and independently established eligible inventory.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "ordinary-locations",
+          "observed": "Path map for unique mkfs.btrfs, mount and umount entries",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-inventory.ordinary_expected"
+          },
+          "evidence": "Record each returned entry and each seeded absolute executable path.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "required-flags",
+          "observed": "Required-flag map for unique entries named cryptsetup, mkfs.btrfs, mount, umount, lurker-veracrypt-create, sudo and pkexec",
+          "comparison": "eq",
+          "expected": {
+            "cryptsetup": true,
+            "lurker-veracrypt-create": false,
+            "mkfs.btrfs": true,
+            "mount": true,
+            "pkexec": false,
+            "sudo": false,
+            "umount": true
+          },
+          "evidence": "Retain the returned tools list, including entry counts, names and JSON boolean flag values. Missing or duplicate selected entries fail the map comparison.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "pkexec-location",
+          "observed": "Unique pkexec ToolStatus.path, preserving None as null",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-inventory.pkexec_expected"
+          },
+          "evidence": "Record the returned pkexec entry and independent ordered system-candidate, canonical path and validation observations.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "ordinary-identity",
+          "observed": "SystemProbe.is_root",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Record the returned boolean and independent non-root effective OS identity.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore-inventory",
+      "action": "Restore the original environment and remove only the exclusively owned disposable inventory, even if the probe or a check fails.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Restore PATH and all other changed process environment before another row. Remove owned synthetic files on success or failure; leave real host tools and authorization directories untouched."
+}

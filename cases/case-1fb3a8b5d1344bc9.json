@@ -1,0 +1,181 @@
+{
+  "schema_version": 1,
+  "id": "case-1fb3a8b5d1344bc9",
+  "revision": 1,
+  "title": "Separate ordinary discovery from authorization lookup",
+  "suite_id": "system-readiness-65369d40",
+  "obligation_ids": [
+    "obl_c645ece7e0ba9ed06dc38a00fbfdacaa"
+  ],
+  "guarantee": "Ordinary discovery uses the disposable PATH inventory, while sudo and pkexec discovery uses validated fixed-system candidates, never PATH-only decoys. Diagnosis leaves disposable files unchanged.",
+  "basis": "system.rs:714–736 discovers ordinary tools; system.rs:761–768 obtains sudo and pkexec through trusted_system_executable. trust.rs:157–180 specifies fixed directories, first-existing-candidate validation and canonical results; trust.rs:27–41 describes executable and ancestor validation. Supplied answers P1 and P4 distinguish discovery from storage execution.",
+  "risk": "An implementation replaces authorization discovery with ordinary PATH lookup. In the populated row it reports the disposable sudo or pkexec decoy, although a fixed-system result or null is required.",
+  "failure_check": "authorization-source",
+  "open_questions": [
+    "The complete ordinary resolver search order is omitted. Does an empty PATH inventory still permit fixed-directory fallback? The retained empty-row check deliberately does not assert global absence."
+  ],
+  "actor": "Program consuming system diagnostics",
+  "operation": "Call system::probe_system() -> AppResult<SystemProbe> with isolated process environment.",
+  "boundary": "Real Linux core discovery and trust implementation, filesystem metadata and process environment; no storage action, elevation or external executable invocation is requested.",
+  "real_components": [
+    "system::probe_system and its ordinary discovery implementation",
+    "trusted_system_executable and privileged executable validation",
+    "Actual filesystem metadata and effective non-root process identity"
+  ],
+  "replacements": [
+    "Ordinary PATH inventory consists of disposable synthetic executable files; authorization directories and their contents remain real and unchanged."
+  ],
+  "exclusions": [
+    "No authorization execution, storage dispatch, mount readiness, elevated operation or modification of trusted directories.",
+    "The empty row means an empty disposable PATH inventory, not an assertion that all host fallback locations lack ordinary tools.",
+    "No non-Linux probe contract is inferred from the product's broader host support."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "ordinary_inventory"
+    ],
+    "rows": [
+      {
+        "ordinary_inventory": "empty"
+      },
+      {
+        "ordinary_inventory": "present-with-authorization-decoys"
+      }
+    ]
+  },
+  "setup": "Use an ordinary non-root Linux process, no concurrent environment-mutating tests, and exclusively created private disposable directories. Each variant owns an empty directory and a second directory containing executable regular files named cryptsetup, sudo and pkexec. Use inert synthetic contents; their execution is not part of setup or the action. Record the original environment. Set PATH to the directory selected by the row, using an absolute path. Independently inspect the unchanged real system authorization candidates before the probe. Intended estimate: 300 seconds for both rows after binding prerequisites are available.",
+  "prerequisites": [
+    "A native crate-internal binding to the existing system::probe_system function is needed. lib.rs:39–40 makes system a private Linux-only module; no public export or public caller for this diagnostic is evidenced. Do not present this as an already runnable public API test.",
+    "The runner must preserve and restore PATH, isolate environment mutation, and read directory entries and ownership/mode metadata without launching the synthetic executables.",
+    "Read-only access to the actual fixed authorization directories is needed. No changes to those directories are permitted."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "ordinary-empty",
+      "inputs": {
+        "ordinary_inventory": "empty"
+      },
+      "expected": {
+        "ordinary-source": false
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "ordinary-present",
+      "inputs": {
+        "ordinary_inventory": "present-with-authorization-decoys"
+      },
+      "expected": {
+        "ordinary-source": true
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-row",
+      "action": "Create fresh owned directories and files, save the original environment, and set PATH to the row's empty or populated directory. Independently derive authorization_expected for sudo and pkexec: inspect /usr/bin, /bin, /usr/sbin, /sbin, /usr/local/bin, /usr/local/sbin, /usr/pkg/bin and /usr/pkg/sbin in that order; for the first existing candidate, resolve its canonical path and independently assess executable regular-file status and administrator-controlled ownership/modes of the file and canonical ancestors. Use its canonical path if valid, otherwise null; use null if none exists. Do not invoke the product lookup to calculate this oracle. Capture the sorted name/path pairs and an exact recursive disposable-file snapshot including relative names, contents and modes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "ordinary_inventory"
+      ],
+      "captures": [
+        "authorization_expected",
+        "files_before"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "probe",
+      "action": "Call the existing system::probe_system once and inspect the completed AppResult. On success inspect its SystemProbe; an error prevents the required return checks from passing.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "ordinary-source",
+          "observed": "Whether the cryptsetup ToolStatus.path equals the absolute path of the synthetic cryptsetup in the populated disposable directory",
+          "comparison": "eq",
+          "evidence": "Record PATH, the seeded file path and the returned cryptsetup entry.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "authorization-source",
+          "observed": "Sorted sudo and pkexec name/path pairs in the returned tools, preserving absent paths as null",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-row.authorization_expected"
+          },
+          "evidence": "Record returned paths and the independent ordered candidate, canonicalization, ownership and mode observations; explicitly identify the disposable decoy paths.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-files",
+      "action": "Before cleanup, freshly enumerate and read all disposable files using the same snapshot representation as prepare-row.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "no-probe-writes",
+          "observed": "Fresh recursive disposable-file snapshot",
+          "comparison": "eq",
+          "expected": {
+            "$output": "prepare-row.files_before"
+          },
+          "evidence": "Retain both snapshots, including any unexpected new file or changed contents or modes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "restore",
+      "action": "Restore the original environment and remove only the exclusively owned disposable directories, including after a failed assertion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always restore process environment and remove owned synthetic files. Perform the fresh no-write observation before removal can conceal effects. Never alter or remove system authorization candidates."
+}
