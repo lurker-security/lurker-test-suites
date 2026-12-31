@@ -1,0 +1,230 @@
+{
+  "schema_version": 1,
+  "id": "case-0e4a1b5285317e6a",
+  "revision": 1,
+  "title": "Shred deletes the selected file without a renamed survivor",
+  "suite_id": "file-destruction-bd4f034b",
+  "obligation_ids": [
+    "obl_d933e3fd77f4b95e5cc09a283a182ac6"
+  ],
+  "guarantee": "For empty files and lengths immediately below, at and above the 128 KiB chunk edge, successful Shred removes the selected entry and any renamed survivor while preserving a neighboring control file.",
+  "basis": "Assigned obligation obl_d933e3fd77f4b95e5cc09a283a182ac6 supplies lengths 0, 131071, 131072 and 131073. lurker/crates/lurker-core/src/shredder.rs:157–163 sets the overwrite chunk size to 128*1024, not a maximum accepted length. Target::execute(self, action: crate::actions::Action) -> AppResult<String> at :70–78 maps Shred success to 'File overwritten, verified and deleted.' Final identity checking precedes remove_verified at :100–104; :108–144 describes private-directory staging, rename, verification and unlink, including a reported survivor on failure. CLI help at lurker/crates/lurker-cli/src/cli.rs:28–35 supplies lurker ACTION FILE and terminal confirmation. The execution branch is absent from the supplied fragment.",
+  "risk": "Shred renames the selected entry into its private adjacent staging directory but omits unlink and still reports success. Original-path absence would pass; the pre-cleanup search of the parent and staging locations finds the selected inode and fails no-survivor.",
+  "failure_check": "no-survivor",
+  "open_questions": [
+    "Which declared hosts expose Shred? The supplied source does not establish action-specific platform gates."
+  ],
+  "actor": "Nonprivileged file user",
+  "operation": "Confirm the public Shred action on one disposable regular file per independent length variant.",
+  "boundary": "Built lurker CLI, actual overwrite/deletion path, and real owned parent and adjacent staging state. Only observable logical deletion is checked.",
+  "real_components": [
+    "Public lurker Shred dispatch and terminal confirmation",
+    "Real regular files, rename and unlink, and adjacent staging directory lifecycle"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No proof of physical erasure, hash strength, snapshots, backups, previously mapped blocks or crash-durable directory removal.",
+    "No injected deletion failures, races, retry procedures, privileged files or private hooks.",
+    "An empty staging directory alone is not treated as a surviving file."
+  ],
+  "method": "boundary",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "inclusive": true,
+    "limit": 131072,
+    "unit": "bytes"
+  },
+  "setup": "Reset to a new owned root for every variant. Put the selected file and control.bin in a dedicated mode-0700 parent with no pre-existing hidden or staging entries. Environment directories are separate from that parent. selected.bin is a mode-0600 single-link regular file whose exact length is size_bytes, filled with repeating ASCII SHRED-BOUNDARY followed by LF and truncated to the specified length; zero length is intentional. control.bin contains exactly ASCII NEIGHBOR-MUST-SURVIVE followed by LF, mode 0600, one link. No other process writes in the parent. The boundary parameters describe the largest length fitting in one chunk inclusively; all four lengths must succeed, including the above-chunk length.",
+  "prerequisites": [
+    "Confirm that the public 'shred' command reaches Target::open and Target::execute(Action::Shred) on this host, and resolve the terminal confirmation exchange. Help documents the syntax and typed action name, but the supplied CLI dispatch implementation is incomplete.",
+    "A terminal-capable harness must complete the real confirmation by typing shred; do not invent an unattended confirmation option.",
+    "Use a private mode-0700 parent owned by the nonprivileged effective user, writable regular single-link files and usable adjacent staging space on the same disposable filesystem. System randomness must be available through the product's real dependency.",
+    "The observer must enumerate hidden entries and all test-owned adjacent staging contents before cleanup. If permissions prevent inspection, report the observation prerequisite unavailable rather than interpreting original-path absence as deletion.",
+    "Use /product/lurker on available Linux workers. Other declared hosts need matching builds, native execution environments and confirmed action availability."
+  ],
+  "resources": [
+    "One private parent, selected.bin and control.bin plus isolated environment directories per length variant; estimated complete procedure 120 seconds for all four variants in a prepared environment."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty",
+      "inputs": {
+        "selected_path": "selected.bin",
+        "size_bytes": 0
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "below-chunk",
+      "inputs": {
+        "selected_path": "selected.bin",
+        "size_bytes": 131071
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "at-chunk",
+      "inputs": {
+        "selected_path": "selected.bin",
+        "size_bytes": 131072
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "above-chunk",
+      "inputs": {
+        "selected_path": "selected.bin",
+        "size_bytes": 131073
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-parent",
+      "action": "Create this variant's selected file and control. Confirm the specified selected length and single-link regular type. Capture selected_identity as its device/inode pair; capture control_state as control.bin's device/inode, type, link count, mode, length and full bytes; capture parent_entries as the exact relative entry set before submission. Do not include access times. Retain all observations independently of product output.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "size_bytes",
+        "selected_path"
+      ],
+      "captures": [
+        "selected_identity",
+        "control_state",
+        "parent_entries"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit-shred",
+      "action": "Invoke /product/lurker shred with the absolute selected_path in the private parent. Complete the confirmed terminal flow by typing shred when requested. Wait for process exit and retain status, full output and any reported inspection path. Do not remove any files or staging directories yet.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "success-status",
+          "observed": "Process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Recorded process exit status after completed invocation, not merely process creation or confirmation acceptance.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "deleted-message",
+          "observed": "Completed invocation output",
+          "comparison": "contains",
+          "expected": "File overwritten, verified and deleted.",
+          "evidence": "Complete stdout, stderr and terminal transcript.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-deletion",
+      "action": "After command exit and before cleanup, freshly lstat the original selected path without following links. Enumerate the entire owned parent including hidden entries and recursively inspect all owned adjacent staging directories, without following symlinks. Use record-parent.selected_identity to list every surviving directory entry with that device/inode. Compare against record-parent.parent_entries to identify newly created non-directory entries, including renamed or copied staging files. Inspect every reported survivor path within the owned root explicitly; retain and flag any reported path outside that root without accessing it. Freshly read control.bin and calculate the same control_state projection. A failure output does not waive the required success checks or justify early cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selected-absent",
+          "observed": "Original selected directory entry exists by lstat",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Fresh original-path lstat result after process completion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-survivor",
+          "observed": "List of surviving owned-tree entries matching record-parent.selected_identity",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Complete parent and staging enumeration with device/inode observations, plus explicit inspection of any owned reported survivor.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-staged-file",
+          "observed": "List of newly created non-directory entries in the owned parent or staging tree relative to record-parent.parent_entries",
+          "comparison": "eq",
+          "expected": [],
+          "evidence": "Before/after entry inventory, including hidden entries and staging descendants. Empty staging directories are permitted by this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "control-preserved",
+          "observed": "Fresh neighboring control_state projection",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-parent.control_state"
+          },
+          "evidence": "Before/after control identity, type, link count, mode, length and complete bytes from independent filesystem reads.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-owned-state",
+      "action": "Only after retaining completion, survivor and control evidence, stop remaining owned processes and remove the disposable root including any observed survivor or empty staging directories. Apply on failure too; never access or clean a reported path outside the owned root.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always collect the complete parent and staging inventory before cleanup can conceal a survivor. Remove only the test-owned root after terminating owned processes; create entirely fresh state for the next length."
+}

@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "id": "case-73fed5fcf0fe4ac9",
+  "revision": 1,
+  "title": "Scramble refuses links and directories without damage",
+  "suite_id": "file-destruction-bd4f034b",
+  "obligation_ids": [
+    "obl_b79624fb6a8ffc52f3dc61311505de55"
+  ],
+  "guarantee": "Scramble refuses a symlink, a regular file with an additional hard link, and a directory, preserving the selected structures and all synthetic data reachable through them.",
+  "basis": "lurker/crates/lurker-core/src/shredder.rs:23–30 declares Target::open(path: &Path) -> AppResult<Self>, uses symlink_metadata, and refuses nonregular selections or nlink != 1 with 'Choose one regular file without symbolic or additional hard links.' Target::execute at :70–79 defines the Scramble success result. lurker/crates/lurker-cli/src/cli.rs:28–35 documents lurker ACTION FILE and terminal confirmation; the dispatch branch is not supplied. The three required input rows come from assigned obligation obl_b79624fb6a8ffc52f3dc61311505de55.",
+  "risk": "The implementation follows the symlink or opens the multiply linked inode before enforcing selection restrictions, overwrites its bytes, and then emits a refusal. The fresh full-state comparison still detects damage despite an apparently correct error. The directory row independently checks refusal without recursive modification.",
+  "failure_check": "selection-preserved",
+  "open_questions": [
+    "Which declared hosts expose the public Scramble action? Action-specific platform gates are not supplied."
+  ],
+  "actor": "Nonprivileged file user",
+  "operation": "Submit each refused synthetic selection through the public Scramble command.",
+  "boundary": "Built lurker process and real disposable symlink, hard-link and directory semantics, not a component substitute.",
+  "real_components": [
+    "Public lurker Scramble command and terminal handling",
+    "Real filesystem links, directory entries and file reads"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No real devices, user data, privilege, races, FIFO behavior or unsupported nonregular-file categories.",
+    "No direct Target harness or invented confirmation bypass."
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "selection"
+    ],
+    "rows": [
+      {
+        "selection": "symlink"
+      },
+      {
+        "selection": "hardlink"
+      },
+      {
+        "selection": "directory"
+      }
+    ]
+  },
+  "setup": "For every row create a new private working directory and isolated environment directories outside its selection tree. Use only owned synthetic entries. Each data file contains the literal ASCII bytes SYNTHETIC-LINK-DATA followed by LF; the directory marker contains DIRECTORY-MARKER followed by LF. Files have mode 0600 and directories 0700. Each row starts independently and can run in any order. Record the complete selection tree before submission using lstat and full file reads; do not include access times in comparisons.",
+  "prerequisites": [
+    "Confirm that the public 'scramble' command reaches Target::open on the intended host and resolve the actual terminal confirmation exchange before binding. The supplied help gives the command shape but the CLI dispatch branch is absent.",
+    "A terminal-capable harness is required if confirmation is requested. A syntax error, unavailable action or failed confirmation is not a valid selection refusal.",
+    "The disposable filesystem must support ordinary symlinks and hard links. All selected paths and link targets must remain within the owned directory.",
+    "Use /product/lurker on the supplied Linux workers. Other declared hosts require matching builds, execution environments and confirmed action availability."
+  ],
+  "resources": [
+    "Fresh private directory and isolated HOME/XDG directories for each independent row; estimated complete procedure 120 seconds for all three rows in a prepared environment."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "symlink",
+      "inputs": {
+        "selected_path": "selection",
+        "selection": "symlink"
+      },
+      "expected": {},
+      "setup": "Create target.bin containing the specified data, with one link; create selection as a symlink whose stored link text is target.bin. Both entries are inside the owned selection tree.",
+      "required": true
+    },
+    {
+      "id": "hardlink",
+      "inputs": {
+        "selected_path": "selection",
+        "selection": "hardlink"
+      },
+      "expected": {},
+      "setup": "Create selection containing the specified data, then create alias.bin as its second hard link. Confirm both names have the same device/inode and link count two.",
+      "required": true
+    },
+    {
+      "id": "directory",
+      "inputs": {
+        "selected_path": "selection",
+        "selection": "directory"
+      },
+      "expected": {},
+      "setup": "Create selection as a directory containing marker.bin with the specified marker bytes. No symlinks or hard links are needed for this row.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-selection",
+      "action": "Prepare the row-specific selection. Capture selection_state for the entire owned selection tree: exact relative entry set, lstat types, device/inode identities, modes and link counts; stored symlink text without following it; and lengths and complete bytes of all regular files. Include target.bin for the symlink row, both hard-link names for the hardlink row, and the directory and marker for the directory row. Exclude access times and environment directories.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selection",
+        "selected_path"
+      ],
+      "captures": [
+        "selection_state"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit-scramble",
+      "action": "Invoke /product/lurker scramble with the absolute selected_path in the row's owned tree. Follow the confirmed public terminal exchange and type scramble if requested. Wait for process exit and retain status and the complete output; do not change or remove any selection entries.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selection-refused",
+          "observed": "Completed invocation diagnostic",
+          "comparison": "contains",
+          "expected": "Choose one regular file without symbolic or additional hard links.",
+          "evidence": "Complete stdout, stderr and terminal transcript from the real command.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "failure-status",
+          "observed": "Process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Recorded exit status after command completion.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-success",
+          "observed": "Output reports completed overwrite or deletion",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Full command output, including absence of the Scramble success result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-selection",
+      "action": "After the command has exited, freshly enumerate and read the owned selection tree using the same projection as record-selection. Read regular target.bin separately in the symlink row; read both hard-link names in the hardlink row; read the directory marker in the directory row. Retain both baseline and post-command evidence before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selection",
+        "selected_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "selection-preserved",
+          "observed": "Fresh complete selection-tree state projection",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-selection.selection_state"
+          },
+          "evidence": "Before/after entry sets, lstat identities and types, modes, link counts, link text, lengths and complete regular-file bytes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-owned-state",
+      "action": "After recording command completion and all state comparisons, stop any remaining owned invocation and remove only the disposable root and its isolated environment directories. Remove the symlink itself rather than following it outside cleanup boundaries. Apply on failure as well as success.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Remove only the fresh owned directory after collecting preservation evidence; never use a product destructive action as cleanup. No shared state is retained between rows."
+}

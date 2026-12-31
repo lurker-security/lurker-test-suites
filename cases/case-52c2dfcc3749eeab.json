@@ -1,0 +1,179 @@
+{
+  "schema_version": 1,
+  "id": "case-52c2dfcc3749eeab",
+  "revision": 1,
+  "title": "Scramble refuses a file without write access",
+  "suite_id": "file-destruction-bd4f034b",
+  "obligation_ids": [
+    "obl_3877274507a811958a8801b91a923fa1"
+  ],
+  "guarantee": "When the effective user genuinely lacks read-write access, Scramble refuses opening and neither overwrites nor deletes the selected file.",
+  "basis": "Assigned obligation obl_3877274507a811958a8801b91a923fa1 and answer Q4 identify required read-write opening at lurker/crates/lurker-core/src/shredder.rs:34–35. Target::open(path: &Path) -> AppResult<Self> is declared at :23; Target::execute(self, action: crate::actions::Action) -> AppResult<String> at :70 maps successful Scramble to 'File overwritten and verified.' at :73–75. CLI help in lurker/crates/lurker-cli/src/cli.rs:28–35 documents lurker ACTION FILE and terminal confirmation by typing the action name; the dispatch branch is not supplied.",
+  "risk": "The public action catches an opening permission error but reports completed overwrite. With the file still read-only throughout submission, the required permission-refusal check would reject that result even if the file happened to remain intact.",
+  "failure_check": "access-refused",
+  "open_questions": [
+    "Which declared product hosts expose Scramble? Action-specific platform gates are not established by the supplied fragments."
+  ],
+  "actor": "Nonprivileged file user",
+  "operation": "Submit one read-only owned synthetic file to the public Scramble CLI action.",
+  "boundary": "Built lurker process, its public terminal interaction, and real disposable local filesystem state; no direct invocation of Target or private hook.",
+  "real_components": [
+    "lurker CLI and its actual Scramble dispatch",
+    "Real filesystem permission enforcement and file identity"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "No privileged execution or permission bypass.",
+    "No hypothetical caller-authorization policy, physical erasure, snapshots, backups, races or desktop testing."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Create a fresh private directory and isolated HOME and XDG directories for this variant. Run as its nonprivileged owner without elevation. Use selected.bin containing exactly 4096 bytes formed by repeating ASCII ACCESS-REFUSAL followed by LF and truncating to length. Initially set mode 0600 and one hard link. No shared or real user files are involved. The ordered baseline step records state before removing write access.",
+  "prerequisites": [
+    "Before binding, confirm that the public 'scramble' command reaches Target::open for this host and resolve its terminal confirmation exchange. Help documents the interface, but the supplied CLI excerpt omits the Route::Shredder execution branch. A dispatch or confirmation failure cannot count as the expected access refusal.",
+    "A terminal-capable process harness is required if confirmation is requested; supply the documented action name, not an invented bypass flag.",
+    "Use a genuinely nonprivileged effective user, an owned local regular file, and permissions without ACL or other grants allowing writes. Independently establish that opening the selected path read-write is denied without writing to it; otherwise mark the prerequisite unavailable.",
+    "Use /product/lurker on the available Linux workers. Other declared hosts require a matching build, native execution environment and confirmation that this action is exposed there."
+  ],
+  "resources": [
+    "One private test-owned directory, one 4096-byte file, isolated environment directories and terminal transcript; estimated complete procedure 60 seconds in a prepared environment."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "read-only-file",
+      "inputs": {
+        "selected_path": "selected.bin"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "record-baseline",
+      "action": "In the owned working directory prepare the specified file and freshly record its device/inode identity, regular-file type, link count, byte length and complete bytes as file_state. Exclude access time and mode from this projection; mode is checked separately after submission. Then set mode 0400 and establish genuine read-write denial as a prerequisite, without changing contents.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_path"
+      ],
+      "captures": [
+        "file_state"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "submit-scramble",
+      "action": "Invoke /product/lurker scramble with selected_path resolved to its absolute owned path. Use the confirmed public terminal flow; if confirmation is requested, type scramble. Wait for process exit and retain stdout, stderr, terminal transcript and exit status. Do not restore permissions yet. A parser error, unavailable command, cancelled confirmation or setup failure is not an access-refusal result.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "access-refused",
+          "observed": "Completed invocation reports that the selected file could not be opened because read-write permission was denied, rather than reporting syntax, dispatch or confirmation failure",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Full terminal transcript and stderr identifying the selected file opening/access failure.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "failure-status",
+          "observed": "Process exit status",
+          "comparison": "ne",
+          "expected": 0,
+          "evidence": "Recorded process exit status after the invocation completes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-success",
+          "observed": "Output reports successful overwrite or deletion",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Complete stdout, stderr and terminal transcript, including the absence of the successful Scramble message.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-preservation",
+      "action": "Before restoring permissions, lstat selected_path and record its permission bits. Restore only its original test-owned mode 0600. Freshly open and read it and compute the same file_state projection recorded by record-baseline, retaining evidence of both observations.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "selected_path"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "readonly-preserved",
+          "observed": "Selected file permission bits before restoration",
+          "comparison": "eq",
+          "expected": 256,
+          "evidence": "Post-command lstat permission bits, recorded before chmod; 256 is octal 0400.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "file-preserved",
+          "observed": "Fresh selected-file state projection after restoring the owned permissions",
+          "comparison": "eq",
+          "expected": {
+            "$output": "record-baseline.file_state"
+          },
+          "evidence": "Before/after device and inode, file type, link count, length and complete byte observations.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "remove-owned-state",
+      "action": "After recording completion and preservation evidence, stop any remaining owned invocation, restore owned permissions if necessary and remove only the test-owned files and environment directories. Perform this on success or failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always stop owned processes, restore permissions only on the known owned file, and remove the disposable root after observations. Do not clean up before preservation evidence is collected."
+}

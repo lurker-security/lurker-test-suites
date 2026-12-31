@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "id": "case-db5c2e79e81bfd57",
+  "revision": 1,
+  "title": "Scramble completes verification before returning success",
+  "suite_id": "file-destruction-bd4f034b",
+  "obligation_ids": [
+    "obl_ebb1f1bc198565839c20b7cd113566bc"
+  ],
+  "guarantee": "Scramble returns success only after overwrite synchronization, successful read-back verification, and final identity, length and single-link checks; the selected file remains present.",
+  "basis": "Current behavior: lurker/crates/lurker-core/src/shredder.rs:70–75, :91–102 and supplied answer Q5 citing :168–178. Target::open(&Path) -> AppResult<Self> and Target::execute(self, crate::actions::Action) -> AppResult<String> are declared at :23 and :70. The supplied lib.rs:37 exposes pub mod shredder; actions/mod.rs:22 exports Action. Desktop wiring at lurker/crates/lurker-desktop/src/shredder.rs:28 and :75 confirms these calls apply to this action.",
+  "risk": "An implementation returns the success string immediately after writing, omitting or deferring read-back verification. A fresh file read could still look correct, so only evidence placing completed verification before the return exposes this error.",
+  "failure_check": "verification-before-success",
+  "open_questions": [],
+  "actor": "File user represented by a direct API caller",
+  "operation": "Open one disposable regular file and consume its Target with Action::Scramble.",
+  "boundary": "Real lurker_core::shredder::Target::open and Target::execute, real filesystem and system randomness. Observe internal completion ordering without replacing overwrite, synchronization, verification or metadata checks.",
+  "real_components": [
+    "Target selection and retained file handle",
+    "Scramble execution, real file writes, synchronization, read-back verification and metadata validation",
+    "Disposable local filesystem"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Physical erasure, snapshots, backups and previously mapped blocks",
+    "Shred deletion, refusal handling, confirmation UI and concurrent modification cases",
+    "Cryptographic strength or analysis of the verification digest"
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For this variant create a new effective-user-owned mode-0700 parent and selected.bin as a mode-0600, single-link regular file. Its exact initial bytes are 131073 repetitions of byte 65. Do not use shared data or an existing user file. Keep the real filesystem and system randomness. Reserve approximately 120 seconds in an environment supplying the missing observer.",
+  "prerequisites": [
+    "A callable build of the supplied public Rust module and Action type is required. The module export and method signatures are supplied; routine runner binding remains with the writer.",
+    "A supported, nonprivileged completion observer is missing. It must distinguish successful synchronization completion, full read-back verification completion, final path-and-handle identity/length/link-count validation, and the execute return, preserving their order and selected-file identity. No observer API or hook is supplied; do not invent one, edit product code to add one, or infer these events from changed bytes.",
+    "Until that observer exists, the checkpoint assertions are not runnable. Ordinary fresh-file outcome observations remain useful but cannot satisfy them.",
+    "Use an isolated Unix filesystem and disposable effective-user-owned state. Confirm action availability before any public-interface extension of this direct case; the available Linux workers alone do not establish other host availability."
+  ],
+  "resources": [
+    "One private disposable parent directory and one 131073-byte regular file"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "completion-checkpoints",
+      "inputs": {
+        "file_name": "selected.bin",
+        "initial_byte": 65,
+        "length": 131073
+      },
+      "expected": {},
+      "setup": "Use a fresh parent and file; no concurrent writer or additional link.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "select",
+      "action": "Independently inspect the disposable file, recording device, inode, length and link count as selected_identity, then call Target::open with its path. Retain the returned Target as target. A selection failure is a setup failure, not evidence of the completion contract.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "file_name",
+        "length",
+        "initial_byte"
+      ],
+      "captures": [
+        "selected_identity",
+        "target"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "scramble",
+      "action": "With the supported observer attached to target, call target.execute(Action::Scramble) once. Record the complete ordered observations through its return, including completion results rather than merely attempted calls. Evaluate the ordering checks against that evidence, not against the success message.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "completion_trace",
+        "result"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "sync-before-success",
+          "observed": "Whether synchronization of the selected overwritten file completed successfully before execute returned success",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Ordered observer evidence identifying the selected file, successful synchronization completion and execute return.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "verification-before-success",
+          "observed": "Whether read-back verification of the complete selected length completed successfully before execute returned success",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Ordered observer evidence of complete read-back verification and its successful result preceding the execute return; writes or a later fresh read alone are insufficient.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "selection-checks-before-success",
+          "observed": "Whether final path and retained-handle checks established the original device/inode, selected length and link count one after verification and before successful return",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Final validation observations, selected_identity from select, verification completion and execute return in the same ordered trace.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "success-result",
+          "observed": "Successful String returned by execute",
+          "comparison": "eq",
+          "expected": "File overwritten and verified.",
+          "evidence": "Actual AppResult discriminant and returned String; Err cannot satisfy this check.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-retained",
+      "action": "After execute returns and before cleanup, freshly inspect selected.bin through its original parent. Compare its regular-file identity, length and link count with selected_identity recorded at select; also perform a fresh complete read. Do not use this observation as a substitute for the ordering trace.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "file_name"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "retained-selection",
+          "observed": "Whether the original path remains a regular file with the selected device/inode and length and exactly one link",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh post-return metadata and selected_identity from select; preserve the fresh-read result as supplementary evidence.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After saving all completion and fresh-read evidence, release runner and observer handles and remove only the owned disposable file and parent. Perform this on success or failure; report any handle that could not be released before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Preserve evidence before releasing observations. Release all owned handles and observer state, then remove only this variant's disposable subtree on success or failure. No product-wide state or unrelated file is touched."
+}

@@ -1,0 +1,199 @@
+{
+  "schema_version": 1,
+  "id": "case-46cc9f989977d7a3",
+  "revision": 1,
+  "title": "Failed staged deletion preserves inspectable material",
+  "suite_id": "file-destruction-bd4f034b",
+  "obligation_ids": [
+    "obl_96640f9528d1df66955b3315f1feebab"
+  ],
+  "guarantee": "After Shred stages an entry by rename, failed entry verification or failed unlink returns deletion failure and preserves the surviving entry for inspection; unverified material is not recursively removed.",
+  "basis": "Current behavior at lurker/crates/lurker-core/src/shredder.rs:76–78, :100–111 and :133–143. remove_verified compares staged device, inode, link count and length before unlink; either mismatch or unlink failure returns 'Deletion stopped. Check ...'. Target::open(&Path) -> AppResult<Self> and Target::execute(self, Action) -> AppResult<String> are supplied at :23 and :70; lib.rs:37 exposes shredder and actions/mod.rs:22 exports Action.",
+  "risk": "After rename removes the original name, code reports deletion success or recursively cleans the staging directory on error. The verification row leaves an unverified directory containing a nested sentinel, so recursive cleanup would destroy observable disposable material; the unlink row leaves a verified but undeleted file.",
+  "failure_check": "survivor-preserved",
+  "open_questions": [],
+  "actor": "File user represented by a direct API caller",
+  "operation": "Execute Action::Shred on a selected disposable file and induce one failure after its staging rename.",
+  "boundary": "Real Target::open and Target::execute, overwrite and filesystem staging. Only the assigned post-rename failure condition and deterministic scheduling may be controlled; successful deletion is not simulated.",
+  "real_components": [
+    "Target retained file and overwrite verification",
+    "Private staging-directory creation, rename and staged-entry verification",
+    "Real disposable files and directory inspection"
+  ],
+  "replacements": [
+    "For the unlink row only, a supported control must make the staged unlink fail without removing its entry. No control interface is supplied."
+  ],
+  "exclusions": [
+    "Retry and operator recovery policy, which is not supplied",
+    "Pre-overwrite refusals, successful Shred coverage and public confirmation UI",
+    "Physical erasure and crash-durable directory removal"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "failure_stage"
+    ],
+    "rows": [
+      {
+        "failure_stage": "post-rename-verification"
+      },
+      {
+        "failure_stage": "unlink"
+      }
+    ]
+  },
+  "setup": "Reset completely between rows. Create a mode-0700 parent and selected.bin as a mode-0600 single-link regular file containing 4096 repetitions of byte 66. Create no unrelated entries. Record ownership of every harness-created resource. Allow the product to create its own staging directory; do not invent its name. Reserve approximately 180 seconds for both rows in an environment supplying the missing controls.",
+  "prerequisites": [
+    "A callable build of the supplied public Target and Action interfaces is required; routine Rust runner binding is left to the writer.",
+    "A supported deterministic control is missing for observing the product-created staging path after rename and before staged-entry verification. The verification row requires a pause there so the harness can move the owned staged file to an owned rescue name and place its own directory and nested sentinel at the staged name. No private hook or scheduling API is supplied or assumed.",
+    "A supported way to fail the unlink of the verified staged file without deleting it is missing. It must apply after successful staged verification, leave ordinary file access intact and not force an earlier directory-admission failure.",
+    "A supported observer must capture the staged entry and its contents immediately before the failing checkpoint and correlate that entry with the error's inspection path. These capabilities are prerequisites, not claims that the cases can run now.",
+    "All files, replacement entries and rescue paths must remain inside a fresh, effective-user-owned disposable subtree. Never use a privileged service, shared directory or uncontrolled race."
+  ],
+  "resources": [
+    "One fresh private parent, selected.bin, product-created private staging state and, for the verification row, an owned rescue entry and nested replacement sentinel"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "verification-failure",
+      "inputs": {
+        "failure_stage": "post-rename-verification",
+        "file_name": "selected.bin",
+        "initial_byte": 66,
+        "length": 4096,
+        "replacement_sentinel": "not-selected/do-not-remove.txt",
+        "sentinel_text": "disposable unverified survivor\n"
+      },
+      "expected": {},
+      "setup": "After the product's rename and before its staged stat, use only the supported control to move the owned staged file to an owned rescue name, then create an owned directory at the staged entry name containing not-selected/do-not-remove.txt with the specified text. This creates a real identity/type mismatch.",
+      "required": true
+    },
+    {
+      "id": "unlink-failure",
+      "inputs": {
+        "failure_stage": "unlink",
+        "file_name": "selected.bin",
+        "initial_byte": 66,
+        "length": 4096,
+        "replacement_sentinel": "not-selected/do-not-remove.txt",
+        "sentinel_text": "disposable unverified survivor\n"
+      },
+      "expected": {},
+      "setup": "Do not replace the staged entry. Let staged verification pass, then use only the supported control to fail unlink without removing the verified file. Replacement sentinel inputs are unused in this row.",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "select",
+      "action": "Inspect ownership and baseline parent contents, then call Target::open on selected.bin and retain target. Selection must succeed before inducing either failure; otherwise classify the row as unavailable or setup failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "file_name",
+        "length",
+        "initial_byte"
+      ],
+      "captures": [
+        "target",
+        "baseline_parent"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "fail-staged-deletion",
+      "action": "Call target.execute(Action::Shred) once under the supported control for failure_stage. Permit real overwrite, synchronization, verification and the staging rename. Apply the row's failure condition only at its specified checkpoint. Immediately before allowing the failing checkpoint to proceed, capture staged_path and survivor_before: entry type, device/inode, size, link count and complete bytes for a regular file, or the complete owned nested tree and file bytes for the replacement directory. Keep access times out of this snapshot. Resume and collect the returned AppResult and error text. Do not clean staging state on error.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "failure_stage",
+        "replacement_sentinel",
+        "sentinel_text"
+      ],
+      "captures": [
+        "staged_path",
+        "survivor_before",
+        "result",
+        "error_text"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "deletion-refused",
+          "observed": "Whether execute returned Err rather than a successful deletion String",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Actual AppResult and complete returned message, recorded after the induced checkpoint failure.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "inspection-path-reported",
+          "observed": "Whether the error reports 'Deletion stopped. Check' and identifies the staged_path retained for inspection",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Actual error text and independently captured staged_path, accounting for the product's debug path quoting.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-survivor",
+      "action": "Before cleanup, freshly enumerate the original parent, product staging directory, staged_path and any reported survivor. Establish that these entries belong to this row. Read the surviving staged entry without following an unverified symlink. Compare its type, identity and contents or nested tree with survivor_before. Record original-name absence only as context, never as proof of deletion. In the verification row also retain evidence that the rescued selected file remains in the owned subtree.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "survivor-preserved",
+          "observed": "Fresh snapshot of the surviving staged entry, excluding access times, including all nested sentinel paths and bytes when it is a directory",
+          "comparison": "eq",
+          "expected": {
+            "$output": "fail-staged-deletion.survivor_before"
+          },
+          "evidence": "Fresh parent and staging listings, ownership metadata and complete survivor snapshot before any cleanup. A missing entry, emptied replacement directory or removed nested sentinel fails.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "action": "After recording all survivor and release evidence, disarm controls and release all product, observer and harness handles. Remove only entries established as owned by this row, including staged survivor, replacement tree, rescue entry and private parents. If ownership cannot be established, preserve the entry and report the cleanup limitation instead of recursively deleting it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always preserve error and survivor evidence before cleanup. Disarm failure controls and release handles before the next independent row. Remove only proven disposable owned entries, including the verification row's rescue file. No public recovery procedure is assumed."
+}
