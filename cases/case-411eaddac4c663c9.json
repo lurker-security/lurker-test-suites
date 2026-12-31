@@ -1,0 +1,241 @@
+{
+  "schema_version": 1,
+  "id": "case-411eaddac4c663c9",
+  "revision": 1,
+  "title": "Discover Cryptomator capabilities without opening a vault",
+  "suite_id": "folder-protocol-eca4e382",
+  "obligation_ids": [
+    "obl_32f4195ea08d5f246319aea37c8b4ade"
+  ],
+  "guarantee": "The actual backend returns its OS-specific capability declaration with closed stdin and no vault argument, without changing disposable state or leaving owned processes or mounts.",
+  "basis": "Current behavior: lurker/native/folder/cryptomator/src/main/java/org/lurker/cryptomator/Main.java:48-52 returns before password reading at line 77; lurker/native/folder/cryptomator/dragonfly/DragonFlyMain.java:13,17-18 establishes the native DragonFly query and record.",
+  "risk": "A dispatcher routes --capabilities through ordinary vault startup, reads a password or starts a mount instead of returning the declaration. With closed stdin and no vault argument this fails the record check, rather than silently passing discovery.",
+  "failure_check": "capability-record",
+  "open_questions": [],
+  "actor": "Supervising program",
+  "operation": "Invoke the packaged Cryptomator backend with the sole argument --capabilities.",
+  "boundary": "Actual packaged backend process and native runtime, not a simulated response or a direct call to a Java implementation method.",
+  "real_components": [
+    "Packaged shared-Main backend on macOS, FreeBSD and the six catalog Linux distributions",
+    "Separate native DragonFly backend and native DragonFly JVM"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Do not infer installed mount prerequisites or operational readiness from advertised fields.",
+    "Do not spoof os.name or use another platform's runtime.",
+    "OpenBSD and NetBSD Cryptomator backend support is not established by the supplied evidence."
+  ],
+  "method": "example",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "For each invocation create a private temporary working directory with a synthetic sentinel containing protocol-sentinel-v1. Use an isolated explicit environment and closed stdin. Record a path/type/content manifest of disposable state and an owned-resource baseline. Run shared-linux independently on Arch, Debian, Ubuntu, Fedora, openSUSE Leap and Gentoo; other variants use their named native host. Reset the directory and ownership tracking before every invocation. Target budget is 120 seconds across identified entry-point variants, excluding environment provisioning.",
+  "prerequisites": [
+    "Identify the supported packaged backend executable and its runtime on each intended host. The supplied evidence establishes --capabilities but does not identify installed launcher paths; obtain those paths before implementing invocation, rather than inventing java/classpath commands.",
+    "Provide nonprivileged, host-native process and mount observers scoped to this test's owned process tree and disposable paths. No elevation, real mounts or backend readiness probing is authorized.",
+    "Provide native macOS, FreeBSD and DragonFly environments and corresponding artifacts when those variants are scheduled; their absence is unavailable capacity, not product refusal."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "shared-macos",
+      "inputs": {
+        "argv": [
+          "--capabilities"
+        ],
+        "backend": "shared-macos"
+      },
+      "expected": {
+        "capability-record": {
+          "fenced_mountpoint_protocol": 1,
+          "init": true,
+          "managed_close_protocol": 0,
+          "mount": true,
+          "password_stdin": true,
+          "protocol": 1,
+          "readonly": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "shared-freebsd",
+      "inputs": {
+        "argv": [
+          "--capabilities"
+        ],
+        "backend": "shared-freebsd"
+      },
+      "expected": {
+        "capability-record": {
+          "fenced_mountpoint_protocol": 0,
+          "init": true,
+          "managed_close_protocol": 1,
+          "mount": true,
+          "password_stdin": true,
+          "protocol": 1,
+          "readonly": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "shared-linux",
+      "inputs": {
+        "argv": [
+          "--capabilities"
+        ],
+        "backend": "shared-linux"
+      },
+      "expected": {
+        "capability-record": {
+          "fenced_mountpoint_protocol": 0,
+          "init": true,
+          "managed_close_protocol": 0,
+          "mount": true,
+          "password_stdin": true,
+          "protocol": 1,
+          "readonly": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "native-dragonfly",
+      "inputs": {
+        "argv": [
+          "--capabilities"
+        ],
+        "backend": "native-dragonfly"
+      },
+      "expected": {
+        "capability-record": {
+          "fenced_mountpoint_protocol": 0,
+          "init": true,
+          "managed_close_protocol": 0,
+          "mount": true,
+          "password_stdin": true,
+          "protocol": 1,
+          "readonly": false
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "On each host selected by backend, prepare fresh disposable state and capture its manifest before launching the query. Start owned-resource observation before the process exists.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend"
+      ],
+      "captures": [
+        "manifest"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "query",
+      "action": "Invoke the confirmed packaged executable selected by backend with argv, no other arguments, closed stdin and the private working directory. Wait for process completion. Retain stdout, stderr, exit status and owned-resource observations. Parse stdout as exactly one JSON object; reject extra non-whitespace output. All checks apply separately to every host invocation, using strict JSON type equality.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "backend",
+        "argv"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 10000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "capability-record",
+          "observed": "The single parsed stdout object",
+          "comparison": "eq",
+          "evidence": "Complete stdout and stderr, JSON parse result and native host identity.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "query-status",
+          "observed": "Process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Process completion and exit status with stdin recorded as closed.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "observe-release",
+      "action": "Before deleting anything, independently read the disposable directory again and finish the owned process/mount observation. A timeout or unreleased owner is a failure, not successful query completion.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 1000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "unchanged-state",
+          "observed": "Fresh disposable-state manifest",
+          "comparison": "eq",
+          "expected": {
+            "$output": "baseline.manifest"
+          },
+          "evidence": "Before and after manifests including sentinel bytes and added or removed paths.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "released-resources",
+          "observed": "Count of live query-owned descendants or query-created mounts after process completion",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Owned process-tree and mount observations covering launch through completion, recorded before cleanup.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After preserving release evidence, stop any remaining owned children and remove only the private temporary directory. If an unexpected mount prevents safe removal, retain the directory and report the resource failure instead of performing privileged cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Run cleanup-owned after success, failure or timeout; preserve resource observations before cleanup can hide a leak."
+}
