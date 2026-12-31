@@ -1,0 +1,288 @@
+{
+  "schema_version": 1,
+  "id": "case-e4e03b54d10e307b",
+  "revision": 1,
+  "title": "Preserve final files after staged encryption failure",
+  "suite_id": "file-encrypt-2e1e1dcc",
+  "obligation_ids": [
+    "obl_6c1a943934c614d6166af1198c8c3500"
+  ],
+  "guarantee": "Provider failure after partial staging and staged-file synchronization failure prevent publication. Input bytes and any existing final destination remain unchanged.",
+  "basis": "Assigned obligation obl_6c1a943934c614d6166af1198c8c3500 and supplied Q5 identify lurker/crates/lurker-core/src/file_crypto/mod.rs:105-124 as staging, synchronization, revalidation and publication. The confirmed intended entry at :49 is pub fn run(request: FileRequest, ask_passphrase: bool) -> AppResult<()>. FILES.md:30,75-78 describes file conversion and destination handling. Request::run_file at operations.rs:110 is a related shared-action entry, not an established failure-injection interface.",
+  "risk": "After a provider writes partial ciphertext or staged-file synchronization fails, the implementation still publishes that staging file, creating unusable output or replacing an earlier valid destination despite returning an error.",
+  "failure_check": "final-preserved",
+  "open_questions": [],
+  "actor": "Core caller",
+  "operation": "Encrypt a synthetic regular file while failing one pre-publication checkpoint",
+  "boundary": "Real file_crypto::run staging and publication orchestration with the embedded age provider. Only the selected provider-result or staged-file-sync checkpoint is controlled; final input/output reads use the real local filesystem.",
+  "real_components": [
+    "file_crypto::run(FileRequest, bool) -> AppResult<()>, once its binding is confirmed",
+    "Actual request validation, staging, synchronization control flow and publication",
+    "Real embedded age encryption for the synchronization-failure variants",
+    "Real filesystem handles and fresh post-return reads"
+  ],
+  "replacements": [
+    "Provider-after-partial-stage variants: controlled provider behavior writes a nonempty partial payload to the actual staging file and returns an error.",
+    "Staged-file-sync variants: only the staging file synchronization result is replaced with an error after the real provider finishes.",
+    "Passive observers record checkpoint order, publication calls and owned staging resources without changing execution."
+  ],
+  "exclusions": [
+    "No cryptanalysis, cryptographic-strength assessment or malformed-crypto research",
+    "No crash-durability, interruption or unspecified staging-deletion-on-error guarantee",
+    "No substitution of destination refusal for a failure after staging begins",
+    "No assertion that this focused provider coverage establishes all backend interoperability"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "direct",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "failure_checkpoint",
+      "destination_state"
+    ],
+    "rows": [
+      {
+        "destination_state": "absent",
+        "failure_checkpoint": "provider-after-partial-stage"
+      },
+      {
+        "destination_state": "forced-existing",
+        "failure_checkpoint": "provider-after-partial-stage"
+      },
+      {
+        "destination_state": "absent",
+        "failure_checkpoint": "staged-file-sync"
+      },
+      {
+        "destination_state": "forced-existing",
+        "failure_checkpoint": "staged-file-sync"
+      }
+    ]
+  },
+  "setup": "Reset all state and observers per variant. Create a fresh private temporary directory with input.bin containing exactly bytes [0,1,2,10,127,128,254,255]. Use a separate final.bin path on the same private filesystem. For absent rows, final.bin must not exist and force is false. For forced-existing rows, create final.bin containing exactly bytes [83,69,78,84,73,78,69,76] and set force true. Input and output are different regular-file identities, not aliases or symlinks. Build a valid age Encrypt request using the runtime viewer profile and ask_passphrase=false so prompting cannot mask the selected checkpoint. The writer must bind actual credential construction without recording its fields or values here. Configure exactly one selected failure and reset all counts. Budget 180 seconds for the four focused variants after component seams and observers are available; provisioning is excluded.",
+  "prerequisites": [
+    "External accessibility of file_crypto::run and the FileRequest/backend/operation types is not confirmed by the supplied lib.rs excerpt. Resolve an importable component binding before implementation; do not invent a public export.",
+    "A supported provider failure seam that writes nonempty partial bytes to the actual owned staging file and then returns an error is missing. Validation refusal before staging is not an equivalent test.",
+    "A supported staged-file synchronization failure seam is missing. It must fail the staging file's synchronization after real provider completion, not destination-directory synchronization or initial validation.",
+    "A passive publication-call count observer and staging-resource observer are missing. Do not claim an absent output alone establishes the call count.",
+    "Provide disposable valid age encryption configuration at runtime through {\"credential_profile\":\"viewer\"}. Keep credential values out of records, arguments, environment captures and logs.",
+    "Run only with isolated nonprivileged synthetic files and state. No network, helper, native mount or elevated service is required. The supplied Linux builds do not establish component instrumentation availability."
+  ],
+  "resources": [],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "provider-absent",
+      "inputs": {
+        "credential_profile": "viewer",
+        "destination_state": "absent",
+        "failure_checkpoint": "provider-after-partial-stage",
+        "force": false
+      },
+      "expected": {
+        "final-preserved": {
+          "bytes": null,
+          "exists": false
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "provider-forced-existing",
+      "inputs": {
+        "credential_profile": "viewer",
+        "destination_state": "forced-existing",
+        "failure_checkpoint": "provider-after-partial-stage",
+        "force": true
+      },
+      "expected": {
+        "final-preserved": {
+          "bytes": [
+            83,
+            69,
+            78,
+            84,
+            73,
+            78,
+            69,
+            76
+          ],
+          "exists": true
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sync-absent",
+      "inputs": {
+        "credential_profile": "viewer",
+        "destination_state": "absent",
+        "failure_checkpoint": "staged-file-sync",
+        "force": false
+      },
+      "expected": {
+        "final-preserved": {
+          "bytes": null,
+          "exists": false
+        }
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "sync-forced-existing",
+      "inputs": {
+        "credential_profile": "viewer",
+        "destination_state": "forced-existing",
+        "failure_checkpoint": "staged-file-sync",
+        "force": true
+      },
+      "expected": {
+        "final-preserved": {
+          "bytes": [
+            83,
+            69,
+            78,
+            84,
+            73,
+            78,
+            69,
+            76
+          ],
+          "exists": true
+        }
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "prepare-failure",
+      "action": "Prepare the independent row state described in setup and a valid age Encrypt request. Install only the selected controlled failure. Begin passive checkpoint, publication-count and staging-resource observations. Confirm initial input/output identities and bytes without disclosing profile contents.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "failure_checkpoint",
+        "destination_state",
+        "force",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "run-encryption",
+      "action": "Call file_crypto::run with the prepared FileRequest and ask_passphrase=false. Wait for the synchronous call to return. Record whether it returned an error and the selected checkpoint trace. Provider rows must show nonempty partial bytes written into the actual staging file before the injected provider error. Sync rows must show real provider completion followed by the injected staging-file-sync error.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "failure-reached",
+          "observed": "The selected post-staging failure occurred at the specified checkpoint and order",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Checkpoint trace including partial-stage write before provider error, or real provider completion before staged-file-sync error, according to the variant",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "operation-failed",
+          "observed": "Returned AppResult is an error",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Direct call return category; sanitized error details without credentials",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "publication-not-called",
+          "observed": "Number of final-publication calls during this invocation",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Passive publication-call observer from invocation start through return",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "inspect-files",
+      "action": "Immediately after return and before cleanup, independently reopen input.bin and inspect final.bin using fresh filesystem observations. Record full bytes rather than relying on size alone. Inventory owned staging paths and open handles before deleting anything; record leftovers without assigning an unsupported error-cleanup guarantee.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "input-preserved",
+          "observed": "Fresh input.bin bytes",
+          "comparison": "eq",
+          "expected": [
+            0,
+            1,
+            2,
+            10,
+            127,
+            128,
+            254,
+            255
+          ],
+          "evidence": "Fresh post-return input read compared with the independent setup bytes",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "final-preserved",
+          "observed": "Final path state as an object with exists boolean and bytes array, or null bytes when absent",
+          "comparison": "eq",
+          "evidence": "Fresh final-path existence observation and full byte read when present, before any cleanup",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-encryption",
+      "action": "After recording checkpoint, final-file and staging-resource evidence, remove controlled seams, release owned handles and restore process state. Remove only this variant's private files and retained staging. Never publish staged output during cleanup. Record any resource that cannot be released rather than concealing it.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On every exit collect owned-staging and handle evidence before deletion; restore controlled neighbors and process state, release owned resources, then remove only the private variant directory. Do not inspect or alter unrelated files or backend state."
+}

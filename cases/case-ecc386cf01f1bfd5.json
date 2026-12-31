@@ -1,0 +1,426 @@
+{
+  "schema_version": 1,
+  "id": "case-ecc386cf01f1bfd5",
+  "revision": 1,
+  "title": "Admit only supported public encryption credential combinations",
+  "suite_id": "file-encrypt-2e1e1dcc",
+  "obligation_ids": [
+    "obl_e14bf65962c043f0ccc4ba315edbced9"
+  ],
+  "guarantee": "age password-only and accepted-recipient-only requests complete. age password plus recipients, key-file on non-CMS methods, and passphrase-file on non-GnuPG methods are refused without input mutation or destination publication/replacement.",
+  "basis": "FILES.md:30 gives lurker encrypt --method age|gnupg|openssl [CREDENTIALS] INPUT OUTPUT. :35–36 defines valueless --passphrase and matching terminal confirmation. :43–50 gives credential forms. Supplied Q2 establishes key-file is CMS-only and passphrase-file is GnuPG-only. actions/catalog.rs:48–49 lists the encryption options/methods. POST_QUANTUM.md:133–140 identifies accepted native hybrid age recipient forms. FILES.md:75–83 defines force and staged publication. CLI main.rs:12–15 exposes error exit and diagnostics.",
+  "risk": "The CLI silently ignores an unsupported credential option or chooses one source from an age password/recipient conflict. Every invalid-option row also supplies an otherwise valid password path, so ignoring the bad option can complete and publish. Forced sentinel rows ensure destination-exists refusal cannot mask that mistake.",
+  "failure_check": "admission-status",
+  "open_questions": [],
+  "actor": "CLI user",
+  "operation": "Run the public encrypt command with the assigned method, credential options and output policy.",
+  "boundary": "Real CLI parser, credential admission, selected backend, terminal and local output publication. No parser replacement, backend mock or internal-only observation.",
+  "real_components": [
+    "Built lurker executable",
+    "Embedded age",
+    "Installed GnuPG",
+    "OpenSSL 3+ and matching libcrypto for CMS",
+    "Local filesystem and controlled pseudo-terminal"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Positive mixed GnuPG/CMS credential interoperability",
+    "Core-only supplied-passphrase/ask_passphrase conflict",
+    "Cryptographic strength or compliance assessment",
+    "Networks, shared keyrings and privileged services"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "method",
+      "credential_mode",
+      "destination"
+    ],
+    "rows": [
+      {
+        "credential_mode": "password-only",
+        "destination": "absent",
+        "method": "age"
+      },
+      {
+        "credential_mode": "recipient-only",
+        "destination": "absent",
+        "method": "age"
+      },
+      {
+        "credential_mode": "password-and-recipient",
+        "destination": "absent",
+        "method": "age"
+      },
+      {
+        "credential_mode": "password-and-recipient",
+        "destination": "forced-sentinel",
+        "method": "age"
+      },
+      {
+        "credential_mode": "password-and-key-file",
+        "destination": "absent",
+        "method": "age"
+      },
+      {
+        "credential_mode": "password-and-key-file",
+        "destination": "forced-sentinel",
+        "method": "age"
+      },
+      {
+        "credential_mode": "password-and-key-file",
+        "destination": "absent",
+        "method": "gnupg"
+      },
+      {
+        "credential_mode": "password-and-key-file",
+        "destination": "forced-sentinel",
+        "method": "gnupg"
+      },
+      {
+        "credential_mode": "password-and-passphrase-file",
+        "destination": "absent",
+        "method": "age"
+      },
+      {
+        "credential_mode": "password-and-passphrase-file",
+        "destination": "forced-sentinel",
+        "method": "age"
+      },
+      {
+        "credential_mode": "password-and-passphrase-file",
+        "destination": "absent",
+        "method": "openssl"
+      },
+      {
+        "credential_mode": "password-and-passphrase-file",
+        "destination": "forced-sentinel",
+        "method": "openssl"
+      }
+    ]
+  },
+  "setup": "Each row starts independently with input.bin bytes [0,76,117,114,107,101,114,255,10]. Create recipient.txt, shared.key and secret.txt only as needed from runtime disposable credentials. For destination=absent leave output.bin absent and omit --force. For destination=forced-sentinel write output.bin bytes [83,65,70,69,10] as a different regular file and supply --force. Keep the directory writable and prevent aliases or symlinks. Budget approximately 480 seconds for this table in a provisioned native environment, excluding unavailable-host or credential provisioning.",
+  "prerequisites": [
+    "The supplied public syntax establishes --method, --passphrase, --recipient FILE, --key-file FILE, --passphrase-file FILE and --force. Use /product/lurker for supplied Linux workers; obtain the assigned native build for other supported hosts.",
+    "Locally provisioned disposable credential_profile=viewer with an accepted hybrid age recipient file containing one valid age1pq1… or age1tagpq1… recipient. Fixture provisioning must use an established compatible local interface; the supplied excerpts do not establish a key-generation command. An ordinary classical age recipient is not a valid positive control here.",
+    "A runtime valid nonempty passphrase, a private file containing runtime disposable 32-byte shared-key material, and a private first-line passphrase file containing a different valid runtime secret. Never store their contents in the case or retained evidence.",
+    "A pseudo-terminal driver able to respond to actual password and confirmation prompts without exposing the values. Wrong rows may refuse before prompting; do not require a prompt before accepting a genuine credential-admission refusal.",
+    "Usable isolated GnuPG state and available OpenSSL 3+ with matching libcrypto. Missing dependencies must be reported separately rather than counted as admission refusal.",
+    "Repeat on Arch, Debian, Ubuntu, Fedora, openSUSE, Gentoo, Apple-silicon macOS, FreeBSD, OpenBSD, NetBSD and DragonFly with their native executable and dependencies. Native environments beyond the supplied Linux workers are unavailable here."
+  ],
+  "resources": [
+    "Owned temporary directory per row",
+    "Owned pseudo-terminal/child",
+    "Isolated backend home and agent state"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "age-password-only",
+      "inputs": {
+        "credential_mode": "password-only",
+        "credential_profile": "viewer",
+        "destination": "absent",
+        "method": "age"
+      },
+      "expected": {
+        "admission-status": true,
+        "credential-diagnostic": false,
+        "output-state": "nonempty-new"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-recipient-only",
+      "inputs": {
+        "credential_mode": "recipient-only",
+        "credential_profile": "viewer",
+        "destination": "absent",
+        "method": "age"
+      },
+      "expected": {
+        "admission-status": true,
+        "credential-diagnostic": false,
+        "output-state": "nonempty-new"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-mixed-absent",
+      "inputs": {
+        "credential_mode": "password-and-recipient",
+        "credential_profile": "viewer",
+        "destination": "absent",
+        "method": "age"
+      },
+      "expected": {
+        "admission-status": false,
+        "credential-diagnostic": true,
+        "output-state": "absent"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-mixed-forced",
+      "inputs": {
+        "credential_mode": "password-and-recipient",
+        "credential_profile": "viewer",
+        "destination": "forced-sentinel",
+        "method": "age"
+      },
+      "expected": {
+        "admission-status": false,
+        "credential-diagnostic": true,
+        "output-state": "sentinel-exact"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-key-file-absent",
+      "inputs": {
+        "credential_mode": "password-and-key-file",
+        "credential_profile": "viewer",
+        "destination": "absent",
+        "method": "age"
+      },
+      "expected": {
+        "admission-status": false,
+        "credential-diagnostic": true,
+        "output-state": "absent"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-key-file-forced",
+      "inputs": {
+        "credential_mode": "password-and-key-file",
+        "credential_profile": "viewer",
+        "destination": "forced-sentinel",
+        "method": "age"
+      },
+      "expected": {
+        "admission-status": false,
+        "credential-diagnostic": true,
+        "output-state": "sentinel-exact"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-key-file-absent",
+      "inputs": {
+        "credential_mode": "password-and-key-file",
+        "credential_profile": "viewer",
+        "destination": "absent",
+        "method": "gnupg"
+      },
+      "expected": {
+        "admission-status": false,
+        "credential-diagnostic": true,
+        "output-state": "absent"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-key-file-forced",
+      "inputs": {
+        "credential_mode": "password-and-key-file",
+        "credential_profile": "viewer",
+        "destination": "forced-sentinel",
+        "method": "gnupg"
+      },
+      "expected": {
+        "admission-status": false,
+        "credential-diagnostic": true,
+        "output-state": "sentinel-exact"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-passphrase-file-absent",
+      "inputs": {
+        "credential_mode": "password-and-passphrase-file",
+        "credential_profile": "viewer",
+        "destination": "absent",
+        "method": "age"
+      },
+      "expected": {
+        "admission-status": false,
+        "credential-diagnostic": true,
+        "output-state": "absent"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-passphrase-file-forced",
+      "inputs": {
+        "credential_mode": "password-and-passphrase-file",
+        "credential_profile": "viewer",
+        "destination": "forced-sentinel",
+        "method": "age"
+      },
+      "expected": {
+        "admission-status": false,
+        "credential-diagnostic": true,
+        "output-state": "sentinel-exact"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-passphrase-file-absent",
+      "inputs": {
+        "credential_mode": "password-and-passphrase-file",
+        "credential_profile": "viewer",
+        "destination": "absent",
+        "method": "openssl"
+      },
+      "expected": {
+        "admission-status": false,
+        "credential-diagnostic": true,
+        "output-state": "absent"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-passphrase-file-forced",
+      "inputs": {
+        "credential_mode": "password-and-passphrase-file",
+        "credential_profile": "viewer",
+        "destination": "forced-sentinel",
+        "method": "openssl"
+      },
+      "expected": {
+        "admission-status": false,
+        "credential-diagnostic": true,
+        "output-state": "sentinel-exact"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "submit-credential-row",
+      "action": "Invoke /product/lurker encrypt --method METHOD [CREDENTIAL_OPTIONS] [--force] input.bin output.bin in the owned directory. Map password-only to --passphrase; recipient-only to --recipient recipient.txt; password-and-recipient to --passphrase --recipient recipient.txt; password-and-key-file to --passphrase --key-file shared.key; password-and-passphrase-file to --passphrase --passphrase-file secret.txt. Include --force only for forced-sentinel. If a password prompt occurs, submit the valid runtime password and matching confirmation. Wait for actual process exit and retain sanitized diagnostics. Record whether the diagnostic identifies the supplied credential combination or option as incompatible with the selected method; missing tools, invalid fixture contents, destination errors and timeouts do not qualify.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "credential_mode",
+        "destination",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "admission-status",
+          "observed": "Process exit status is zero",
+          "comparison": "eq",
+          "evidence": "Actual exit status and sanitized stdout/stderr after completion; do not classify request launch or a timeout as completed work.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "credential-diagnostic",
+          "observed": "Public diagnostic explicitly identifies incompatible credential sources or an unsupported credential option for the selected method",
+          "comparison": "eq",
+          "evidence": "Retain the relevant sanitized diagnostic and its credential/method terms. The exact diagnostic spelling is not supplied; bind recognition to the product's actual public error, not a generic nonzero exit.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "secrets-not-logged",
+          "observed": "Public product stdout, stderr or terminal diagnostics contain any complete runtime password, passphrase-file secret or shared-key representation",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Compare diagnostics against runtime credential material in memory before sanitizing; exclude harness-injected terminal input and retain only redacted evidence and the verdict.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "fresh-read-files",
+      "action": "After exit, freshly inspect output.bin and reopen every existing input/output file before cleanup. Classify output as absent; sentinel-exact if every byte equals [83,65,70,69,10]; nonempty-new if it is a nonempty regular file different from the sentinel; or other. Record source bytes separately. This classification proves publication/preservation, not format interoperability.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "output-state",
+          "observed": "Fresh output.bin classification",
+          "comparison": "eq",
+          "evidence": "Fresh metadata and complete byte read for an existing destination, or direct absence observation. For forced refusals the full bytes must equal the independent sentinel literal.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "source-unchanged",
+          "observed": "Fresh input.bin bytes",
+          "comparison": "eq",
+          "expected": [
+            0,
+            76,
+            117,
+            114,
+            107,
+            101,
+            114,
+            255,
+            10
+          ],
+          "evidence": "Complete independently reopened input byte array.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-row",
+      "action": "After saving observations, stop and join owned children and isolated agents, close terminal handles, release runtime credentials and delete only the owned directory and backend state.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Reset completely between rows. On success, refusal or failure, reap owned processes before removing runtime secret files and owned state; preserve final-file evidence before deletion."
+}

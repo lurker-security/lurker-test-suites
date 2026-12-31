@@ -1,0 +1,379 @@
+{
+  "schema_version": 1,
+  "id": "case-a0494a8d394da3f1",
+  "revision": 1,
+  "title": "Validate passphrases before publishing encryption output",
+  "suite_id": "file-encrypt-2e1e1dcc",
+  "obligation_ids": [
+    "obl_65a412b19c96f233a7a5bffee1ced440"
+  ],
+  "guarantee": "Invalid passphrase values admitted through a supported public channel are refused without publishing output or changing input. Interactive encryption publishes nothing while confirmation is pending, rejects a mismatch, and completes with a valid matching confirmation.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:30–36 supplies command syntax and interactive validation/confirmation; :47–48 defines GnuPG first-line passphrase-file input and empty/NUL refusal; :70–71 excludes secrets from arguments, environment and logs. actions/common.rs:29–54 validates shared action secrets and requires matching new-secret confirmation. file_crypto/mod.rs:49–58 confirms the core prompt behavior. CLI main.rs:12–15 maps errors to diagnostics and nonzero exit.",
+  "risk": "Encryption accepts an empty or prohibited-character secret, or publishes after the first terminal entry without waiting for confirmation. A valid matching control distinguishes genuine input validation from a universally failing invocation or missing backend.",
+  "failure_check": "checkpoint-output-absent",
+  "open_questions": [
+    "Does a supported public CLI secret-input channel preserve embedded CR or LF without normalizing or splitting it? The supplied passphrase-file contract reads only the first line, so its LF delimiter cannot establish embedded-LF rejection. The applicable method and binding for those two rows remain unresolved; the empty, NUL and confirmation rows are independently defined."
+  ],
+  "actor": "CLI user",
+  "operation": "Invoke the built lurker encrypt command using supported passphrase-file input or a controlled pseudo-terminal.",
+  "boundary": "Real executable, public secret input channel, real selected backend and disposable filesystem. Terminal keystrokes and protocol state are controlled by the harness; no private validation hook is substituted.",
+  "real_components": [
+    "/product/lurker on supplied Linux workers",
+    "Embedded age backend for interactive rows",
+    "Installed GnuPG for passphrase-file rows",
+    "Pseudo-terminal and local filesystem"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "NUL in argv",
+    "Interpreting terminal submission delimiters as embedded passphrase characters",
+    "Treating a second line in a GnuPG passphrase file as part of its first-line secret",
+    "Invented stdin-secret flags or private hooks",
+    "Cryptanalytic testing"
+  ],
+  "method": "decision_table",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {
+    "conditions": [
+      "channel",
+      "value_class",
+      "confirmation"
+    ],
+    "rows": [
+      {
+        "channel": "gnupg-passphrase-file",
+        "confirmation": "not-applicable",
+        "value_class": "empty"
+      },
+      {
+        "channel": "gnupg-passphrase-file",
+        "confirmation": "not-applicable",
+        "value_class": "embedded-nul"
+      },
+      {
+        "channel": "public-preserving-channel-unconfirmed",
+        "confirmation": "not-applicable",
+        "value_class": "embedded-cr"
+      },
+      {
+        "channel": "public-preserving-channel-unconfirmed",
+        "confirmation": "not-applicable",
+        "value_class": "embedded-lf"
+      },
+      {
+        "channel": "age-terminal",
+        "confirmation": "different",
+        "value_class": "valid"
+      },
+      {
+        "channel": "age-terminal",
+        "confirmation": "matching",
+        "value_class": "valid"
+      }
+    ]
+  },
+  "setup": "For each row independently create input.bin with bytes [0,76,117,114,107,101,114,255,10], an absent output.bin, a private runtime secret-file location if used, and isolated backend state. Keep the output parent writable. Obtain runtime secrets and ensure their valid portions contain no NUL, CR or LF. For empty-supplied, create an empty passphrase file. For nul-supplied, write runtime nonempty secret bytes with one embedded 0 byte before any line ending. Never retain those file contents as evidence. For CR/LF rows, form the runtime secret with one embedded U+000D/U+000A respectively only after a supported preserving channel is established. Budget approximately 300 seconds for all rows once prerequisites are available; unavailable-channel rows are reported separately.",
+  "prerequisites": [
+    "A pseudo-terminal driver that can recognize the actual initial-secret and confirmation prompts without assuming their exact wording, pause before confirmation and submit separate terminal responses.",
+    "GnuPG installed and usable with isolated home/keyring/agent state for passphrase-file rows; verify availability separately so a missing tool does not masquerade as input refusal.",
+    "Runtime disposable credential_profile=viewer supplying two different valid nonempty secrets and a matching confirmation when requested. Do not put secrets into argv, environment, records or retained transcripts.",
+    "The CR and LF rows lack an established public CLI channel that preserves embedded CR or LF as secret content. Before binding either row, establish such a supported channel and its invocation from authorized interface evidence. Do not run these rows through passphrase-file first-line splitting, terminal line delimiters, an invented flag or a private hook. Report the missing channel as an unavailable prerequisite, not as a passing refusal.",
+    "Native executable, pseudo-terminal support and backend availability are needed on each intended supported host. The six declared Linux distributions can use isolated automated process tests; macOS and the four BSD hosts need corresponding native environments."
+  ],
+  "resources": [
+    "Fresh owned working directory per variant",
+    "Owned pseudo-terminal and child process where applicable",
+    "Isolated GnuPG state where applicable"
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "empty-supplied",
+      "inputs": {
+        "channel": "gnupg-passphrase-file",
+        "confirmation": "not-applicable",
+        "credential_profile": "viewer",
+        "input_bytes": [
+          0,
+          76,
+          117,
+          114,
+          107,
+          101,
+          114,
+          255,
+          10
+        ],
+        "method": "gnupg",
+        "value_class": "empty"
+      },
+      "expected": {
+        "completion-status": false,
+        "final-output-state": "absent"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "nul-supplied",
+      "inputs": {
+        "channel": "gnupg-passphrase-file",
+        "confirmation": "not-applicable",
+        "credential_profile": "viewer",
+        "input_bytes": [
+          0,
+          76,
+          117,
+          114,
+          107,
+          101,
+          114,
+          255,
+          10
+        ],
+        "method": "gnupg",
+        "value_class": "embedded-nul"
+      },
+      "expected": {
+        "completion-status": false,
+        "final-output-state": "absent"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cr-supplied",
+      "inputs": {
+        "channel": "public-preserving-channel-unconfirmed",
+        "confirmation": "not-applicable",
+        "credential_profile": "viewer",
+        "input_bytes": [
+          0,
+          76,
+          117,
+          114,
+          107,
+          101,
+          114,
+          255,
+          10
+        ],
+        "method": "unresolved-for-preserving-channel",
+        "value_class": "embedded-cr"
+      },
+      "expected": {
+        "completion-status": false,
+        "final-output-state": "absent"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "lf-supplied",
+      "inputs": {
+        "channel": "public-preserving-channel-unconfirmed",
+        "confirmation": "not-applicable",
+        "credential_profile": "viewer",
+        "input_bytes": [
+          0,
+          76,
+          117,
+          114,
+          107,
+          101,
+          114,
+          255,
+          10
+        ],
+        "method": "unresolved-for-preserving-channel",
+        "value_class": "embedded-lf"
+      },
+      "expected": {
+        "completion-status": false,
+        "final-output-state": "absent"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "confirmation-mismatch",
+      "inputs": {
+        "channel": "age-terminal",
+        "confirmation": "different",
+        "credential_profile": "viewer",
+        "input_bytes": [
+          0,
+          76,
+          117,
+          114,
+          107,
+          101,
+          114,
+          255,
+          10
+        ],
+        "method": "age",
+        "value_class": "valid"
+      },
+      "expected": {
+        "completion-status": false,
+        "final-output-state": "absent"
+      },
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "confirmation-matches",
+      "inputs": {
+        "channel": "age-terminal",
+        "confirmation": "matching",
+        "credential_profile": "viewer",
+        "input_bytes": [
+          0,
+          76,
+          117,
+          114,
+          107,
+          101,
+          114,
+          255,
+          10
+        ],
+        "method": "age",
+        "value_class": "valid"
+      },
+      "expected": {
+        "completion-status": true,
+        "final-output-state": "nonempty-regular-file"
+      },
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "start-and-check-unconfirmed-state",
+      "action": "For the file rows invoke /product/lurker encrypt --method gnupg --passphrase-file SECRET_FILE input.bin output.bin, where SECRET_FILE is the owned runtime path, and wait for refusal/exit. For terminal rows invoke /product/lurker encrypt --method age --passphrase input.bin output.bin under the owned pseudo-terminal, submit the valid first secret and pause when the confirmation prompt is observed, before sending confirmation. For CR/LF rows use only the separately established supported preserving channel and wait for refusal; if no channel is established, do not execute or claim a result. At the applicable refusal or pending-confirmation checkpoint inspect the destination and reopen the input.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "channel",
+        "value_class",
+        "method",
+        "credential_profile",
+        "input_bytes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 30000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "checkpoint-output-absent",
+          "observed": "output.bin exists at refusal or while confirmation remains unanswered",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "Filesystem inspection at the checkpoint, accompanied by the exit/diagnostic for supplied rows or observed confirmation prompt and evidence no confirmation response was sent for interactive rows.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "checkpoint-input-preserved",
+          "observed": "Fresh input.bin bytes at the checkpoint",
+          "comparison": "eq",
+          "expected": {
+            "$input": "input_bytes"
+          },
+          "evidence": "Complete independently reopened input bytes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "complete-and-inspect",
+      "action": "For interactive rows send the same runtime secret for matching confirmation or the different valid runtime secret for mismatch. For supplied rows retain the already completed process result. Wait for process exit, distinguish timeout from refusal, then freshly inspect the destination and reopen the input. Classify output as absent, nonempty-regular-file, empty-regular-file or other. Check retained public diagnostics for secret disclosure before redaction; do not retain secret material or pseudo-terminal input echoes as diagnostics.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "channel",
+        "confirmation",
+        "credential_profile",
+        "input_bytes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "completion-status",
+          "observed": "Process exit status is zero",
+          "comparison": "eq",
+          "evidence": "Actual exit status plus public diagnostics. A timeout, missing executable/backend or channel setup failure is not an input rejection.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "final-output-state",
+          "observed": "Fresh output.bin filesystem classification",
+          "comparison": "eq",
+          "evidence": "Fresh metadata and, when present, a complete file read establishing nonzero length; absence must be observed directly.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "final-input-preserved",
+          "observed": "Freshly reopened input.bin bytes after process exit",
+          "comparison": "eq",
+          "expected": {
+            "$input": "input_bytes"
+          },
+          "evidence": "Complete fresh-read byte comparison.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "no-secret-disclosure",
+          "observed": "Public stdout, stderr or product-generated terminal diagnostics contain a complete runtime supplied secret",
+          "comparison": "eq",
+          "expected": false,
+          "evidence": "In-memory comparison against runtime secrets before transcript sanitization. Exclude harness-injected terminal input; retain only the disclosure verdict and redacted product diagnostics.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned-state",
+      "action": "After all observations, stop and join any owned child and isolated backend agent, close the pseudo-terminal, release credentials, and remove the owned directory including secret files.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Always reap owned children and agents before deleting their state; remove secret files and the owned directory on success, rejection, setup failure or timeout. Never clean output before the required checkpoint/final observations."
+}

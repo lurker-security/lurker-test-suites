@@ -1,0 +1,443 @@
+{
+  "schema_version": 1,
+  "id": "case-9fbfb029938324e1",
+  "revision": 1,
+  "title": "Encrypt empty and binary files for independent consumers",
+  "suite_id": "file-encrypt-2e1e1dcc",
+  "obligation_ids": [
+    "obl_a3b75419e3f12471bb3277b515d209e8"
+  ],
+  "guarantee": "For each admitted credential configuration, successful public CLI encryption publishes ciphertext that an independent compatible consumer can decrypt through every supplied credential route to the exact original bytes, without changing either input.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:13-19,30,45,48-50,75-81 establish upstream formats, public encryption syntax, CMS combinations and output behavior. POST_QUANTUM.md:133-144 identifies accepted age recipient forms and backend recipient selection. CLI entry is cli::run(&[OsString]) at lurker/crates/lurker-cli/src/cli.rs:196, reached from main.rs:12-15; catalog.rs:48-49 exposes encrypt INPUT OUTPUT with age, gnupg and openssl. file_crypto::run(FileRequest, bool) at mod.rs:49 and Request::run_file at operations.rs:110 are underlying routes, not substitutes for the CLI. Assignment obl_a3b75419e3f12471bb3277b515d209e8 requires independent recovery of empty and binary inputs.",
+  "risk": "The CLI could return success after truncating binary data or forwarding only one credential in a mixed configuration. A product-only round trip or testing only the surviving credential route could conceal the mistake.",
+  "failure_check": "binary-compatible",
+  "open_questions": [],
+  "actor": "Unprivileged CLI user with disposable provider state",
+  "operation": "Invoke lurker encrypt --method age|gnupg|openssl [CREDENTIALS] INPUT OUTPUT, then decrypt the published output with a separate upstream consumer.",
+  "boundary": "Built public executable, real embedded age or installed GnuPG/OpenSSL backend, destination filesystem and separate compatible consumer. No core-only invocation replaces this boundary.",
+  "real_components": [
+    "Built lurker executable from the assigned revision",
+    "Real encryption providers and upstream decryption consumers",
+    "Real disposable regular files and isolated provider stores"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Invalid credential combinations, occupied destinations, force replacement and publication races are outside this assignment.",
+    "No cryptanalytic, hardness, compliance or crash-durability assessment.",
+    "No network provisioning, real credentials, elevation, mounts or desktop helper."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh private directory and provider stores for every variant/host pair, with no inherited user keyring or network access. Plan the same family on Arch Linux, Debian, Ubuntu, Fedora, openSUSE and Gentoo x86-64, macOS arm64, and FreeBSD, OpenBSD, NetBSD and DragonFly x86-64. Use /product/lurker on supplied Linux workers and the corresponding revision's native executable elsewhere. Create empty.in with zero bytes and binary.in containing the byte sequence 00 01 02 0a 0d 7f 80 fe ff repeated exactly 4096 times. Keep their expected bytes independently in the wrapper. Reserve absent empty.enc, binary.enc and separate recovered files per credential route. Resolve each non-secret credential_profile to runtime-only disposable credentials. Credential modes map to public options: password uses --passphrase with terminal confirmation; recipient uses --recipient FILE, with an accepted age recipient file, GnuPG public-key file, or CMS X.509 certificate as appropriate; shared-key uses CMS --key-file FILE containing 32 runtime-generated raw bytes. Mixed modes combine the corresponding options. For every mixed row, the independent consumer must try each supplied route separately, with other decryption credentials unavailable, so one working route cannot mask another missing route.",
+  "prerequisites": [
+    "Locally provisioned disposable credentials and independent consumers supporting each selected format, including both accepted age recipient forms. Missing consumers or credentials block the affected row; they are not product refusals.",
+    "GnuPG must be available with an isolated local keyring. CMS requires OpenSSL 3 or newer and matching libcrypto, plus locally provisioned supported X.509 recipients/private keys.",
+    "The writer must bind provider-specific independent decryption commands, recipient file encodings and isolated provider configuration from the installed providers' public interfaces. The supplied evidence does not establish their exact invocation syntax.",
+    "A terminal or PTY must deliver and confirm runtime-generated passphrases without putting them in arguments, environment variables or evidence. Independent consumers also need a safe supported credential channel.",
+    "Native builds and isolated nonprivileged execution environments are needed for macOS arm64 and the four BSD x86-64 hosts; none is established by the available Linux binaries."
+  ],
+  "resources": [
+    "Family planning estimate: 5400 seconds including local fixture preparation, independent reads and cleanup; no execution or provisioning is claimed."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "age-password",
+      "inputs": {
+        "credential_mode": "password",
+        "credential_profile": {
+          "credential_profile": "age-password"
+        },
+        "decrypt_routes": [
+          "password"
+        ],
+        "method": "age"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-native-recipient",
+      "inputs": {
+        "credential_mode": "recipient",
+        "credential_profile": {
+          "credential_profile": "age-native-recipient"
+        },
+        "decrypt_routes": [
+          "matching native age identity"
+        ],
+        "method": "age"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "age-tagged-recipient",
+      "inputs": {
+        "credential_mode": "recipient",
+        "credential_profile": {
+          "credential_profile": "age-tagged-recipient"
+        },
+        "decrypt_routes": [
+          "matching tagged age identity"
+        ],
+        "method": "age"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-password",
+      "inputs": {
+        "credential_mode": "password",
+        "credential_profile": {
+          "credential_profile": "gnupg-password"
+        },
+        "decrypt_routes": [
+          "password only"
+        ],
+        "method": "gnupg"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-recipient",
+      "inputs": {
+        "credential_mode": "recipient",
+        "credential_profile": {
+          "credential_profile": "gnupg-recipient"
+        },
+        "decrypt_routes": [
+          "recipient private key only"
+        ],
+        "method": "gnupg"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "gnupg-mixed",
+      "inputs": {
+        "credential_mode": "password+recipient",
+        "credential_profile": {
+          "credential_profile": "gnupg-mixed"
+        },
+        "decrypt_routes": [
+          "password without recipient private key",
+          "recipient private key without shared password"
+        ],
+        "method": "gnupg"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-password",
+      "inputs": {
+        "credential_mode": "password",
+        "credential_profile": {
+          "credential_profile": "cms-password"
+        },
+        "decrypt_routes": [
+          "password only"
+        ],
+        "method": "openssl"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-recipient",
+      "inputs": {
+        "credential_mode": "recipient",
+        "credential_profile": {
+          "credential_profile": "cms-recipient"
+        },
+        "decrypt_routes": [
+          "matching recipient private key only"
+        ],
+        "method": "openssl"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-shared-key",
+      "inputs": {
+        "credential_mode": "shared-key",
+        "credential_profile": {
+          "credential_profile": "cms-shared-key"
+        },
+        "decrypt_routes": [
+          "shared key only"
+        ],
+        "method": "openssl"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-password-recipient",
+      "inputs": {
+        "credential_mode": "password+recipient",
+        "credential_profile": {
+          "credential_profile": "cms-password-recipient"
+        },
+        "decrypt_routes": [
+          "password only",
+          "matching recipient private key only"
+        ],
+        "method": "openssl"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-password-key",
+      "inputs": {
+        "credential_mode": "password+shared-key",
+        "credential_profile": {
+          "credential_profile": "cms-password-key"
+        },
+        "decrypt_routes": [
+          "password only",
+          "shared key only"
+        ],
+        "method": "openssl"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-recipient-key",
+      "inputs": {
+        "credential_mode": "recipient+shared-key",
+        "credential_profile": {
+          "credential_profile": "cms-recipient-key"
+        },
+        "decrypt_routes": [
+          "matching recipient private key only",
+          "shared key only"
+        ],
+        "method": "openssl"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    },
+    {
+      "id": "cms-all",
+      "inputs": {
+        "credential_mode": "password+recipient+shared-key",
+        "credential_profile": {
+          "credential_profile": "cms-all"
+        },
+        "decrypt_routes": [
+          "password only",
+          "matching recipient private key only",
+          "shared key only"
+        ],
+        "method": "openssl"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "baseline",
+      "action": "Record the two inputs' device/inode identities and complete bytes before invoking the product. Record the executable, provider and independent-consumer versions without recording credentials.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "input-identities"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "encrypt-empty",
+      "action": "Invoke the built public CLI as lurker encrypt --method METHOD with the variant's credential options and empty.in empty.enc. Supply and confirm any password only through the terminal. Wait for process exit and retain redacted output and exit status.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "credential_mode",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "empty-success",
+          "observed": "Encryption process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Completed process status and redacted stdout/stderr.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "consume-empty",
+      "action": "After successful encryption, open empty.enc through a fresh independent matching consumer process for each listed route. Use a separate absent recovered destination for each attempt and expose only that route's credential. Freshly read each recovered file and both original inputs.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "credential_profile",
+        "decrypt_routes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "empty-compatible",
+          "observed": "Every independent route exits successfully and recovers exactly zero bytes",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Per-route consumer exit status, fresh recovered length and full byte comparison against the independently defined empty payload.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "empty-preserved",
+          "observed": "Both original inputs retain their baseline identities and independently defined bytes",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh stat and complete input reads compared with baseline.input-identities and the setup byte definitions.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "encrypt-binary",
+      "action": "Invoke the same public encryption interface with the variant's credentials and binary.in binary.enc. Supply any password through the terminal and wait for process exit.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "credential_mode",
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "binary-success",
+          "observed": "Encryption process exit status",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Completed process status and redacted stdout/stderr.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "consume-binary",
+      "action": "Open binary.enc through fresh independent consumer processes, one per route with other credentials unavailable. Recover into separate new files. Freshly read all recovered files and both original inputs before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "method",
+        "credential_profile",
+        "decrypt_routes"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "binary-compatible",
+          "observed": "Every independent route exits successfully and recovers exactly the 36864 setup bytes in order",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Per-route consumer exit status, recovered length and complete byte-for-byte comparison against the setup sequence, not against a product decryption result.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "binary-preserved",
+          "observed": "Both original inputs retain baseline device/inode identities and independently defined bytes after the final conversion",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh stat and full reads compared with baseline.input-identities and setup bytes.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "secrets-private",
+          "observed": "Runtime passwords and shared/private key material are absent from product arguments, environment and captured product diagnostics",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Wrapper command/environment records and in-memory comparison of product output with runtime credential values; retain only redacted findings, never credential contents.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After recording final observations, stop only owned provider agents/children, discard runtime secrets and remove all owned files and provider stores, including partial outputs on failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "On success or failure, collect redacted process outcomes and available file observations before deleting owned state. Stop only children created for this variant. Remove private working directories, recovery files and disposable provider stores; do not modify installed tools or user keyrings."
+}

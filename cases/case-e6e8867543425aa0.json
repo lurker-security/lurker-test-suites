@@ -1,0 +1,156 @@
+{
+  "schema_version": 1,
+  "id": "case-e6e8867543425aa0",
+  "revision": 1,
+  "title": "Use embedded age without external crypto executables",
+  "suite_id": "file-encrypt-2e1e1dcc",
+  "obligation_ids": [
+    "obl_508d3a2d5872201a2c365b10d93d356e"
+  ],
+  "guarantee": "Supported recipient-based age encryption succeeds with GnuPG and OpenSSL unavailable, and an independent age consumer recovers the exact payload.",
+  "basis": "DIRECTIVES/SPECS/CATALOGS/FILES.md:13-15,24,30 establishes embedded age independence and public syntax; POST_QUANTUM.md:138-140 establishes accepted native and tagged recipients. CLI main.rs:12-15 calls cli::run(&[OsString]) at cli.rs:196; catalog.rs:48-49 exposes encrypt --method age with --recipient. Assignment obl_508d3a2d5872201a2c365b10d93d356e requires unavailable external tools and separate independent recovery.",
+  "risk": "An unconditional external-provider availability check could reject an otherwise valid embedded age operation before ciphertext is produced.",
+  "failure_check": "age-success",
+  "open_questions": [],
+  "actor": "Unprivileged CLI user",
+  "operation": "Invoke lurker encrypt --method age --recipient FILE INPUT OUTPUT in an environment without GnuPG or OpenSSL, then independently consume the result elsewhere.",
+  "boundary": "Real built CLI and embedded age in the restricted invocation environment; separate real age consumer outside that environment. No mocked provider lookup or replacement encryption implementation.",
+  "real_components": [
+    "Built lurker executable and embedded age",
+    "Disposable regular files",
+    "Independent age consumer"
+  ],
+  "replacements": [],
+  "exclusions": [
+    "Do not remove or rename installed system tools.",
+    "No network, elevation, mounts, real credentials or cryptographic security assessment."
+  ],
+  "method": "workflow",
+  "method_version": 1,
+  "implementation": "cli",
+  "implementation_version": 1,
+  "parameters": {},
+  "setup": "Use a fresh private working directory and non-secret credential profile embedded-age-viewer. Create payload.in from bytes 00 01 02 0a 0d 7f 80 fe ff repeated 4096 times; keep an independent expected byte vector. Reserve absent payload.age and recovered.bin. Use a locally provisioned accepted age1pq1 recipient and matching disposable identity; keep private material outside evidence. Restrict only the owned invocation environment, not the host installation. Apply the suite host matrix independently, using /product/lurker where supplied. Reset the files and environment between runs.",
+  "prerequisites": [
+    "A preprovisioned isolated nonprivileged environment in which external GnuPG and OpenSSL executables are absent or inaccessible through all product lookup routes, while the built CLI and its normal runtime dependencies remain usable. A restricted PATH alone is insufficient if absolute paths remain usable. Such an environment is not established by the supplied worker inventory.",
+    "Locally supplied disposable accepted native age recipient material with matching identity, plus an independent consumer supporting that form outside the restricted invocation environment.",
+    "The writer must bind the independent consumer's public decryption invocation and the environment's existing isolation mechanism; no private product hook is supplied or assumed.",
+    "Corresponding native builds and isolated environments are needed to repeat the check on all eleven catalog hosts."
+  ],
+  "resources": [
+    "Assigned intended procedure estimate: 180 seconds after the environment and disposable credentials are available."
+  ],
+  "fixtures": {},
+  "rules": {},
+  "variants": [
+    {
+      "id": "age-without-external-tools",
+      "inputs": {
+        "credential_profile": {
+          "credential_profile": "embedded-age-viewer"
+        },
+        "method": "age"
+      },
+      "expected": {},
+      "setup": "",
+      "required": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "establish-isolation",
+      "action": "Before invoking the product, record the provisioned environment's evidence that external GnuPG/OpenSSL executables are unavailable through the product's actual lookup routes. If this cannot be established, report a missing prerequisite rather than an encryption refusal. Record payload.in identity and bytes.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [
+        "input-identity"
+      ],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "encrypt-age",
+      "action": "Inside the restricted environment invoke the built executable using lurker encrypt --method age --recipient FILE payload.in payload.age with the provisioned public recipient file. Wait for process termination; retain exit status and redacted diagnostics.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile",
+        "method"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "age-success",
+          "observed": "Completed age encryption process exit status with external tools unavailable",
+          "comparison": "eq",
+          "expected": 0,
+          "evidence": "Process status and diagnostics paired with establish-isolation environment evidence.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "independent-read",
+      "action": "After CLI success, use a fresh independent age consumer outside the restricted environment to decrypt the published payload.age with the matching disposable identity into recovered.bin. Freshly compare all recovered bytes to the independent setup vector and re-read the original file before cleanup.",
+      "actor": "",
+      "operation": "",
+      "inputs": [
+        "credential_profile"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 120000,
+      "control": "",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "age-compatible",
+          "observed": "Independent consumer succeeds and recovered.bin equals all 36864 independently defined bytes",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Independent consumer exit status, fresh recovered-file length and full byte comparison.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
+          "id": "input-preserved",
+          "observed": "Original input retains baseline device/inode identity and exact setup bytes",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Fresh stat compared with establish-isolation.input-identity and complete read compared with the setup vector.",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "cleanup-owned",
+      "action": "After final file observations, stop owned children and discard the owned restricted environment, disposable credentials and all test files, including partial outputs on failure.",
+      "actor": "",
+      "operation": "",
+      "inputs": [],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 0,
+      "control": "",
+      "cleanup": true,
+      "checks": []
+    }
+  ],
+  "cleanup": "Collect available redacted outcomes before cleanup on every exit. Remove only owned environment state and files, stop only owned children, and leave host tools and user configuration untouched."
+}
