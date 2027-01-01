@@ -1,30 +1,32 @@
 {
   "schema_version": 1,
   "id": "case-5a579e77739cc819",
-  "revision": 1,
+  "revision": 2,
   "title": "Preserve a destination introduced during decryption",
   "suite_id": "file-decrypt-18a405a5",
   "obligation_ids": [
     "obl_add284707fc0ad5f4fedf9a77865f416"
   ],
-  "guarantee": "Late destination creation does not bypass no-clobber protection. Force permits intentional replacement with complete plaintext. Existing-destination controls use independent starting states.",
-  "basis": "Assignment Q7 establishes no-clobber publication even for late destinations. lurker/crates/lurker-core/src/file_crypto/mod.rs:105-124 stages, synchronizes, revalidates and publishes via persist or persist_noclobber. DIRECTIVES/SPECS/CATALOGS/FILES.md:75-79 defines destination restrictions. mod.rs:49 declares run(FileRequest, bool) -> AppResult<()>; lib.rs:13 exposes the module.",
-  "risk": "An implementation validates only before decryption, then unconditionally replaces a destination introduced during provider work. The late-no-force row leaves a distinct sentinel at that destination before resumption, so the final byte check exposes the overwrite.",
+  "guarantee": "Without force, a regular destination created after initial validation survives and publication fails. With force, successful publication replaces it with complete plaintext. Existing-destination controls run from independent starting states.",
+  "basis": "Assigned obligation obl_add284707fc0ad5f4fedf9a77865f416 and answer Q7 require deterministic late-destination and existing-destination orders with force off/on. DIRECTIVES/SPECS/CATALOGS/FILES.md:75-84 defines validation, staging and publication. lurker/crates/lurker-core/src/file_crypto/mod.rs:36-49 supplies FileRequest and run(FileRequest, bool) -> AppResult<()>; :87 validates initially, :109-124 runs the provider, synchronizes, revalidates and publishes using persist or persist_noclobber. lib.rs:13 publicly exposes file_crypto; mod.rs:13-16 and :31-34 expose FileBackend::Age and FileOperation::Decrypt.",
+  "risk": "A wrong implementation validates only before provider work and later publishes unconditionally. In late-no-force, B creates a distinct sentinel after that validation but before publication; the final byte check then exposes replacement with plaintext.",
   "failure_check": "final-bytes",
   "open_questions": [],
-  "actor": "A real file-processing caller and an independent local destination writer",
-  "operation": "Decrypt synthetic age ciphertext through file_crypto::run with force off or on while controlling destination creation order.",
-  "boundary": "Real validation, embedded provider work and filesystem publication. Control timing only; do not replace decryption, destination validation or publication.",
+  "actor": "A: real file-processing caller; B: independent local destination writer",
+  "operation": "Call lurker_core::file_crypto::run with a valid age decryption request, prompting disabled, and the variant's force value; control destination creation relative to provider work.",
+  "boundary": "Real core request validation, embedded age decryption, staging and local filesystem publication. Control timing only; do not replace the provider, validator or publisher.",
   "real_components": [
-    "file_crypto::run",
+    "Public lurker_core::file_crypto::run(FileRequest, bool)",
     "Embedded age decryption",
-    "Real local files and filesystem publication"
+    "Real local filesystem metadata, staging and publication"
   ],
   "replacements": [],
   "exclusions": [
+    "No cryptanalysis, malformed-ciphertext research or credential guessing",
+    "No mounts, elevation, real user files or external networks",
+    "No symlink, directory or input-alias destination substitutions",
     "No exhaustive concurrency or crash-durability claim",
-    "No symlink, directory or input-alias substitutions",
-    "No cryptographic attack or malformed-ciphertext research"
+    "No claim that the existing-destination controls establish the late-destination order"
   ],
   "method": "schedule",
   "method_version": 1,
@@ -35,19 +37,20 @@
       "A: decryption caller",
       "B: destination writer"
     ],
-    "allowed": "Without force the destination writer's file survives and publication fails; with force successful publication replaces it with complete plaintext.",
+    "allowed": "Without force B's regular destination retains its identity and sentinel bytes and publication fails. With force publication succeeds and a fresh read returns the complete plaintext.",
     "orders": [
       "A validates and pauses during provider work; B creates destination; A resumes and returns",
       "B creates destination; A invokes and returns"
     ],
-    "pause": "A during provider work after initial destination validation and before final validation/publication"
+    "pause": "A during provider work after successful initial destination validation and before final validation/publication"
   },
-  "setup": "For each variant allocate a fresh private directory. The runtime fixture profile viewer supplies disposable compatible age ciphertext input.age whose complete plaintext bytes are [0,255,76,117,114,107,101,114,10], plus matching runtime material. Verify fixture usability separately before the scheduled test. Initially output.bin is absent. B creates it as a different regular file containing [83,69,78,84,73,78,69,76]. Capture the ciphertext bytes before invocation. Each row runs alone; total intended budget is 240 seconds once required control capability exists.",
+  "setup": "For each variant allocate a fresh private directory with input.age and initially absent output.bin. Use the disposable runtime fixture profile viewer. It supplies compatible age ciphertext with complete plaintext bytes [0,255,76,117,114,107,101,114,10] and binds matching runtime material to the request without prompting. Do not store that material in the record or evidence. Establish fixture usability separately before the scheduled invocation. B's destination is a different regular file containing exactly [83,69,78,84,73,78,69,76]. Keep all files on the same isolated local filesystem. Each variant runs alone and in any order. Estimated total intended execution time is 240 seconds after prerequisites are available.",
   "prerequisites": [
-    "An importable lurker-core build and constructible FileRequest/FileOperation::Decrypt are required; confirm operation enum access from the omitted declaration.",
-    "Late rows require a supported, observable pause during provider work after successful initial destination validation, plus a resume signal. No such capability is established by the supplied evidence. Do not invent a hook, use sleeps or substitute contention as proof of this order.",
-    "The writer must bind the pause to this exact age decryption configuration without replacing the provider or publication path. Until then late rows are blocked, not runnable public-interface tests.",
-    "The runtime fixture supplies compatible ciphertext and matching disposable material through profile viewer. No credential values are stored in this record."
+    "An importable build of lurker-core for the selected supported host is needed to call the confirmed public file_crypto::run interface. The supplied executable alone is insufficient for this selected direct implementation.",
+    "Late variants require a supported native pause signal proving that this exact age invocation completed initial destination validation and is stopped during provider work before final validation/publication, together with a supported resume signal. No such capability is established by the supplied evidence. Until it exists, late variants are blocked prerequisites, not runnable public-interface tests.",
+    "The pause must leave real age decryption, staging, destination validation and publication intact. Do not invent a private hook, infer the order from a delay, or substitute public contention trials as proof of this deterministic order.",
+    "The runtime fixture must supply profile viewer and a compatible synthetic ciphertext with the stated independent plaintext. No credential values may be retained in test descriptions or diagnostics.",
+    "Apply on the six declared Linux distributions, Apple-silicon macOS and the four declared BSD targets when a native importable build and isolated local-file environment are available. Available Linux workers do not establish availability on other hosts."
   ],
   "resources": [],
   "fixtures": {},
@@ -175,7 +178,7 @@
   "steps": [
     {
       "id": "baseline",
-      "action": "Read and capture all input.age bytes as ciphertext_before. Confirm output.bin is absent and close baseline read handles.",
+      "action": "Independently read and capture every input.age byte as ciphertext_before. Confirm output.bin is absent. Close baseline read handles.",
       "actor": "",
       "operation": "",
       "inputs": [],
@@ -190,14 +193,57 @@
     },
     {
       "id": "scheduled-call",
-      "action": "Construct a valid age decryption request using profile viewer at runtime, with prompting disabled. For order=late, invoke A, observe initial validation and the supported provider pause, have B create and close output.bin with the sentinel bytes, record its device/inode as sentinel_identity, then resume A and wait for its return. For order=existing, have B create and close the same sentinel and record sentinel_identity before invoking A. Record actual events and AppResult. If the required pause cannot be established, do not execute a timing approximation.",
-      "actor": "",
+      "action": "Construct the confirmed FileRequest for FileBackend::Age and FileOperation::Decrypt using input.age, output.bin, the selected force value and runtime profile viewer; call file_crypto::run with prompting disabled. For order=existing, first have B exclusively create, write and close the sentinel output.bin, recording destination-created and its device/inode as decimal strings; then record caller-invoked, invoke A and wait for its return. Capture that sentinel identity as sentinel_identity. For order=late, start A with output absent under the prerequisite scheduler and capture null as sentinel_identity; do not let A pass the required provider pause. Retain the actual AppResult and event log in memory. Record caller-returned only when A actually returns.",
+      "actor": "A",
       "operation": "",
       "inputs": [
         "credential_profile",
         "force",
-        "order",
-        "event_order"
+        "order"
+      ],
+      "captures": [
+        "sentinel_identity"
+      ],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "",
+      "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "provider-paused",
+      "action": "For order=late, require the supported native signal establishing successful initial validation followed by A stopped during provider work, and record initial-validation then provider-paused. A remains stopped until provider-resumed. For order=existing, perform no pause and check that A has already returned. An absent late pause capability blocks the variant; it is not an expected product refusal.",
+      "actor": "A",
+      "operation": "",
+      "inputs": [
+        "order"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "pause",
+      "cleanup": false,
+      "checks": [
+        {
+          "id": "pause-signal",
+          "observed": "Boolean native confirmation: late caller is stopped at the required post-validation provider point, or existing-order caller has returned",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Supported scheduler acknowledgement tied to this invocation and validation phase; for existing controls, the completed native invocation result",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        }
+      ]
+    },
+    {
+      "id": "destination-created",
+      "action": "For order=late, while the acknowledged pause remains held, exclusively create output.bin as a different regular file, write all sentinel bytes [83,69,78,84,73,78,69,76], close its writer and record destination-created. Capture its device/inode as decimal strings in sentinel_identity before resuming A. For order=existing, do not write or replace the output again; carry forward scheduled-call.sentinel_identity into this step's sentinel_identity capture. The recorded reference must identify B's original sentinel, not metadata read after publication.",
+      "actor": "B",
+      "operation": "",
+      "inputs": [
+        "order"
       ],
       "captures": [
         "sentinel_identity"
@@ -206,15 +252,42 @@
       "timeout_ms": 0,
       "control": "",
       "cleanup": false,
+      "checks": []
+    },
+    {
+      "id": "provider-resumed",
+      "action": "For order=late, release exactly A's acknowledged provider pause after B has closed its destination, record provider-resumed from the supported native acknowledgement, and wait for the real invocation to return; then record caller-returned. For order=existing, do not issue a resume and retain the already completed invocation. Compare the actual ordered event log against event_order and evaluate the retained AppResult without depending on diagnostic wording.",
+      "actor": "A",
+      "operation": "",
+      "inputs": [
+        "order",
+        "event_order"
+      ],
+      "captures": [],
+      "after": "",
+      "timeout_ms": 60000,
+      "control": "resume",
+      "cleanup": false,
       "checks": [
         {
+          "id": "resume-signal",
+          "observed": "Boolean native confirmation: late caller's held pause was released after destination creation, or existing-order caller was already complete without pause/resume",
+          "comparison": "eq",
+          "expected": true,
+          "evidence": "Supported resume acknowledgement and B's completed-write event; existing controls use the completed native invocation",
+          "required": true,
+          "manual_by": "",
+          "prohibited": "",
+          "unit": ""
+        },
+        {
           "id": "ordered-events",
-          "observed": "Ordered events recorded by the supported control capability and caller",
+          "observed": "Ordered validation, pause, destination creation, resume and return events applicable to this variant",
           "comparison": "eq",
           "expected": {
             "$input": "event_order"
           },
-          "evidence": "Ordered pause/resume, destination-creation and return records; existing controls need no provider pause",
+          "evidence": "Native scheduler acknowledgements, B's closed-write record and A's actual invocation/return records; no inferred ordering from elapsed time",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -224,7 +297,7 @@
           "id": "publication-result",
           "observed": "Returned AppResult.is_ok()",
           "comparison": "eq",
-          "evidence": "Redacted return result; completion means the caller has returned, not merely accepted the request",
+          "evidence": "Actual completed native return value, with runtime material omitted",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -234,7 +307,7 @@
     },
     {
       "id": "inspect-final",
-      "action": "After A returns, independently reopen output.bin and input.age. Read all bytes and inspect output identity. For force=false compare output device/inode with scheduled-call.sentinel_identity; for force=true require a regular final output and use the exact plaintext check rather than demanding identity preservation.",
+      "action": "After A returns, independently reopen output.bin and input.age and read every byte. Inspect final output metadata. For force=false, compare both final device and inode against destination-created.sentinel_identity using exact integer values reconstructed from the captured decimal strings; observe the comparison Boolean. For force=true, require a regular final output without imposing sentinel identity preservation. Record any remaining staging files before cleanup, without treating their absence as proof of the scheduled order.",
       "actor": "",
       "operation": "",
       "inputs": [
@@ -248,9 +321,9 @@
       "checks": [
         {
           "id": "final-bytes",
-          "observed": "Complete bytes from independently reopened output.bin",
+          "observed": "Complete byte array from independently reopened output.bin",
           "comparison": "eq",
-          "evidence": "Fresh complete output read after caller return",
+          "evidence": "Fresh complete read after A returned, compared with the independent expected bytes for this variant",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -258,10 +331,10 @@
         },
         {
           "id": "destination-identity",
-          "observed": "No-force sentinel identity preserved, or force output is a regular file, according to the selected force input",
+          "observed": "Boolean result of exact sentinel device/inode preservation for no-force, or final regular-file status for force",
           "comparison": "eq",
           "expected": true,
-          "evidence": "Final filesystem metadata and recorded sentinel_identity; no-force rows require equality of both device and inode",
+          "evidence": "B's pre-publication identity reference and fresh final filesystem metadata; force rows do not demand identity preservation",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -269,12 +342,12 @@
         },
         {
           "id": "ciphertext-preserved",
-          "observed": "Complete bytes from independently reopened input.age",
+          "observed": "Complete byte array from independently reopened input.age",
           "comparison": "eq",
           "expected": {
             "$output": "baseline.ciphertext_before"
           },
-          "evidence": "Fresh input read compared with the pre-invocation capture",
+          "evidence": "Fresh input read compared with the pre-invocation byte capture",
           "required": true,
           "manual_by": "",
           "prohibited": "",
@@ -284,7 +357,7 @@
     },
     {
       "id": "release-and-remove",
-      "action": "Release all test-owned caller and file handles. Preserve event and leftover-file evidence before removing the private directory. If interrupted while paused, release or terminate only A before removing its files.",
+      "action": "Preserve redacted results, event order, final reads, metadata comparisons and leftover-file observations. Release any held scheduler pause and all test-owned handles. If interrupted, finish or terminate only the test-owned caller before removing its files. Remove only this variant's private directory and disposable runtime profile state.",
       "actor": "",
       "operation": "",
       "inputs": [],
@@ -296,5 +369,5 @@
       "checks": []
     }
   ],
-  "cleanup": "Always release a paused test-owned caller, close handles and remove only this variant's private state. Inspect leftovers before removal; unavailable scheduling capability is a blocked prerequisite, not a product refusal."
+  "cleanup": "On success or failure, observe final affected state and leftovers before removal. Always release a paused test-owned caller and close handles before deleting the private directory. Reset all state between variants. Missing scheduling capability is a blocked prerequisite, not a product refusal."
 }
