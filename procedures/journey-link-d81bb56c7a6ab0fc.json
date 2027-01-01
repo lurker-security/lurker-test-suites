@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "id": "journey-link-d81bb56c7a6ab0fc",
+  "revision": 1,
+  "title": "Retry encryption after a mismatched passphrase confirmation",
+  "interface": "Public CLI with owned pseudo-terminals and disposable local files",
+  "outcome": "A mismatched confirmation leaves the input unchanged and output absent; retrying with matching confirmation publishes a nonempty regular output without changing the input. This does not establish ciphertext interoperability.",
+  "replacements": [],
+  "setup": "Use one private directory throughout both attempts, with isolated disposable backend state. Create input.bin containing exactly [0,76,117,114,107,101,114,255,10] and leave output.bin absent. Resolve credential_profile viewer at runtime to two different valid nonempty secrets without NUL, CR or LF. Use the first secret for both initial entries, the different secret for the first confirmation, and the first secret for the retry confirmation. Keep secrets out of arguments, environment and retained transcripts. Require the revision-matched native CLI, embedded age and an owned PTY driver recognizing actual prompts with echo disabled. Use /product/lurker on supplied Linux workers; other supported hosts require native builds and PTY facilities. Report missing facilities as unavailable. Allow approximately 180 seconds per provisioned host. Do not recreate input.bin, reset output.bin or perform cleanup between attempts.",
+  "cleanup": "After final observations, stop and reap only owned surviving children, close both attempts' PTYs and file handles, discard runtime credentials, and remove only the private directory and owned backend state. Apply this cleanup on failure or timeout after recording available filesystem observations.",
+  "steps": [
+    {
+      "case_id": "case-a0494a8d394da3f1",
+      "revision": 1,
+      "variant_id": "confirmation-mismatch",
+      "step_id": "start-and-check-unconfirmed-state",
+      "before": "The private input contains the exact setup bytes, output.bin is absent, and no encryption process is running.",
+      "after": "The first age encryption process is awaiting confirmation after the first valid secret entry; output.bin remains absent and input.bin retains the exact setup bytes.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-a0494a8d394da3f1",
+      "revision": 1,
+      "variant_id": "confirmation-mismatch",
+      "step_id": "complete-and-inspect",
+      "before": "The first age encryption process is awaiting confirmation after the first valid secret entry; output.bin remains absent and input.bin retains the exact setup bytes.",
+      "after": "The different confirmation has caused the first process to exit nonzero; fresh inspection finds output.bin absent and input.bin unchanged, and product diagnostics disclose no complete runtime secret.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-ecc386cf01f1bfd5",
+      "revision": 1,
+      "variant_id": "age-password-only",
+      "step_id": "submit-credential-row",
+      "before": "The different confirmation has caused the first process to exit nonzero; fresh inspection finds output.bin absent and input.bin unchanged, and product diagnostics disclose no complete runtime secret.",
+      "after": "A new age password-only encryption invocation has retried the same input.bin and still-absent output.bin without force, using matching confirmation; it has exited successfully without an incompatible-credential diagnostic or secret disclosure. Files await fresh post-retry inspection.",
+      "bindings": {}
+    },
+    {
+      "case_id": "case-ecc386cf01f1bfd5",
+      "revision": 1,
+      "variant_id": "age-password-only",
+      "step_id": "fresh-read-files",
+      "before": "A new age password-only encryption invocation has retried the same input.bin and still-absent output.bin without force, using matching confirmation; it has exited successfully without an incompatible-credential diagnostic or secret disclosure. Files await fresh post-retry inspection.",
+      "after": "Fresh post-retry inspection classifies output.bin as nonempty-new and confirms input.bin still contains exactly [0,76,117,114,107,101,114,255,10].",
+      "bindings": {}
+    }
+  ]
+}
